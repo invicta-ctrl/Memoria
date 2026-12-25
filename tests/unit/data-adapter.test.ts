@@ -172,7 +172,7 @@ describe('LocalMockAdapter', () => {
 
   it('reads the saved theme before the app starts', async () => {
     const storage = new MemoryStorage();
-    expect(peekTheme(storage)).toBe('dark');
+    expect(peekTheme(storage)).toBe('system');
     await open(storage).dispatch({ type: 'settings.update', patch: { theme: 'light' } });
     expect(peekTheme(storage)).toBe('light');
   });

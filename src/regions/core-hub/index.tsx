@@ -177,7 +177,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       ) : <p className="loading" role="status">Loading</p>}
       <section className="core-hub-section">
         <h2 className="group-header">Appearance</h2>
-        <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'dark'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
+        <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
       </section>
       <AppControls />
     </Sheet>

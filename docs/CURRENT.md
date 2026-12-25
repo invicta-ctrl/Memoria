@@ -14,7 +14,7 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 1.
+**Exact next step:** step 2.
 
 ## Before the redesign
 
