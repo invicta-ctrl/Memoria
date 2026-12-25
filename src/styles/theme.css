@@ -279,7 +279,9 @@ button {
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    /* Zero, not 1ms: any duration here makes a theme change ripple down the tree a frame per level. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

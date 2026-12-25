@@ -160,6 +160,8 @@ textarea.control { resize: vertical; }
 .switch:disabled { opacity: 0.45; }
 .switch-track { display: block; width: 51px; height: 31px; padding: 2px; border-radius: var(--radius-pill); background: var(--fill-strong); transition: background-color var(--dur-base) var(--ease-spring); }
 .switch[data-state="checked"] .switch-track { background: var(--success); }
+/* Inside a form, Radix adds a hidden checkbox shifted left by its own width; this keeps it on screen. */
+.switch-row > input { right: 0; }
 .switch-thumb { display: block; width: 27px; height: 27px; border-radius: 50%; background: var(--surface-1); box-shadow: var(--shadow-1); transition: transform var(--dur-base) var(--ease-spring); }
 :root:not([data-theme="light"]) .switch-thumb { background: var(--text); }
 .switch[data-state="checked"] .switch-thumb { transform: translateX(20px); }

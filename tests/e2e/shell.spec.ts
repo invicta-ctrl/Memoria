@@ -137,3 +137,13 @@ test('damaged saved data is kept aside and said so', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Saved data could not be read');
   expect(await page.evaluate(() => localStorage.getItem('memoria:data:backup'))).toBe('{broken');
 });
+
+test('a sheet takes the focus and gives it back', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  const pill = page.getByRole('button', { name: 'Core' });
+  await pill.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  await expect(sheet).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pill).toBeFocused();
+});
