@@ -21,12 +21,17 @@ export default function RhythmRegion() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen" data-area="rhythm">
       <ScreenHeader title="Rhythm" />
+      {data && (
+        <section className="hero" aria-label="Habits today">
+          <p className="hero-number" aria-hidden>{habitsDoneOn(data, today)}<small>/{data.rhythm.habits.length}</small></p>
+          <Meter label="Done today" value={habitsDoneOn(data, today)} max={data.rhythm.habits.length} />
+        </section>
+      )}
       {data && (
         <div className="rhythm-grid">
           <div className="rhythm-column">
-            <Meter label="Done today" value={habitsDoneOn(data, today)} max={data.rhythm.habits.length} />
             <p className="rhythm-error" role="alert">{error}</p>
             <GroupedList header="Non-negotiables" footer="Some also tick themselves when you log sleep, a workout, a meal, a note, a finished task or a mental reset.">
               {data.rhythm.habits.map((habit) => {

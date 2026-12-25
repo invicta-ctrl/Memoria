@@ -60,6 +60,8 @@ export async function checkTapTargets(page: Page) {
 }
 
 export async function checkAccessibility(page: Page) {
+  // Contrast is judged on the settled screen, not halfway through a fade.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getTiming().iterations !== Infinity).map((x) => x.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   // A row can happen to lie under the floating tab bar at this scroll position. Each such target is checked
   // again in the middle of the screen, and still fails if something covers it there.

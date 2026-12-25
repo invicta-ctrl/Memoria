@@ -20,7 +20,7 @@
   transition: color var(--dur-fast) var(--ease-spring), transform var(--dur-fast) var(--ease-spring);
 }
 
-.rhythm-toggle[aria-pressed="true"] { color: var(--success); }
+.rhythm-toggle[aria-pressed="true"] { color: var(--area); }
 .rhythm-toggle:active { transform: scale(0.94); }
 .rhythm-streak { font-size: var(--text-sm); white-space: nowrap; }
 
