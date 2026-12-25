@@ -12,10 +12,10 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 5. Home
 - [x] 6. Pulse (Today rail, usual meals, mark done finishes the task)
 - [x] 6b. shadcn/ui as the base of the shared pieces (`src/components/ui`)
-- [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
+- [x] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 7. Focus is done (hero: days to the next deadline); next are Body, Notes, Rhythm, Mind, Network and the Core sheet, one commit each. Browser tests that hit the tab-bar overlap now re-check the covered target scrolled to the middle.
+**Exact next step:** step 8, the full gate, screenshots at 390, 768 and 1440 in light and dark, then CHANGELOG, SPEC and this file.
 
 ## Before the redesign
 
