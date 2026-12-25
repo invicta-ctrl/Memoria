@@ -37,22 +37,37 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   // The last three saved months and this one.
   const months = [...new Set([...monthly.slice(-3).map((m) => m.month), thisMonth])];
   const at = (month: string) => draftOf(month, monthly.find((m) => m.month === month) ?? monthly.filter((m) => m.month < month).at(-1));
-  const [draft, setDraft] = useState<Draft>(() => at(monthly.at(-1)?.month ?? thisMonth));
+  const [month, setMonth] = useState(() => monthly.at(-1)?.month ?? thisMonth);
+  // Edits count only while what they started from is still what is saved, so a reset drops them.
+  const [edited, setEdited] = useState<{ from: string; draft: Draft } | null>(null);
+  const saved = at(month);
+  const from = JSON.stringify(saved);
+  const draft = edited?.from === from ? edited.draft : saved;
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
   const edit = (next: Draft) => {
     setStatus('');
     setError('');
-    setDraft(next);
+    setEdited({ from, draft: next });
   };
 
   const save = async () => {
     setStatus('');
     setError('');
     const result = await dispatch({ type: 'body.saveSnapshot', snapshot: { month: draft.month, heightCm: typed(draft.heightCm), weightKg: typed(draft.weightKg), morph: draft.morph } });
-    if (result.ok) setStatus(`${monthName(draft.month)} saved.`);
+    if (result.ok) {
+      setEdited(null);
+      setStatus(`${monthName(draft.month)} saved.`);
+    }
     else setError(result.error.message);
+  };
+
+  const pick = (next: string) => {
+    setStatus('');
+    setError('');
+    setMonth(next);
+    setEdited(null);
   };
 
   const levels = Object.fromEntries(MUSCLE_GROUPS.map((m) => [m, heatLevel(sets[m])])) as Record<MuscleGroup, number>;
@@ -79,7 +94,7 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
 
         <section className="body-panel" aria-labelledby="body-morph">
           <h2 className="body-heading" id="body-morph">Monthly shape</h2>
-          <SegmentedControl label="Month" options={months.map((m) => ({ value: m, label: monthName(m, 'short') }))} value={draft.month} onChange={(m) => edit(at(m))} />
+          <SegmentedControl label="Month" options={months.map((m) => ({ value: m, label: monthName(m, 'short') }))} value={draft.month} onChange={pick} />
           {!monthly.some((m) => m.month === draft.month) && <p className="body-note">Nothing saved for this month yet. These start from the month before.</p>}
           {SLIDERS.map(([key, label]) => (
             <label className="body-slider" key={key}>

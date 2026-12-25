@@ -129,3 +129,22 @@ for (const scheme of ['dark', 'light'] as const) {
     }
   });
 }
+
+test('the monthly shape follows the saved data after a reset', async ({ page }) => {
+  await openApp(page, '/#/body/3d');
+  const height = page.getByLabel('Height (cm)');
+  const sample = await height.inputValue();
+  await height.fill('199');
+  await page.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'saved.' })).toBeVisible();
+
+  // The Core sheet opens over the screen, which stays mounted.
+  await page.goto('/#/body/3d?core');
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  await sheet.getByRole('button', { name: 'Reset sample data' }).click();
+  await sheet.getByRole('button', { name: 'Delete and reset' }).click();
+  await expect(sheet.getByText('Sample data restored.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(height).toHaveValue(sample);
+});
