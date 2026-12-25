@@ -13,7 +13,7 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | Slice | Content | State |
 |---|---|---|
 | S0.1 | Shell, design tokens, contracts, data layer, Neural Bus, PWA, checks | Built |
-| S0.2 | Pulse, Notes, Rhythm, Focus | Not built |
+| S0.2 | Pulse, Notes, Rhythm, Focus | Pulse, Notes and Rhythm built. Focus not built |
 | S0.3 | Body: Train, Fuel, 3D Body | Not built |
 | S0.4 | Network, Mind, the full Core sheet | Not built |
 
@@ -154,6 +154,8 @@ readToken(name), tokenRgb(name), useThemeName()      // src/core/theme.ts
 ```
 
 `useCountdown` stops when its component unmounts.
+
+A screen that shows today uses `useToday()` (`src/core/use-today.ts`), which moves on at midnight and when the app comes back to the front.
 
 ### Neural Bus
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add the Pulse screen: today's top priority, a sleep gate that narrows the screen under 6.5 h (with a preview control), fuel against target, 14-day strips and open loops.
+- Add the Notes screen: search and tag filter, text capture with live `#tag`, `[[link]]` and `@handle` parsing, voice recording with the words typed by hand (the audio is not stored), note detail and added thoughts.
+- Add the Rhythm screen: the non-negotiables with today toggles and streaks, the 8 h sleep gate, 7 and 14-day consistency and a mental reset timer.
+- Move the shell date and these screens to the new day at midnight while they stay open.
 - Add the launcher foundation (Phase 0, slice S0.1): an installable React app with the seven regions, home grid, dock and sidebar, Core sheet, light and dark themes, a data layer with made-up sample data, the Neural Bus, an offline shell and security headers. Region screens are not built yet.
 - Harden S0.1 before the region screens: refuse malformed or future dates and out-of-range values; tick "Fuel to target" only when the day's calories reach it; keep a priority open when its task is deleted or parked; never overwrite a saved-data backup, and back up another tab's unreadable save; reject saved data with damaged rows; keep the previous release's cache for open tabs; update the service worker when a public file changes; fit the dock on 320 px screens; refuse unknown binary files in the privacy scan.
 - Add the shared surface for the region screens (Network, Mind and heat-adjust rules, `Meter`, `DayStrip`, countdown, WebGL and theme hooks, pillar colors) and document it in the specification.
