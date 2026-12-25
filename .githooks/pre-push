@@ -1,0 +1,11 @@
+#!/bin/sh
+# main changes only through pull requests. GitHub cannot enforce that for this repository on its current plan.
+set -eu
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "Do not push to main. Push a branch and open a pull request." >&2
+    exit 1
+  fi
+done
+cd "$(git rev-parse --show-toplevel)"
+node scripts/check-repo.mjs
