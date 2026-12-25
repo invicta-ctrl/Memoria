@@ -18,6 +18,8 @@ export const test = base.extend<{ errors: string[] }>({
 });
 
 export const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+/** Home's heading is a greeting for the time of day. */
+export const homeHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ });
 
 /** Waits until the data has loaded and the screen's heading is up, whatever the screen shows. */
 export async function openApp(page: Page, path = '/') {
@@ -48,7 +50,7 @@ export async function checkNoOverflow(page: Page) {
 
 export async function checkTapTargets(page: Page) {
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, label.segment, [role="tab"], [role="switch"]')]
+    [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, [role="radio"], [role="tab"], [role="switch"]')]
       .filter((el) => el.checkVisibility())
       .map((el) => ({ el: `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 43.5 || box.height < 43.5)

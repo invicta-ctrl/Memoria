@@ -21,12 +21,16 @@ test('raw colors are caught in every form', () => {
     ['src/regions/a/scene.ts', 'new MeshBasicMaterial({ color: 0xff00aa })'],
     ['src/regions/a/a.css', 'a { border: 1px solid white; }'],
     ['src/regions/a/A.tsx', '<path fill="black" />'],
+    ['src/components/ui/a.tsx', '<b className="bg-red-500" />'],
+    ['src/components/ui/a.tsx', "cn('hover:text-white')"],
+    ['src/components/ui/a.tsx', "cn('border-t-slate-200/50')"],
   ]) assert.equal(check(path, text).length, 1, `${path} ${text}`);
 });
 
 test('tokens and look-alikes pass', () => {
   const clean = 'a { color: var(--text); white-space: nowrap; background: color-mix(in oklab, currentColor 16%, transparent); border-color: var(--ring-white); }';
   assert.deepEqual(check('src/regions/a/a.css', clean), []);
+  assert.deepEqual(check('src/components/ui/a.ts', "'bg-primary text-muted-foreground border-input bg-(--fill) text-base whitespace-nowrap'"), []);
   assert.deepEqual(check('src/core/a.ts', "const to = '#/pulse'; const tag = '#cele'; color.setRGB(r, g, b); tokenRgb('--heat-1'); new Color();"), []);
   assert.deepEqual(check('src/styles/theme.css', ':root { --a: oklch(0.5 0 0); --b: #fff; }'), []);
 });

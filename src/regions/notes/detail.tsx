@@ -1,7 +1,7 @@
 // One note: its versions, its timeline and the box that appends to it.
 import { BackIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
-import { Button, Pill, SegmentedControl, TextArea } from '../../components';
+import { Button, buttonVariants, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { href } from '../../core/router';
@@ -12,7 +12,7 @@ import { useDraft } from './use-draft';
 
 export function BackToNotes() {
   return (
-    <a className="btn btn-plain notes-back" href={href('notes')}>
+    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={href('notes')}>
       <BackIcon size={18} />
       All notes
     </a>

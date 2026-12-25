@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Redesign (in progress): warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.
+- Base the shared buttons, sheet, tabs, segmented controls, switches, badges and fields on shadcn/ui with Tailwind, in the same look;  also refuses Tailwind palette classes.
 
 - Fix the Mind screen: a change of quality from Light to Full no longer leaves the removed 3D scene drawing for good; All nodes counts hubs apart, so a pillar shows one number everywhere; a long Treemap name wraps instead of being cut off.
 - Add the Network screen: a 3D and a flat social map with you in the middle and friction links in dashed crimson, a Bloodlines filter, search and person profiles.

@@ -3,7 +3,7 @@ import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, 
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const days = (page: Page) => region(page, 'Last 14 days');
-const show = (page: Page, view: string) => page.getByRole('group', { name: 'Screen detail' }).getByText(view, { exact: true }).click();
+const show = (page: Page, view: string) => page.getByRole('radiogroup', { name: 'Screen detail' }).getByText(view, { exact: true }).click();
 
 async function logSleep(page: Page, hours: string) {
   const sleep = region(page, 'Sleep');

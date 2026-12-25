@@ -66,7 +66,8 @@ test('reset asks first, then restores the sample data', async ({ page }) => {
 
 for (const theme of ['dark', 'light'] as const) {
   test(`the whole sheet fits, is reachable by touch and passes WCAG 2.2 AA (${theme})`, async ({ page }, info) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // A new save follows the device.
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
     const sheet = await openCore(page);
     if (theme === 'light') await sheet.getByText('Light', { exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

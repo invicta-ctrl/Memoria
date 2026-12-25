@@ -46,7 +46,6 @@
 .pulse-rail-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
 .pulse-rail-text > span { color: var(--text-3); font-size: var(--text-sm); }
 .pulse-rail li[data-area="notes"] strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.pulse-rail .btn { text-decoration: none; }
 .pulse-rail li.pulse-now { min-height: 28px; }
 .pulse-now time { color: var(--tint); font-weight: 800; }
 .pulse-rail li.pulse-now .pulse-node::after { background: var(--accent); box-shadow: none; }

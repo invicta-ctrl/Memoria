@@ -1,6 +1,6 @@
 // The overview: greeting, the few numbers, what needs attention, quick actions, then one card per area.
 import type { ReactNode } from 'react';
-import { Button } from '../components';
+import { Button, buttonVariants } from '../components';
 import { BarbellIcon, BrainIcon, CaretRightIcon, CheckIcon, CrosshairIcon, HeartbeatIcon, MealIcon, MicrophoneIcon, NetworkIcon, NotePencilIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
 import { addDays, fromDayKey, lastDays, weekStart } from '../core/dates';
 import { parseInput } from '../core/parse-input';
@@ -78,7 +78,7 @@ function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd:
                   <p>{priority.done ? 'Today’s one thing, done' : 'Today’s one thing'}</p>
                   <div className="attention-actions">
                     <Button className="attention-mark" icon={CheckIcon} aria-pressed={priority.done} onClick={() => void dispatch({ type: 'priority.toggle', done: !priority.done })}>{priority.done ? 'Done' : 'Mark done'}</Button>
-                    <a className="btn attention-open" href={href('pulse')}>Open in Pulse</a>
+                    <a className={buttonVariants({ className: 'attention-open' })} href={href('pulse')}>Open in Pulse</a>
                   </div>
                 </li>
               )}
@@ -86,7 +86,7 @@ function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd:
                 <li key={s.id} className="attention-row accent-body">
                   <span className="row-tile">{s.type === 'run' ? <RunIcon size={22} /> : <BarbellIcon size={22} />}</span>
                   <span className="attention-text"><b>{s.title}</b><span>Set for {s.time}, not logged</span></span>
-                  <a className="btn btn-secondary" href={s.type === 'lift' ? href('body', 'train', s.id) : href('body')} aria-label={`Log ${s.title}`}>Log</a>
+                  <a className={buttonVariants()} href={s.type === 'lift' ? href('body', 'train', s.id) : href('body')} aria-label={`Log ${s.title}`}>Log</a>
                 </li>
               ))}
               {soon.map((task) => (

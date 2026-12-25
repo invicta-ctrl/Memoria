@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
 
 const canvas = (page: Page) => page.locator('.mind-canvas');
-const pick = (page: Page, group: string, name: string) => page.getByRole('group', { name: group }).getByText(name, { exact: true }).click();
+const pick = (page: Page, group: string, name: string) => page.getByRole('radiogroup', { name: group }).getByText(name, { exact: true }).click();
 
 async function checkScreen(page: Page) {
   await checkNoOverflow(page);

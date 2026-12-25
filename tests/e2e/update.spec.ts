@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, heading, openApp, test } from './support';
+import { expect, openApp, test, homeHeading } from './support';
 
 const WORKER = 'dist/sw.js';
 /** The build writes its version into sw.js as a 12-character hex string. */
@@ -36,7 +36,7 @@ test('a new release waits until the person asks for it', async ({ page }) => {
     const reloaded = page.waitForEvent('load');
     await page.getByRole('button', { name: 'Update' }).click();
     await reloaded;
-    await expect(heading(page, 'Memoria')).toBeVisible();
+    await expect(homeHeading(page)).toBeVisible();
     await expect(banner).toBeHidden();
     // The new release, and the one before it for tabs that have not reloaded yet.
     await expect.poll(releases).toEqual([first, 'memoria-shell-ffffffffffff']);

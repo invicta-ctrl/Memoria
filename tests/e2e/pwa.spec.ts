@@ -1,4 +1,4 @@
-import { expect, heading, openApp, test } from './support';
+import { expect, heading, homeHeading, openApp, test } from './support';
 
 test('the asset server sends the security headers and falls back to the app', async ({ page }) => {
   const response = await page.goto('/some/deep/path');
@@ -9,7 +9,7 @@ test('the asset server sends the security headers and falls back to the app', as
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['x-frame-options']).toBe('DENY');
   expect(headers['referrer-policy']).toBe('no-referrer');
-  await expect(heading(page, 'Memoria')).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
 });
 
 test('the app can be installed', async ({ page, request }) => {
@@ -34,8 +34,8 @@ test('the app reloads without a connection and never caches the API', async ({ p
 
   await context.setOffline(true);
   await page.reload();
-  await expect(heading(page, 'Memoria')).toBeVisible();
-  await expect(page.locator('.tile-badge .pill').first()).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Today in numbers' })).toBeVisible();
   // A screen and the Core sheet that were never opened online. Not a 3D one: those libraries are large and
   // saved on first use, so offline their screens fall back to 2D.
   await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Focus/ }).click();

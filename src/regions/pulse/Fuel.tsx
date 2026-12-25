@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { buttonVariants } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import { fuelTarget, fuelTotals } from '../../core/rules';
@@ -37,7 +38,7 @@ export function Fuel({ data, today, narrow }: { data: AppData; today: DayKey; na
           <div role="group" aria-labelledby="pulse-usuals" className="pulse-chips">
             <p id="pulse-usuals" className="pulse-chips-label">Log a usual in one tap</p>
             {usuals.map((usual) => (
-              <button key={usual.id} type="button" className="btn pulse-chip" onClick={() => void log(usual)} aria-label={`Log ${usual.name}, ${usual.kcal} kcal`}>
+              <button key={usual.id} type="button" className={buttonVariants({ className: 'pulse-chip' })} onClick={() => void log(usual)} aria-label={`Log ${usual.name}, ${usual.kcal} kcal`}>
                 <PlusIcon size={18} />{usual.name} <span className="num">{usual.kcal}</span>
               </button>
             ))}

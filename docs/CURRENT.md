@@ -11,11 +11,11 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 4. Shared components
 - [x] 5. Home
 - [x] 6. Pulse (Today rail, usual meals, mark done finishes the task)
-- [ ] 6b. shadcn/ui as the base of the shared pieces
+- [x] 6b. shadcn/ui as the base of the shared pieces ()
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 6b, added by Earl: shadcn/ui as the base of the shared pieces, styled to the approved look (colors stay in `theme.css`, Phosphor icons, strict CSP, first-load budget).
+**Exact next step:** step 7, Focus first: its own area color and one hero element, the biggest thing on the screen; then Body, Notes, Rhythm, Mind, Network and the Core sheet. Open for step 8: two browser tests (focus, rhythm) report axe target-size for rows lying under the floating tab bar.
 
 ## Before the redesign
 

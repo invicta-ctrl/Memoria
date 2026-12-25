@@ -4,6 +4,31 @@
  * The theme follows the device unless the person picks one: applyTheme sets data-theme.
  */
 
+/* Tailwind for the shadcn/ui pieces, without Preflight and without Tailwind's own palette. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components";
+
+/* shadcn's color names, pointing at the tokens below. */
+@theme inline {
+  --color-*: initial;
+  --color-foreground: var(--text);
+  --color-card: var(--surface-1);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--fill);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--fill);
+  --color-muted-foreground: var(--text-2);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--on-danger);
+  --color-input: var(--border);
+  --color-tint: var(--tint);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+}
+
 :root {
   --hue: 65;
   color-scheme: light;
@@ -18,6 +43,7 @@
   --fill: oklch(0.55 0.04 65 / 0.13);
   --fill-strong: oklch(0.55 0.04 65 / 0.22);
   --segment-on: var(--raised);
+  --switch-thumb: var(--surface-1);
   --scrim: oklch(0.25 0.03 55 / 0.32);
 
   /* Glass: the top bar, tab bar, sheets and the add button only. Content stays solid. */
@@ -167,6 +193,7 @@
   --surface-2: oklch(0.268 0.014 60);
   --surface-3: oklch(0.32 0.018 60);
   --raised: oklch(0.395 0.022 60);
+  --switch-thumb: var(--text);
   --side: oklch(0.205 0.011 58);
   --fill: oklch(0.75 0.04 70 / 0.14);
   --fill-strong: oklch(0.75 0.04 70 / 0.24);
@@ -266,77 +293,79 @@
   }
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html,
-body {
-  overflow-x: clip;
-}
+  html,
+  body {
+    overflow-x: clip;
+  }
 
-html {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 100%;
-  line-height: var(--leading);
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 100%;
+    line-height: var(--leading);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-body {
-  margin: 0;
-  min-height: 100svh;
-  font-size: var(--text-md);
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
-}
+  body {
+    margin: 0;
+    min-height: 100svh;
+    font-size: var(--text-md);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-  overflow-wrap: break-word;
-}
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
 
-h1 {
-  font-size: var(--text-3xl);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
+  h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
 
-h2 {
-  font-size: var(--text-xl);
-  line-height: 1.2;
-}
+  h2 {
+    font-size: var(--text-xl);
+    line-height: 1.2;
+  }
 
-h3 {
-  font-size: var(--text-lg);
-}
+  h3 {
+    font-size: var(--text-lg);
+  }
 
-a {
-  color: var(--tint);
-}
+  a {
+    color: var(--tint);
+  }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
 
-button {
-  white-space: nowrap;
-}
+  button {
+    white-space: nowrap;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
 
 /* Timers and metrics */

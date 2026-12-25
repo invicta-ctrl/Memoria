@@ -1,5 +1,5 @@
-import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { useId } from 'react';
+import { Switch as SwitchControl } from './ui/switch';
 
 interface SwitchProps {
   label: string;
@@ -18,9 +18,7 @@ export function Switch({ label, description, checked, onCheckedChange, disabled 
         <label className="row-title" htmlFor={id}>{label}</label>
         {description && <span className="row-subtitle" id={`${id}-description`}>{description}</span>}
       </span>
-      <SwitchPrimitive.Root id={id} className="switch" checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-describedby={description ? `${id}-description` : undefined}>
-        <span className="switch-track"><SwitchPrimitive.Thumb className="switch-thumb" /></span>
-      </SwitchPrimitive.Root>
+      <SwitchControl id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-describedby={description ? `${id}-description` : undefined} />
     </div>
   );
 }

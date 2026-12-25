@@ -1,7 +1,7 @@
 // The logger for one split session: lifts set by set, a run with Pampanga Heat Adjust, or a BJJ class.
 import { CheckIcon, CaretLeftIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
-import { Button, Switch, TextField } from '../../components';
+import { Button, buttonVariants, Input, Switch, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { heatPaceFactor, previousSession } from '../../core/rules';
 import { href } from '../../core/router';
@@ -74,7 +74,7 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
 
   return (
     <form className="body-logger" onSubmit={(e) => void save(e)} noValidate>
-      <a className="btn btn-plain body-back" href={href('body')}>
+      <a className={buttonVariants({ variant: 'plain', className: 'body-back' })} href={href('body')}>
         <CaretLeftIcon size={18} />
         Week
       </a>
@@ -102,8 +102,8 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
               return (
                 <div className="body-set" key={index}>
                   <span className="num">{number}</span>
-                  <input className="control num" inputMode="numeric" aria-label={`${label} reps`} value={set.reps} onChange={(e) => change(index, { reps: e.target.value })} />
-                  <input className="control num" inputMode="decimal" aria-label={`${label} load in kg`} value={set.loadKg} onChange={(e) => change(index, { loadKg: e.target.value })} />
+                  <Input className="num" inputMode="numeric" aria-label={`${label} reps`} value={set.reps} onChange={(e) => change(index, { reps: e.target.value })} />
+                  <Input className="num" inputMode="decimal" aria-label={`${label} load in kg`} value={set.loadKg} onChange={(e) => change(index, { loadKg: e.target.value })} />
                   <button type="button" className="body-icon body-done" aria-pressed={set.done} aria-label={`${label} done`} onClick={() => { change(index, { done: !set.done }); if (!set.done) onSetDone(); }}>
                     <CheckIcon size={22} />
                   </button>

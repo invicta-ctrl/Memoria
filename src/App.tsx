@@ -1,6 +1,6 @@
 import { PlusIcon } from './components/icons';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
-import { Button, EmptyState, ScreenHeader } from './components';
+import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
 import { closeCore, href, useRoute } from './core/router';
@@ -99,7 +99,7 @@ export function App() {
               {route.notFound ? (
                 <div className="screen">
                   <ScreenHeader title="Page not found" />
-                  <EmptyState title="Nothing lives at this address" action={<a className="btn btn-primary" href={href()}>Go home</a>} />
+                  <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
                 </div>
               ) : Screen ? <Screen path={route.path} /> : <Home onAdd={() => open('add')} />}
             </Suspense>

@@ -6,12 +6,16 @@ import { pathToFileURL } from 'node:url';
 export const TOKEN_FILE = 'src/styles/theme.css';
 const NAMED = 'white|black|red|green|blue|yellow|orange|purple|violet|pink|brown|gray|grey|silver|gold|cyan|magenta|teal|navy|maroon|lime|olive|indigo|crimson|coral|salmon';
 
+const PALETTE = 'slate|gray|zinc|neutral|stone|taupe|mauve|mist|olive|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
+const UTILITY = 'bg|text|border(?:-[trblxyse])?|outline|ring(?:-offset)?|fill|stroke|from|via|to|shadow|accent|caret|decoration|divide|placeholder';
+
 const RULES = [
   { name: 'hex color', pattern: /(?<!&)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi },
   { name: 'color function', pattern: /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\(|(?<![\w-])color\(\s*(?:from|srgb|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz)/g },
   { name: 'numeric color', files: /\.[cm]?[jt]sx?$/, pattern: /\b0x[0-9a-f]{6}\b/gi },
   { name: 'named color', files: /\.css$/, pattern: new RegExp(`(?<![\\w-])(?:color|background(?:-color|-image)?|border(?:-[a-z]+)*|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color)\\s*:[^;{}]*?(?<![\\w-])(?:${NAMED})(?![\\w-])`, 'gi') },
   { name: 'named color', files: /\.[cm]?[jt]sx?$/, pattern: new RegExp(`(?<![\\w-])(?:color|background|backgroundColor|borderColor|fill|stroke|fillStyle|strokeStyle)\\s*[:=]\\s*\\{?\\s*["'\`](?:${NAMED})["'\`]`, 'gi') },
+  { name: 'Tailwind palette class', pattern: new RegExp(`(?<![\\w-])(?:${UTILITY})-(?:(?:${PALETTE})-\\d{2,3}|white|black)(?![\\w-])`, 'g') },
 ];
 
 /** `files` maps paths relative to the repository root to their text. */
