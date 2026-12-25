@@ -42,8 +42,14 @@ export default function NetworkRegion({ path }: RegionProps) {
   const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.length ?? 0} people in rings around you. Every person is also in the list.`;
 
   return (
-    <div className="screen">
+    <div className="screen" data-area="network">
       <ScreenHeader title="Network" />
+      {data && (
+        <section className="hero" aria-label="Your people">
+          <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
+          <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
+        </section>
+      )}
       {data && graph && (
         <div className="network-grid">
           <div className="network-column">
