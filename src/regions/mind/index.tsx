@@ -17,7 +17,7 @@ export default function MindRegion({ path }: RegionProps) {
   const today = useToday();
   const [query, setQuery] = useState('');
   const header = <ScreenHeader title="Mind" />;
-  if (!data) return <div className="screen">{header}<p className="loading">Loading your nodes.</p></div>;
+  if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
 
   const { mind } = data;
   const searching = query.trim() !== '';
@@ -29,9 +29,12 @@ export default function MindRegion({ path }: RegionProps) {
   const lit = searching ? new Set(found.map((n) => n.id)) : null;
 
   return (
-    <div className="screen mind-screen">
+    <div className="screen mind-screen" data-area="mind">
       {header}
-      <p className="mind-total num">{memoryNodes(mind).length} nodes, {mind.edges.length} links</p>
+      <section className="hero mind-total num" aria-label="Mind size">
+        <p className="hero-number">{memoryNodes(mind).length}<small> nodes</small></p>
+        <p className="hero-note">{mind.edges.length} links between them</p>
+      </section>
       <div className="mind-search" role="search">
         <TextField id="mind-search" label="Search Mind" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>

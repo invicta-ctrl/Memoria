@@ -1,7 +1,6 @@
 .mind-screen { --mind-search-height: 5rem; }
 /* Focus moved by the keyboard stops below the pinned search box. */
 .mind-screen :is(a, button, summary) { scroll-margin-top: calc(var(--header-height) + var(--mind-search-height) + var(--space-2)); }
-.mind-total { color: var(--text-3); font-size: var(--text-sm); }
 
 .mind-search {
   position: sticky;
