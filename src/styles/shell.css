@@ -146,9 +146,16 @@ main:focus { outline: none; }
 }
 
 .dock ul { display: flex; height: 100%; padding: var(--space-1); }
-.dock li { display: flex; flex: 1 0 var(--tap); }
+/* Equal shares, so a wide fallback font cannot push the dock sideways; below 44 px each it scrolls instead. */
+.dock li { display: flex; flex: 1 1 0; min-width: var(--tap); }
+.dock .nav-name { max-width: 100%; overflow: hidden; letter-spacing: -0.01em; text-overflow: ellipsis; }
+
+@media (max-width: 379px) {
+  .dock { right: max(var(--space-1), env(safe-area-inset-right)); left: max(var(--space-1), env(safe-area-inset-left)); }
+}
 
 .dock .nav-link {
+  min-width: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
