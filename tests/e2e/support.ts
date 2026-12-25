@@ -61,5 +61,19 @@ export async function checkTapTargets(page: Page) {
 
 export async function checkAccessibility(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
+  // A row can happen to lie under the floating tab bar at this scroll position. Each such target is checked
+  // again in the middle of the screen, and still fails if something covers it there.
+  for (const violation of violations.filter((v) => v.id === 'target-size')) {
+    const scroll = await page.evaluate(() => window.scrollY);
+    const stillSmall = [];
+    for (const node of violation.nodes) {
+      const selector = node.target.join(' ');
+      await page.locator(selector).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const again = await new AxeBuilder({ page }).include(selector).withRules(['target-size']).analyze();
+      if (again.violations.length) stillSmall.push(node);
+    }
+    violation.nodes = stillSmall;
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), scroll);
+  }
+  expect(violations.filter((v) => v.nodes.length).map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
 }

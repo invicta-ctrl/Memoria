@@ -164,6 +164,10 @@ button.row { white-space: normal; }
 .hero-number { font-family: var(--font-num); font-size: var(--text-hero); font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .hero-number small { margin-left: 2px; font-size: var(--text-xl); letter-spacing: 0; }
 .hero-note { margin-top: var(--space-1); color: var(--text-2); }
+.hero-title { margin-top: var(--space-2); font-size: var(--text-xl); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.hero-actions .btn-primary { flex: 1; max-width: 20rem; background: var(--area, var(--accent)); color: var(--surface-1); }
+.hero-actions .btn-secondary { background: var(--surface-1); }
 
 /* The one-tap round check */
 .check { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--dur-slow) var(--ease-bounce); }

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { cylinderSummary, dayInMonth, dueLabel, itemsByDay, monthGrid, parseStrength } from '../../src/regions/focus/logic';
+import { cylinderSummary, dayInMonth, dueLabel, itemsByDay, monthGrid, nextDue, parseStrength } from '../../src/regions/focus/logic';
 import { calendarItems, kawingActiveCount } from '../../src/core/rules';
 import { apply, run, seed, TODAY } from './helpers';
+
+describe('next due', () => {
+  it('takes the earliest active task with a date and counts the days to it', () => {
+    const tasks = seed().focus.tasks;
+    expect(nextDue(tasks, TODAY)).toMatchObject({ days: 1 });
+    const [first] = tasks.filter((t) => t.status === 'active');
+    expect(nextDue([{ ...first!, due: '2026-03-09' }], TODAY)).toMatchObject({ days: -2 });
+    expect(nextDue([{ ...first!, status: 'parked' }], TODAY)).toBeUndefined();
+  });
+});
 
 describe('month grid', () => {
   it('pads whole Monday-first weeks around every day of the month', () => {

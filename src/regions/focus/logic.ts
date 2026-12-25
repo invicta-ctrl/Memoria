@@ -1,5 +1,5 @@
 // Focus's own derived values. The Kawing limit and the calendar items live in core/rules.ts.
-import { addDays, fromDayKey, monthKey, weekStart } from '../../core/dates';
+import { addDays, daysBetween, fromDayKey, monthKey, weekStart } from '../../core/dates';
 import type { CalendarItem } from '../../core/rules';
 import type { DayKey, MatrixCell, Task } from '../../core/types';
 
@@ -19,6 +19,12 @@ export function dueLabel(due: DayKey, today: DayKey): string {
 
 /** Earliest due first; tasks without a date last. */
 export const byDue = (tasks: Task[]): Task[] => [...tasks].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'));
+
+/** The active task with the earliest due date, from any track, with the days left until it. */
+export function nextDue(tasks: Task[], today: DayKey): { task: Task; days: number } | undefined {
+  const task = byDue(tasks.filter((t) => t.status === 'active' && t.due))[0];
+  return task && { task, days: daysBetween(today, task.due!) };
+}
 
 /** The cells of a Monday-first month view: null pads the first and last week. */
 export function monthGrid(month: string): (DayKey | null)[] {

@@ -15,7 +15,7 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 7, Focus first: its own area color and one hero element, the biggest thing on the screen; then Body, Notes, Rhythm, Mind, Network and the Core sheet. Open for step 8: two browser tests (focus, rhythm) report axe target-size for rows lying under the floating tab bar.
+**Exact next step:** step 7. Focus is done (hero: days to the next deadline); next are Body, Notes, Rhythm, Mind, Network and the Core sheet, one commit each. Browser tests that hit the tab-bar overlap now re-check the covered target scrolled to the middle.
 
 ## Before the redesign
 
