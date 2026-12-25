@@ -37,7 +37,7 @@ export default function BodyRegion({ path }: RegionProps) {
 
   return (
     <div className="screen">
-      <ScreenHeader title="Body" subtitle="Motor Cortex" />
+      <ScreenHeader title="Body" />
       {data && (
         <>
           {(lifting || timer.running) && (

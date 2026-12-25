@@ -7,14 +7,14 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 0. Branch, approved shots, this list
 - [x] 1. `theme.css` tokens
 - [x] 2. Phosphor icons
-- [ ] 3. Navigation
+- [x] 3. Navigation
 - [ ] 4. Shared components
 - [ ] 5. Home
 - [ ] 6. Pulse (Today rail, usual meals, mark done finishes the task, Mind count without hubs)
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 3.
+**Exact next step:** step 4.
 
 ## Before the redesign
 

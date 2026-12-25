@@ -43,7 +43,7 @@ export default function NetworkRegion({ path }: RegionProps) {
 
   return (
     <div className="screen">
-      <ScreenHeader title="Network" subtitle="Fusiform Gyrus" />
+      <ScreenHeader title="Network" />
       {data && graph && (
         <div className="network-grid">
           <div className="network-column">

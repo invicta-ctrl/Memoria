@@ -10,9 +10,11 @@ interface SheetProps {
   title: string;
   description?: string;
   children: ReactNode;
+  /** Where the focus goes on closing instead of back to the opener; null for the opener. */
+  returnTo?: () => HTMLElement | null;
 }
 
-export function Sheet({ open, onOpenChange, title, description, children }: SheetProps) {
+export function Sheet({ open, onOpenChange, title, description, children, returnTo }: SheetProps) {
   // vaul leaves focus outside, and there is no Drawer.Trigger for it to return to.
   const opener = useRef<Element | null>(null);
   return (
@@ -28,7 +30,7 @@ export function Sheet({ open, onOpenChange, title, description, children }: Shee
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const from = opener.current;
+            const from = returnTo?.() ?? opener.current;
             // An opener that is gone by now, a deleted row for one, hands the focus to the screen.
             const target = from instanceof HTMLElement && from.isConnected && from !== document.body ? from : document.getElementById('main');
             target?.focus({ preventScroll: true });

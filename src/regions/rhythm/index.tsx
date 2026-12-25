@@ -22,7 +22,7 @@ export default function RhythmRegion() {
 
   return (
     <div className="screen">
-      <ScreenHeader title="Rhythm" subtitle="Basal Ganglia" />
+      <ScreenHeader title="Rhythm" />
       {data && (
         <div className="rhythm-grid">
           <div className="rhythm-column">

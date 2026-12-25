@@ -1,18 +1,22 @@
-import { CoreIcon, HouseIcon } from './components/icons';
+import { PlusIcon } from './components/icons';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Button, EmptyState, Pill, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
-import { closeCore, href, openCore, useRoute } from './core/router';
+import { closeCore, href, useRoute } from './core/router';
 import { applyTheme } from './core/theme';
 import type { AppData, RegionId } from './core/types';
 import { useToday } from './core/use-today';
 import { watchKeyboard } from './core/viewport';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
+import { Dock, Sidebar } from './shell/Nav';
+import { TopBar } from './shell/TopBar';
 
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
 const CoreSheet = lazy(() => import('./regions/core-hub'));
+const AddSheet = lazy(() => import('./shell/AddSheet'));
+const MoreSheet = lazy(() => import('./shell/MoreSheet'));
 
 const loading = <p className="loading" role="status">Loading</p>;
 
@@ -40,14 +44,13 @@ function Home({ data }: { data: AppData | null }) {
     <div className="screen">
       <ScreenHeader title="Memoria" subtitle="Your second brain" />
       <ul className="home-grid">
-        {REGIONS.map(({ id, name, brain, icon: Icon, badge }) => {
+        {REGIONS.map(({ id, name, icon: Icon, badge }) => {
           const value = data && badge(data, now);
           return (
             <li key={id}>
               <a className="tile" href={href(id)}>
                 <span className={`tile-icon accent-${id}`}><Icon size={24} /></span>
                 <span className="tile-name">{name}</span>
-                <span className="tile-brain">{brain}</span>
                 <span className="tile-badge">{value && <Pill>{value}</Pill>}</span>
               </a>
             </li>
@@ -56,37 +59,6 @@ function Home({ data }: { data: AppData | null }) {
       </ul>
       <p className="home-note">Early preview. It starts with sample data and saves on this device only.</p>
     </div>
-  );
-}
-
-function Nav({ active, data, kind }: { active: RegionId | null | undefined; data: AppData | null; kind: 'dock' | 'sidebar' }) {
-  const now = new Date();
-  return (
-    <nav className={kind} aria-label="Regions">
-      {kind === 'sidebar' && <p className="brand">Memoria</p>}
-      <ul>
-        <li>
-          <a className="nav-link" href={href()} aria-current={active === null ? 'page' : undefined}>
-            <HouseIcon size={20} />
-            <span className="nav-name">Home</span>
-          </a>
-        </li>
-        {REGIONS.map(({ id, name, brain, icon: Icon, badge }) => {
-          const value = kind === 'sidebar' && data ? badge(data, now) : null;
-          return (
-            <li key={id}>
-              <a className="nav-link" href={href(id)} aria-current={active === id ? 'page' : undefined}>
-                <Icon size={20} />
-                {kind === 'dock' ? <span className="nav-name">{name}</span> : (
-                  <span className="nav-text"><span className="nav-name">{name}</span><span className="nav-brain">{brain}</span></span>
-                )}
-                {value && <span className="nav-badge num">{value}</span>}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
   );
 }
 
@@ -105,6 +77,23 @@ export function App() {
   useEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
 
+  // Which of the two shell sheets is showing, and which have been asked for at least once.
+  const [sheet, setSheet] = useState<'add' | 'more' | null>(null);
+  const [mounted, setMounted] = useState<{ add?: true; more?: true }>({});
+  const [saved, setSaved] = useState(false);
+  const open = (which: 'add' | 'more') => {
+    setMounted((m) => ({ ...m, [which]: true }));
+    setSaved(false);
+    setSheet(which);
+  };
+  // Back and links leave the sheets behind.
+  useEffect(() => setSheet(null), [screen]);
+  useEffect(() => {
+    if (!saved) return;
+    const timeout = window.setTimeout(() => setSaved(false), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [saved]);
+
   useEffect(() => {
     const region = REGIONS.find((r) => r.id === route.region);
     document.title = region ? `${region.name} · Memoria` : 'Memoria';
@@ -122,13 +111,10 @@ export function App() {
   const Screen = route.region && SCREENS[route.region];
 
   return (
-    <div className="app" data-ready={data ? '' : undefined}>
-      <Nav kind="sidebar" active={active} data={data} />
+    <div className="app" data-ready={data ? '' : undefined} data-area={active ?? undefined}>
+      <Sidebar active={active} data={data} />
       <div className="column">
-        <header className="topbar">
-          <p className="topbar-date">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}</p>
-          <Button className="core-pill" icon={CoreIcon} onClick={openCore} aria-haspopup="dialog">Core</Button>
-        </header>
+        <TopBar />
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />
           <ErrorBoundary key={route.region ?? 'home'}>
@@ -143,7 +129,15 @@ export function App() {
           </ErrorBoundary>
         </main>
       </div>
-      <Nav kind="dock" active={active} data={data} />
+      <Dock active={active} onMore={() => open('more')} />
+      <button type="button" className="fab" aria-label="Add" aria-haspopup="dialog" onClick={() => open('add')}>
+        <PlusIcon size={28} />
+      </button>
+      <p className="toast" role="status">{saved && 'Saved to Notes'}</p>
+      <Suspense fallback={null}>
+        {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); setSaved(true); }} />}
+        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} />}
+      </Suspense>
       {coreMounted && (
         <ErrorBoundary>
           <Suspense fallback={null}>

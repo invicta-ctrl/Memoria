@@ -41,7 +41,7 @@ export default function NotesRegion({ path }: RegionProps) {
     <div className="screen notes-screen">
       <ScreenHeader
         title="Notes"
-        subtitle="Hippocampus"
+       
         actions={(
           <>
             <Button icon={MicrophoneIcon} onClick={() => open('voice')}>Record</Button>

@@ -26,7 +26,7 @@ export default function PulseRegion() {
 
   return (
     <div className="screen pulse">
-      <ScreenHeader title="Pulse" subtitle="Executive Cortex" actions={data && <SegmentedControl label="Screen detail" options={VIEWS} value={view} onChange={setView} />} />
+      <ScreenHeader title="Pulse" actions={data && <SegmentedControl label="Screen detail" options={VIEWS} value={view} onChange={setView} />} />
       {data && <Cockpit data={data} today={today} view={view} />}
     </div>
   );

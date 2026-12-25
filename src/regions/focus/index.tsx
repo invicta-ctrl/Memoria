@@ -25,7 +25,7 @@ export default function FocusRegion({ path }: RegionProps) {
 
   return (
     <div className="screen">
-      <ScreenHeader title="Focus" subtitle="Prefrontal" />
+      <ScreenHeader title="Focus" />
       {data && (
         <SegmentedTabs
           label="Focus view"

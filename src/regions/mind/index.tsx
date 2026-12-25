@@ -16,7 +16,7 @@ export default function MindRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
   const [query, setQuery] = useState('');
-  const header = <ScreenHeader title="Mind" subtitle="Connectome" />;
+  const header = <ScreenHeader title="Mind" />;
   if (!data) return <div className="screen">{header}<p className="loading">Loading your nodes.</p></div>;
 
   const { mind } = data;
