@@ -1,4 +1,8 @@
 .notes-screen { max-width: 48rem; }
+/* The hero is the action itself. */
+.notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 96px; border-radius: var(--radius-xl); font-size: var(--text-2xl); }
+.notes-hero .btn-secondary { flex: 1; }
+
 .notes-saved { color: var(--success); font-weight: 600; }
 .notes-saved:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 

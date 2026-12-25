@@ -37,18 +37,23 @@ export default function NotesRegion({ path }: RegionProps) {
   const activeTag = tags.includes(tag) ? tag : '';
   const shown = filterNotes(data?.notes ?? [], query, activeTag);
 
+  const capture = (
+    <>
+      <Button variant="primary" icon={PencilIcon} onClick={() => open('text')}>New note</Button>
+      <Button icon={MicrophoneIcon} onClick={() => open('voice')}>Record</Button>
+    </>
+  );
+
   return (
-    <div className="screen notes-screen">
-      <ScreenHeader
-        title="Notes"
-       
-        actions={(
-          <>
-            <Button icon={MicrophoneIcon} onClick={() => open('voice')}>Record</Button>
-            <Button variant="primary" icon={PencilIcon} onClick={() => open('text')}>New note</Button>
-          </>
-        )}
-      />
+    <div className="screen notes-screen" data-area="notes">
+      {/* On the list, capture is the hero; on one note it shrinks to the header. */}
+      <ScreenHeader title="Notes" actions={id ? capture : undefined} />
+      {!id && (
+        <section className="hero notes-hero" aria-label="Capture">
+          <p className="hero-label">Capture a thought</p>
+          <div className="hero-actions">{capture}</div>
+        </section>
+      )}
       {/* Always present, so the message is announced when it appears. */}
       <p role="status" className="notes-saved">{saved ? 'Note added.' : ''}</p>
 
