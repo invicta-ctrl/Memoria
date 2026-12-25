@@ -1,5 +1,5 @@
 // Month grid and day agenda: Focus deadlines, Body workouts and dated notes.
-import { CalendarClock, ChevronLeft, ChevronRight, Dumbbell, Flag, NotebookPen, type LucideIcon } from 'lucide-react';
+import { CalendarDotIcon, CaretLeftIcon, CaretRightIcon, BarbellIcon, FlagIcon, NotePencilIcon, type IconType } from '../../components/icons';
 import { Button, GroupedList, GroupedRow } from '../../components';
 import { calendarItems, type CalendarItem } from '../../core/rules';
 import { href } from '../../core/router';
@@ -7,11 +7,11 @@ import type { AppData, DayKey, Task } from '../../core/types';
 import { dayInMonth, itemsByDay, longDay, monthGrid, monthName } from './logic';
 
 type Kind = CalendarItem['kind'];
-const KINDS: Record<Kind, { label: string; icon: LucideIcon }> = {
-  deadline: { label: 'Deadline', icon: Flag },
-  workout: { label: 'Workout', icon: Dumbbell },
-  planned: { label: 'Planned workout', icon: CalendarClock },
-  note: { label: 'Note', icon: NotebookPen },
+const KINDS: Record<Kind, { label: string; icon: IconType }> = {
+  deadline: { label: 'Deadline', icon: FlagIcon },
+  workout: { label: 'Workout', icon: BarbellIcon },
+  planned: { label: 'Planned workout', icon: CalendarDotIcon },
+  note: { label: 'Note', icon: NotePencilIcon },
 };
 const ORDER = Object.keys(KINDS) as Kind[];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -37,9 +37,9 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
         <div className="focus-heading">
           <h2 id="focus-month" aria-live="polite">{monthName(selected)}</h2>
           <div className="focus-actions">
-            <Button aria-label="Previous month" onClick={() => onSelect(dayInMonth(selected, -1, today))}><ChevronLeft aria-hidden size={20} strokeWidth={1.5} /></Button>
+            <Button aria-label="Previous month" onClick={() => onSelect(dayInMonth(selected, -1, today))}><CaretLeftIcon size={20} /></Button>
             <Button onClick={() => onSelect(today)}>Today</Button>
-            <Button aria-label="Next month" onClick={() => onSelect(dayInMonth(selected, 1, today))}><ChevronRight aria-hidden size={20} strokeWidth={1.5} /></Button>
+            <Button aria-label="Next month" onClick={() => onSelect(dayInMonth(selected, 1, today))}><CaretRightIcon size={20} /></Button>
           </div>
         </div>
         <div className="focus-month">
@@ -55,7 +55,7 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
                     <span className="focus-marks">
                       {ORDER.filter((kind) => items.some((item) => item.kind === kind)).map((kind) => {
                         const Icon = KINDS[kind].icon;
-                        return <Icon key={kind} className={`focus-kind-${kind}`} aria-hidden size={10} strokeWidth={1.5} />;
+                        return <Icon key={kind} className={`focus-kind-${kind}`} size={10} />;
                       })}
                     </span>
                   </button>
@@ -67,7 +67,7 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
         <ul className="focus-legend" aria-label="Key">
           {ORDER.map((kind) => {
             const { label, icon: Icon } = KINDS[kind];
-            return <li key={kind}><Icon className={`focus-kind-${kind}`} aria-hidden size={14} strokeWidth={1.5} />{label}</li>;
+            return <li key={kind}><Icon className={`focus-kind-${kind}`} size={14} />{label}</li>;
           })}
         </ul>
       </section>
@@ -80,7 +80,7 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
             return (
               <GroupedRow
                 key={item.id}
-                leading={<Icon className={`focus-kind-${item.kind}`} aria-hidden size={20} strokeWidth={1.5} />}
+                leading={<Icon className={`focus-kind-${item.kind}`} size={20} />}
                 title={<span className="focus-clamp">{item.title}</span>}
                 subtitle={task?.status === 'done' ? `${label}, finished` : label}
                 {...(task ? { onClick: () => onEdit(task) } : { href: item.kind === 'note' ? href('notes', item.id) : href('body') })}

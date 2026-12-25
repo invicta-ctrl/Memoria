@@ -1,5 +1,5 @@
 // The logger for one split session: lifts set by set, a run with Pampanga Heat Adjust, or a BJJ class.
-import { Check, ChevronLeft } from 'lucide-react';
+import { CheckIcon, CaretLeftIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
 import { Button, Switch, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -75,7 +75,7 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
   return (
     <form className="body-logger" onSubmit={(e) => void save(e)} noValidate>
       <a className="btn btn-plain body-back" href={href('body')}>
-        <ChevronLeft aria-hidden size={18} strokeWidth={1.5} />
+        <CaretLeftIcon size={18} />
         Week
       </a>
       <div>
@@ -105,7 +105,7 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
                   <input className="control num" inputMode="numeric" aria-label={`${label} reps`} value={set.reps} onChange={(e) => change(index, { reps: e.target.value })} />
                   <input className="control num" inputMode="decimal" aria-label={`${label} load in kg`} value={set.loadKg} onChange={(e) => change(index, { loadKg: e.target.value })} />
                   <button type="button" className="body-icon body-done" aria-pressed={set.done} aria-label={`${label} done`} onClick={() => { change(index, { done: !set.done }); if (!set.done) onSetDone(); }}>
-                    <Check aria-hidden size={22} strokeWidth={1.5} />
+                    <CheckIcon size={22} />
                   </button>
                 </div>
               );

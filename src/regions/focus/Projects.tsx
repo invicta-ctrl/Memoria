@@ -1,4 +1,4 @@
-import { Circle, Pencil, Play, Plus } from 'lucide-react';
+import { CircleIcon, PencilIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useState } from 'react';
 import { Button, GroupedList, GroupedRow, Meter } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -61,12 +61,12 @@ function TaskRows({ tasks, today, onEdit, run }: Actions & { tasks: Task[]; run:
             void run({ type: 'task.complete', taskId: task.id }, `Finished: ${task.title}`).then((ok) => ok && section?.focus({ preventScroll: true }));
           }}
         >
-          <Circle aria-hidden size={24} strokeWidth={1.5} />
+          <CircleIcon size={24} />
         </button>
       )}
       trailing={(
         <button type="button" className="focus-icon" aria-label={`Edit ${task.title}`} aria-haspopup="dialog" onClick={() => onEdit(task)}>
-          <Pencil aria-hidden size={18} strokeWidth={1.5} />
+          <PencilIcon size={18} />
         </button>
       )}
     />
@@ -90,12 +90,12 @@ function SetAside({ tasks, onEdit, run }: { tasks: Task[]; onEdit: (task: Task) 
             subtitle={done ? `Finished${task.completedAt ? ` ${shortDay(dayKey(new Date(task.completedAt)))}` : ''}` : 'Parked'}
             leading={(
               <button type="button" className="focus-icon" aria-label={`${verb} ${task.title}`} onClick={() => void run({ type: 'task.update', taskId: task.id, patch: { status: 'active' } }, `${verb === 'Reopen' ? 'Reopened' : 'Resumed'}: ${task.title}`)}>
-                <Play aria-hidden size={18} strokeWidth={1.5} />
+                <PlayIcon size={18} />
               </button>
             )}
             trailing={(
               <button type="button" className="focus-icon" aria-label={`Edit ${task.title}`} aria-haspopup="dialog" onClick={() => onEdit(task)}>
-                <Pencil aria-hidden size={18} strokeWidth={1.5} />
+                <PencilIcon size={18} />
               </button>
             )}
           />
@@ -121,7 +121,7 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
       <section className="focus-track" tabIndex={-1} aria-labelledby="focus-academic">
         <div className="focus-heading">
           <h2 id="focus-academic">Academic</h2>
-          <Button icon={Plus} aria-haspopup="dialog" onClick={onAdd}>New task</Button>
+          <Button icon={PlusIcon} aria-haspopup="dialog" onClick={onAdd}>New task</Button>
         </div>
         {academic.notice}
         {inTrack(data, 'academic').map((project) => (

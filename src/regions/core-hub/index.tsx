@@ -1,6 +1,6 @@
 // The Brainstem sheet, opened by the Core pill. Everything about devices, storage and agents is sample data
 // until Phase 1 adds a server.
-import { Monitor, Smartphone, Watch } from 'lucide-react';
+import { DesktopIcon, PhoneIcon, WatchIcon, type IconType } from '../../components/icons';
 import { useState } from 'react';
 import { Button, GroupedList, GroupedRow, Pill, SegmentedControl, SegmentedTabs, Sheet, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -26,10 +26,10 @@ const AREAS: { value: VaultItem['area']; label: string }[] = [
   { value: 'drive', label: 'Drive' },
 ];
 
-const DEVICES: Record<Device['kind'], { icon: typeof Monitor; label: string }> = {
-  pc: { icon: Monitor, label: 'PC' },
-  phone: { icon: Smartphone, label: 'Phone' },
-  watch: { icon: Watch, label: 'Watch' },
+const DEVICES: Record<Device['kind'], { icon: IconType; label: string }> = {
+  pc: { icon: DesktopIcon, label: 'PC' },
+  phone: { icon: PhoneIcon, label: 'Phone' },
+  watch: { icon: WatchIcon, label: 'Watch' },
 };
 
 const AUDIT_SHOWN = 20;
@@ -77,7 +77,7 @@ function Status({ data }: { data: AppData }) {
           return (
             <GroupedRow
               key={device.id}
-              leading={<Icon aria-hidden size={20} strokeWidth={1.5} />}
+              leading={<Icon size={20} />}
               title={device.name}
               subtitle={<span className="num">{label}, last heartbeat {ago(device.lastSeen, now)}</span>}
               trailing={device.batteryPct === undefined ? undefined : <span className="num">{device.batteryPct}% battery</span>}

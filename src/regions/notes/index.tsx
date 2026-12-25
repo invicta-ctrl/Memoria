@@ -1,4 +1,4 @@
-import { Mic, NotebookPen, SquarePen } from 'lucide-react';
+import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
 import { useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
@@ -44,8 +44,8 @@ export default function NotesRegion({ path }: RegionProps) {
         subtitle="Hippocampus"
         actions={(
           <>
-            <Button icon={Mic} onClick={() => open('voice')}>Record</Button>
-            <Button variant="primary" icon={SquarePen} onClick={() => open('text')}>New note</Button>
+            <Button icon={MicrophoneIcon} onClick={() => open('voice')}>Record</Button>
+            <Button variant="primary" icon={PencilIcon} onClick={() => open('text')}>New note</Button>
           </>
         )}
       />
@@ -56,7 +56,7 @@ export default function NotesRegion({ path }: RegionProps) {
         note ? <NoteDetail key={note.id} note={note} /> : (
           <>
             <BackToNotes />
-            <EmptyState icon={NotebookPen} title="Note not found" description="It may have been removed by a reset." />
+            <EmptyState icon={NotePencilIcon} title="Note not found" description="It may have been removed by a reset." />
           </>
         )
       ) : (
@@ -83,7 +83,7 @@ export default function NotesRegion({ path }: RegionProps) {
           ) : data.notes.length ? (
             <EmptyState title="No matching notes" action={<Button onClick={() => { setQuery(''); setTag(''); }}>Clear filters</Button>} />
           ) : (
-            <EmptyState icon={NotebookPen} title="No notes yet" description="Write or record the first one." />
+            <EmptyState icon={NotePencilIcon} title="No notes yet" description="Write or record the first one." />
           )}
         </>
       )}

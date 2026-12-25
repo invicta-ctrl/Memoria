@@ -1,5 +1,5 @@
 // The brainfield: picks a tier, mounts the 3D scene or the 2D map, and keeps it in step with the data.
-import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { PauseIcon, PlayIcon, TurnLeftIcon, TurnRightIcon } from '../../components/icons';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, GroupedList, SegmentedControl } from '../../components';
 import { mindByPillar, PILLAR_LABELS, pillarToken } from '../../core/rules';
@@ -138,10 +138,10 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
       )}
       {tier !== 'flat' && (
         <div className="mind-controls">
-          <Button icon={RotateCcw} aria-label="Turn left" onClick={() => turn(-0.4)} />
-          <Button icon={RotateCw} aria-label="Turn right" onClick={() => turn(0.4)} />
+          <Button icon={TurnLeftIcon} aria-label="Turn left" onClick={() => turn(-0.4)} />
+          <Button icon={TurnRightIcon} aria-label="Turn right" onClick={() => turn(0.4)} />
           {swaying && (
-            <Button icon={paused ? Play : Pause} onClick={() => setPaused(!paused)}>
+            <Button icon={paused ? PlayIcon : PauseIcon} onClick={() => setPaused(!paused)}>
               {paused ? 'Play motion' : 'Pause motion'}
             </Button>
           )}

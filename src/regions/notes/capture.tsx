@@ -1,5 +1,5 @@
 // The two capture sheets: typed text, and a recording with the words typed by hand.
-import { Mic, Square } from 'lucide-react';
+import { MicrophoneIcon, StopIcon } from '../../components/icons';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
@@ -89,7 +89,7 @@ export function VoiceCapture({ words, onWords, onSaved, onWriteInstead }: VoiceP
       {phase !== 'unsupported' && (
         <Button
           variant={phase === 'recording' ? 'destructive' : phase === 'recorded' ? 'secondary' : 'primary'}
-          icon={phase === 'recording' ? Square : Mic}
+          icon={phase === 'recording' ? StopIcon : MicrophoneIcon}
           aria-disabled={phase === 'requesting'}
           onClick={() => { if (phase === 'recording') stop(); else if (phase !== 'requesting') void start(); }}
           block

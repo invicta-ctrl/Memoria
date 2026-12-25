@@ -5,8 +5,8 @@
 Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`). One commit and push per step:
 
 - [x] 0. Branch, approved shots, this list
-- [ ] 1. `theme.css` tokens
-- [ ] 2. Phosphor icons
+- [x] 1. `theme.css` tokens
+- [x] 2. Phosphor icons
 - [ ] 3. Navigation
 - [ ] 4. Shared components
 - [ ] 5. Home
@@ -14,7 +14,7 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 2.
+**Exact next step:** step 3.
 
 ## Before the redesign
 

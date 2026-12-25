@@ -1,6 +1,6 @@
 // A bottom sheet with a spring and fling-to-dismiss (vaul). Focus moves in and is trapped, Escape
 // closes it, and closing gives the focus back to whatever opened it.
-import { X } from 'lucide-react';
+import { CloseIcon } from './icons';
 import { useRef, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
 
@@ -41,7 +41,7 @@ export function Sheet({ open, onOpenChange, title, description, children }: Shee
               {description && <Drawer.Description className="sheet-description">{description}</Drawer.Description>}
             </div>
             <Drawer.Close className="btn btn-secondary sheet-close" aria-label="Close">
-              <X aria-hidden size={18} strokeWidth={1.5} />
+              <CloseIcon size={18} />
             </Drawer.Close>
           </header>
           <div className="sheet-body">{children}</div>

@@ -1,4 +1,4 @@
-import { BrainCircuit, House } from 'lucide-react';
+import { CoreIcon, HouseIcon } from './components/icons';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Button, EmptyState, Pill, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
@@ -45,7 +45,7 @@ function Home({ data }: { data: AppData | null }) {
           return (
             <li key={id}>
               <a className="tile" href={href(id)}>
-                <span className={`tile-icon accent-${id}`}><Icon aria-hidden size={24} strokeWidth={1.5} /></span>
+                <span className={`tile-icon accent-${id}`}><Icon size={24} /></span>
                 <span className="tile-name">{name}</span>
                 <span className="tile-brain">{brain}</span>
                 <span className="tile-badge">{value && <Pill>{value}</Pill>}</span>
@@ -67,7 +67,7 @@ function Nav({ active, data, kind }: { active: RegionId | null | undefined; data
       <ul>
         <li>
           <a className="nav-link" href={href()} aria-current={active === null ? 'page' : undefined}>
-            <House aria-hidden size={20} strokeWidth={1.5} />
+            <HouseIcon size={20} />
             <span className="nav-name">Home</span>
           </a>
         </li>
@@ -76,7 +76,7 @@ function Nav({ active, data, kind }: { active: RegionId | null | undefined; data
           return (
             <li key={id}>
               <a className="nav-link" href={href(id)} aria-current={active === id ? 'page' : undefined}>
-                <Icon aria-hidden size={20} strokeWidth={1.5} />
+                <Icon size={20} />
                 {kind === 'dock' ? <span className="nav-name">{name}</span> : (
                   <span className="nav-text"><span className="nav-name">{name}</span><span className="nav-brain">{brain}</span></span>
                 )}
@@ -127,7 +127,7 @@ export function App() {
       <div className="column">
         <header className="topbar">
           <p className="topbar-date">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}</p>
-          <Button className="core-pill" icon={BrainCircuit} onClick={openCore} aria-haspopup="dialog">Core</Button>
+          <Button className="core-pill" icon={CoreIcon} onClick={openCore} aria-haspopup="dialog">Core</Button>
         </header>
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />

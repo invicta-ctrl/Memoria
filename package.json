@@ -25,10 +25,10 @@
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@phosphor-icons/core": "2.1.1",
     "@radix-ui/react-dialog": "1.3.6",
     "@radix-ui/react-switch": "1.4.6",
     "@radix-ui/react-tabs": "1.2.6",
-    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-force-graph-3d": "1.30.0",

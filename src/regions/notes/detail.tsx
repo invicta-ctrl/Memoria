@@ -1,5 +1,5 @@
 // One note: its versions, its timeline and the box that appends to it.
-import { ArrowLeft } from 'lucide-react';
+import { BackIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
 import { Button, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
@@ -13,7 +13,7 @@ import { useDraft } from './use-draft';
 export function BackToNotes() {
   return (
     <a className="btn btn-plain notes-back" href={href('notes')}>
-      <ArrowLeft aria-hidden size={18} strokeWidth={1.5} />
+      <BackIcon size={18} />
       All notes
     </a>
   );

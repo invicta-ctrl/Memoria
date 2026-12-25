@@ -1,5 +1,5 @@
 // Network: the people around you, drawn as rings with you in the middle, and listed for searching.
-import { Lock, SearchX } from 'lucide-react';
+import { LockIcon, SearchNoneIcon } from '../../components/icons';
 import { useCallback, useMemo, useState } from 'react';
 import { EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -63,7 +63,7 @@ export default function NetworkRegion({ path }: RegionProps) {
           <div className="network-column">
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
             <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
-            {found.length === 0 && <EmptyState icon={SearchX} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
+            {found.length === 0 && <EmptyState icon={SearchNoneIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
               <GroupedList key={ring} header={RING_LABELS[ring]}>
                 {people.map((person) => (
@@ -72,7 +72,7 @@ export default function NetworkRegion({ path }: RegionProps) {
                     leading={swatch(ring)}
                     title={person.name}
                     subtitle={[person.handle && `@${person.handle}`, ...person.groups].filter(Boolean).join(' · ') || undefined}
-                    trailing={person.private ? <><Lock aria-hidden size={16} strokeWidth={1.5} /><span className="visually-hidden">Private</span></> : undefined}
+                    trailing={person.private ? <><LockIcon size={16} /><span className="visually-hidden">Private</span></> : undefined}
                     onClick={() => setPicked(person.id)}
                   />
                 ))}

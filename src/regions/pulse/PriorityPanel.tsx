@@ -1,4 +1,4 @@
-import { Check, Pencil, Undo2 } from 'lucide-react';
+import { CheckIcon, PencilIcon, UndoIcon } from '../../components/icons';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -77,11 +77,11 @@ export function PriorityPanel({ data, today }: { data: AppData; today: DayKey })
           <p className={priority.done ? 'pulse-title pulse-done' : 'pulse-title'}>{priority.title}</p>
           <p className="visually-hidden" role="status">{priority.done ? 'Priority done' : 'Priority open'}</p>
           <div className="pulse-actions">
-            <Button variant={priority.done ? 'secondary' : 'primary'} icon={priority.done ? Undo2 : Check} onClick={() => toggle(!priority.done)}>
+            <Button variant={priority.done ? 'secondary' : 'primary'} icon={priority.done ? UndoIcon : CheckIcon} onClick={() => toggle(!priority.done)}>
               {priority.done ? 'Not done yet' : 'Mark done'}
             </Button>
             <Button
-              icon={Pencil}
+              icon={PencilIcon}
               onClick={edit}
               ref={(el) => {
                 if (el && refocus.current) {

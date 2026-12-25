@@ -1,4 +1,4 @@
-import { Circle, CircleCheck } from 'lucide-react';
+import { CircleIcon, CheckCircleIcon } from '../../components/icons';
 import { useState } from 'react';
 import { DayStrip, GroupedList, GroupedRow, Meter, ScreenHeader } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -32,7 +32,7 @@ export default function RhythmRegion() {
               {data.rhythm.habits.map((habit) => {
                 const done = habit.history.includes(today);
                 const days = streak(habit.history, today);
-                const Icon = done ? CircleCheck : Circle;
+                const Icon = done ? CheckCircleIcon : CircleIcon;
                 return (
                   <GroupedRow
                     key={habit.id}
@@ -40,7 +40,7 @@ export default function RhythmRegion() {
                     subtitle={habit.detail}
                     leading={
                       <button type="button" className="rhythm-toggle" aria-pressed={done} aria-label={habit.label} onClick={() => void toggle(habit.id)}>
-                        <Icon aria-hidden size={26} strokeWidth={1.5} />
+                        <Icon size={26} />
                       </button>
                     }
                     trailing={<span className="rhythm-streak num">{days} {days === 1 ? 'day' : 'days'}<span className="visually-hidden"> streak</span></span>}
