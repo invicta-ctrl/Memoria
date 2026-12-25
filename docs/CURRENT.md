@@ -1,29 +1,17 @@
 # Current state
 
-## Redesign in progress (branch `feat/redesign`)
+## Redesign (branch `feat/redesign`)
 
-Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`). One commit and push per step:
+Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.
 
-- [x] 0. Branch, approved shots, this list
-- [x] 1. `theme.css` tokens
-- [x] 2. Phosphor icons
-- [x] 3. Navigation
-- [x] 4. Shared components
-- [x] 5. Home
-- [x] 6. Pulse (Today rail, usual meals, mark done finishes the task)
-- [x] 6b. shadcn/ui as the base of the shared pieces (`src/components/ui`)
-- [x] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
-- [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
+**Next:** open a pull request into `main`, wait for `checks` and merge, then try it on a real iPhone. Nothing is deployed.
 
-**Exact next step:** step 8, the full gate, screenshots at 390, 768 and 1440 in light and dark, then CHANGELOG, SPEC and this file.
-
-## Before the redesign
-
-- **Stage:** 1, launcher. Every Phase 0 slice is built and merged into `main`: S0.1 (shell), S0.2 (Pulse, Notes, Rhythm, Focus), S0.3 (Body) and S0.4 (Network, Mind, Core sheet). `checks` passed on the merged pull request. Nothing is deployed.
-- **Redesign:** new [Home](looks/home-pulse/home.html) and [Pulse](looks/home-pulse/pulse.html) looks are on the `docs/redesign-looks` branch with the [decisions to settle](looks/home-pulse/decisions.md). They are static pages; the app is unchanged.
-- **Checks:** passed locally on 2026-12-26: `node --test scripts/*.test.mjs` (29), `check-repo`, `privacy-scan`, `typecheck`, `check:tokens`, `test` (137), `build`, `check:budget` (first load 84.6 kB of 95 kB JavaScript, 4.3 kB of 12 kB CSS) and `test:e2e` (232). The browser tests cover every region and the Core sheet at 390x844, 768x1024 and 1440x900 (overflow, console errors, WCAG 2.2 AA with axe, 44 px targets), that the launcher and Pulse ask for no 3D library, and that a logged workout raises the Mind screen's node count. The build warns that two lazy 3D chunks are over 500 kB. CI has not run this work: it runs on a pull request.
-- **Looked at:** screenshots from desktop Chromium of Network and Mind at the three sizes in dark and at 390 in light. Focus, Body and the Core sheet were looked at the same way in an earlier wave.
-- **Not verified:** nothing was tried on a physical phone or in Safari, so keyboard anchoring, real microphone recording, 3D performance and battery use, touch turning of the 3D views, installed-app behaviour and sheet focus with a phone screen reader are untested. No screen-reader pass. No design audit (Impeccable, Hallmark or sloplint) was run.
+- **Stage:** 1, launcher. Phase 0 is merged into `main`; the redesign is not.
+- **Checks:** passed locally on 2026-12-26: `node --test scripts/*.test.mjs` (29), `check-repo`, `privacy-scan`, `typecheck`, `check:tokens`, `test` (141), `build`, `check:budget` (first load 90.1 kB of 95 kB JavaScript, 6.8 kB of 12 kB CSS) and `test:e2e` (247). The browser tests run at 390x844, 768x1024 and 1440x900 (overflow, console errors, WCAG 2.2 AA with axe, 44 px targets). CI has not run this branch: it runs on a pull request.
+- **Test changes:** expectations follow the approved decisions (greeting instead of "Memoria", theme following the device, radio groups). The accessibility check now waits for fades to finish, and a `target-size` hit is checked again with the element in the middle of the screen, because a row can lie under the floating tab bar at one scroll position.
+- **Looked at:** desktop Chromium screenshots of every screen at the three sizes in light and dark.
+- **Not verified:** nothing was tried on a physical phone or in Safari, so the floating tab bar, the loop swipe, keyboard anchoring, microphone recording, 3D performance, installed-app behaviour and sheet focus with a phone screen reader are untested. No screen-reader pass. No design audit (Impeccable, Hallmark or sloplint) was run.
+- **Budget:** 4.9 kB of JavaScript is left in the first load.
 - **Unfinished:**
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. On a 390 px screen some names in the 3D view overlap. A ring with more than about a dozen people would crowd its circle. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.

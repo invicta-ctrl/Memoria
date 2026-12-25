@@ -4,7 +4,7 @@ Phase 0 is the launcher: a complete, installable frontend with no backend. All s
 
 ## Scope
 
-In Phase 0: the shell, seven regions and the Core sheet, a PWA that opens offline, and static hosting config for Cloudflare Workers.
+In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, and static hosting config for Cloudflare Workers.
 
 Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcription, real devices or vault access, and deployment. Nothing in this repository deploys itself.
 
@@ -17,23 +17,25 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
 | S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
 
-Every slice of Phase 0 is built. Nothing is merged or deployed; [docs/CURRENT.md](docs/CURRENT.md) says what is verified and what is not.
+Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
 
 ## Regions
 
-`src/core/regions.manifest.ts` is the only registry. Each region has a bold action name over a quiet biological name.
+`src/core/regions.manifest.ts` is the only registry. Screens show the action name only, with no biological subtitle. Each region has its own color and one hero: its key number or action, the biggest thing on the screen.
 
-| Id | Name | Subtitle | What it holds |
-|---|---|---|---|
-| `pulse` | Pulse | Executive Cortex | Today: top priority, sleep gate that narrows the screen under 6.5 h, fuel target, 14-day strips, open loops. A full grid on wide screens |
-| `mind` | Mind | Connectome | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, sticky search box, Open Loops, Treemap and Days lenses |
-| `notes` | Notes | Hippocampus | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts |
-| `body` | Body | Motor Cortex | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
-| `rhythm` | Rhythm | Basal Ganglia | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
-| `focus` | Focus | Prefrontal | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
-| `network` | Network | Fusiform Gyrus | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
+| Id | Name | Color | Hero | What it holds |
+|---|---|---|---|---|
+| `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Top priority, a Today rail in time order, fuel with one-tap usual meals, open loops grouped by due date with swipe to Done, 14-day strips. Three columns on wide screens |
+| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, search box, Open Loops, Treemap and Days lenses |
+| `notes` | Notes | ochre | New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts |
+| `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
+| `rhythm` | Rhythm | teal | Habits done today | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
+| `focus` | Focus | blue | Days left to the next deadline | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
+| `network` | Network | pink | Number of people | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
 
-The Core sheet (Brainstem, the pill at the top right) holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. It also holds appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+Home (`#/`) is an overview, not a launcher of tiles: a greeting without a name, today's numbers, what needs attention, quick actions and a card for each area.
+
+The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do. It holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches, plus appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
 ## Contracts for region writers
 
@@ -53,7 +55,7 @@ export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
   return (
     <div className="screen">
-      <ScreenHeader title="Notes" subtitle="Hippocampus" />
+      <ScreenHeader title="Notes" />
     </div>
   );
 }
@@ -79,7 +81,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | Command | Fields | Refused when |
 |---|---|---|
 | `priority.set` | `title`, `taskId?` | Empty title, unknown task |
-| `priority.toggle` | `done` | No priority |
+| `priority.toggle` | `done` | No priority. Marking a linked priority done also completes its Focus task; undoing leaves the task done |
 | `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
 | `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
 | `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
@@ -172,11 +174,13 @@ A command that records something emits a `MemoryEvent`, and `applyMemoryEvent` (
 
 ### Components
 
-Import from `src/components`. Colors come from tokens only.
+Import from `src/components`. Colors come from tokens only. The buttons, sheet, tabs, segmented controls, switches, badges and fields are shadcn/ui components in `src/components/ui`, built with Tailwind utilities and styled to this app; the components below keep their own small interfaces over them.
 
 | Component | Props |
 |---|---|
 | `Button` | `variant` (`primary`, `secondary`, `plain`, `destructive`), `icon`, `block`, and button attributes |
+| `buttonVariants` | `variant`, `block`, `className`. The classes for a link that looks like a button |
+| `Input` | A bare text field for a grid that labels itself |
 | `Pill` | `tone` (`neutral`, `accent`, `success`, `warning`, `danger`), children |
 | `GroupedList` | `header`, `footer`, rows as children |
 | `GroupedRow` | `title`, `subtitle`, `leading`, `trailing`, `href` or `onClick`, `disabled`. A row with its own control takes neither `href` nor `onClick` |
@@ -196,21 +200,21 @@ Import from `src/components`. Colors come from tokens only.
 
 | Kind | Tokens |
 |---|---|
-| Surfaces | `--bg`, `--surface-1` to `-3`, `--fill`, `--fill-strong`, `--scrim`, `--vibrancy` with `--blur` |
+| Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--side`, `--fill`, `--fill-strong`, `--scrim`, `--glass` and `--glass-sheet` with `--blur` |
 | Text and lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--border` |
-| Accent and status | `--tint`, `--tint-soft`, `--on-tint`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
-| Data | `--accent-<region>`, `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
-| Type and space | `--font`, `--text-xs` to `--text-3xl`, `--leading`, `--space-1` to `-6`, `-8`, `-10` |
+| Accent and status | `--accent`, `--on-accent`, `--tint`, `--tint-soft`, `--on-tint`, `--hero`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
+| Data | `--accent-<region>` (as `--area` under `data-area`), `--wash`, `--tile`, `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
+| Type and space | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-3xl`, `--text-hero`, `--leading`, `--space-1` to `-6`, `-8`, `-10` |
 | Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset` |
 | Motion | `--ease-spring`, `--dur-fast`, `--dur-base`, `--dur-slow` |
 
-Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
+Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. A screen sets `data-area="<region>"` to color its hero, meters and strips. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
 
-Icons are Lucide at `strokeWidth={1.5}`. Dock below 768 px, sidebar from 768 px.
+Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. From 768 px: a sidebar.
 
 ### Design floor
 
-- Dark by default, light by choice, or follow the device. One neutral hue.
+- Warm paper in light and warm dark in dark, following the device unless the person picks one. One persimmon accent and one color per area. Glass only on the top bar, tab bar, sheets and add button.
 - Targets at least 44 by 44 px, visible focus, reduced motion honored (canvas and 3D motion too), never `transition: all`, no `100vw`, no horizontal overflow.
 - No cards inside cards, no emoji as icons, no decorative status dots, no purple-to-blue gradients.
 
@@ -244,6 +248,7 @@ Icons are Lucide at `strokeWidth={1.5}`. Dock below 768 px, sidebar from 768 px.
 6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*` and `/mcp` are never intercepted. Every other navigation gets the saved page, so Phase 1 must add its sign-in and discovery routes to `isLiveOnly` in `src/core/sw-routes.ts`. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
 7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
+9. **shadcn/ui.** The shared controls are shadcn/ui components on Radix and vaul, with Tailwind v4. Their color names are mapped to the tokens in `theme.css`. `cn` is `clsx` without `tailwind-merge`, because overrides here are plain CSS that already wins.
 
 ## Assumptions to confirm
 
@@ -265,8 +270,8 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 ## Verification
 
-`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Workers asset server at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes, routing, offline use and updating. One test narrows the window to 320 px for the dock.
+`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Workers asset server at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes (a target under the floating tab bar is checked again scrolled to the middle), routing, offline use and updating. One test narrows the window to 320 px for the dock.
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that the launcher and Pulse ask for no 3D library.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library.
