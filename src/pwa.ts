@@ -36,8 +36,10 @@ export function startPwa(): void {
 
 /** Switches to the waiting version and reloads. Saved data is in storage, not in the caches. */
 export function applyUpdate(): void {
+  // Another tab may have switched already; then only this page is behind.
+  if (waiting?.state !== 'installed') return window.location.reload();
   reloading = true;
-  waiting?.postMessage({ type: 'SKIP_WAITING' });
+  waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
 export const useUpdateReady = (): boolean =>

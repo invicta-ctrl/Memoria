@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://127.0.0.1:8788';
+// Set E2E_PORT when another checkout is running its browser tests at the same time.
+const port = Number(process.env.E2E_PORT ?? 8788);
+const url = `http://127.0.0.1:${port}`;
 const size = (width: number, height: number, touch: boolean) => ({ ...devices['Desktop Chrome'], viewport: { width, height }, hasTouch: touch, isMobile: touch });
 const SCREENS = ['iphone', 'ipad', 'desktop'];
 
@@ -21,5 +23,5 @@ export default defineConfig({
   // The real Workers asset server over dist/, so the security headers and SPA fallback are the deployed ones.
   // npm run test:e2e builds dist/ first.
   // Started with node directly: a nested npm lookup fails under the command shim on some Windows setups.
-  webServer: { command: `"${process.execPath}" node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port 8788`, url, reuseExistingServer: false, timeout: 180_000 },
+  webServer: { command: `"${process.execPath}" node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port ${port}`, url, reuseExistingServer: false, timeout: 180_000 },
 });

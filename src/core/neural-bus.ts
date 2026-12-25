@@ -1,9 +1,9 @@
 // One event in, every affected region updated: Mind gets a node and an edge, Rhythm ticks, Body's
 // heatmap and fuel target move, and Pulse sees the activity. Pure: it returns new data.
 import { weekStart } from './dates';
-import { emptyMuscleSets, FUEL_TARGETS, SLEEP_GATE_HOURS } from './rules';
+import { emptyMuscleSets, FUEL_TARGETS, fuelMet, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, BodyState, DayIntensity, Habit, MemoryEvent, MindEdge, MindNode, MindNodeKind, MindState, Person, RegionId } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, Person, RegionId } from './types';
 
 export const EVENT_CAP = 200;
 export const REGION_IDS: RegionId[] = ['pulse', 'mind', 'notes', 'body', 'rhythm', 'focus', 'network'];
@@ -50,8 +50,16 @@ export function addToMind(mind: MindState, event: MemoryEvent, people: Person[] 
 
 export const personNode = (person: Person, at: string): MindNode => ({ id: `person:${person.id}`, kind: 'person', label: person.name, region: 'network', pillar: 'people', createdAt: at, refId: person.id, private: person.private });
 
-function tickHabits(habits: Habit[], event: MemoryEvent): Habit[] {
+/** Takes back the tick on the habits that this kind of event had ticked for a day. */
+export const untickHabits = (habits: Habit[], kind: MemoryEventKind, day: DayKey): Habit[] =>
+  habits.map((h) => (h.autoTick.includes(kind) ? { ...h, history: h.history.filter((d) => d !== day) } : h));
+
+/** `data` already holds what the event records. */
+function tickHabits(data: AppData, event: MemoryEvent): Habit[] {
+  const { habits } = data.rhythm;
   if (event.kind === 'sleep.logged' && (event.hours ?? 0) < SLEEP_GATE_HOURS) return habits;
+  // shortcut: a target lowered later does not tick by itself; the next meal or a manual tick does.
+  if (event.kind === 'meal.logged' && !fuelMet(data, event.day)) return habits;
   return habits.map((h) => (h.autoTick.includes(event.kind) && !h.history.includes(event.day) ? { ...h, history: [...h.history, event.day].sort() } : h));
 }
 
@@ -83,7 +91,7 @@ export function applyMemoryEvent(data: AppData, event: MemoryEvent): AppData {
     ...data,
     priority,
     mind: addToMind(data.mind, event, data.people),
-    rhythm: { ...data.rhythm, habits: tickHabits(data.rhythm.habits, event) },
+    rhythm: { ...data.rhythm, habits: tickHabits(data, event) },
     body: updateBody(data.body, event),
     events: [...data.events, event].slice(-EVENT_CAP),
   };

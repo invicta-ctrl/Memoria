@@ -3,9 +3,9 @@
 import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
 import { addToMind, emptyMind, personNode } from './neural-bus';
 import { parseInput } from './parse-input';
-import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets } from './rules';
+import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SplitSession, Task, WeeklyBodySnapshot, WorkoutSession } from './types';
+import type { AppData, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, WeeklyBodySnapshot, WorkoutSession } from './types';
 
 const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
 
@@ -180,7 +180,8 @@ function buildSessions(today: DayKey): WorkoutSession[] {
     for (const plan of SPLIT.filter((s) => s.weekday === weekday(day))) {
       n += 1;
       if (!hit(n, plan.weekday, 8)) continue;
-      const weeksAgo = Math.floor((fromDayKey(today).getTime() - fromDayKey(day).getTime()) / 604_800_000);
+      // Rounded to whole days first: a clock change makes a week an hour short or long.
+      const weeksAgo = Math.floor(Math.round((fromDayKey(today).getTime() - fromDayKey(day).getTime()) / 86_400_000) / 7);
       const sets = plan.exercises.flatMap((e) => Array.from({ length: e.sets }, () => ({ exerciseId: e.exerciseId, reps: e.reps, loadKg: Math.max(0, (e.loadKg ?? 0) - (e.loadKg ? weeksAgo * 2.5 : 0)) })));
       sessions.push({
         id: `session-${day}-${plan.id}`,
@@ -225,7 +226,7 @@ function buildFuel(today: DayKey, sessions: WorkoutSession[], now: Date): { fuel
   return { fuelDays, meals };
 }
 
-function buildHabits(today: DayKey, sessions: WorkoutSession[], notes: Note[]): Habit[] {
+function buildHabits(today: DayKey, sessions: WorkoutSession[], notes: Note[], sleep: SleepLog[]): Habit[] {
   return HABITS.map(([id, label, detail, autoTick], i) => ({
     id,
     label,
@@ -236,6 +237,7 @@ function buildHabits(today: DayKey, sessions: WorkoutSession[], notes: Note[]): 
       if (day === today) return id === 'habit-water';
       if (id === 'habit-train') return sessions.some((s) => s.date === day);
       if (id === 'habit-capture') return notes.some((n) => n.date === day);
+      if (id === 'habit-sleep') return sleep.some((s) => s.date === day && s.hours >= SLEEP_GATE_HOURS);
       return hit(d + 1, i + 1, 6);
     }),
   }));
@@ -318,13 +320,15 @@ export function createSeed(now: Date): AppData {
   };
   const mind = history.reduce((graph, e) => addToMind(graph, e, people), withPeople);
 
+  const sleep: SleepLog[] = lastDays(today, 14).map((date, i) => {
+    const hours = date === today ? 7.5 : ([8, 7.5, 6, 8.2, 7, 8.5, 6.2][i % 7] as number);
+    return { date, hours, quality: hours >= 7.5 ? 'sharp' : hours >= 6.5 ? 'ok' : 'foggy' };
+  });
+
   return {
     settings: { theme: 'dark', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 140 },
     priority: { date: today, title: 'Finish the beam design problem set', done: false, taskId: 'task-steel-1' },
-    sleep: lastDays(today, 14).map((date, i) => {
-      const hours = date === today ? 7.5 : [8, 7.5, 6, 8.2, 7, 8.5, 6.2][i % 7] as number;
-      return { date, hours, quality: hours >= 7.5 ? 'sharp' : hours >= 6.5 ? 'ok' : 'foggy' };
-    }),
+    sleep,
     body: {
       exercises: EXERCISES,
       split: SPLIT,
@@ -334,7 +338,7 @@ export function createSeed(now: Date): AppData {
       weekly: buildWeekly(today, sessions),
       monthly: [-3, -2, -1].map((offset, i) => ({ month: monthKey(today, offset), heightCm: 170, weightKg: 70 - i * 0.6, morph: { bodyFat: 0.46 - i * 0.04, shoulders: 0.48 + i * 0.04, waist: 0.5 - i * 0.03, muscle: 0.44 + i * 0.05 } })),
     },
-    rhythm: { habits: buildHabits(today, sessions, notes), resets: [{ id: 'reset-1', at: at(addDays(today, -1), 15), minutes: 5 }] },
+    rhythm: { habits: buildHabits(today, sessions, notes, sleep), resets: [{ id: 'reset-1', at: at(addDays(today, -1), 15), minutes: 5 }] },
     focus: {
       projects,
       tasks,

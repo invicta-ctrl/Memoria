@@ -83,7 +83,16 @@ test('navigation is linkable and the back button works', async ({ page }) => {
 
   await page.goto('/#/network/person/ana');
   await page.reload();
-  await expect(heading(page, 'Network')).toBeVisible();
+  // Found by its tag, not its role: a region may open a sheet over its heading for a deep link.
+  await expect(page.locator('main h1')).toHaveText('Network');
+});
+
+test('every region stays on screen in the dock of the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page);
+  for (const link of await page.locator('.dock a').all()) await expect(link).toBeInViewport({ ratio: 1 });
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
 });
 
 test('the Core sheet closes with Escape, its button or back, and returns focus', async ({ page }) => {

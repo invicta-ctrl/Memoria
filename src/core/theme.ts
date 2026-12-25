@@ -1,4 +1,14 @@
+import { useSyncExternalStore } from 'react';
 import type { ThemePreference } from './types';
+
+const watchTheme = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+};
+
+/** The theme on screen. A canvas or Three.js scene lists it as a dependency, to read its colors again. */
+export const useThemeName = (): 'dark' | 'light' => useSyncExternalStore(watchTheme, () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
 
 const light = () => window.matchMedia('(prefers-color-scheme: light)');
 

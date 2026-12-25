@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LocalMockAdapter, peekTheme, SCHEMA_VERSION, STORAGE_KEY } from '../../src/core/data-adapter';
+import { isAppData, LocalMockAdapter, peekTheme, SCHEMA_VERSION, STORAGE_KEY } from '../../src/core/data-adapter';
+import type { AppData, Habit } from '../../src/core/types';
 import { MemoryStorage, NOW, seed } from './helpers';
 
 const open = (storage: MemoryStorage | null) => new LocalMockAdapter({ seed, storage, now: () => NOW });
@@ -40,6 +41,61 @@ describe('LocalMockAdapter', () => {
     await adapter.dispatch(note('room again'));
     expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe('{not json');
     expect((await open(storage).load()).data.notes.map((n) => n.own)).toContain('still in memory');
+  });
+
+  it('keeps the first backup when a second value is damaged', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(STORAGE_KEY, 'first damage');
+    await open(storage).load();
+    storage.setItem(STORAGE_KEY, 'second damage');
+    expect((await open(storage).load()).status).toEqual({ state: 'recovered', backupKey: `${STORAGE_KEY}:backup:2` });
+    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe('first damage');
+    expect(storage.getItem(`${STORAGE_KEY}:backup:2`)).toBe('second damage');
+  });
+
+  it('copies aside an unreadable value another tab saved before writing over it', async () => {
+    const storage = new MemoryStorage();
+    const adapter = open(storage);
+    await adapter.load();
+    const newer = JSON.stringify({ version: SCHEMA_VERSION + 1, data: seed() });
+    storage.setItem(STORAGE_KEY, newer);
+    await adapter.dispatch(note('from the older tab'));
+    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe(newer);
+    expect((await open(storage).load()).data.notes[0]?.own).toBe('from the older tab');
+  });
+
+  it('keeps both sides when another tab saves while this one has unsaved changes', async () => {
+    const storage = new MemoryStorage();
+    const adapter = open(storage);
+    await adapter.load();
+    storage.quota = true;
+    await adapter.dispatch(note('unsaved here'));
+    storage.quota = false;
+    await open(storage).dispatch(note('saved there'));
+    const theirs = storage.getItem(STORAGE_KEY);
+    await adapter.dispatch(note('next'));
+    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe(theirs);
+    expect((await open(storage).load()).data.notes.slice(0, 2).map((n) => n.own)).toEqual(['next', 'unsaved here']);
+  });
+
+  it.each([
+    ['a habit without its history', (d: AppData) => { delete (d.rhythm.habits[0] as Partial<Habit>).history; }],
+    ['a note whose tags are not a list', (d: AppData) => { (d.notes[0] as { tags: unknown }).tags = 'cele'; }],
+    ['a row that is not an object', (d: AppData) => { (d.mind.nodes as unknown[]).push(null); }],
+    ['settings without a rest time', (d: AppData) => { delete (d.settings as Partial<AppData['settings']>).restSeconds; }],
+  ])('treats %s as damaged', (_, damage) => {
+    const data = seed();
+    damage(data);
+    expect(isAppData(data)).toBe(false);
+  });
+
+  it('accepts what its own commands save', async () => {
+    const adapter = open(new MemoryStorage());
+    await adapter.dispatch(note('a #tag @ana [[Price sheet]]'));
+    await adapter.dispatch({ type: 'workout.complete', sessionType: 'run', title: 'Run', sets: [], durationMin: 30 });
+    await adapter.dispatch({ type: 'task.remove', taskId: 'task-steel-1' });
+    await adapter.dispatch({ type: 'agents.setAccess', write: true });
+    expect(isAppData(JSON.parse(JSON.stringify((await adapter.load()).data)))).toBe(true);
   });
 
   it('keeps working in memory when storage is full, says so, and recovers', async () => {

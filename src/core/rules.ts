@@ -1,7 +1,8 @@
 // Product rules and the values derived from stored data. Regions read these instead of re-deriving.
-import { addDays, lastDays, weekday, weekStart } from './dates';
-import { MUSCLE_GROUPS } from './types';
-import type { AppData, DayIntensity, DayKey, FuelTarget, MuscleGroup, MuscleSets, SetLog, Exercise, SleepLog, Task } from './types';
+import { addDays, dayKey, lastDays, weekday, weekStart } from './dates';
+import { linkTarget } from './parse-input';
+import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
+import type { AppData, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, Task } from './types';
 
 /** Kawing & Co. may hold at most this many active tasks. Delegated ones count. */
 export const KAWING_ACTIVE_LIMIT = 4;
@@ -63,9 +64,16 @@ export function fuelTotals(data: AppData, day: DayKey): { kcal: number; proteinG
   return data.body.meals.filter((m) => m.date === day).reduce((t, m) => ({ kcal: t.kcal + m.kcal, proteinG: t.proteinG + m.proteinG }), { kcal: 0, proteinG: 0 });
 }
 
+/** The day's target is met once the meals logged for it add up to it. */
+export const fuelMet = (data: AppData, day: DayKey): boolean => fuelTotals(data, day).kcal >= fuelTarget(data, day);
+
 export const latestSleep = (data: AppData): SleepLog | undefined => [...data.sleep].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
 
-export const isLowSleep = (data: AppData): boolean => (latestSleep(data)?.hours ?? Infinity) < LOW_SLEEP_HOURS;
+/** Judged on the sleep logged for that day only, so an old short night does not keep the screen narrowed. */
+export const isLowSleep = (data: AppData, today: DayKey): boolean => (data.sleep.find((s) => s.date === today)?.hours ?? Infinity) < LOW_SLEEP_HOURS;
+
+/** Pampanga Heat Adjust: a run is 1% slower for each degree of heat index above 27 C, to at most 15%. */
+export const heatPaceFactor = ({ heatAdjust, heatIndexC }: Settings): number => (heatAdjust ? 1 + Math.min(15, Math.max(0, heatIndexC - 27)) / 100 : 1);
 
 /** Consecutive done days ending today, or yesterday when today is still open. */
 export function streak(history: DayKey[], today: DayKey): number {
@@ -94,10 +102,11 @@ export function tasksInTrack(data: AppData, track: 'academic' | 'kawing' | 'astr
 
 export const kawingActiveCount = (data: AppData): number => tasksInTrack(data, 'kawing').filter((t) => t.status === 'active').length;
 
-/** Unfinished things: today's priority and every active task. */
+/** Unfinished things: today's priority, unless an active task already stands for it, and every active task. */
 export function openLoops(data: AppData, today: DayKey): { id: string; title: string; due?: DayKey }[] {
-  const priority = data.priority && data.priority.date === today && !data.priority.done && !data.priority.taskId ? [{ id: 'priority', title: data.priority.title }] : [];
   const tasks = data.focus.tasks.filter((t) => t.status === 'active').sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'));
+  const own = data.priority;
+  const priority = own && own.date === today && !own.done && !tasks.some((t) => t.id === own.taskId) ? [{ id: 'priority', title: own.title }] : [];
   return [...priority, ...tasks.map(({ id, title, due }) => ({ id, title, ...(due ? { due } : {}) }))];
 }
 
@@ -121,4 +130,88 @@ export function calendarItems(data: AppData, from: DayKey, to: DayKey, today: Da
   }
   for (const n of data.notes) if (inRange(n.date)) items.push({ id: n.id, date: n.date, kind: 'note', title: n.own.split('\n')[0] ?? '' });
   return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* Network */
+
+export const RING_LABELS: Record<Ring, string> = { self: 'Me', family: 'Family', best_friend: 'Best friend', friend: 'Friend', bjj_partner: 'BJJ partner', colleague: 'Colleague', acquaintance: 'Acquaintance', tension: 'Tension', enemy: 'Enemy' };
+
+/** The color token of a ring, for readToken() and tokenRgb(). */
+export const ringToken = (ring: Ring): `--${string}` => `--ring-${ring.replaceAll('_', '-')}`;
+
+/** Resolves a name or a "[[Name]]" relation value, ignoring case. */
+export function personByName(data: AppData, value: string): Person | undefined {
+  const name = linkTarget(value).toLowerCase();
+  return data.people.find((p) => p.name.toLowerCase() === name);
+}
+
+export interface PersonLink {
+  /** The person holding the list. */
+  source: string;
+  /** The person the list names: the source's `kind`. */
+  target: string;
+  kind: RelationKey | 'knows';
+}
+
+/** Every relation that names a known person. */
+export function personLinks(data: AppData): PersonLink[] {
+  return data.people.flatMap((person) =>
+    ([...RELATION_KEYS, 'knows'] as const).flatMap((kind) =>
+      (person[kind] ?? []).flatMap((value) => {
+        const target = personByName(data, value);
+        return target && target.id !== person.id ? [{ source: person.id, target: target.id, kind }] : [];
+      }),
+    ),
+  );
+}
+
+export const BLOOD_KEYS: RelationKey[] = ['parent', 'child', 'sibling', 'relative'];
+
+/** Ids of everyone joined to you through blood relations, you included. For the Bloodlines filter. */
+export function bloodline(data: AppData): Set<string> {
+  const links = personLinks(data).filter((l) => (BLOOD_KEYS as string[]).includes(l.kind));
+  const found = new Set(data.people.filter((p) => p.is_self).map((p) => p.id));
+  // A Set visits what is added to it during the loop, so this walks the whole family.
+  for (const id of found) {
+    for (const { source, target } of links) {
+      if (source === id) found.add(target);
+      if (target === id) found.add(source);
+    }
+  }
+  return found;
+}
+
+/* Mind */
+
+export const PILLAR_LABELS: Record<Pillar, string> = { academic: 'Academic', kawing: 'Kawing & Co.', astral: 'Astral', body: 'Body', mind: 'Mind', people: 'People' };
+
+/** The --pillar-* color token. */
+export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar}`;
+
+/** Every node except the region hubs, grouped by pillar. For the cluster view and the Treemap lens. */
+export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
+  const groups = Object.fromEntries(PILLARS.map((p) => [p, []])) as unknown as Record<Pillar, MindNode[]>;
+  for (const node of mind.nodes) if (node.kind !== 'hub') groups[node.pillar].push(node);
+  return groups;
+}
+
+/** Notes, thoughts, workouts and finished tasks by local day, newest first. For the Days lens. */
+export function mindByDay(mind: MindState): { day: DayKey; nodes: MindNode[] }[] {
+  const days = new Map<DayKey, MindNode[]>();
+  const memories = mind.nodes.filter((n) => n.kind === 'note' || n.kind === 'thought' || n.kind === 'workout' || n.kind === 'task');
+  for (const node of memories.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    const day = dayKey(new Date(node.createdAt));
+    days.set(day, [...(days.get(day) ?? []), node]);
+  }
+  return [...days].map(([day, nodes]) => ({ day, nodes }));
+}
+
+/** Nodes whose label holds the text, and nodes carrying a tag whose label holds it. Hubs are left out. */
+export function searchMind(mind: MindState, query: string): MindNode[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const matches = (n: MindNode) => n.label.toLowerCase().includes(needle);
+  const tags = new Set(mind.nodes.filter((n) => n.kind === 'tag' && matches(n)).map((n) => n.id));
+  const tagged = new Set(mind.edges.filter((e) => tags.has(e.target)).map((e) => e.source));
+  return mind.nodes.filter((n) => n.kind !== 'hub' && (matches(n) || tagged.has(n.id)));
 }

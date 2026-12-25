@@ -3,6 +3,12 @@
 /** The API and MCP are live and personal: they are never intercepted or cached. */
 export const isLiveOnly = (pathname: string): boolean => pathname === '/api' || pathname.startsWith('/api/') || pathname === '/mcp' || pathname.startsWith('/mcp/');
 
+/**
+ * Which old caches an activating worker drops. A tab that was not reloaded still runs the last release that was
+ * active and may load one of its lazy files, so that cache stays. `old` is in the order the caches were made.
+ */
+export const staleCaches = (old: string[], activated: string[]): string[] => old.filter((key) => key !== activated.at(-1));
+
 export type Strategy = 'network' | 'shell' | 'cache-first';
 
 export function strategyFor(request: { method: string; mode: string; url: string }, origin: string): Strategy {

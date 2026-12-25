@@ -36,9 +36,10 @@ test('the app reloads without a connection and never caches the API', async ({ p
   await page.reload();
   await expect(heading(page, 'Memoria')).toBeVisible();
   await expect(page.locator('.tile-badge .pill').first()).toBeVisible();
-  // A screen and the Core sheet that were never opened online.
-  await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Network/ }).click();
-  await expect(heading(page, 'Network')).toBeVisible();
+  // A screen and the Core sheet that were never opened online. Not a 3D one: those libraries are large and
+  // saved on first use, so offline their screens fall back to 2D.
+  await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Focus/ }).click();
+  await expect(heading(page, 'Focus')).toBeVisible();
   await page.getByRole('button', { name: 'Core' }).click();
   await expect(page.getByRole('dialog', { name: 'Core' })).toBeVisible();
   expect(errors).toEqual([]);

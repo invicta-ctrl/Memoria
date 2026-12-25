@@ -11,6 +11,9 @@ export function fromDayKey(day: DayKey): Date {
   return new Date(y, m - 1, d, 12);
 }
 
+/** A real calendar day written as YYYY-MM-DD. */
+export const isDayKey = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && dayKey(fromDayKey(value)) === value;
+
 export function addDays(day: DayKey, days: number): DayKey {
   const date = fromDayKey(day);
   date.setDate(date.getDate() + days);

@@ -14,6 +14,12 @@ test('a new release waits until the person asks for it', async ({ page }) => {
     if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
     (window as unknown as { stayed: boolean }).stayed = true;
   });
+  const releases = () => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('memoria-shell-')));
+  const [first, ...rest] = await releases();
+  expect(rest).toEqual([]);
+  // A second open tab, which the person updates after the first one.
+  const other = await page.context().newPage();
+  await openApp(other);
   const banner = page.getByText('A new version is ready.');
   await expect(banner).toBeHidden();
 
@@ -32,8 +38,15 @@ test('a new release waits until the person asks for it', async ({ page }) => {
     await reloaded;
     await expect(heading(page, 'Memoria')).toBeVisible();
     await expect(banner).toBeHidden();
-    // Only the new release's cache is left.
-    await expect.poll(() => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('memoria-shell-')))).toEqual(['memoria-shell-ffffffffffff']);
+    // The new release, and the one before it for tabs that have not reloaded yet.
+    await expect.poll(releases).toEqual([first, 'memoria-shell-ffffffffffff']);
+
+    // The other tab still offers the update, and its button still works.
+    await expect(other.getByText('A new version is ready.')).toBeVisible();
+    const otherReloaded = other.waitForEvent('load');
+    await other.getByRole('button', { name: 'Update' }).click();
+    await otherReloaded;
+    await expect(other.getByText('A new version is ready.')).toBeHidden();
   } finally {
     writeFileSync(WORKER, original);
   }

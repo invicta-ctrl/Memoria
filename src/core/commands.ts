@@ -1,9 +1,10 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
-import { dayKey } from './dates';
-import { applyMemoryEvent, personNode } from './neural-bus';
-import { parseInput } from './parse-input';
-import { CARDIO_MUSCLES, FUEL_TARGETS, KAWING_ACTIVE_LIMIT, kawingActiveCount, muscleSets, SLEEP_GATE_HOURS } from './rules';
+import { dayKey, isDayKey } from './dates';
+import { applyMemoryEvent, personNode, untickHabits } from './neural-bus';
+import { linkTarget, parseInput } from './parse-input';
+import { CARDIO_MUSCLES, FUEL_TARGETS, fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, muscleSets, SLEEP_GATE_HOURS } from './rules';
+import { RELATION_KEYS, RINGS } from './types';
 import type { AppData, BodySnapshot, DayIntensity, DayKey, MatrixCell, MemoryEvent, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, Track } from './types';
 
 export type Command =
@@ -57,6 +58,16 @@ const trackOf = (data: AppData, projectId: string): Track | undefined => data.fo
 const overLimit = (data: AppData, projectId: string) => trackOf(data, projectId) === 'kawing' && kawingActiveCount(data) >= KAWING_ACTIVE_LIMIT;
 const between = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max;
 const optional = <K extends string, V>(key: K, value: V | undefined) => (value ? ({ [key]: value } as Record<K, V>) : ({} as Partial<Record<K, V>>));
+const badDue = 'The due date must be written as YYYY-MM-DD.';
+
+const SETTING_OK: { [K in keyof Settings]: (value: Settings[K]) => boolean } = {
+  theme: (v) => v === 'dark' || v === 'light' || v === 'system',
+  heatAdjust: (v) => typeof v === 'boolean',
+  heatIndexC: (v) => between(v, 0, 70),
+  restSeconds: (v) => Number.isInteger(v) && between(v, 5, 3600),
+  proteinTargetG: (v) => between(v, 0, 500),
+};
+const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);
 
 export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
   const at = ctx.now.toISOString();
@@ -65,10 +76,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
   const tasks = (next: Task[]): AppData => ({ ...data, focus: { ...data.focus, tasks: next } });
   const findTask = (id: string) => data.focus.tasks.find((t) => t.id === id);
 
+  // Every `date` records something that happened, so it cannot be malformed or still to come.
+  if ('date' in command && command.date !== undefined && !(isDayKey(command.date) && command.date <= today)) return fail('invalid', 'The date must be today or earlier.');
+
   switch (command.type) {
     case 'priority.set': {
       const title = command.title.trim();
       if (!title) return fail('invalid', 'Write the priority first.');
+      if (command.taskId && !findTask(command.taskId)) return fail('not_found', 'That task no longer exists.');
       return done({ ...data, priority: { date: today, title, done: false, ...optional('taskId', command.taskId) } });
     }
     case 'priority.toggle': {
@@ -81,10 +96,11 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const sleep = [...data.sleep.filter((s) => s.date !== date), { date, hours: command.hours, quality: command.quality }].sort((a, b) => a.date.localeCompare(b.date));
       const events = [event({ kind: 'sleep.logged', region: 'rhythm', refId: date, title: `Slept ${command.hours} h`, pillar: 'mind', hours: command.hours, day: date })];
       // A correction below the gate takes the tick back.
-      const habits = command.hours >= SLEEP_GATE_HOURS ? data.rhythm.habits : data.rhythm.habits.map((h) => (h.autoTick.includes('sleep.logged') ? { ...h, history: h.history.filter((d) => d !== date) } : h));
+      const habits = command.hours >= SLEEP_GATE_HOURS ? data.rhythm.habits : untickHabits(data.rhythm.habits, 'sleep.logged', date);
       return done({ ...data, sleep, rhythm: { ...data.rhythm, habits } }, events, date);
     }
     case 'settings.update':
+      if (!settingsOk(command.patch)) return fail('invalid', 'That setting is out of range.');
       return done({ ...data, settings: { ...data.settings, ...command.patch } });
 
     case 'note.capture': {
@@ -114,6 +130,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (!title) return fail('invalid', 'Name the workout.');
       if (command.sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return fail('invalid', 'Each set needs reps of at least 1 and a load of 0 kg or more.');
       if (!between(command.durationMin, 0, 1440)) return fail('invalid', 'The duration is not valid.');
+      if (command.sets.some((s) => !data.body.exercises.some((e) => e.id === s.exerciseId))) return fail('invalid', 'That exercise is not on the list.');
+      if (command.run && !(between(command.run.distanceKm, 0.01, 500) && between(command.run.durationSec, 1, 172_800))) return fail('invalid', 'A run needs a distance and a time.');
       const id = ctx.newId('session');
       const date = command.date ?? today;
       const session = { id, date, completedAt: at, type: command.sessionType, title, sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run) };
@@ -132,9 +150,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const events = [event({ kind: 'meal.logged', region: 'body', refId: id, title: name, pillar: 'body', day: date })];
       return done({ ...data, body: { ...data.body, meals: [...data.body.meals, meal] } }, events, id);
     }
-    case 'meal.remove':
-      if (!data.body.meals.some((m) => m.id === command.mealId)) return fail('not_found', 'That meal no longer exists.');
-      return done({ ...data, body: { ...data.body, meals: data.body.meals.filter((m) => m.id !== command.mealId) } });
+    case 'meal.remove': {
+      const meal = data.body.meals.find((m) => m.id === command.mealId);
+      if (!meal) return fail('not_found', 'That meal no longer exists.');
+      const next = { ...data, body: { ...data.body, meals: data.body.meals.filter((m) => m.id !== meal.id) } };
+      // Removing the meal that had met the day's target takes the tick back.
+      const lost = fuelMet(data, meal.date) && !fuelMet(next, meal.date);
+      return done(lost ? { ...next, rhythm: { ...next.rhythm, habits: untickHabits(next.rhythm.habits, 'meal.logged', meal.date) } } : next);
+    }
 
     case 'fuel.setIntensity': {
       const date = command.date ?? today;
@@ -143,7 +166,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     }
     case 'body.saveSnapshot': {
       const { snapshot } = command;
-      if (!/^\d{4}-\d{2}$/.test(snapshot.month) || Object.values(snapshot.morph).some((v) => !between(v, 0, 1))) return fail('invalid', 'Each slider goes from 0 to 1.');
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(snapshot.month) || snapshot.month > today.slice(0, 7)) return fail('invalid', 'The month must be this one or earlier.');
+      if (!between(snapshot.heightCm, 50, 272) || !between(snapshot.weightKg, 20, 400)) return fail('invalid', 'Enter a height in cm and a weight in kg.');
+      if ((['bodyFat', 'shoulders', 'waist', 'muscle'] as const).some((key) => !between(snapshot.morph[key], 0, 1))) return fail('invalid', 'Each slider goes from 0 to 1.');
       const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
       return done({ ...data, body: { ...data.body, monthly } });
     }
@@ -163,6 +188,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const title = command.title.trim();
       if (!title) return fail('invalid', 'Name the task.');
       if (!trackOf(data, command.projectId)) return fail('not_found', 'That project does not exist.');
+      if (command.due && !isDayKey(command.due)) return fail('invalid', badDue);
       if (overLimit(data, command.projectId)) return fail('task_limit', limitMessage);
       const id = ctx.newId('task');
       const task: Task = { id, projectId: command.projectId, title, status: 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()) };
@@ -183,6 +209,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const { patch } = command;
       if (patch.status === 'active' && task.status !== 'active' && overLimit(data, task.projectId)) return fail('task_limit', limitMessage);
       if (patch.title !== undefined && !patch.title.trim()) return fail('invalid', 'Name the task.');
+      if (patch.due && !isDayKey(patch.due)) return fail('invalid', badDue);
       const updated: Task = { ...task };
       if (patch.title !== undefined) updated.title = patch.title.trim();
       if (patch.due !== undefined) { if (patch.due) updated.due = patch.due; else delete updated.due; }
@@ -190,9 +217,13 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (patch.status !== undefined) { updated.status = patch.status; delete updated.completedAt; }
       return done(tasks(data.focus.tasks.map((t) => (t.id === task.id ? updated : t))), [], task.id);
     }
-    case 'task.remove':
+    case 'task.remove': {
       if (!findTask(command.taskId)) return fail('not_found', 'That task no longer exists.');
-      return done(tasks(data.focus.tasks.filter((t) => t.id !== command.taskId)));
+      const next = tasks(data.focus.tasks.filter((t) => t.id !== command.taskId));
+      if (next.priority?.taskId !== command.taskId) return done(next);
+      const { taskId: _, ...priority } = next.priority;
+      return done({ ...next, priority });
+    }
 
     case 'matrix.update': {
       if (!data.focus.thesisMatrix.some((c) => c.id === command.cellId)) return fail('not_found', 'That cylinder does not exist.');
@@ -201,10 +232,33 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       return done({ ...data, focus: { ...data.focus, thesisMatrix } });
     }
     case 'person.save': {
-      if (!command.person.name.trim()) return fail('invalid', 'A person needs a name.');
+      const name = command.person.name.trim();
+      // Relations name people as "[[Name]]", so a name is unique and free of the link's own marks.
+      if (!name || /[[\]|\n]/.test(name)) return fail('invalid', 'A person needs a name, without [ ] or |.');
+      const { ring, closeness } = command.person;
+      if (!RINGS.includes(ring)) return fail('invalid', 'Pick a ring.');
+      if (closeness !== undefined && !(Number.isInteger(closeness) && between(closeness, 1, 10))) return fail('invalid', 'Closeness goes from 1 to 10.');
       const id = command.person.id ?? ctx.newId('person');
-      const person: Person = { ...command.person, id };
-      const people = data.people.some((p) => p.id === id) ? data.people.map((p) => (p.id === id ? person : p)) : [...data.people, person];
+      const handle = command.person.handle?.trim().replace(/^@+/, '').toLowerCase();
+      const others = data.people.filter((p) => p.id !== id);
+      if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) return fail('invalid', 'Someone already has that name.');
+      if (handle && others.some((p) => p.handle === handle)) return fail('invalid', `@${handle} is already taken.`);
+      const person: Person = { ...command.person, id, name };
+      if (handle) person.handle = handle;
+      else delete person.handle;
+
+      const before = data.people.find((p) => p.id === id);
+      // A rename carries over to everyone whose relations name this person.
+      const relink = (other: Person): Person => {
+        if (!before || before.name === name) return other;
+        const next = { ...other };
+        for (const key of [...RELATION_KEYS, 'knows'] as const) {
+          const list = next[key];
+          if (list) next[key] = list.map((v) => (linkTarget(v).toLowerCase() === before.name.toLowerCase() ? `[[${name}]]` : v));
+        }
+        return next;
+      };
+      const people = before ? data.people.map((p) => (p.id === id ? person : relink(p))) : [...data.people, person];
       const node = personNode(person, at);
       const known = data.mind.nodes.some((n) => n.id === node.id);
       const nodes = known ? data.mind.nodes.map((n) => (n.id === node.id ? { ...node, createdAt: n.createdAt } : n)) : [...data.mind.nodes, node];

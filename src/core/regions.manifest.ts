@@ -24,7 +24,7 @@ export interface RegionDefinition {
 }
 
 export const REGIONS: RegionDefinition[] = [
-  { id: 'pulse', name: 'Pulse', brain: 'Executive Cortex', icon: Activity, load: () => import('../regions/pulse'), badge: (d) => (isLowSleep(d) ? 'Low sleep' : null) },
+  { id: 'pulse', name: 'Pulse', brain: 'Executive Cortex', icon: Activity, load: () => import('../regions/pulse'), badge: (d, now) => (isLowSleep(d, dayKey(now)) ? 'Low sleep' : null) },
   { id: 'mind', name: 'Mind', brain: 'Connectome', icon: Brain, load: () => import('../regions/mind'), badge: (d) => `${d.mind.nodes.length} nodes` },
   { id: 'notes', name: 'Notes', brain: 'Hippocampus', icon: NotebookPen, load: () => import('../regions/notes'), badge: (d) => `${d.notes.length} notes` },
   { id: 'body', name: 'Body', brain: 'Motor Cortex', icon: Dumbbell, load: () => import('../regions/body'), badge: (d, now) => { const count = splitFor(d, dayKey(now)).length; return count ? `${count} today` : 'Rest day'; } },

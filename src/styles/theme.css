@@ -46,6 +46,14 @@
   --accent-focus: oklch(0.77 0.11 255);
   --accent-network: oklch(0.76 0.14 355);
 
+  /* Life pillars (Mind clusters) */
+  --pillar-academic: var(--accent-focus);
+  --pillar-kawing: var(--accent-notes);
+  --pillar-astral: var(--accent-mind);
+  --pillar-body: var(--accent-body);
+  --pillar-mind: var(--accent-rhythm);
+  --pillar-people: var(--accent-network);
+
   /* Muscle heatmap ramp, none to most */
   --heat-0: oklch(0.34 0.01 var(--hue));
   --heat-1: oklch(0.48 0.07 200);

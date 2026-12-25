@@ -19,11 +19,11 @@ export const test = base.extend<{ errors: string[] }>({
 
 export const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 
-/** Waits until the data has loaded, so badges are on screen. */
+/** Waits until the data has loaded and the screen's heading is up, whatever the screen shows. */
 export async function openApp(page: Page, path = '/') {
   await page.goto(path);
-  await expect(page.locator('h1')).toBeVisible();
-  await expect(page.locator('.tile-badge .pill, .empty, .group').first()).toBeVisible();
+  await expect(page.locator('.app[data-ready]')).toBeAttached();
+  await expect(page.locator('main h1')).toBeAttached();
 }
 
 export async function checkNoOverflow(page: Page) {

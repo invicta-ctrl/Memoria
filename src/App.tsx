@@ -107,6 +107,9 @@ export function App() {
     document.title = region ? `${region.name} · Memoria` : 'Memoria';
     if (previous.current === screen) return;
     previous.current = screen;
+    // A tab or a list that stays on screen keeps the focus and the scroll position.
+    const focused = document.activeElement;
+    if (focused !== main.current && main.current?.contains(focused)) return;
     // Moving to another screen starts at its top, and screen readers follow.
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
@@ -116,7 +119,7 @@ export function App() {
   const Screen = route.region && SCREENS[route.region];
 
   return (
-    <div className="app">
+    <div className="app" data-ready={data ? '' : undefined}>
       <Nav kind="sidebar" active={active} data={data} />
       <div className="column">
         <header className="topbar">

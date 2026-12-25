@@ -56,20 +56,54 @@ export function browserStorage(): Storage | null {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** What each row of each list must carry for a screen to draw it without crashing, as field:typeof. */
+const ROWS: Record<string, string> = {
+  sleep: 'date:string hours:number quality:string',
+  notes: 'id:string createdAt:string date:string own:string thoughts:array tags:array links:array handles:array',
+  people: 'id:string name:string ring:string tags:array groups:array facts:array',
+  events: 'id:string day:string kind:string refId:string',
+  'body.exercises': 'id:string name:string primary:array secondary:array',
+  'body.split': 'id:string weekday:number time:string type:string title:string exercises:array',
+  'body.sessions': 'id:string date:string type:string title:string sets:array',
+  'body.usuals': 'id:string name:string kcal:number proteinG:number',
+  'body.meals': 'id:string date:string name:string kcal:number proteinG:number',
+  'body.fuelDays': 'date:string targetKcal:number',
+  'body.weekly': 'weekStart:string sets:object',
+  'body.monthly': 'month:string heightCm:number weightKg:number morph:object',
+  'rhythm.habits': 'id:string label:string autoTick:array history:array',
+  'rhythm.resets': 'id:string at:string minutes:number',
+  'focus.projects': 'id:string track:string name:string',
+  'focus.tasks': 'id:string projectId:string title:string status:string',
+  'focus.thesisMatrix': 'id:string rcaPercent:number ageDays:number specimen:number status:string',
+  'focus.pointers': 'id:string title:string note:string',
+  'mind.nodes': 'id:string kind:string label:string region:string pillar:string createdAt:string',
+  'mind.edges': 'id:string source:string target:string kind:string',
+  'core.devices': 'id:string name:string kind:string lastSeen:string',
+  'core.vault': 'id:string area:string name:string files:number sizeKb:number updatedAt:string',
+  'core.telemetry': 'id:string label:string value:number unit:string',
+  'core.audit': 'id:string at:string actor:string action:string target:string allowed:boolean',
+};
+
+const hasFields = (row: unknown, fields: string) =>
+  isObject(row) &&
+  fields.split(' ').every((field) => {
+    const [name = '', type] = field.split(':');
+    const value = row[name];
+    return type === 'array' ? Array.isArray(value) : type === 'object' ? isObject(value) : typeof value === type;
+  });
+
 /** A shape check, enough to keep a damaged or foreign value away from the UI. */
 export function isAppData(value: unknown): value is AppData {
   if (!isObject(value)) return false;
-  const lists = (object: unknown, ...keys: string[]) => isObject(object) && keys.every((k) => Array.isArray(object[k]));
+  const at = (path: string) => path.split('.').reduce<unknown>((object, key) => (isObject(object) ? object[key] : undefined), value);
   return (
-    isObject(value.settings) &&
-    (value.priority === null || isObject(value.priority)) &&
-    lists(value, 'sleep', 'notes', 'people', 'events') &&
-    lists(value.body, 'exercises', 'split', 'sessions', 'usuals', 'meals', 'fuelDays', 'weekly', 'monthly') &&
-    lists(value.rhythm, 'habits', 'resets') &&
-    lists(value.focus, 'projects', 'tasks', 'thesisMatrix', 'pointers') &&
-    lists(value.mind, 'nodes', 'edges') &&
-    lists(value.core, 'devices', 'vault', 'telemetry', 'audit') &&
-    isObject((value.core as Record<string, unknown>).access)
+    hasFields(value.settings, 'theme:string heatAdjust:boolean heatIndexC:number restSeconds:number proteinTargetG:number') &&
+    (value.priority === null || hasFields(value.priority, 'date:string title:string done:boolean')) &&
+    hasFields(at('core.access'), 'read:boolean write:boolean') &&
+    Object.entries(ROWS).every(([path, fields]) => {
+      const list = at(path);
+      return Array.isArray(list) && list.every((row) => hasFields(row, fields));
+    })
   );
 }
 
@@ -178,7 +212,7 @@ export class LocalMockAdapter implements DataAdapter {
       return this.state;
     }
     this.uncopied = raw;
-    this.save(seeded, raw === null ? { state: 'ok' } : { state: 'recovered', backupKey: `${this.key}:backup` });
+    this.save(seeded, raw === null ? { state: 'ok' } : { state: 'recovered', backupKey: this.backupSlot(raw) });
     // save() has just set the state.
     return this.state!;
   }
@@ -188,7 +222,7 @@ export class LocalMockAdapter implements DataAdapter {
     try {
       if (!this.storage) throw new Error('no storage');
       if (this.uncopied !== null) {
-        this.storage.setItem(`${this.key}:backup`, this.uncopied);
+        this.storage.setItem(this.backupSlot(this.uncopied), this.uncopied);
         this.uncopied = null;
       }
       this.storage.setItem(this.key, raw);
@@ -199,9 +233,19 @@ export class LocalMockAdapter implements DataAdapter {
     }
   }
 
+  /** Where to copy a value aside: the first backup key that is free, so an earlier copy is never lost. */
+  private backupSlot(value: string): string {
+    let slot = `${this.key}:backup`;
+    for (let n = 2; ; n += 1) {
+      const held = this.storage?.getItem(slot) ?? null;
+      if (held === null || held === value) return slot;
+      slot = `${this.key}:backup:${n}`;
+    }
+  }
+
   /** Takes over what another tab saved. */
   private sync(): boolean {
-    if (!this.state || this.state.status.state === 'volatile') return false;
+    if (!this.state) return false;
     let raw: string | null;
     try {
       raw = this.storage?.getItem(this.key) ?? null;
@@ -209,8 +253,13 @@ export class LocalMockAdapter implements DataAdapter {
       return false;
     }
     if (raw === null || raw === this.lastRaw) return false;
-    const data = parseStored(raw);
-    if (!data) return false;
+    // Unsaved changes in memory are not traded for the other tab's value.
+    const data = this.state.status.state === 'volatile' ? null : parseStored(raw);
+    if (!data) {
+      // What cannot be taken over is copied aside before the next save writes over it.
+      this.uncopied = raw;
+      return false;
+    }
     this.lastRaw = raw;
     this.state = { data, status: this.state.status };
     return true;

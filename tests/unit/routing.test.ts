@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { href, parseHash } from '../../src/core/router';
-import { isLiveOnly, strategyFor } from '../../src/core/sw-routes';
+import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
 
 describe('hash routes', () => {
   it('parses home, regions, sub-screens and the Core sheet', () => {
@@ -29,6 +29,13 @@ describe('the service worker', () => {
       expect(get(path, 'navigate')).toBe('network');
     }
     expect(isLiveOnly('/apiary')).toBe(false);
+  });
+
+  it('keeps the cache of the last release that was active, and no other', () => {
+    // v2 installed and waited but never ran, so tabs are still on v1.
+    expect(staleCaches(['v0', 'v1', 'v2'], ['v0', 'v1'])).toEqual(['v0', 'v2']);
+    expect(staleCaches(['v1'], ['v1'])).toEqual([]);
+    expect(staleCaches(['v1'], [])).toEqual(['v1']);
   });
 
   it('serves screens from the shell and hashed files from the cache', () => {

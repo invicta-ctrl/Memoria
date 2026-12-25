@@ -17,6 +17,12 @@ test('personal data is caught', () => {
   assert.match(check('02-Areas/People/a.md', 'x'), /private/);
 });
 
+test('a binary file of an unreviewed type is refused', () => {
+  assert.match(check('docs/a.pdf', null), /binary/);
+  assert.match(check('a.xlsx', null), /binary/);
+  assert.equal(check('src/regions/body/rig.glb', null), '');
+});
+
 test('sample data and tooling text pass', () => {
   assert.equal(check('src/a.ts', `a${at}example.com @handle vite${at}7.3.8 "@scope/pkg" 1234567890`), '');
   assert.equal(check('docs/a.md', 'Plan/ is private. Never commit a note with type: person.'), '');

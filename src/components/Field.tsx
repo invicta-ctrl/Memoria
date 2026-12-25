@@ -18,9 +18,10 @@ function Field({ id, label, hint, error, children }: FieldText & { id: string; c
   );
 }
 
-const describe = (id: string, { hint, error }: FieldText) => ({
-  'aria-describedby': [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined,
-  'aria-invalid': error ? true : undefined,
+/** Adds the field's own hint and error to whatever description the caller already gave. */
+const describe = (id: string, { hint, error }: FieldText, own: Pick<ComponentProps<'input'>, 'aria-describedby' | 'aria-invalid'>) => ({
+  'aria-describedby': [own['aria-describedby'], hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined,
+  'aria-invalid': error ? true : own['aria-invalid'],
 });
 
 export function TextField({ label, hint, error, ...props }: FieldText & ComponentProps<'input'>) {
@@ -28,7 +29,7 @@ export function TextField({ label, hint, error, ...props }: FieldText & Componen
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <input {...props} id={id} className="control" {...describe(id, { label, hint, error })} />
+      <input {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)} />
     </Field>
   );
 }
@@ -38,7 +39,7 @@ export function TextArea({ label, hint, error, ...props }: FieldText & Component
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <textarea rows={4} {...props} id={id} className="control" {...describe(id, { label, hint, error })} />
+      <textarea rows={4} {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)} />
     </Field>
   );
 }
@@ -48,7 +49,7 @@ export function SelectField({ label, hint, error, children, ...props }: FieldTex
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <select {...props} id={id} className="control" {...describe(id, { label, hint, error })}>{children}</select>
+      <select {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)}>{children}</select>
     </Field>
   );
 }

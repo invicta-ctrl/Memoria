@@ -171,6 +171,13 @@ main:focus { outline: none; }
 
 .dock .nav-link:focus-visible { outline-offset: -2px; }
 
+/* Eight 44px targets need 369px. Narrower screens get two rows, so no region is pushed out of sight. */
+@media (max-width: 368px) {
+  :root { --dock-height: 100px; }
+  .dock ul { flex-wrap: wrap; }
+  .dock li { flex-basis: 25%; }
+}
+
 /* While typing, the keyboard needs the room. */
 :root[data-keyboard] .dock { display: none; }
 

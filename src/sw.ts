@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
-// Offline shell. Each build precaches its own files under a versioned cache; the previous cache goes only once
-// this worker is active, and it activates only when the page asks (src/pwa.ts) or every tab is closed, so a
-// screen in use is never swapped underneath the person.
-import { strategyFor } from './core/sw-routes';
+// Offline shell. Each build precaches its own files under a versioned cache. A new worker activates only when
+// the page asks (src/pwa.ts) or every tab is closed, and it keeps the previous release's cache, so a screen in
+// use is never swapped underneath the person.
+import { staleCaches, strategyFor } from './core/sw-routes';
 
 declare const self: ServiceWorkerGlobalScope;
 /** Both are written into sw.js by the build (vite.config.ts). */
@@ -11,6 +11,8 @@ declare const __VERSION__: string;
 
 const PREFIX = 'memoria-shell-';
 const CACHE = `${PREFIX}${__VERSION__}`;
+/** Saved in a cache once its release has been active. A release that only ever waited has none. */
+const ACTIVATED = '/__activated__';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(__PRECACHE__.map((url) => new Request(url, { cache: 'reload' })))));
@@ -18,7 +20,11 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith(PREFIX) && key !== CACHE) await caches.delete(key);
+    const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE);
+    const activated: string[] = [];
+    for (const key of old) if (await caches.match(ACTIVATED, { cacheName: key })) activated.push(key);
+    for (const key of staleCaches(old, activated)) await caches.delete(key);
+    await (await caches.open(CACHE)).put(ACTIVATED, new Response(''));
     await self.clients.claim();
   })());
 });
@@ -43,8 +49,14 @@ async function cacheFirst(event: FetchEvent): Promise<Response> {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(event.request, { ignoreVary: true });
   if (cached) return cached;
+  // A tab still on the previous release asks for its files. Only hashed names are safe to take from an old cache.
+  if (new URL(event.request.url).pathname.startsWith('/assets/')) {
+    const earlier = await caches.match(event.request, { ignoreVary: true });
+    if (earlier) return earlier;
+  }
   const response = await fetch(event.request);
-  // A missing asset is answered with the app page; caching that as a script would break the app until the next release.
-  if (response.ok && !response.headers.get('content-type')?.startsWith('text/html')) event.waitUntil(cache.put(event.request, response.clone()));
+  // A missing asset is answered with the app page; caching that as a script would break the app until the next
+  // release. A partial (206) answer cannot be cached at all.
+  if (response.status === 200 && !response.headers.get('content-type')?.startsWith('text/html')) event.waitUntil(cache.put(event.request, response.clone()));
   return response;
 }

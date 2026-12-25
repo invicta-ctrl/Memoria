@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -39,9 +39,16 @@ function serviceWorker(): Plugin {
         fingerprint.update(name).update(source);
         if (name !== 'index.html' && (initial.has(name) || Buffer.byteLength(source) <= PRECACHE_LIMIT)) files.add(`/${name}`);
       }
-      for (const entry of readdirSync('public', { recursive: true, withFileTypes: true })) {
-        const path = `/${resolve(entry.parentPath, entry.name).slice(resolve('public').length + 1).replaceAll('\\', '/')}`;
-        if (entry.isFile() && !['/_headers', '/.assetsignore'].includes(path)) files.add(path);
+      // Vite copies public/ unchanged and outside the bundle, so its contents are fingerprinted here.
+      const publicFiles = readdirSync('public', { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => `/${resolve(entry.parentPath, entry.name).slice(resolve('public').length + 1).replaceAll('\\', '/')}`)
+        .sort();
+      for (const path of publicFiles) {
+        const source = readFileSync(`public${path}`);
+        // _headers changes what the server sends for the other files, so it counts too, though it is not served.
+        fingerprint.update(path).update(source);
+        if (!['/_headers', '/.assetsignore'].includes(path) && source.length <= PRECACHE_LIMIT) files.add(path);
       }
       fingerprint.update(worker.code);
       const version = fingerprint.digest('hex').slice(0, 12);

@@ -252,7 +252,9 @@ export interface Note {
 
 /* Network */
 
-export type Ring = 'self' | 'family' | 'best_friend' | 'friend' | 'bjj_partner' | 'colleague' | 'acquaintance' | 'tension' | 'enemy';
+/** Ego-centered rings, nearest first. Tension and enemy are drawn dashed. */
+export const RINGS = ['self', 'family', 'best_friend', 'friend', 'bjj_partner', 'colleague', 'acquaintance', 'tension', 'enemy'] as const;
+export type Ring = (typeof RINGS)[number];
 
 export const RELATION_KEYS = ['partner', 'parent', 'child', 'sibling', 'relative', 'friend', 'classmate', 'coworker', 'mentor'] as const;
 export type RelationKey = (typeof RELATION_KEYS)[number];
@@ -287,7 +289,8 @@ export type Person = {
 
 export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person';
 /** Life pillar for the Pillar Cluster morph. */
-export type Pillar = 'academic' | 'kawing' | 'astral' | 'body' | 'mind' | 'people';
+export const PILLARS = ['academic', 'kawing', 'astral', 'body', 'mind', 'people'] as const;
+export type Pillar = (typeof PILLARS)[number];
 
 export interface MindNode {
   id: string;
