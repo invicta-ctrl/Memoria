@@ -12,7 +12,7 @@ const dayName = (day: DayKey) => fromDayKey(day).toLocaleDateString('en-US', { w
 
 type TagHandler = (label: string) => void;
 
-/** The list equivalent of the canvas: every node, hubs included, one disclosure for each pillar. */
+/** The list equivalent of the canvas: every node but the region hubs, one disclosure for each pillar. */
 export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }) {
   const [open, setOpen] = useState<Pillar[]>([]);
   const groups = mindByPillar(mind);
@@ -20,10 +20,8 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
     <section className="mind-all" aria-labelledby="mind-all">
       <h2 className="group-header" id="mind-all">All nodes</h2>
       {PILLARS.map((pillar) => {
-        const nodes = mind.nodes.filter((n) => n.pillar === pillar);
+        const nodes = groups[pillar];
         const shown = open.includes(pillar);
-        // The same count as the cluster legend and the Treemap; the hubs listed here are counted apart.
-        const hubs = nodes.length - groups[pillar].length;
         return (
           <details key={pillar} onToggle={(e) => {
             const now = e.currentTarget.open;
@@ -32,7 +30,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
             <summary>
               <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
               <span>{PILLAR_LABELS[pillar]}</span>
-              <span className="mind-count num">{groups[pillar].length}{hubs > 0 && ` + ${hubs} ${hubs === 1 ? 'hub' : 'hubs'}`}</span>
+              <span className="mind-count num">{nodes.length}</span>
             </summary>
             {shown && (nodes.length ? (
               <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}</GroupedList>

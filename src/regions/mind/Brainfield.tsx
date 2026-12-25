@@ -2,7 +2,7 @@
 import { PauseIcon, PlayIcon, TurnLeftIcon, TurnRightIcon } from '../../components/icons';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, GroupedList, SegmentedControl } from '../../components';
-import { mindByPillar, PILLAR_LABELS, pillarToken } from '../../core/rules';
+import { mindByPillar, PILLAR_LABELS, pillarToken, memoryNodes } from '../../core/rules';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState } from '../../core/types';
 import { hasWebGL } from '../../core/webgl';
@@ -106,7 +106,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
         ref={host}
         className="mind-canvas"
         role="img"
-        aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${mind.nodes.length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
+        aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
         data-tier={tier}
         onPointerDown={(e) => {
           press.current = { x: e.clientX, last: e.clientX, moved: false };

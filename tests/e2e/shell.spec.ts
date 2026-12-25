@@ -42,7 +42,7 @@ test('home lists the seven regions by name, without the brain names', async ({ p
   await openApp(page);
   const tiles = page.locator('.home-grid a');
   await expect(tiles).toHaveCount(7);
-  for (const [i, [, name]] of REGIONS.entries()) await expect(tiles.nth(i)).toContainText(name);
+  await expect(tiles.locator('h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Notes', 'Mind', 'Network']);
   await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
 });
 
@@ -92,7 +92,7 @@ test('navigation is linkable and the back button works', async ({ page }) => {
   await page.goBack();
   await expect(heading(page, 'Body')).toBeVisible();
   await page.goBack();
-  await expect(heading(page, 'Memoria')).toBeVisible();
+  await expect(heading(page, 'Good morning').or(heading(page, 'Good afternoon')).or(heading(page, 'Good evening'))).toBeVisible();
   await page.goForward();
   await expect(heading(page, 'Body')).toBeVisible();
 

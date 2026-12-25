@@ -4,7 +4,7 @@ import { EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from 
 import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
-import { searchMind } from '../../core/rules';
+import { searchMind, memoryNodes } from '../../core/rules';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
@@ -31,7 +31,7 @@ export default function MindRegion({ path }: RegionProps) {
   return (
     <div className="screen mind-screen">
       {header}
-      <p className="mind-total num">{mind.nodes.length} nodes, {mind.edges.length} links</p>
+      <p className="mind-total num">{memoryNodes(mind).length} nodes, {mind.edges.length} links</p>
       <div className="mind-search" role="search">
         <TextField id="mind-search" label="Search Mind" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>

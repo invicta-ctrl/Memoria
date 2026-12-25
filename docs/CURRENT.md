@@ -8,13 +8,13 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 1. `theme.css` tokens
 - [x] 2. Phosphor icons
 - [x] 3. Navigation
-- [ ] 4. Shared components
-- [ ] 5. Home
+- [x] 4. Shared components
+- [x] 5. Home
 - [ ] 6. Pulse (Today rail, usual meals, mark done finishes the task, Mind count without hubs)
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 4.
+**Exact next step:** step 6 (Pulse; Mind counts already leave hubs out).
 
 ## Before the redesign
 

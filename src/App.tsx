@@ -1,11 +1,11 @@
 import { PlusIcon } from './components/icons';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
-import { Button, EmptyState, Pill, ScreenHeader } from './components';
+import { Button, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
 import { closeCore, href, useRoute } from './core/router';
 import { applyTheme } from './core/theme';
-import type { AppData, RegionId } from './core/types';
+import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
 import { watchKeyboard } from './core/viewport';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -14,6 +14,7 @@ import { Dock, Sidebar } from './shell/Nav';
 import { TopBar } from './shell/TopBar';
 
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
+const Home = lazy(() => import('./shell/Home'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 const AddSheet = lazy(() => import('./shell/AddSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
@@ -35,30 +36,6 @@ function Banners() {
       {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}</div>}
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
     </>
-  );
-}
-
-function Home({ data }: { data: AppData | null }) {
-  const now = new Date();
-  return (
-    <div className="screen">
-      <ScreenHeader title="Memoria" subtitle="Your second brain" />
-      <ul className="home-grid">
-        {REGIONS.map(({ id, name, icon: Icon, badge }) => {
-          const value = data && badge(data, now);
-          return (
-            <li key={id}>
-              <a className="tile" href={href(id)}>
-                <span className={`tile-icon accent-${id}`}><Icon size={24} /></span>
-                <span className="tile-name">{name}</span>
-                <span className="tile-badge">{value && <Pill>{value}</Pill>}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="home-note">Early preview. It starts with sample data and saves on this device only.</p>
-    </div>
   );
 }
 
@@ -124,7 +101,7 @@ export function App() {
                   <ScreenHeader title="Page not found" />
                   <EmptyState title="Nothing lives at this address" action={<a className="btn btn-primary" href={href()}>Go home</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : <Home data={data} />}
+              ) : Screen ? <Screen path={route.path} /> : <Home onAdd={() => open('add')} />}
             </Suspense>
           </ErrorBoundary>
         </main>
