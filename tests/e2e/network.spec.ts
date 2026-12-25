@@ -1,0 +1,114 @@
+import type { Page } from '@playwright/test';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+
+// The first 3D draw downloads and starts 1.7 MB of libraries, which is slow when every worker is drawing.
+const DRAWN = { timeout: 20_000 };
+const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(name) });
+const checkAll = async (page: Page) => {
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+};
+
+test('draws the 3D web, and one tap makes it flat', async ({ page }) => {
+  await openApp(page, '/#/network');
+  await expect(heading(page, 'Network')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^3D map of 15 people/ })).toBeVisible(DRAWN);
+  await expect(page.locator('.network-canvas canvas')).toHaveCount(1);
+  await page.getByText('Flat', { exact: true }).click();
+  await expect(page.getByRole('img', { name: /^Flat map of 15 people/ })).toBeVisible();
+  await expect(page.locator('.network-friction')).toHaveCount(2);
+  await checkAll(page);
+  await page.getByText('3D', { exact: true }).click();
+  await expect(page.locator('.network-canvas canvas')).toHaveCount(1);
+});
+
+/** Pixel rows of the 3D view holding crimson. The two friction dots alone cover about 40. */
+async function crimsonRows(page: Page) {
+  const png = (await page.locator('.network-canvas').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    const rows = new Set<number>();
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 130 && pixels[i + 1]! < 100 && pixels[i]! - pixels[i + 1]! > 70) rows.add(Math.floor(i / 4 / image.width));
+    return rows.size;
+  }, png);
+}
+
+test('the 3D web draws its links, friction in crimson', async ({ page }) => {
+  await openApp(page, '/#/network');
+  await expect(page.locator('.network-canvas canvas')).toBeVisible(DRAWN);
+  await expect.poll(() => crimsonRows(page), DRAWN).toBeGreaterThan(90);
+  // The filter and the theme each build the scene's objects again.
+  await page.getByText('Bloodlines', { exact: true }).click();
+  await page.getByText('Everyone', { exact: true }).click();
+  await expect.poll(() => crimsonRows(page), DRAWN).toBeGreaterThan(90);
+});
+
+test('the Bloodlines filter and search narrow the list', async ({ page }) => {
+  await openApp(page, '/#/network');
+  await page.getByText('Bloodlines', { exact: true }).click();
+  await expect(page.getByText('5 of 5 people')).toBeVisible();
+  await expect(page.getByRole('img', { name: /map of 5 people/ })).toBeVisible(DRAWN);
+  await expect(row(page, 'Ana Example')).toHaveCount(0);
+  await page.getByLabel('Search people').fill('zzz');
+  await expect(page.getByRole('heading', { name: 'No one matches' })).toBeVisible();
+  await checkAll(page);
+  await page.getByLabel('Search people').fill('lola');
+  await expect(row(page, 'Lola Sample')).toBeVisible();
+});
+
+test('a profile keeps own and derived facts apart and says it is private', async ({ page }) => {
+  // Without it, axe can read colors part way through the theme change below.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, '/#/network');
+  await row(page, 'Ana Example').click();
+  const sheet = page.getByRole('dialog', { name: 'Ana Example' });
+  await expect(sheet.getByText('Private', { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Your own facts' })).toContainText('Studies with me on Saturdays');
+  await expect(sheet.getByRole('region', { name: 'Derived facts' })).toContainText('Often appears in study notes');
+  await checkAll(page);
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await checkAccessibility(page);
+  await sheet.getByRole('button', { name: /Carlo Example/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Carlo Example' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a tap on the flat map opens that person', async ({ page }) => {
+  await openApp(page, '/#/network');
+  await page.getByText('Flat', { exact: true }).click();
+  await page.locator('[data-person="eli"] circle:not(.network-hit)').click();
+  await expect(page.getByRole('dialog', { name: 'Eli Fixture' })).toBeVisible();
+});
+
+test('without WebGL the flat map and the list still work', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : (original as (...args: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await openApp(page, '/#/network');
+  await expect(page.getByText('3D is not available here')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Flat map/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: '3D' })).toHaveCount(0);
+  await row(page, 'Jo Stand-In').click();
+  await expect(page.getByRole('dialog', { name: 'Jo Stand-In' })).toBeVisible();
+  await checkAll(page);
+});
+
+test('a link opens a profile, and closing it leaves the region address', async ({ page }) => {
+  await openApp(page, '/#/network/person/ana');
+  const sheet = page.getByRole('dialog', { name: 'Ana Example' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/#\/network$/);
+  await expect(heading(page, 'Network')).toBeVisible();
+});

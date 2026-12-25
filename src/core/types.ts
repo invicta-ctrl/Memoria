@@ -1,0 +1,397 @@
+// Domain types for every region. Everything here is plain JSON so the Phase 1 API can carry it unchanged.
+
+export type RegionId = 'pulse' | 'mind' | 'notes' | 'body' | 'rhythm' | 'focus' | 'network';
+/** Local calendar day, YYYY-MM-DD. */
+export type DayKey = string;
+export type IsoDateTime = string;
+
+export type ThemePreference = 'dark' | 'light' | 'system';
+
+export interface Settings {
+  theme: ThemePreference;
+  /** Pampanga Heat Adjust for runs. */
+  heatAdjust: boolean;
+  heatIndexC: number;
+  restSeconds: number;
+  proteinTargetG: number;
+}
+
+/* Pulse */
+
+export interface Priority {
+  date: DayKey;
+  title: string;
+  done: boolean;
+  /** Set when the priority is a Focus task; completing the task marks it done. */
+  taskId?: string;
+}
+
+export interface SleepLog {
+  date: DayKey;
+  hours: number;
+  quality: 'sharp' | 'ok' | 'foggy';
+}
+
+/* Body */
+
+export const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'core', 'glutes', 'quads', 'hamstrings', 'calves'] as const;
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+/** Sets per muscle. A secondary muscle counts half a set. */
+export type MuscleSets = Record<MuscleGroup, number>;
+
+export interface Exercise {
+  id: string;
+  name: string;
+  primary: MuscleGroup[];
+  secondary: MuscleGroup[];
+}
+
+export type SessionType = 'run' | 'lift' | 'bjj';
+export type DayIntensity = 'rest' | 'moderate' | 'heavy';
+export type RunKind = 'easy' | 'tempo' | 'intervals' | 'long';
+
+export interface PlannedExercise {
+  exerciseId: string;
+  sets: number;
+  reps: number;
+  loadKg?: number;
+}
+
+export interface SplitSession {
+  id: string;
+  /** 0 is Sunday, as in Date#getDay. */
+  weekday: number;
+  time: string;
+  type: SessionType;
+  title: string;
+  exercises: PlannedExercise[];
+  run?: { kind: RunKind; distanceKm: number };
+  intensity: DayIntensity;
+}
+
+export interface SetLog {
+  exerciseId: string;
+  reps: number;
+  loadKg: number;
+  rpe?: number;
+}
+
+export interface RunLog {
+  distanceKm: number;
+  durationSec: number;
+  heatAdjusted: boolean;
+}
+
+export interface WorkoutSession {
+  id: string;
+  date: DayKey;
+  completedAt: IsoDateTime;
+  splitId?: string;
+  type: SessionType;
+  title: string;
+  sets: SetLog[];
+  run?: RunLog;
+  durationMin: number;
+}
+
+export interface MealUsual {
+  id: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
+}
+
+export interface MealEntry {
+  id: string;
+  date: DayKey;
+  at: IsoDateTime;
+  name: string;
+  kcal: number;
+  proteinG: number;
+  usualId?: string;
+}
+
+export type FuelTarget = 1500 | 1750 | 2000;
+
+export interface FuelDay {
+  date: DayKey;
+  intensity: DayIntensity;
+  targetKcal: FuelTarget;
+}
+
+/** `weekly_body_snapshots`: one per week, Monday first. Drives the heatmap and its week scrubber. */
+export interface WeeklyBodySnapshot {
+  weekStart: DayKey;
+  sets: MuscleSets;
+}
+
+/** Monthly morph sliders, each 0 to 1. */
+export interface BodyMorph {
+  bodyFat: number;
+  shoulders: number;
+  waist: number;
+  muscle: number;
+}
+
+/** `body_snapshots`: one per month. */
+export interface BodySnapshot {
+  /** YYYY-MM */
+  month: string;
+  heightCm: number;
+  weightKg: number;
+  morph: BodyMorph;
+}
+
+export interface BodyState {
+  exercises: Exercise[];
+  split: SplitSession[];
+  sessions: WorkoutSession[];
+  usuals: MealUsual[];
+  meals: MealEntry[];
+  fuelDays: FuelDay[];
+  weekly: WeeklyBodySnapshot[];
+  monthly: BodySnapshot[];
+}
+
+/* Rhythm */
+
+export interface Habit {
+  id: string;
+  label: string;
+  detail: string;
+  /** Events that tick this habit on their day. */
+  autoTick: MemoryEventKind[];
+  /** Days on which it was done. */
+  history: DayKey[];
+}
+
+export interface ResetSession {
+  id: string;
+  at: IsoDateTime;
+  minutes: number;
+}
+
+export interface RhythmState {
+  habits: Habit[];
+  resets: ResetSession[];
+}
+
+/* Focus */
+
+export type Track = 'academic' | 'kawing' | 'astral';
+
+export interface Project {
+  id: string;
+  track: Track;
+  name: string;
+  description: string;
+}
+
+export type TaskStatus = 'active' | 'done' | 'parked';
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: IsoDateTime;
+  due?: DayKey;
+  delegateTo?: string;
+  completedAt?: IsoDateTime;
+}
+
+export type RcaPercent = 0 | 25 | 50 | 75;
+
+/** One of the 48 cylinders of the recycled-concrete-aggregate thesis matrix. */
+export interface MatrixCell {
+  id: string;
+  rcaPercent: RcaPercent;
+  ageDays: 7 | 14 | 28;
+  specimen: 1 | 2 | 3 | 4;
+  status: 'planned' | 'cast' | 'curing' | 'tested';
+  strengthMpa?: number;
+}
+
+export interface Pointer {
+  id: string;
+  title: string;
+  note: string;
+}
+
+export interface FocusState {
+  projects: Project[];
+  tasks: Task[];
+  thesisMatrix: MatrixCell[];
+  pointers: Pointer[];
+}
+
+/* Notes */
+
+/** Added thoughts are appended; the original note is never rewritten. */
+export interface Thought {
+  id: string;
+  at: IsoDateTime;
+  text: string;
+}
+
+export interface Note {
+  id: string;
+  createdAt: IsoDateTime;
+  date: DayKey;
+  source: 'text' | 'voice';
+  /** The person's own words, as typed or spoken. */
+  own: string;
+  /** Machine-made cleanup or translation. Always shown as derived. */
+  derived?: string;
+  durationSec?: number;
+  thoughts: Thought[];
+  tags: string[];
+  links: string[];
+  handles: string[];
+}
+
+/* Network */
+
+/** Ego-centered rings, nearest first. Tension and enemy are drawn dashed. */
+export const RINGS = ['self', 'family', 'best_friend', 'friend', 'bjj_partner', 'colleague', 'acquaintance', 'tension', 'enemy'] as const;
+export type Ring = (typeof RINGS)[number];
+
+export const RELATION_KEYS = ['partner', 'parent', 'child', 'sibling', 'relative', 'friend', 'classmate', 'coworker', 'mentor'] as const;
+export type RelationKey = (typeof RELATION_KEYS)[number];
+
+export interface Fact {
+  id: string;
+  text: string;
+  origin: 'own' | 'derived';
+}
+
+/**
+ * Mirrors the YAML front matter of a person note: type, tags, name, groups, closeness (1 to 10, optional),
+ * knows, the relation keys (lists of "[[Name]]" links, saying what that person is to this one), is_self and private.
+ * id, ring, handle and facts are app fields.
+ */
+export type Person = {
+  id: string;
+  type: 'person';
+  tags: string[];
+  name: string;
+  groups: string[];
+  closeness?: number;
+  knows?: string[];
+  is_self?: boolean;
+  private: boolean;
+  ring: Ring;
+  handle?: string;
+  facts: Fact[];
+} & Partial<Record<RelationKey, string[]>>;
+
+/* Mind */
+
+export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person';
+/** Life pillar for the Pillar Cluster morph. */
+export const PILLARS = ['academic', 'kawing', 'astral', 'body', 'mind', 'people'] as const;
+export type Pillar = (typeof PILLARS)[number];
+
+export interface MindNode {
+  id: string;
+  kind: MindNodeKind;
+  label: string;
+  region: RegionId;
+  pillar: Pillar;
+  createdAt: IsoDateTime;
+  refId?: string;
+  private?: boolean;
+}
+
+export interface MindEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: 'belongs' | 'tagged' | 'mentions' | 'links' | 'knows' | 'adds';
+}
+
+export interface MindState {
+  nodes: MindNode[];
+  edges: MindEdge[];
+}
+
+/* Core hub (Brainstem) */
+
+export interface Device {
+  id: string;
+  name: string;
+  kind: 'pc' | 'phone' | 'watch';
+  lastSeen: IsoDateTime;
+  batteryPct?: number;
+}
+
+export interface VaultItem {
+  id: string;
+  area: 'vault' | 'inbox' | 'drive';
+  name: string;
+  files: number;
+  sizeKb: number;
+  updatedAt: IsoDateTime;
+}
+
+export interface TelemetryMetric {
+  id: string;
+  label: string;
+  value: number;
+  unit: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: IsoDateTime;
+  actor: string;
+  action: 'read' | 'write' | 'switch';
+  target: string;
+  allowed: boolean;
+}
+
+export interface CoreState {
+  devices: Device[];
+  vault: VaultItem[];
+  telemetry: TelemetryMetric[];
+  audit: AuditEntry[];
+  access: { read: boolean; write: boolean };
+}
+
+/* Neural bus */
+
+export type MemoryEventKind = 'workout.completed' | 'note.captured' | 'note.thought_added' | 'task.completed' | 'meal.logged' | 'sleep.logged' | 'reset.completed';
+
+export interface MemoryEvent {
+  id: string;
+  at: IsoDateTime;
+  day: DayKey;
+  kind: MemoryEventKind;
+  region: RegionId;
+  refId: string;
+  title: string;
+  pillar: Pillar;
+  tags?: string[];
+  links?: string[];
+  handles?: string[];
+  /** For a thought: the note it was added to. */
+  parentId?: string;
+  muscles?: Partial<MuscleSets>;
+  intensity?: DayIntensity;
+  hours?: number;
+}
+
+export interface AppData {
+  settings: Settings;
+  priority: Priority | null;
+  sleep: SleepLog[];
+  body: BodyState;
+  rhythm: RhythmState;
+  focus: FocusState;
+  notes: Note[];
+  people: Person[];
+  mind: MindState;
+  core: CoreState;
+  /** Newest last, capped. */
+  events: MemoryEvent[];
+}

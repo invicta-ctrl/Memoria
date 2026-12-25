@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { href, parseHash } from '../../src/core/router';
+import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
+
+describe('hash routes', () => {
+  it('parses home, regions, sub-screens and the Core sheet', () => {
+    expect(parseHash('')).toEqual({ region: null, path: [], core: false, notFound: false });
+    expect(parseHash('#/body/3d')).toMatchObject({ region: 'body', path: ['3d'] });
+    expect(parseHash('#/network/person/ana?core')).toMatchObject({ region: 'network', path: ['person', 'ana'], core: true });
+    expect(parseHash('#/?core')).toMatchObject({ region: null, core: true, notFound: false });
+    expect(parseHash('#/nowhere')).toMatchObject({ region: null, notFound: true });
+    expect(parseHash('#/focus/%E0%A4%A')).toMatchObject({ path: ['%E0%A4%A'] });
+  });
+
+  it('builds links it can parse back', () => {
+    expect(href()).toBe('#/');
+    expect(parseHash(href('network', 'person', 'a b/c?')).path).toEqual(['person', 'a b/c?']);
+  });
+});
+
+describe('the service worker', () => {
+  const origin = 'https://memoria.example';
+  const get = (path: string, mode = 'no-cors', method = 'GET') => strategyFor({ url: `${origin}${path}`, mode, method }, origin);
+
+  it('never answers for the API or MCP, navigations included', () => {
+    for (const path of ['/api', '/api/notes', '/mcp', '/mcp/sse']) {
+      expect(isLiveOnly(path)).toBe(true);
+      expect(get(path)).toBe('network');
+      expect(get(path, 'navigate')).toBe('network');
+    }
+    expect(isLiveOnly('/apiary')).toBe(false);
+  });
+
+  it('keeps the cache of the last release that was active, and no other', () => {
+    // v2 installed and waited but never ran, so tabs are still on v1.
+    expect(staleCaches(['v0', 'v1', 'v2'], ['v0', 'v1'])).toEqual(['v0', 'v2']);
+    expect(staleCaches(['v1'], ['v1'])).toEqual([]);
+    expect(staleCaches(['v1'], [])).toEqual(['v1']);
+  });
+
+  it('serves screens from the shell and hashed files from the cache', () => {
+    expect(get('/anything', 'navigate')).toBe('shell');
+    expect(get('/assets/index-abc.js')).toBe('cache-first');
+    expect(get('/manifest.webmanifest')).toBe('cache-first');
+    expect(get('/sw.js')).toBe('network');
+    expect(get('/assets/a.js', 'cors', 'POST')).toBe('network');
+    expect(strategyFor({ url: 'https://other.example/assets/a.js', mode: 'cors', method: 'GET' }, origin)).toBe('network');
+  });
+});

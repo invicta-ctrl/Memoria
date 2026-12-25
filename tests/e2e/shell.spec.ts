@@ -1,0 +1,171 @@
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+
+const REGIONS = [
+  ['pulse', 'Pulse', 'Executive Cortex'],
+  ['mind', 'Mind', 'Connectome'],
+  ['notes', 'Notes', 'Hippocampus'],
+  ['body', 'Body', 'Motor Cortex'],
+  ['rhythm', 'Rhythm', 'Basal Ganglia'],
+  ['focus', 'Focus', 'Prefrontal'],
+  ['network', 'Network', 'Fusiform Gyrus'],
+] as const;
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`every screen fits, is reachable by touch and passes WCAG 2.2 AA (${theme})`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    if (theme === 'light') {
+      await page.getByRole('button', { name: 'Core' }).click();
+      await page.getByRole('dialog').getByText('Light', { exact: true }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+    }
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    for (const [name, path] of [['home', '#/'], ...REGIONS.map(([id]) => [id, `#/${id}`]), ['not-found', '#/nowhere']] as const) {
+      await page.goto(`/${path}`);
+      await expect(page.locator('h1')).toBeVisible();
+      await checkNoOverflow(page);
+      await checkTapTargets(page);
+      await checkAccessibility(page);
+      await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-${name}.png` });
+    }
+
+    await openApp(page);
+    await page.getByRole('button', { name: 'Core' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Core' });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(300);
+    await checkNoOverflow(page);
+    await checkTapTargets(page);
+    await checkAccessibility(page);
+    await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-core.png` });
+  });
+}
+
+test('home lists the seven regions with both names', async ({ page }) => {
+  await openApp(page);
+  const tiles = page.locator('.home-grid a');
+  await expect(tiles).toHaveCount(7);
+  for (const [i, [, name, brain]] of REGIONS.entries()) {
+    await expect(tiles.nth(i)).toContainText(name);
+    await expect(tiles.nth(i)).toContainText(brain);
+  }
+});
+
+test('the dock is for narrow screens and the sidebar for wide ones', async ({ page }) => {
+  await openApp(page);
+  const narrow = (page.viewportSize()?.width ?? 0) < 768;
+  await expect(page.locator('.dock')).toBeVisible({ visible: narrow });
+  await expect(page.locator('.sidebar')).toBeVisible({ visible: !narrow });
+  await expect(page.getByRole('navigation', { name: 'Regions' })).toHaveCount(1);
+});
+
+test.describe('the first screens', () => {
+  // Without the service worker, every script the page needs is a request the page makes.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the launcher and Pulse ask for no 3D library, and Network does', async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    page.on('response', (response) => { if (response.url().endsWith('.js')) scripts.push(response.text()); });
+    // The same text the bundle budget looks for in three and react-force-graph-3d.
+    const threeD = async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
+
+    await openApp(page);
+    await page.waitForLoadState('networkidle');
+    await page.locator('.home-grid').getByRole('link', { name: /Pulse/ }).click();
+    await expect(heading(page, 'Pulse')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await threeD()).toBe(0);
+
+    await page.goto('/#/network');
+    await expect.poll(threeD).toBeGreaterThan(0);
+  });
+});
+
+test('navigation is linkable and the back button works', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.home-grid').getByRole('link', { name: /Body/ }).click();
+  await expect(page).toHaveURL(/#\/body$/);
+  await expect(heading(page, 'Body')).toBeVisible();
+  await expect(page.locator('main')).toBeFocused();
+  await expect(page).toHaveTitle('Body · Memoria');
+
+  const nav = page.getByRole('navigation', { name: 'Regions' });
+  await nav.getByRole('link', { name: /Focus/ }).click();
+  await expect(heading(page, 'Focus')).toBeVisible();
+  await expect(nav.getByRole('link', { name: /Focus/ })).toHaveAttribute('aria-current', 'page');
+
+  await page.goBack();
+  await expect(heading(page, 'Body')).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, 'Memoria')).toBeVisible();
+  await page.goForward();
+  await expect(heading(page, 'Body')).toBeVisible();
+
+  await page.goto('/#/network/person/ana');
+  await page.reload();
+  // Found by its tag, not its role: a region may open a sheet over its heading for a deep link.
+  await expect(page.locator('main h1')).toHaveText('Network');
+});
+
+test('every region stays on screen in the dock of the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page);
+  for (const link of await page.locator('.dock a').all()) await expect(link).toBeInViewport({ ratio: 1 });
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+});
+
+test('the Core sheet closes with Escape, its button or back, and returns focus', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  const pill = page.getByRole('button', { name: 'Core' });
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  for (const close of [() => page.keyboard.press('Escape'), () => sheet.getByRole('button', { name: 'Close' }).click(), () => page.goBack()]) {
+    await pill.click();
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/#\/notes\?core$/);
+    await close();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/#\/notes$/);
+    await expect(heading(page, 'Notes')).toBeVisible();
+  }
+  await pill.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(pill).toBeFocused();
+});
+
+test('the chosen appearance is kept and System follows the device', async ({ page }) => {
+  await openApp(page, '/#/?core');
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  await sheet.getByText('Light', { exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await page.getByRole('dialog').getByText('System', { exact: true }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('damaged saved data is kept aside and said so', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => localStorage.setItem('memoria:data', '{broken'));
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Saved data could not be read');
+  expect(await page.evaluate(() => localStorage.getItem('memoria:data:backup'))).toBe('{broken');
+});
+
+test('a sheet takes the focus and gives it back', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  const pill = page.getByRole('button', { name: 'Core' });
+  await pill.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  await expect(sheet).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pill).toBeFocused();
+});

@@ -9,3 +9,4 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
 done
 cd "$(git rev-parse --show-toplevel)"
 node scripts/check-repo.mjs
+node scripts/privacy-scan.mjs

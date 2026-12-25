@@ -1,0 +1,164 @@
+import type { Page } from '@playwright/test';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+
+const kawing = (page: Page) => page.getByRole('region', { name: 'Kawing & Co.', exact: true });
+const active = (page: Page) => page.getByRole('meter', { name: 'Active tasks' });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function addKawing(page: Page, title: string, delegate = '') {
+  const form = kawing(page);
+  await form.getByLabel('Task', { exact: true }).fill(title);
+  await form.getByLabel('Delegate to').fill(delegate);
+  await form.getByRole('button', { name: 'Add task' }).click();
+}
+
+async function checkScreen(page: Page) {
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+}
+
+test('shows the academic projects, the 48-cylinder matrix and the Astral pointers', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  await expect(heading(page, 'Focus')).toBeVisible();
+  for (const name of ['STEELDES', 'CELE MSTE', 'CELE HGE', 'CELE PSAD', 'RCA Thesis']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  for (const mix of ['0%', '25%', '50%', '75%']) await expect(page.getByRole('rowheader', { name: mix, exact: true })).toBeVisible();
+  await expect(page.locator('.focus-cell')).toHaveCount(12);
+  await expect(page.getByRole('meter', { name: 'Cylinders tested' })).toHaveAttribute('aria-valuenow', '16');
+  await expect(page.getByText('Astral Bridge')).toBeVisible();
+});
+
+test('Kawing takes a fourth task, refuses the fifth in words and takes it once a place frees up', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '3');
+  await addKawing(page, 'Call the sample supplier', 'Ana Example');
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
+  await expect(kawing(page).getByText('Delegated to Ana Example')).toBeVisible();
+
+  await addKawing(page, 'A fifth thing');
+  await expect(kawing(page).getByRole('alert').filter({ hasText: 'already has 4 active tasks' })).toBeVisible();
+  await expect(kawing(page).getByLabel('Task', { exact: true })).toHaveValue('A fifth thing');
+  await expect(button(page, 'Finish A fifth thing')).toHaveCount(0);
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
+  await checkScreen(page);
+
+  // Park one, fill its place, and the parked one cannot come back.
+  await button(page, 'Edit Update the price sheet').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Park' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '3');
+  await kawing(page).getByRole('button', { name: 'Add task' }).click();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
+  await button(page, 'Resume Update the price sheet').click();
+  await expect(kawing(page).getByRole('alert').filter({ hasText: 'already has 4 active tasks' })).toBeVisible();
+
+  await page.reload();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
+});
+
+test('a task can be finished, reopened, delegated and deleted', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  await button(page, 'Finish Send the sample quotation').click();
+  await expect(page.getByText('Finished: Send the sample quotation')).toBeVisible();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '2');
+  await button(page, 'Reopen Send the sample quotation').click();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '3');
+
+  await button(page, 'Edit Send the sample quotation').click();
+  const sheet = page.getByRole('dialog', { name: 'Edit task' });
+  await sheet.getByLabel('Delegate to').fill('Gio Testcase');
+  await page.waitForTimeout(300);
+  await checkScreen(page);
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(kawing(page).getByText('Delegated to Gio Testcase')).toBeVisible();
+
+  await button(page, 'Edit Send the sample quotation').click();
+  await sheet.getByRole('button', { name: 'Delete' }).click();
+  await sheet.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(active(page)).toHaveAttribute('aria-valuenow', '2');
+});
+
+test('an academic task is added from a sheet, which returns focus when closed', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  const trigger = button(page, 'New task');
+  await trigger.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'New academic task' });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await sheet.getByRole('button', { name: 'Add task' }).click();
+  await expect(sheet.getByRole('alert').filter({ hasText: 'Name the task.' })).toBeVisible();
+  await sheet.getByLabel('Project').selectOption('cele-hge');
+  await sheet.getByLabel('Task', { exact: true }).fill('Seepage problem set');
+  await sheet.getByRole('button', { name: 'Add task' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(button(page, 'Finish Seepage problem set')).toBeVisible();
+});
+
+test('a tested cylinder records its strength', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  await page.getByRole('button', { name: /^0% RCA at 28 days/ }).click();
+  const sheet = page.getByRole('dialog', { name: '0% RCA, 28 days' });
+  const first = sheet.getByRole('group', { name: 'Specimen 1' });
+  await first.getByLabel('Status').selectOption('tested');
+  await first.getByLabel('Strength, MPa').fill('900');
+  await sheet.getByRole('button', { name: 'Save cylinders' }).click();
+  await expect(sheet.getByRole('alert').filter({ hasText: 'from 0 to 200' })).toBeVisible();
+  await first.getByLabel('Strength, MPa').fill('24.5');
+  await page.waitForTimeout(300);
+  await checkScreen(page);
+  await sheet.getByRole('button', { name: 'Save cylinders' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: /^0% RCA at 28 days: ?1\/4 ?tested, ?24\.5 MPa/ })).toBeVisible();
+});
+
+test('the calendar tab shows a month and an agenda for the chosen day', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+  await openApp(page, '/#/focus');
+  await page.getByRole('tab', { name: 'Projects' }).press('ArrowRight');
+  await expect(page).toHaveURL(/#\/focus\/calendar$/);
+  await expect(page.getByRole('tab', { name: 'Calendar' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();
+  await expect(page.locator('.focus-day')).toHaveCount(31);
+  await expect(page.locator('[data-day="2026-03-11"]')).toHaveAttribute('aria-current', 'date');
+
+  // Tomorrow holds the deadlines due in one day, and the planned Thursday sessions.
+  await page.locator('[data-day="2026-03-12"]').click();
+  await expect(page.locator('[data-day="2026-03-12"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Cure the next cylinder batch/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Tempo run/ })).toHaveAttribute('href', '#/body');
+  await page.locator('[data-day="2026-03-11"]').click();
+  await expect(page.getByRole('link', { name: /Legs felt heavy/ })).toHaveAttribute('href', '#/notes/note-1');
+  await checkScreen(page);
+
+  await button(page, 'Next month').click();
+  await expect(page.getByRole('heading', { name: 'April 2026' })).toBeVisible();
+  await button(page, 'Today').click();
+  await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`both tabs fit and pass WCAG 2.2 AA (${theme})`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+    await openApp(page, '/#/?core');
+    await page.getByRole('dialog').getByText('System', { exact: true }).click();
+    for (const tab of ['', '/calendar']) {
+      await page.goto(`/#/focus${tab}`);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.getByRole('tabpanel')).toBeVisible();
+      await checkScreen(page);
+      await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-focus${tab.replace('/', '-')}.png`, fullPage: true });
+    }
+  });
+}
+
+test('the month grid keeps 44 px days on the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page, '/#/focus/calendar');
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+});

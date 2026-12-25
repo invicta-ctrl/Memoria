@@ -1,0 +1,272 @@
+# Memoria Phase 0 specification
+
+Phase 0 is the launcher: a complete, installable frontend with no backend. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
+
+## Scope
+
+In Phase 0: the shell, seven regions and the Core sheet, a PWA that opens offline, and static hosting config for Cloudflare Workers.
+
+Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcription, real devices or vault access, and deployment. Nothing in this repository deploys itself.
+
+## Slices
+
+| Slice | Content | State |
+|---|---|---|
+| S0.1 | Shell, design tokens, contracts, data layer, Neural Bus, PWA, checks | Built |
+| S0.2 | Pulse, Notes, Rhythm, Focus | Built |
+| S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
+| S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
+
+Every slice of Phase 0 is built. Nothing is merged or deployed; [docs/CURRENT.md](docs/CURRENT.md) says what is verified and what is not.
+
+## Regions
+
+`src/core/regions.manifest.ts` is the only registry. Each region has a bold action name over a quiet biological name.
+
+| Id | Name | Subtitle | What it holds |
+|---|---|---|---|
+| `pulse` | Pulse | Executive Cortex | Today: top priority, sleep gate that narrows the screen under 6.5 h, fuel target, 14-day strips, open loops. A full grid on wide screens |
+| `mind` | Mind | Connectome | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, sticky search box, Open Loops, Treemap and Days lenses |
+| `notes` | Notes | Hippocampus | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts |
+| `body` | Body | Motor Cortex | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
+| `rhythm` | Rhythm | Basal Ganglia | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
+| `focus` | Focus | Prefrontal | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
+| `network` | Network | Fusiform Gyrus | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
+
+The Core sheet (Brainstem, the pill at the top right) holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. It also holds appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+
+## Contracts for region writers
+
+A region writer changes only `src/regions/<id>/**`, `tests/unit/<id>*.test.ts` and `tests/e2e/<id>*.spec.ts`, where `<id>` is `pulse`, `mind`, `notes`, `body`, `rhythm`, `focus`, `network` or `core-hub`. Everything else is shared. If something shared is missing or wrong, report it instead of editing it.
+
+### Region component
+
+`src/regions/<id>/index.tsx` default-exports a component that receives `RegionProps` (`src/core/regions.manifest.ts`): `{ path: string[] }`, the route after the region. `src/regions/core-hub/index.tsx` default-exports the sheet and receives `CoreSheetProps`, `{ open, onOpenChange }`. Every region loads lazily.
+
+```tsx
+import { ScreenHeader } from '../../components';
+import { useAppData } from '../../core/data-context';
+import type { RegionProps } from '../../core/regions.manifest';
+import './notes.css';
+
+export default function NotesRegion({ path }: RegionProps) {
+  const { data, dispatch } = useAppData();
+  return (
+    <div className="screen">
+      <ScreenHeader title="Notes" subtitle="Hippocampus" />
+    </div>
+  );
+}
+```
+
+- Every screen of a region, unknown sub-paths included, keeps exactly one `h1` holding the region's name. The shared browser tests look for it.
+- `data` is `null` until the first load.
+- Links: `href(region, ...path)` and `navigate(to, { replace })` from `src/core/router.ts`. `href('focus', 'calendar')` is `#/focus/calendar`.
+- When the path changes, the shell scrolls up and focuses `main`, unless the focused element is still on screen, so route-driven tabs keep keyboard focus.
+- **CSS:** put it in your folder and import it from your code; it loads with the region. Prefix class names with the region id.
+
+### Data and commands
+
+```ts
+const { data, status, dispatch, reset } = useAppData(); // src/core/data-context.tsx
+const result = await dispatch({ type: 'task.add', projectId: 'kawing', title });
+if (!result.ok) setError(result.error.message); // else result.id is the new record's id
+useMemoryEvents(useCallback((events) => {}, [])); // new events, for live effects
+```
+
+Types are in `src/core/types.ts`. Regions never write storage. Every change is one of these commands (`src/core/commands.ts`):
+
+| Command | Fields | Refused when |
+|---|---|---|
+| `priority.set` | `title`, `taskId?` | Empty title, unknown task |
+| `priority.toggle` | `done` | No priority |
+| `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
+| `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
+| `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
+| `note.addThought` | `noteId`, `text` | Unknown note, empty text |
+| `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `run?`, `date?` | Unknown exercise, reps or load out of range, run without a positive distance and time |
+| `meal.log`, `meal.remove` | `name`, `kcal`, `proteinG`, `usualId?`, `date?`; `mealId` | No name, values out of range |
+| `fuel.setIntensity` | `intensity`, `date?` | |
+| `body.saveSnapshot` | `snapshot` (`BodySnapshot`) | Month still to come, height, weight or a slider out of range |
+| `habit.toggle` | `habitId`, `date?` | Unknown habit |
+| `reset.complete` | `minutes` | Outside 1 to 240 |
+| `task.add` | `projectId`, `title`, `due?`, `delegateTo?` | Fifth active Kawing task (`task_limit`) |
+| `task.complete`, `task.remove` | `taskId` | Unknown task |
+| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`) | The Kawing limit |
+| `matrix.update` | `cellId`, `status`, `strengthMpa?` | Unknown cylinder, strength outside 0 to 200 |
+| `person.save` | `person` (with `id` to edit) | Name empty, taken or holding `[ ] \|`; handle taken; bad ring or closeness |
+| `agents.setAccess` | `read?`, `write?` | |
+
+A `date` is `YYYY-MM-DD`, today or earlier; it defaults to today. A `due` date may be ahead. Error codes are `invalid`, `not_found`, `task_limit` and `unavailable`, and each message is written to be shown.
+
+- A voice note keeps the words and the length, not the audio. Phase 0 has no transcription, so the person types what they said.
+- A priority belongs to its `date`. Show it only when that is today.
+
+### Derived values
+
+Read these from core instead of working them out again. Days are `DayKey` strings; `dayKey(new Date())` is today (`src/core/dates.ts`, which also has `fromDayKey`, `addDays`, `weekday`, `weekStart`, `lastDays`, `monthKey`, `isDayKey`).
+
+```ts
+// src/core/rules.ts: Pulse and Rhythm
+openLoops(data, today): { id, title, due? }[]        // id 'priority' is the priority; others are task ids
+isLowSleep(data, today): boolean                     // today's sleep under LOW_SLEEP_HOURS (6.5)
+latestSleep(data): SleepLog | undefined
+streak(history, today): number
+consistency(data, today, days): { day, done, total }[]
+habitsDoneOn(data, day): number
+// Focus
+tasksInTrack(data, track): Task[]
+kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT
+calendarItems(data, from, to, today): { id, date, kind: 'deadline' | 'workout' | 'planned' | 'note', title }[]
+// Body
+splitFor(data, day): SplitSession[]
+previousSession(data, splitId, before?): WorkoutSession | undefined
+heatPaceFactor(data.settings): number                // multiply a run's seconds per km; run.heatAdjusted = factor > 1
+fuelTarget(data, day): 1500 | 1750 | 2000            // FUEL_TARGETS
+fuelTotals(data, day): { kcal, proteinG }
+fuelMet(data, day): boolean
+muscleSets(sets, data.body.exercises): Partial<MuscleSets>
+weekSets(data, day): MuscleSets                      // weeks on record: data.body.weekly
+heatLevel(sets): 0 | 1 | 2 | 3 | 4                   // --heat-0 to --heat-4
+neglectedMuscles(sets): MuscleGroup[]
+muscleXp(data): MuscleSets
+// Network
+RINGS (types.ts), RING_LABELS, ringToken(ring)       // '--ring-best-friend'
+personByName(data, '[[Name]]' or name): Person | undefined
+personLinks(data): { source, target, kind }[]        // the target is the source's `kind`
+bloodline(data): Set<personId>                       // you, plus blood relations (BLOOD_KEYS)
+// Mind
+PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
+mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
+mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
+searchMind(data.mind, query): MindNode[]             // labels and tags
+```
+
+A `MindNode` points back to its record with `region` and `refId`.
+
+```ts
+parseInput(text): { tags, links, handles, tokens }   // src/core/parse-input.ts; tokens cover the text, for highlighting
+linkTarget('[[Name|alias]]'): 'Name'
+const timer = useCountdown(onDone);                  // src/core/countdown.ts: remaining, running, start(seconds), stop()
+formatClock(90): '1:30'
+hasWebGL(): boolean                                  // src/core/webgl.ts
+readToken(name), tokenRgb(name), useThemeName()      // src/core/theme.ts
+```
+
+`useCountdown` stops when its component unmounts.
+
+A screen that shows today uses `useToday()` (`src/core/use-today.ts`), which moves on at midnight and when the app comes back to the front.
+
+### Neural Bus
+
+A command that records something emits a `MemoryEvent`, and `applyMemoryEvent` (`src/core/neural-bus.ts`) updates the other regions in one step. A region has nothing to add.
+
+| Event | Mind | Rhythm habit ticked | Also |
+|---|---|---|---|
+| Workout completed | Node and edge to Body | Train | Week's muscle sets and the day's fuel target |
+| Note captured or thought added | Node and edge, plus tags and mentioned people | Capture one note | |
+| Task completed | Node and edge to Focus | One deep work block | Marks a matching priority done |
+| Meal logged | | Fuel to target, once the day's calories reach the target | Removing that meal takes the tick back |
+| Sleep logged | | Sleep 8 hours, from 8 h only | |
+| Mental reset | | Mental reset | |
+
+### Components
+
+Import from `src/components`. Colors come from tokens only.
+
+| Component | Props |
+|---|---|
+| `Button` | `variant` (`primary`, `secondary`, `plain`, `destructive`), `icon`, `block`, and button attributes |
+| `Pill` | `tone` (`neutral`, `accent`, `success`, `warning`, `danger`), children |
+| `GroupedList` | `header`, `footer`, rows as children |
+| `GroupedRow` | `title`, `subtitle`, `leading`, `trailing`, `href` or `onClick`, `disabled`. A row with its own control takes neither `href` nor `onClick` |
+| `SegmentedControl` | `label`, `options` (`value`, `label`), `value`, `onChange`. For filters and view toggles |
+| `SegmentedTabs` | `label`, `tabs` (`value`, `label`, `content`), `value`, `onChange`. Only the chosen panel is mounted |
+| `TextField`, `TextArea`, `SelectField` | `label`, `hint`, `error`, and the control's attributes |
+| `Switch` | `label`, `description`, `checked`, `onCheckedChange`, `disabled` |
+| `Sheet` | `open`, `onOpenChange`, `title`, `description`, children. It takes the focus on opening and gives it back on closing |
+| `ScreenHeader` | `title`, `subtitle`, `actions` |
+| `EmptyState` | `icon`, `title`, `description`, `action` |
+| `Meter` | `label`, `value`, `max`, `unit`. An amount against a target |
+| `DayStrip` | `label`, `days` (`day`, `share` 0 to 1, `text`). The 7 and 14-day strips |
+
+### Tokens and classes
+
+`src/styles/theme.css` holds every token; no raw color anywhere else in `src/` (`npm run check:tokens`).
+
+| Kind | Tokens |
+|---|---|
+| Surfaces | `--bg`, `--surface-1` to `-3`, `--fill`, `--fill-strong`, `--scrim`, `--vibrancy` with `--blur` |
+| Text and lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--border` |
+| Accent and status | `--tint`, `--tint-soft`, `--on-tint`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
+| Data | `--accent-<region>`, `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
+| Type and space | `--font`, `--text-xs` to `--text-3xl`, `--leading`, `--space-1` to `-6`, `-8`, `-10` |
+| Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset` |
+| Motion | `--ease-spring`, `--dur-fast`, `--dur-base`, `--dur-slow` |
+
+Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
+
+Icons are Lucide at `strokeWidth={1.5}`. Dock below 768 px, sidebar from 768 px.
+
+### Design floor
+
+- Dark by default, light by choice, or follow the device. One neutral hue.
+- Targets at least 44 by 44 px, visible focus, reduced motion honored (canvas and 3D motion too), never `transition: all`, no `100vw`, no horizontal overflow.
+- No cards inside cards, no emoji as icons, no decorative status dots, no purple-to-blue gradients.
+
+### 3D
+
+- Load `three`, `react-force-graph-3d` and `three-spritetext` only in the screen that draws with them, with `import()` or from a module that is itself loaded that way (`npm run check:budget`).
+- The security headers allow scripts from this site only: no external URL, no `eval`, no WebAssembly. So no Draco or Meshopt decoder, and keep the graph's default `d3` engine (`ngraph` compiles code at run time).
+- Models are procedural or uncompressed GLB files imported from your folder with `?url`.
+- Draw the 2D view when `hasWebGL()` is false or the import fails. Chunks over 200 kB are saved on first use, not on install, so this happens offline.
+- Three.js takes colors from `tokenRgb()`, a 2D canvas from `readToken()`. Re-read them when `useThemeName()` changes.
+- A canvas needs a text alternative.
+
+### Tests
+
+- Unit: `tests/unit/<id>*.test.ts`, in Node without a DOM, so test the logic. `tests/unit/helpers.ts` has `seed()`, `apply()`, `run()`, `NOW`, `TODAY` and `MemoryStorage`. Run yours: `npx vitest run tests/unit/<id>`.
+- Browser: `tests/e2e/<id>*.spec.ts`, importing `test`, `expect`, `openApp`, `heading` and the checks from `./support`; any console error fails the test. Run yours: `npx vite build && npx playwright test tests/e2e/<id> --trace off`.
+- The shared tests already check each region's first screen for overflow, target size and WCAG 2.2 AA in both themes at three sizes. Add the same checks for your sheets and sub-screens.
+- Writers working at the same time each use their own checkout (`dist/` and the test results are per folder) and set their own `E2E_PORT`.
+
+## Sample data
+
+`src/core/seed-data.ts` builds everything from today's date, and all of it is made up. It is loaded on first run and after a reset.
+
+## Decisions
+
+1. **Commands, not per-screen methods.** One `dispatch` keeps rules in one place and maps to one server endpoint later.
+2. **Kawing limit in core.** Adding, or reactivating, a fifth active task is refused by `applyCommand`, so no screen can bypass it.
+3. **Hash router.** Deep links and back work with no server rules and no dependency.
+4. **Storage.** One versioned JSON value. Unreadable or newer data is copied to `memoria:data:backup` before anything writes over it, whether it was found at load or saved by another tab. An earlier copy is never replaced; later ones go to `memoria:data:backup:2` and on. A full or blocked store keeps the app running in memory and says so.
+5. **Offline outbox deferred.** IndexedDB and a sync queue come in Phase 1, when there is a server to sync to.
+6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*` and `/mcp` are never intercepted. Every other navigation gets the saved page, so Phase 1 must add its sign-in and discovery routes to `isLiveOnly` in `src/core/sw-routes.ts`. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
+7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
+8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
+
+## Assumptions to confirm
+
+These were not specified and are placeholders:
+
+- The ten non-negotiables in the sample data.
+- Which days the runs and lifts fall on, and the exercises in each.
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens.
+- Primus is a PC and Omnitrix a phone.
+- The six Mind pillars: academic, kawing, astral, body, mind, people.
+- A week is neglected for a muscle below 4 weighted sets.
+- "Fuel to target" is met when the day's logged calories reach the day's target.
+- Heat adjust slows a run's pace 1% for each degree of heat index above 27 C, to at most 15%.
+- The Bloodlines filter follows parent, child, sibling and relative links, not partners.
+
+## Phase 1
+
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, owner sign-in, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
+
+## Verification
+
+`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Workers asset server at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes, routing, offline use and updating. One test narrows the window to 320 px for the dock.
+
+Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
+
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that the launcher and Pulse ask for no 3D library.

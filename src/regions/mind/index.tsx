@@ -1,0 +1,57 @@
+// Mind: search, then the brainfield or one of the list lenses. It only reads: the Neural Bus feeds it.
+import { useState } from 'react';
+import { EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from '../../components';
+import { useAppData } from '../../core/data-context';
+import type { RegionProps } from '../../core/regions.manifest';
+import { href, navigate } from '../../core/router';
+import { searchMind } from '../../core/rules';
+import { useToday } from '../../core/use-today';
+import { Brainfield } from './Brainfield';
+import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
+import { lensOf } from './logic';
+import { NodeRow } from './NodeRow';
+import './mind.css';
+
+export default function MindRegion({ path }: RegionProps) {
+  const { data } = useAppData();
+  const today = useToday();
+  const [query, setQuery] = useState('');
+  const header = <ScreenHeader title="Mind" subtitle="Connectome" />;
+  if (!data) return <div className="screen">{header}<p className="loading">Loading your nodes.</p></div>;
+
+  const { mind } = data;
+  const searching = query.trim() !== '';
+  const found = searchMind(mind, query);
+  const tag = (label: string) => {
+    setQuery(label);
+    document.getElementById('mind-search')?.focus();
+  };
+  const lit = searching ? new Set(found.map((n) => n.id)) : null;
+
+  return (
+    <div className="screen mind-screen">
+      {header}
+      <p className="mind-total num">{mind.nodes.length} nodes, {mind.edges.length} links</p>
+      <div className="mind-search" role="search">
+        <TextField id="mind-search" label="Search Mind" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      <p className="visually-hidden" role="status">{searching ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : ''}</p>
+      {searching && (found.length ? (
+        <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
+          {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
+        </GroupedList>
+      ) : <EmptyState title="No matches" description="Try part of a title or a tag." />)}
+      <SegmentedTabs
+        label="Lens"
+        value={lensOf(path)}
+        onChange={(next) => navigate(next === 'field' ? href('mind') : href('mind', next))}
+        tabs={[
+          { value: 'field', label: 'Field', content: <div className="mind-stack"><Brainfield mind={mind} lit={lit} onTag={tag} /><AllNodes mind={mind} onTag={tag} /></div> },
+          { value: 'loops', label: 'Open Loops', content: <OpenLoops data={data} today={today} /> },
+          { value: 'treemap', label: 'Treemap', content: <div className="mind-stack"><Treemap mind={mind} onTag={tag} /></div> },
+          { value: 'days', label: 'Days', content: <div className="mind-stack"><Days mind={mind} onTag={tag} /></div> },
+        ]}
+      />
+    </div>
+  );
+}

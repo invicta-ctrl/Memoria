@@ -1,0 +1,150 @@
+import type { Page } from '@playwright/test';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+
+const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+const meter = (page: Page, name: string) => page.getByRole('meter', { name });
+const now = async (page: Page, name: string) => Number(await meter(page, name).getAttribute('aria-valuenow'));
+const checkAll = async (page: Page) => {
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+};
+
+test('shows the split under three tabs that have links', async ({ page }) => {
+  await openApp(page, '/#/body');
+  await expect(heading(page, 'Body')).toBeVisible();
+  await expect(tab(page, 'Train')).toHaveAttribute('aria-selected', 'true');
+  for (const name of ['Upper A', 'Upper B', 'Upper C', 'Lower A', 'Lower B', 'Easy run', 'Tempo run', 'Interval run', 'Long run']) await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  await expect(page.getByRole('link', { name: /BJJ/ })).toHaveCount(3);
+  await tab(page, 'Fuel').click();
+  await expect(page).toHaveURL(/#\/body\/fuel$/);
+  await page.reload();
+  await expect(tab(page, 'Fuel')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('logs a lift with a rest timer and reaches Rhythm', async ({ page }) => {
+  await page.clock.install();
+  await openApp(page, '/#/body/train/upper-a');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'at least one set' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Bench press set 1 done' }).click();
+  const rest = page.getByRole('timer', { name: 'Rest left' });
+  await expect(rest).toHaveText(/^1:(30|29)$/);
+  await checkAll(page);
+  await page.clock.fastForward(91_000);
+  await expect(page.getByText('Rest over. Next set.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByText('Upper A saved with 1 set.')).toBeVisible();
+  await page.goto('/#/rhythm');
+  await expect(page.getByRole('button', { name: 'Train', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a BJJ class raises the current week on the body', async ({ page }) => {
+  const back = () => page.getByRole('listitem').filter({ hasText: /^Back/ });
+  const count = async () => Number(/([\d.]+) sets?$/.exec((await back().innerText()).trim())?.[1]);
+  await openApp(page, '/#/body/3d');
+  const before = await count();
+  await page.goto('/#/body/train/bjj-mon');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByText(/BJJ, 6 to 8 PM saved/)).toBeVisible();
+  await tab(page, '3D Body').click();
+  await expect.poll(count).toBe(before + 2);
+});
+
+test('a run needs a time, and heat adjust slows the aim', async ({ page }) => {
+  await openApp(page, '/#/body/train/run-easy');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'distance and a time' })).toBeVisible();
+  await page.getByRole('switch', { name: 'Pampanga Heat Adjust' }).click();
+  await expect(page.getByText(/Run 7% slower today/)).toBeVisible();
+  await checkAll(page);
+  await page.getByLabel('Minutes').fill('32');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.getByText('Easy run saved.')).toBeVisible();
+});
+
+test('a usual logs in one tap and can be removed', async ({ page }) => {
+  await openApp(page, '/#/body/fuel');
+  await page.getByText('Heavy', { exact: true }).click();
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuemax', '2000');
+  const before = await now(page, 'Calories');
+  await page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click();
+  await expect(page.getByText('Three boiled eggs logged.')).toBeVisible();
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 230));
+  await checkAll(page);
+  await page.getByRole('button', { name: 'Remove Three boiled eggs' }).click();
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before));
+});
+
+test('the 3D tab scrubs weeks and saves this month', async ({ page }) => {
+  await openApp(page, '/#/body/3d');
+  await expect(page.getByRole('img', { name: /3D body\./ })).toBeVisible();
+  await expect(page.locator('.body-canvas canvas')).toHaveCount(1);
+  const week = page.getByRole('slider', { name: /Week/ });
+  const last = await week.getAttribute('aria-valuetext');
+  await week.press('ArrowLeft');
+  await expect(week).not.toHaveAttribute('aria-valuetext', last!);
+  await page.getByRole('slider', { name: 'Muscle' }).press('ArrowRight');
+  await page.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'saved' })).toBeVisible();
+  await checkAll(page);
+  await tab(page, 'Train').click();
+  await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('draws the flat view without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type === 'webgl2' ? null : (original as (...args: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await openApp(page, '/#/body/3d');
+  await expect(page.getByRole('img', { name: /Front view\./ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Back view\./ })).toBeVisible();
+  await checkAll(page);
+});
+
+test('loads three only when the 3D tab opens', async ({ page }) => {
+  const rig: string[] = [];
+  page.on('request', (request) => { if (/\/assets\/rig-/.test(request.url())) rig.push(request.url()); });
+  await openApp(page, '/#/body');
+  await page.waitForLoadState('networkidle');
+  expect(rig).toEqual([]);
+});
+
+for (const scheme of ['dark', 'light'] as const) {
+  test(`every tab fits and passes WCAG 2.2 AA (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
+    await openApp(page, '/#/?core');
+    await page.getByRole('dialog').getByText('System', { exact: true }).click();
+    for (const [path, name] of [['/#/body', 'train'], ['/#/body/train/upper-a', 'logger'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      if (name === '3d') await expect(page.locator('.body-canvas canvas')).toHaveCount(1);
+      await checkAll(page);
+      await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${scheme}-body-${name}.png`, fullPage: true });
+    }
+  });
+}
+
+test('the monthly shape follows the saved data after a reset', async ({ page }) => {
+  await openApp(page, '/#/body/3d');
+  const height = page.getByLabel('Height (cm)');
+  const sample = await height.inputValue();
+  await height.fill('199');
+  await page.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'saved.' })).toBeVisible();
+
+  // The Core sheet opens over the screen, which stays mounted.
+  await page.goto('/#/body/3d?core');
+  const sheet = page.getByRole('dialog', { name: 'Core' });
+  await sheet.getByRole('button', { name: 'Reset sample data' }).click();
+  await sheet.getByRole('button', { name: 'Delete and reset' }).click();
+  await expect(sheet.getByText('Sample data restored.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(height).toHaveValue(sample);
+});

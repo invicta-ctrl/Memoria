@@ -1,0 +1,31 @@
+.network-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.network-column { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.network-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.network-controls .segmented { flex: 1 1 11rem; }
+.network-note { color: var(--text-3); font-size: var(--text-sm); }
+
+.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-1); }
+/* Short enough on a phone to leave page to scroll by, since dragging the 3D view turns it. */
+.network-canvas,
+.network-flat { display: block; width: 100%; max-width: 36rem; height: min(100cqw, 60svh, 36rem); margin: 0 auto; }
+p.network-canvas { display: grid; place-items: center; }
+
+.network-orbit { fill: none; stroke: var(--hairline); stroke-width: 1; }
+.network-link { stroke: var(--border); stroke-width: 1; }
+.network-spoke { stroke-width: 1.5; opacity: 0.6; }
+.network-friction { stroke-dasharray: 8 6; stroke-width: 2; opacity: 1; }
+.network-node { cursor: pointer; }
+.network-hit { fill: transparent; }
+.network-node text { fill: var(--text); font-size: 14px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
+
+.network-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0; padding: 0 var(--space-1); list-style: none; color: var(--text-2); font-size: var(--text-sm); }
+.network-legend li { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.network-swatch { display: inline-block; flex: none; width: 1rem; border-top: 3px solid; }
+.network-swatch-friction { border-top-style: dashed; }
+
+.network-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.network-badges .pill { gap: var(--space-1); }
+
+@media (min-width: 1100px) {
+  .network-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}

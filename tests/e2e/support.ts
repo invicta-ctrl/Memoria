@@ -1,0 +1,63 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test as base, type Page } from '@playwright/test';
+
+export { expect };
+
+/** Every test fails on any console error or uncaught exception, CSP refusals included. */
+export const test = base.extend<{ errors: string[] }>({
+  errors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      page.on('pageerror', (error) => errors.push(error.message));
+      await use(errors);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+
+/** Waits until the data has loaded and the screen's heading is up, whatever the screen shows. */
+export async function openApp(page: Page, path = '/') {
+  await page.goto(path);
+  await expect(page.locator('.app[data-ready]')).toBeAttached();
+  await expect(page.locator('main h1')).toBeAttached();
+}
+
+export async function checkNoOverflow(page: Page) {
+  const offenders = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > width) out.push(`document scrolls to ${document.documentElement.scrollWidth}`);
+    // overflow-x: clip hides overflow from scrollWidth, so each element is measured too.
+    for (const el of document.body.querySelectorAll('*')) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !el.checkVisibility() || (box.right <= width + 0.5 && box.left >= -0.5)) continue;
+      let scrolls = false;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(p).overflowX)) scrolls = true;
+      if (!scrolls) out.push(`${el.tagName}.${el.getAttribute('class')} spans ${box.left} to ${box.right}`);
+    }
+    // The dock and segmented controls can scroll sideways, but should not need to at these sizes.
+    for (const el of document.querySelectorAll('.dock, .segmented')) if (el.checkVisibility() && el.scrollWidth > el.clientWidth) out.push(`${el.getAttribute('class')} needs sideways scrolling`);
+    return out;
+  });
+  expect(offenders).toEqual([]);
+}
+
+export async function checkTapTargets(page: Page) {
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, label.segment, [role="tab"], [role="switch"]')]
+      .filter((el) => el.checkVisibility())
+      .map((el) => ({ el: `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
+      .map(({ el, box }) => `${el}: ${box.width}x${box.height}`),
+  );
+  expect(small).toEqual([]);
+}
+
+export async function checkAccessibility(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
+}

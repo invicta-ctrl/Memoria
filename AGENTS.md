@@ -35,8 +35,27 @@ git branch -d <branch>
 
 ## Checks
 
-The `checks` job in [CI](.github/workflows/ci.yml) tests the repository scripts, then looks for missing core files, secrets, merge conflicts, oversized files, broken Markdown links, unpinned actions and a missing changelog entry. The first pull request with app code must add an `app` job that lints, tests and builds it, and make `checks` need that job. CI fails without it.
+The `checks` job in [CI](.github/workflows/ci.yml) tests the repository scripts, then looks for missing core files, secrets, personal data, merge conflicts, oversized files, broken Markdown links, unpinned actions and a missing changelog entry. The `app` job typechecks, tests, builds and drives the launcher in a browser, and `checks` needs it. CI fails if app code has no `app` job.
 
 ## Keep it simple
 
 Use the smallest solution that meets the need. Add a dependency, a folder or a document only when something uses it. Never commit secrets or personal data.
+
+## Lean Governance v2.0
+
+[SPEC.md](SPEC.md) is the accepted specification for Phase 0.
+
+### Completion-only testing
+
+While building a slice, run only the check that answers the question in front of you. Run the whole set once, when the slice is complete: `node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget`, `test:e2e`. After a fix, run it again before calling the slice done.
+
+### Hard invariants
+
+1. All state goes through `DataAdapter` and its commands. Screens do not touch storage or the network.
+2. No raw color outside `src/styles/theme.css`.
+3. Kawing & Co. never gets a fifth active task.
+4. Sample data is made up. No real person, note or number enters Git, and `Plan/` stays untracked.
+5. The 3D libraries stay out of the first load.
+6. The service worker never caches `/api/*` or `/mcp`.
+7. No sideways overflow, no console errors, WCAG 2.2 AA, targets of 44 px.
+8. Nothing is deployed, and no Cloudflare resource is written, without Earl's go-ahead for that action.
