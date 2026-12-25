@@ -61,6 +61,28 @@ test('the dock is for narrow screens and the sidebar for wide ones', async ({ pa
   await expect(page.getByRole('navigation', { name: 'Regions' })).toHaveCount(1);
 });
 
+test.describe('the first screens', () => {
+  // Without the service worker, every script the page needs is a request the page makes.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the launcher and Pulse ask for no 3D library, and Network does', async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    page.on('response', (response) => { if (response.url().endsWith('.js')) scripts.push(response.text()); });
+    // The same text the bundle budget looks for in three and react-force-graph-3d.
+    const threeD = async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
+
+    await openApp(page);
+    await page.waitForLoadState('networkidle');
+    await page.locator('.home-grid').getByRole('link', { name: /Pulse/ }).click();
+    await expect(heading(page, 'Pulse')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await threeD()).toBe(0);
+
+    await page.goto('/#/network');
+    await expect.poll(threeD).toBeGreaterThan(0);
+  });
+});
+
 test('navigation is linkable and the back button works', async ({ page }) => {
   await openApp(page);
   await page.locator('.home-grid').getByRole('link', { name: /Body/ }).click();
