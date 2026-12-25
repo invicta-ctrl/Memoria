@@ -6,6 +6,7 @@ import { REGIONS, type RegionProps } from './core/regions.manifest';
 import { closeCore, href, openCore, useRoute } from './core/router';
 import { applyTheme } from './core/theme';
 import type { AppData, RegionId } from './core/types';
+import { useToday } from './core/use-today';
 import { watchKeyboard } from './core/viewport';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
@@ -93,6 +94,8 @@ export function App() {
   const route = useRoute();
   const { data } = useAppData();
   const main = useRef<HTMLElement>(null);
+  // Re-renders at midnight, so the date and every "today" below it move on.
+  useToday();
   const screen = `${route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
   const previous = useRef(screen);
   const [coreMounted, setCoreMounted] = useState(route.core);
