@@ -10,3 +10,4 @@ test-results/
 Thumbs.db
 .wrangler/
 playwright-report/
+.vite/

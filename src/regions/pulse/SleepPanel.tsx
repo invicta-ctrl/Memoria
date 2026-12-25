@@ -1,10 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
-import { LOW_SLEEP_HOURS } from '../../core/rules';
+import { isLowSleep, LOW_SLEEP_HOURS } from '../../core/rules';
 import type { AppData, DayKey, SleepLog } from '../../core/types';
 import { parseHours } from './logic';
-import { Panel } from './Panel';
 
 const QUALITY: { value: SleepLog['quality']; label: string }[] = [
   { value: 'sharp', label: 'Sharp' },
@@ -12,7 +11,8 @@ const QUALITY: { value: SleepLog['quality']; label: string }[] = [
   { value: 'foggy', label: 'Foggy' },
 ];
 
-export function SleepPanel({ data, today }: { data: AppData; today: DayKey }) {
+/** Pulse's hero: the night's hours, which decide what the rest of the screen shows. `children` picks the view. */
+export function SleepPanel({ data, today, children }: { data: AppData; today: DayKey; children: ReactNode }) {
   const { dispatch } = useAppData();
   const log = data.sleep.find((s) => s.date === today);
   const [editing, setEditing] = useState(false);
@@ -45,24 +45,33 @@ export function SleepPanel({ data, today }: { data: AppData; today: DayKey }) {
   }
 
   return (
-    <Panel header="Sleep" footer={`Under ${LOW_SLEEP_HOURS} h, this screen narrows to essentials.`}>
+    <section className="hero pulse-gate" aria-label="Sleep">
       {log && !editing ? (
-        <div className="pulse-split">
-          <p role="status">
-            <span className="pulse-figure num">{log.hours} h</span> <span className="pulse-quiet">{QUALITY.find((q) => q.value === log.quality)?.label}</span>
-          </p>
-          <Button
-            onClick={edit}
-            ref={(el) => {
-              if (el && refocus.current) {
-                refocus.current = false;
-                el.focus();
-              }
-            }}
-          >
-            Change sleep
-          </Button>
-        </div>
+        <>
+          <div className="pulse-gate-top">
+            <p className="hero-number">{log.hours}<small> h</small></p>
+            <p className="pulse-gate-what" role="status">
+              <strong>{isLowSleep(data, today) ? 'Short night' : 'Full day'}</strong>
+              <span>Slept {QUALITY.find((q) => q.value === log.quality)?.label.toLowerCase()}</span>
+            </p>
+            <Button
+              onClick={edit}
+              ref={(el) => {
+                if (el && refocus.current) {
+                  refocus.current = false;
+                  el.focus();
+                }
+              }}
+            >
+              Change sleep
+            </Button>
+          </div>
+          {/* The bar runs from 4 to 9 hours, so the gate sits in its middle. */}
+          <div className="pulse-scale" role="img" aria-label={`${log.hours} hours against the ${LOW_SLEEP_HOURS} hour gate`}>
+            <span><b style={{ width: `${Math.min(Math.max((log.hours - 4) / 5, 0), 1) * 100}%` }} /><u /></span>
+            <p><i>4 h</i><i>{LOW_SLEEP_HOURS} h gate</i><i>9 h</i></p>
+          </div>
+        </>
       ) : (
         <form className="pulse-stack" onSubmit={save} noValidate>
           <TextField label="Hours slept last night" type="number" inputMode="decimal" min={0} max={24} step={0.25} className="num" value={hours} onChange={(e) => setHours(e.target.value)} error={error} autoFocus={editing} />
@@ -73,6 +82,7 @@ export function SleepPanel({ data, today }: { data: AppData; today: DayKey }) {
           </div>
         </form>
       )}
-    </Panel>
+      {children}
+    </section>
   );
 }

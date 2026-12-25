@@ -1,12 +1,15 @@
 import { useId, type ReactNode } from 'react';
 
-/** A grouped-list section whose surface holds something other than rows. */
-export function Panel({ header, footer, children }: { header: string; footer?: ReactNode; children: ReactNode }) {
+/** A section with its heading above it. Its content brings its own card. */
+export function Panel({ header, aside, footer, className, children }: { header: string; aside?: ReactNode; footer?: ReactNode; className: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className={`group pulse-${header.toLowerCase().replaceAll(' ', '-')}`} aria-labelledby={id}>
-      <h2 className="group-header" id={id} tabIndex={-1}>{header}</h2>
-      <div className="pulse-panel">{children}</div>
+    <section className={className} aria-labelledby={id}>
+      <div className="head">
+        <h2 id={id}>{header}</h2>
+        {aside && <span className="aside">{aside}</span>}
+      </div>
+      {children}
       {footer && <p className="group-footer">{footer}</p>}
     </section>
   );

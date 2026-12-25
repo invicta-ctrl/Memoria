@@ -10,11 +10,12 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 3. Navigation
 - [x] 4. Shared components
 - [x] 5. Home
-- [ ] 6. Pulse (Today rail, usual meals, mark done finishes the task, Mind count without hubs)
+- [x] 6. Pulse (Today rail, usual meals, mark done finishes the task)
+- [ ] 6b. shadcn/ui as the base of the shared pieces
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
-**Exact next step:** step 6 (Pulse; Mind counts already leave hubs out).
+**Exact next step:** step 6b, added by Earl: shadcn/ui as the base of the shared pieces, styled to the approved look (colors stay in `theme.css`, Phosphor icons, strict CSP, first-load budget).
 
 ## Before the redesign
 

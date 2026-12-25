@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dueLabel, essentialLoops, parseHours, shortDay, strips } from '../../src/regions/pulse/logic';
-import { apply, seed, TODAY } from './helpers';
+import { dueLabel, essentialLoops, loopGroups, parseHours, rail, shortDay, strips } from '../../src/regions/pulse/logic';
+import { apply, NOW, seed, TODAY } from './helpers';
 
 describe('pulse', () => {
   it('reads typed hours, and never takes an empty field for zero', () => {
@@ -31,6 +31,24 @@ describe('pulse', () => {
       expect(strip.days).toHaveLength(14);
       expect(strip.days.at(-1)?.day).toBe(TODAY);
     }
+  });
+
+  it('groups loops by how soon they are due, and drops empty groups', () => {
+    const loops = [{ id: 'a', due: '2026-03-10' }, { id: 'b', due: '2026-03-12' }, { id: 'c', due: '2026-03-18' }, { id: 'd' }];
+    expect(loopGroups(loops, TODAY).map((g) => [g.label, g.loops.map((l) => l.id)])).toEqual([['By tomorrow', ['a', 'b']], ['Next 7 days', ['c']], ['Later', ['d']]]);
+    expect(loopGroups(loops.slice(3), TODAY).map((g) => g.label)).toEqual(['Later']);
+  });
+
+  it('splits today at now, in time order, with what has no time left ahead', () => {
+    const data = apply(seed(), { type: 'note.capture', text: 'legs felt heavy', source: 'text' });
+    const { past, ahead, now } = rail(data, NOW);
+    expect(now).toBe('12:00');
+    expect(past.every((i) => i.time <= now)).toBe(true);
+    expect(past.map((i) => i.time)).toEqual(past.map((i) => i.time).sort());
+    expect(past.some((i) => i.title === 'legs felt heavy' && i.area === 'notes')).toBe(true);
+    expect(ahead.some((i) => i.id === 'habits' && i.state === 'later')).toBe(true);
+    // Only an unlogged session can be logged from the rail.
+    expect([...past, ...ahead].filter((i) => i.log).every((i) => i.state !== 'done')).toBe(true);
   });
 
   it('says when a night was not logged', () => {
