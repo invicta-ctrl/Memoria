@@ -1,0 +1,223 @@
+// Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
+// same function and the UI does not change.
+import { dayKey } from './dates';
+import { applyMemoryEvent, personNode } from './neural-bus';
+import { parseInput } from './parse-input';
+import { CARDIO_MUSCLES, FUEL_TARGETS, KAWING_ACTIVE_LIMIT, kawingActiveCount, muscleSets, SLEEP_GATE_HOURS } from './rules';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, MatrixCell, MemoryEvent, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, Track } from './types';
+
+export type Command =
+  | { type: 'priority.set'; title: string; taskId?: string }
+  | { type: 'priority.toggle'; done: boolean }
+  | { type: 'sleep.log'; hours: number; quality: SleepLog['quality']; date?: DayKey }
+  | { type: 'settings.update'; patch: Partial<Settings> }
+  | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
+  | { type: 'note.addThought'; noteId: string; text: string }
+  | { type: 'workout.complete'; splitId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; date?: DayKey }
+  | { type: 'meal.log'; name: string; kcal: number; proteinG: number; usualId?: string; date?: DayKey }
+  | { type: 'meal.remove'; mealId: string }
+  | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
+  | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
+  | { type: 'habit.toggle'; habitId: string; date?: DayKey }
+  | { type: 'reset.complete'; minutes: number }
+  | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
+  | { type: 'task.complete'; taskId: string }
+  | { type: 'task.update'; taskId: string; patch: { title?: string; due?: DayKey | null; delegateTo?: string | null; status?: Exclude<TaskStatus, 'done'> } }
+  | { type: 'task.remove'; taskId: string }
+  | { type: 'matrix.update'; cellId: string; status: MatrixCell['status']; strengthMpa?: number }
+  | { type: 'person.save'; person: Omit<Person, 'id'> & { id?: string } }
+  | { type: 'agents.setAccess'; read?: boolean; write?: boolean };
+
+export type CommandErrorCode = 'invalid' | 'not_found' | 'task_limit';
+
+export interface CommandError {
+  code: CommandErrorCode;
+  /** Written to be shown to the person. */
+  message: string;
+}
+
+export interface CommandContext {
+  now: Date;
+  /** A new unique id that starts with the prefix. */
+  newId: (prefix: string) => string;
+}
+
+export type CommandResult =
+  | { ok: true; data: AppData; events: MemoryEvent[]; id?: string }
+  | { ok: false; error: CommandError };
+
+const fail = (code: CommandErrorCode, message: string): CommandResult => ({ ok: false, error: { code, message } });
+const done = (data: AppData, events: MemoryEvent[] = [], id?: string): CommandResult => ({ ok: true, data: events.reduce(applyMemoryEvent, data), events, ...(id ? { id } : {}) });
+
+const AUDIT_CAP = 100;
+const TRACK_PILLAR: Record<Track, Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
+const limitMessage = `Kawing & Co. already has ${KAWING_ACTIVE_LIMIT} active tasks. Finish, park or delete one first.`;
+
+const trackOf = (data: AppData, projectId: string): Track | undefined => data.focus.projects.find((p) => p.id === projectId)?.track;
+const overLimit = (data: AppData, projectId: string) => trackOf(data, projectId) === 'kawing' && kawingActiveCount(data) >= KAWING_ACTIVE_LIMIT;
+const between = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max;
+const optional = <K extends string, V>(key: K, value: V | undefined) => (value ? ({ [key]: value } as Record<K, V>) : ({} as Partial<Record<K, V>>));
+
+export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
+  const at = ctx.now.toISOString();
+  const today = dayKey(ctx.now);
+  const event = (fields: Omit<MemoryEvent, 'id' | 'at' | 'day'> & { day?: DayKey }): MemoryEvent => ({ id: ctx.newId('evt'), at, day: today, ...fields });
+  const tasks = (next: Task[]): AppData => ({ ...data, focus: { ...data.focus, tasks: next } });
+  const findTask = (id: string) => data.focus.tasks.find((t) => t.id === id);
+
+  switch (command.type) {
+    case 'priority.set': {
+      const title = command.title.trim();
+      if (!title) return fail('invalid', 'Write the priority first.');
+      return done({ ...data, priority: { date: today, title, done: false, ...optional('taskId', command.taskId) } });
+    }
+    case 'priority.toggle': {
+      if (!data.priority) return fail('not_found', 'There is no priority to mark.');
+      return done({ ...data, priority: { ...data.priority, done: command.done } });
+    }
+    case 'sleep.log': {
+      if (!between(command.hours, 0, 24)) return fail('invalid', 'Sleep hours must be between 0 and 24.');
+      const date = command.date ?? today;
+      const sleep = [...data.sleep.filter((s) => s.date !== date), { date, hours: command.hours, quality: command.quality }].sort((a, b) => a.date.localeCompare(b.date));
+      const events = [event({ kind: 'sleep.logged', region: 'rhythm', refId: date, title: `Slept ${command.hours} h`, pillar: 'mind', hours: command.hours, day: date })];
+      // A correction below the gate takes the tick back.
+      const habits = command.hours >= SLEEP_GATE_HOURS ? data.rhythm.habits : data.rhythm.habits.map((h) => (h.autoTick.includes('sleep.logged') ? { ...h, history: h.history.filter((d) => d !== date) } : h));
+      return done({ ...data, sleep, rhythm: { ...data.rhythm, habits } }, events, date);
+    }
+    case 'settings.update':
+      return done({ ...data, settings: { ...data.settings, ...command.patch } });
+
+    case 'note.capture': {
+      const own = command.text.trim();
+      if (!own) return fail('invalid', 'The note is empty.');
+      const id = ctx.newId('note');
+      const { tags, links, handles } = parseInput(own);
+      const date = command.date ?? today;
+      const note = { id, createdAt: at, date, source: command.source, own, thoughts: [], tags, links, handles, ...optional('derived', command.derived?.trim()), ...optional('durationSec', command.durationSec) };
+      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
+      return done({ ...data, notes: [note, ...data.notes] }, events, id);
+    }
+    case 'note.addThought': {
+      const note = data.notes.find((n) => n.id === command.noteId);
+      if (!note) return fail('not_found', 'That note no longer exists.');
+      const text = command.text.trim();
+      if (!text) return fail('invalid', 'The thought is empty.');
+      const id = ctx.newId('thought');
+      const parsed = parseInput(text);
+      const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+      const notes = data.notes.map((n) => (n.id === note.id ? { ...n, thoughts: [...n.thoughts, { id, at, text }], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
+      const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
+      return done({ ...data, notes }, events, id);
+    }
+    case 'workout.complete': {
+      const title = command.title.trim();
+      if (!title) return fail('invalid', 'Name the workout.');
+      if (command.sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return fail('invalid', 'Each set needs reps of at least 1 and a load of 0 kg or more.');
+      if (!between(command.durationMin, 0, 1440)) return fail('invalid', 'The duration is not valid.');
+      const id = ctx.newId('session');
+      const date = command.date ?? today;
+      const session = { id, date, completedAt: at, type: command.sessionType, title, sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run) };
+      const muscles = command.sessionType === 'lift' ? muscleSets(command.sets, data.body.exercises) : CARDIO_MUSCLES[command.sessionType];
+      const planned = data.body.split.find((s) => s.id === command.splitId)?.intensity;
+      const heavy = command.sessionType === 'bjj' || command.sets.length >= 15 || (command.run?.distanceKm ?? 0) >= 10;
+      const events = [event({ kind: 'workout.completed', region: 'body', refId: id, title, pillar: 'body', muscles, intensity: heavy ? 'heavy' : (planned ?? 'moderate'), day: date })];
+      return done({ ...data, body: { ...data.body, sessions: [...data.body.sessions, session] } }, events, id);
+    }
+    case 'meal.log': {
+      const name = command.name.trim();
+      if (!name || !between(command.kcal, 0, 10000) || !between(command.proteinG, 0, 500)) return fail('invalid', 'A meal needs a name, calories and protein.');
+      const id = ctx.newId('meal');
+      const date = command.date ?? today;
+      const meal = { id, date, at, name, kcal: command.kcal, proteinG: command.proteinG, ...optional('usualId', command.usualId) };
+      const events = [event({ kind: 'meal.logged', region: 'body', refId: id, title: name, pillar: 'body', day: date })];
+      return done({ ...data, body: { ...data.body, meals: [...data.body.meals, meal] } }, events, id);
+    }
+    case 'meal.remove':
+      if (!data.body.meals.some((m) => m.id === command.mealId)) return fail('not_found', 'That meal no longer exists.');
+      return done({ ...data, body: { ...data.body, meals: data.body.meals.filter((m) => m.id !== command.mealId) } });
+
+    case 'fuel.setIntensity': {
+      const date = command.date ?? today;
+      const fuelDays = [...data.body.fuelDays.filter((f) => f.date !== date), { date, intensity: command.intensity, targetKcal: FUEL_TARGETS[command.intensity] }];
+      return done({ ...data, body: { ...data.body, fuelDays } });
+    }
+    case 'body.saveSnapshot': {
+      const { snapshot } = command;
+      if (!/^\d{4}-\d{2}$/.test(snapshot.month) || Object.values(snapshot.morph).some((v) => !between(v, 0, 1))) return fail('invalid', 'Each slider goes from 0 to 1.');
+      const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
+      return done({ ...data, body: { ...data.body, monthly } });
+    }
+    case 'habit.toggle': {
+      if (!data.rhythm.habits.some((h) => h.id === command.habitId)) return fail('not_found', 'That habit does not exist.');
+      const date = command.date ?? today;
+      const habits = data.rhythm.habits.map((h) => (h.id !== command.habitId ? h : { ...h, history: h.history.includes(date) ? h.history.filter((d) => d !== date) : [...h.history, date].sort() }));
+      return done({ ...data, rhythm: { ...data.rhythm, habits } });
+    }
+    case 'reset.complete': {
+      if (!between(command.minutes, 1, 240)) return fail('invalid', 'A reset lasts from 1 to 240 minutes.');
+      const id = ctx.newId('reset');
+      const events = [event({ kind: 'reset.completed', region: 'rhythm', refId: id, title: 'Mental reset', pillar: 'mind' })];
+      return done({ ...data, rhythm: { ...data.rhythm, resets: [...data.rhythm.resets, { id, at, minutes: command.minutes }] } }, events, id);
+    }
+    case 'task.add': {
+      const title = command.title.trim();
+      if (!title) return fail('invalid', 'Name the task.');
+      if (!trackOf(data, command.projectId)) return fail('not_found', 'That project does not exist.');
+      if (overLimit(data, command.projectId)) return fail('task_limit', limitMessage);
+      const id = ctx.newId('task');
+      const task: Task = { id, projectId: command.projectId, title, status: 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()) };
+      return done(tasks([...data.focus.tasks, task]), [], id);
+    }
+    case 'task.complete': {
+      const task = findTask(command.taskId);
+      if (!task) return fail('not_found', 'That task no longer exists.');
+      if (task.status === 'done') return done(data);
+      const next = data.focus.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' as const, completedAt: at } : t));
+      const track = trackOf(data, task.projectId);
+      const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? TRACK_PILLAR[track] : 'mind' })];
+      return done(tasks(next), events, task.id);
+    }
+    case 'task.update': {
+      const task = findTask(command.taskId);
+      if (!task) return fail('not_found', 'That task no longer exists.');
+      const { patch } = command;
+      if (patch.status === 'active' && task.status !== 'active' && overLimit(data, task.projectId)) return fail('task_limit', limitMessage);
+      if (patch.title !== undefined && !patch.title.trim()) return fail('invalid', 'Name the task.');
+      const updated: Task = { ...task };
+      if (patch.title !== undefined) updated.title = patch.title.trim();
+      if (patch.due !== undefined) { if (patch.due) updated.due = patch.due; else delete updated.due; }
+      if (patch.delegateTo !== undefined) { if (patch.delegateTo?.trim()) updated.delegateTo = patch.delegateTo.trim(); else delete updated.delegateTo; }
+      if (patch.status !== undefined) { updated.status = patch.status; delete updated.completedAt; }
+      return done(tasks(data.focus.tasks.map((t) => (t.id === task.id ? updated : t))), [], task.id);
+    }
+    case 'task.remove':
+      if (!findTask(command.taskId)) return fail('not_found', 'That task no longer exists.');
+      return done(tasks(data.focus.tasks.filter((t) => t.id !== command.taskId)));
+
+    case 'matrix.update': {
+      if (!data.focus.thesisMatrix.some((c) => c.id === command.cellId)) return fail('not_found', 'That cylinder does not exist.');
+      if (command.strengthMpa !== undefined && !between(command.strengthMpa, 0, 200)) return fail('invalid', 'Strength is given in MPa, from 0 to 200.');
+      const thesisMatrix = data.focus.thesisMatrix.map((c) => (c.id === command.cellId ? { ...c, status: command.status, ...(command.strengthMpa === undefined ? {} : { strengthMpa: command.strengthMpa }) } : c));
+      return done({ ...data, focus: { ...data.focus, thesisMatrix } });
+    }
+    case 'person.save': {
+      if (!command.person.name.trim()) return fail('invalid', 'A person needs a name.');
+      const id = command.person.id ?? ctx.newId('person');
+      const person: Person = { ...command.person, id };
+      const people = data.people.some((p) => p.id === id) ? data.people.map((p) => (p.id === id ? person : p)) : [...data.people, person];
+      const node = personNode(person, at);
+      const known = data.mind.nodes.some((n) => n.id === node.id);
+      const nodes = known ? data.mind.nodes.map((n) => (n.id === node.id ? { ...node, createdAt: n.createdAt } : n)) : [...data.mind.nodes, node];
+      const edges = known ? data.mind.edges : [...data.mind.edges, { id: `${node.id}>hub:network`, source: node.id, target: 'hub:network', kind: 'belongs' as const }];
+      return done({ ...data, people, mind: { nodes, edges } }, [], id);
+    }
+    case 'agents.setAccess': {
+      const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };
+      const entries = (['read', 'write'] as const)
+        .filter((key) => access[key] !== data.core.access[key])
+        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agent ${key} turned ${access[key] ? 'on' : 'off'}`, allowed: true }));
+      return done({ ...data, core: { ...data.core, access, audit: [...data.core.audit, ...entries].slice(-AUDIT_CAP) } });
+    }
+  }
+}
+

@@ -1,0 +1,55 @@
+import { expect, heading, openApp, test } from './support';
+
+test('the asset server sends the security headers and falls back to the app', async ({ page }) => {
+  const response = await page.goto('/some/deep/path');
+  expect(response?.status()).toBe(200);
+  const headers = response?.headers() ?? {};
+  expect(headers['content-security-policy']).toContain("script-src 'self';");
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['x-frame-options']).toBe('DENY');
+  expect(headers['referrer-policy']).toBe('no-referrer');
+  await expect(heading(page, 'Memoria')).toBeVisible();
+});
+
+test('the app can be installed', async ({ page, request }) => {
+  await openApp(page);
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest).toMatchObject({ name: 'Memoria', display: 'standalone', start_url: '/' });
+  const icons = [...manifest.icons.map((i: { src: string }) => i.src), '/icons/apple-touch-icon.png'];
+  for (const icon of icons) {
+    const response = await request.get(icon);
+    expect(response.headers()['content-type'], icon).toBe('image/png');
+  }
+});
+
+test('the app reloads without a connection and never caches the API', async ({ page, context, errors }) => {
+  await openApp(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  });
+  // The API is not built; the asset server answers with the page. It must still not be stored.
+  await page.evaluate(() => fetch('/api/probe'));
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(heading(page, 'Memoria')).toBeVisible();
+  await expect(page.locator('.tile-badge .pill').first()).toBeVisible();
+  // A screen and the Core sheet that were never opened online.
+  await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Network/ }).click();
+  await expect(heading(page, 'Network')).toBeVisible();
+  await page.getByRole('button', { name: 'Core' }).click();
+  await expect(page.getByRole('dialog', { name: 'Core' })).toBeVisible();
+  expect(errors).toEqual([]);
+
+  const offline = await page.evaluate(async () => ({
+    api: await fetch('/api/probe').then(() => 'answered', () => 'failed'),
+    cached: (await Promise.all((await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname)))).flat(),
+  }));
+  expect(offline.api).toBe('failed');
+  expect(offline.cached).toContain('/');
+  expect(offline.cached.filter((p) => p.startsWith('/api') || p.startsWith('/mcp'))).toEqual([]);
+  // The browser logs the deliberately failed request; that one is expected.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('ERR_INTERNET_DISCONNECTED')));
+});

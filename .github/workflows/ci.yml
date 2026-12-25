@@ -1,6 +1,6 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# When the launcher's stack is chosen, add its lint, typecheck, test and build steps in a job named "app" and make
-# "checks" need it. scripts/check-repo.mjs fails if app code arrives without that job.
+# "app" typechecks, tests, builds and drives the launcher; "checks" covers the repository and requires "app".
+# scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
 
 on:
@@ -17,10 +17,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run check:tokens
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:budget
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    needs: [app]
+    # A skipped required check counts as passing, so this job always runs and fails itself instead.
+    if: ${{ always() }}
     steps:
+      - name: Require the app job
+        if: ${{ needs.app.result != 'success' }}
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -35,3 +61,5 @@ jobs:
         run: node scripts/check-repo.mjs
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Scan for personal data
+        run: node scripts/privacy-scan.mjs
