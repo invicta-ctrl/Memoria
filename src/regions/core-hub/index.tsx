@@ -164,6 +164,10 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       <p className="core-hub-error" role="alert">{error || (status.state === 'volatile' ? 'Changes are not being saved on this device and will be lost when the app closes.' : '')}</p>
       {data && access ? (
         <>
+          <section className="hero core-hub-hero" aria-label="Agents can">
+            <p className="hero-label">Agents can</p>
+            <p className="hero-number">{access.read && access.write ? 'Read and write' : access.read ? 'Read only' : access.write ? 'Write only' : 'Nothing'}</p>
+          </section>
           <GroupedList header="Agent access" footer="Takes effect only once a server exists. No agent can connect today. Your choice is kept for then.">
             <li className="row-item core-hub-switch">
               <Switch label="Agent Read" description={access.read ? 'On: agents may read your records' : 'Off: agents may not read your records'} checked={access.read} onCheckedChange={(read) => void send({ type: 'agents.setAccess', read })} />
