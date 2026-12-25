@@ -1,0 +1,100 @@
+import { Check, Pencil, Undo2 } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Button, SelectField, TextField } from '../../components';
+import { useAppData } from '../../core/data-context';
+import type { AppData, DayKey } from '../../core/types';
+import { Panel } from './Panel';
+
+export function PriorityPanel({ data, today }: { data: AppData; today: DayKey }) {
+  const { dispatch } = useAppData();
+  // A priority belongs to its day; yesterday's is not shown.
+  const priority = data.priority?.date === today ? data.priority : null;
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState('');
+  const [taskId, setTaskId] = useState('');
+  const [error, setError] = useState('');
+  const refocus = useRef(false);
+  const tasks = data.focus.tasks.filter((t) => t.status === 'active');
+  const form = editing || !priority;
+
+  const edit = () => {
+    setTitle(priority?.title ?? '');
+    setTaskId(priority?.taskId ?? '');
+    setError('');
+    setEditing(true);
+  };
+  const close = () => {
+    refocus.current = true;
+    setEditing(false);
+    setTitle('');
+    setTaskId('');
+    setError('');
+  };
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    // Saving unchanged words must not reopen a finished priority.
+    if (priority && title.trim() === priority.title && taskId === (priority.taskId ?? '')) return close();
+    // A linked task that was since removed cannot be linked again.
+    const link = data.focus.tasks.some((t) => t.id === taskId) ? taskId : '';
+    const result = await dispatch({ type: 'priority.set', title, ...(link ? { taskId: link } : {}) });
+    if (result.ok) close();
+    else setError(result.error.message);
+  }
+
+  async function toggle(done: boolean) {
+    const result = await dispatch({ type: 'priority.toggle', done });
+    setError(result.ok ? '' : result.error.message);
+  }
+
+  return (
+    <Panel header="Top priority" footer={priority?.taskId && !form ? 'Linked to a Focus task. Marking it done here leaves the task open.' : undefined}>
+      {form ? (
+        <form className="pulse-stack" onSubmit={save} noValidate>
+          <TextField label="The one thing for today" value={title} onChange={(e) => setTitle(e.target.value)} error={error} autoFocus={editing} enterKeyHint="done" />
+          {tasks.length > 0 && (
+            <SelectField
+              label="Or take a Focus task"
+              value={taskId}
+              onChange={(e) => {
+                setTaskId(e.target.value);
+                const task = tasks.find((t) => t.id === e.target.value);
+                if (task) setTitle(task.title);
+              }}
+            >
+              <option value="">None</option>
+              {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </SelectField>
+          )}
+          <div className="pulse-actions">
+            <Button type="submit" variant="primary">{priority ? 'Save priority' : 'Set priority'}</Button>
+            {priority && <Button variant="plain" onClick={close}>Cancel</Button>}
+          </div>
+        </form>
+      ) : (
+        <div className="pulse-stack">
+          <p className={priority.done ? 'pulse-title pulse-done' : 'pulse-title'}>{priority.title}</p>
+          <p className="visually-hidden" role="status">{priority.done ? 'Priority done' : 'Priority open'}</p>
+          <div className="pulse-actions">
+            <Button variant={priority.done ? 'secondary' : 'primary'} icon={priority.done ? Undo2 : Check} onClick={() => toggle(!priority.done)}>
+              {priority.done ? 'Not done yet' : 'Mark done'}
+            </Button>
+            <Button
+              icon={Pencil}
+              onClick={edit}
+              ref={(el) => {
+                if (el && refocus.current) {
+                  refocus.current = false;
+                  el.focus();
+                }
+              }}
+            >
+              Edit
+            </Button>
+          </div>
+          {error && <p className="field-error" role="alert">{error}</p>}
+        </div>
+      )}
+    </Panel>
+  );
+}
