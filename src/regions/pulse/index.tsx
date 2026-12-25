@@ -59,7 +59,7 @@ function Cockpit({ data, today, view }: { data: AppData; today: DayKey; view: Vi
           <div className="pulse-stack">
             <Meter label="Energy" value={totals.kcal} max={target} unit="kcal" />
             <Meter label="Protein" value={totals.proteinG} max={data.settings.proteinTargetG} unit="g" />
-            <a className="pulse-link" href={href('body')}>Log food in Body</a>
+            <a className="pulse-link" href={href('body', 'fuel')}>Log food in Body</a>
           </div>
         </Panel>
 
