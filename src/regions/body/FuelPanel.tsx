@@ -1,5 +1,5 @@
 // The Fuel tab: today's carb-cycled target, protein, one-tap usuals and today's meals.
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, TrashIcon } from '../../components/icons';
 import { useState } from 'react';
 import { GroupedList, GroupedRow, Meter, SegmentedControl } from '../../components';
 import type { Command } from '../../core/commands';
@@ -43,7 +43,7 @@ export function FuelPanel({ data, today }: { data: AppData; today: DayKey }) {
           {data.body.usuals.map((usual) => (
             <GroupedRow
               key={usual.id}
-              leading={<Plus aria-hidden size={20} strokeWidth={1.5} />}
+              leading={<PlusIcon size={20} />}
               title={usual.name}
               subtitle={<span className="num">{usual.kcal} kcal, {usual.proteinG} g protein</span>}
               onClick={() => void send({ type: 'meal.log', name: usual.name, kcal: usual.kcal, proteinG: usual.proteinG, usualId: usual.id, date: today }, `${usual.name} logged.`)}
@@ -61,7 +61,7 @@ export function FuelPanel({ data, today }: { data: AppData; today: DayKey }) {
               subtitle={<span className="num">{meal.kcal} kcal, {meal.proteinG} g protein</span>}
               trailing={
                 <button type="button" className="body-icon" aria-label={`Remove ${meal.name}`} onClick={() => void send({ type: 'meal.remove', mealId: meal.id }, `${meal.name} removed.`)}>
-                  <Trash2 aria-hidden size={20} strokeWidth={1.5} />
+                  <TrashIcon size={20} />
                 </button>
               }
             />

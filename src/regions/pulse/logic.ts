@@ -1,6 +1,6 @@
 // Pulse's own derived values. Anything another region needs lives in core/rules.ts.
-import { addDays, fromDayKey, lastDays } from '../../core/dates';
-import { consistency, openLoops, SLEEP_GATE_HOURS } from '../../core/rules';
+import { addDays, dayKey, fromDayKey, lastDays } from '../../core/dates';
+import { consistency, habitsDoneOn, openLoops, SLEEP_GATE_HOURS, splitFor } from '../../core/rules';
 import type { AppData, DayKey } from '../../core/types';
 import type { StripDay } from '../../components';
 
@@ -54,4 +54,56 @@ export function strips(data: AppData, today: DayKey, count = 14): Strip[] {
       days: trained.map(({ day, sessions }) => ({ day, share: sessions ? 1 : 0, text: `${shortDay(day)}: ${sessions} ${sessions === 1 ? 'session' : 'sessions'}` })),
     },
   ];
+}
+
+/** The open loops under the day they are due: by tomorrow, within a week, and the rest. */
+export function loopGroups<T extends { due?: DayKey }>(loops: T[], today: DayKey): { label: string; loops: T[] }[] {
+  const soon = addDays(today, 1);
+  const week = addDays(today, 7);
+  return [
+    { label: 'By tomorrow', loops: loops.filter((l) => l.due && l.due <= soon) },
+    { label: 'Next 7 days', loops: loops.filter((l) => l.due && l.due > soon && l.due <= week) },
+    { label: 'Later', loops: loops.filter((l) => !l.due || l.due > week) },
+  ].filter((group) => group.loops.length);
+}
+
+export interface RailItem {
+  id: string;
+  /** HH:MM, or a word for what has no time today. */
+  time: string;
+  /** Set for what is not today. */
+  day?: string;
+  title: string;
+  note: string;
+  area: 'body' | 'notes' | 'rhythm';
+  /** done: it happened. due: its time passed unlogged. later: still to come. */
+  state: 'done' | 'due' | 'later';
+  log?: { splitId: string; lift: boolean };
+}
+
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+const clock = (at: Date): string => `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+
+/** Today in time order, split at now: sessions, meals and notes, then what has no time yet. */
+export function rail(data: AppData, now: Date): { past: RailItem[]; ahead: RailItem[]; now: string } {
+  const today = dayKey(now);
+  const time = clock(now);
+  const timed: RailItem[] = [];
+  const sessions = data.body.sessions.filter((s) => s.date === today);
+  const planned = splitFor(data, today);
+  for (const s of planned) {
+    const logged = sessions.some((done) => done.splitId === s.id);
+    timed.push({ id: s.id, time: s.time, title: s.title, note: logged ? 'Logged' : s.time <= time ? 'Not logged' : 'Planned', area: 'body', state: logged ? 'done' : s.time <= time ? 'due' : 'later', ...(logged ? {} : { log: { splitId: s.id, lift: s.type === 'lift' } }) });
+  }
+  for (const s of sessions) if (!planned.some((p) => p.id === s.splitId)) timed.push({ id: s.id, time: clock(new Date(s.completedAt)), title: s.title, note: 'Logged', area: 'body', state: 'done' });
+  for (const m of data.body.meals) if (m.date === today) timed.push({ id: m.id, time: clock(new Date(m.at)), title: m.name, note: `${m.kcal} kcal, ${m.proteinG} g protein`, area: 'body', state: 'done' });
+  for (const n of data.notes) if (n.date === today) timed.push({ id: n.id, time: clock(new Date(n.createdAt)), title: n.own.split('\n')[0] ?? '', note: n.source === 'voice' ? 'Voice note' : 'Note', area: 'notes', state: 'done' });
+  timed.sort((a, b) => a.time.localeCompare(b.time));
+
+  const ahead = timed.filter((i) => i.time > time);
+  const open = data.rhythm.habits.length - habitsDoneOn(data, today);
+  if (open) ahead.push({ id: 'habits', time: 'Later', title: `${open} ${open === 1 ? 'habit' : 'habits'} still open`, note: 'No set time', area: 'rhythm', state: 'later' });
+  const next = splitFor(data, addDays(today, 1))[0];
+  if (next) ahead.push({ id: `next-${next.id}`, time: next.time, day: weekday.format(fromDayKey(addDays(today, 1))), title: next.title, note: 'Tomorrow', area: 'body', state: 'later' });
+  return { past: timed.filter((i) => i.time <= time), ahead, now: time };
 }

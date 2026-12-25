@@ -1,5 +1,5 @@
 // Network: the people around you, drawn as rings with you in the middle, and listed for searching.
-import { Lock, SearchX } from 'lucide-react';
+import { LockIcon, SearchNoneIcon } from '../../components/icons';
 import { useCallback, useMemo, useState } from 'react';
 import { EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -42,8 +42,14 @@ export default function NetworkRegion({ path }: RegionProps) {
   const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.length ?? 0} people in rings around you. Every person is also in the list.`;
 
   return (
-    <div className="screen">
-      <ScreenHeader title="Network" subtitle="Fusiform Gyrus" />
+    <div className="screen" data-area="network">
+      <ScreenHeader title="Network" />
+      {data && (
+        <section className="hero" aria-label="Your people">
+          <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
+          <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
+        </section>
+      )}
       {data && graph && (
         <div className="network-grid">
           <div className="network-column">
@@ -63,7 +69,7 @@ export default function NetworkRegion({ path }: RegionProps) {
           <div className="network-column">
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
             <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
-            {found.length === 0 && <EmptyState icon={SearchX} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
+            {found.length === 0 && <EmptyState icon={SearchNoneIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
               <GroupedList key={ring} header={RING_LABELS[ring]}>
                 {people.map((person) => (
@@ -72,7 +78,7 @@ export default function NetworkRegion({ path }: RegionProps) {
                     leading={swatch(ring)}
                     title={person.name}
                     subtitle={[person.handle && `@${person.handle}`, ...person.groups].filter(Boolean).join(' · ') || undefined}
-                    trailing={person.private ? <><Lock aria-hidden size={16} strokeWidth={1.5} /><span className="visually-hidden">Private</span></> : undefined}
+                    trailing={person.private ? <><LockIcon size={16} /><span className="visually-hidden">Private</span></> : undefined}
                     onClick={() => setPicked(person.id)}
                   />
                 ))}

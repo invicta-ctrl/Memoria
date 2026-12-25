@@ -189,6 +189,9 @@ export const PILLAR_LABELS: Record<Pillar, string> = { academic: 'Academic', kaw
 export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar}`;
 
 /** Every node except the region hubs, grouped by pillar. For the cluster view and the Treemap lens. */
+/** What the Mind holds. The region hubs are structure, so no count includes them. */
+export const memoryNodes = (mind: MindState) => mind.nodes.filter((n) => n.kind !== 'hub');
+
 export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
   const groups = Object.fromEntries(PILLARS.map((p) => [p, []])) as unknown as Record<Pillar, MindNode[]>;
   for (const node of mind.nodes) if (node.kind !== 'hub') groups[node.pillar].push(node);

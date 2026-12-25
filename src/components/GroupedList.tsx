@@ -1,5 +1,5 @@
 // The Apple inset grouped list.
-import { ChevronRight } from 'lucide-react';
+import { CaretRightIcon } from './icons';
 import { useId, type ReactNode } from 'react';
 
 export function GroupedList({ header, footer, children }: { header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
@@ -34,7 +34,7 @@ export function GroupedRow({ title, subtitle, leading, trailing, href, onClick, 
         {subtitle && <span className="row-subtitle">{subtitle}</span>}
       </span>
       {trailing && <span className="row-trailing">{trailing}</span>}
-      {href && <ChevronRight className="row-chevron" aria-hidden size={18} strokeWidth={1.5} />}
+      {href && <CaretRightIcon className="row-chevron" size={18} />}
     </>
   );
   return (

@@ -45,6 +45,20 @@ describe('a priority and its task', () => {
     expect(titles(apply(data, { type: 'task.update', taskId: 'task-steel-1', patch: { status: 'parked' } }))).toContain(priority);
   });
 
+  it('finishes the linked task when marked done, and undo leaves the task finished', () => {
+    const task = (d: AppData) => d.focus.tasks.find((t) => t.id === 'task-steel-1')!;
+    const marked = run(data, { type: 'priority.toggle', done: true });
+    if (!marked.ok) throw new Error(marked.error.message);
+    expect(marked.data.priority).toMatchObject({ done: true, taskId: 'task-steel-1' });
+    expect(task(marked.data).status).toBe('done');
+    expect(marked.events.map((e) => e.kind)).toEqual(['task.completed']);
+    const undone = apply(marked.data, { type: 'priority.toggle', done: false });
+    expect(undone.priority?.done).toBe(false);
+    expect(task(undone).status).toBe('done');
+    // A second Mark done does not complete the task again.
+    expect(run(undone, { type: 'priority.toggle', done: true })).toMatchObject({ ok: true, events: [] });
+  });
+
   it('cannot point at a task that does not exist', () => {
     expect(run(data, { type: 'priority.set', title: 'x', taskId: 'nope' })).toMatchObject({ ok: false, error: { code: 'not_found' } });
   });

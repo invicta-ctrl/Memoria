@@ -3,7 +3,7 @@ import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, 
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const days = (page: Page) => region(page, 'Last 14 days');
-const show = (page: Page, view: string) => page.getByRole('group', { name: 'Screen detail' }).getByText(view, { exact: true }).click();
+const show = (page: Page, view: string) => page.getByRole('radiogroup', { name: 'Screen detail' }).getByText(view, { exact: true }).click();
 
 async function logSleep(page: Page, hours: string) {
   const sleep = region(page, 'Sleep');
@@ -56,7 +56,7 @@ test('a linked task that is no longer active still shows and can be unlinked', a
   await select.selectOption('');
   await priority.getByRole('button', { name: 'Save priority' }).click();
   await expect(priority.getByRole('button', { name: 'Edit' })).toBeVisible();
-  await expect(priority.getByText('Linked to a Focus task.')).toHaveCount(0);
+  await expect(priority.getByText('finishes its Focus task')).toHaveCount(0);
 });
 
 test('a short night narrows the screen, and Full brings it back', async ({ page }) => {
@@ -78,10 +78,10 @@ test('a new day drops yesterday\u2019s priority while the screen stays open', as
   await openApp(page, '/#/pulse');
   const priority = region(page, 'Top priority');
   await expect(priority.getByRole('button', { name: 'Edit' })).toBeVisible();
-  await expect(page.locator('.topbar-date')).toContainText('Tuesday, January 1');
+  await expect(page.locator('.screen-subtitle')).toContainText('Tuesday, January 1');
   await page.clock.fastForward('02:00');
   await expect(priority.getByRole('button', { name: 'Set priority' })).toBeVisible();
-  await expect(page.locator('.topbar-date')).toContainText('Wednesday, January 2');
+  await expect(page.locator('.screen-subtitle')).toContainText('Wednesday, January 2');
 });
 
 test('the Essentials preview logs nothing', async ({ page }) => {
@@ -97,6 +97,40 @@ test('open loops link to their region', async ({ page }) => {
   await openApp(page, '/#/pulse');
   await region(page, 'Open loops').getByRole('link').first().click();
   await expect(page).toHaveURL(/#\/focus$/);
+});
+
+test('marking the priority done finishes its task, and a usual meal logs in one tap', async ({ page }) => {
+  await openApp(page, '/#/pulse');
+  const loops = region(page, 'Open loops');
+  const count = async () => Number(/(\d+) open/.exec(await loops.innerText())![1]);
+  const before = await count();
+  await region(page, 'Top priority').getByRole('button', { name: 'Mark done' }).click();
+  await expect.poll(count).toBe(before - 1);
+
+  const fuel = region(page, 'Fuel today');
+  const chip = fuel.getByRole('group', { name: 'Log a usual in one tap' }).getByRole('button').first();
+  const name = /Log (.+), \d+ kcal/.exec((await chip.getAttribute('aria-label'))!)![1]!;
+  await chip.click();
+  await expect(fuel.getByRole('status')).toHaveText(`${name} logged.`);
+  await expect(region(page, 'Today')).toContainText(name);
+});
+
+test('a swipe shows Done, and the circle completes a loop', async ({ page }) => {
+  await openApp(page, '/#/pulse');
+  const loops = region(page, 'Open loops');
+  const row = loops.locator('.pulse-swipe').last();
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 140, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(row.getByRole('button', { name: /^Done: / })).toBeVisible();
+  // The swipe does not count as a tap on the row.
+  await expect(page).toHaveURL(/#\/pulse$/);
+  const items = await loops.locator('.pulse-swipe').count();
+  await loops.getByRole('button', { name: /^Mark done: / }).first().click();
+  await expect(loops.locator('.pulse-swipe')).toHaveCount(items - 1);
 });
 
 for (const theme of ['dark', 'light'] as const) {

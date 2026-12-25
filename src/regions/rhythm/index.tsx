@@ -1,4 +1,4 @@
-import { Circle, CircleCheck } from 'lucide-react';
+import { CircleIcon, CheckCircleIcon } from '../../components/icons';
 import { useState } from 'react';
 import { DayStrip, GroupedList, GroupedRow, Meter, ScreenHeader } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -21,18 +21,23 @@ export default function RhythmRegion() {
   };
 
   return (
-    <div className="screen">
-      <ScreenHeader title="Rhythm" subtitle="Basal Ganglia" />
+    <div className="screen" data-area="rhythm">
+      <ScreenHeader title="Rhythm" />
+      {data && (
+        <section className="hero" aria-label="Habits today">
+          <p className="hero-number" aria-hidden>{habitsDoneOn(data, today)}<small>/{data.rhythm.habits.length}</small></p>
+          <Meter label="Done today" value={habitsDoneOn(data, today)} max={data.rhythm.habits.length} />
+        </section>
+      )}
       {data && (
         <div className="rhythm-grid">
           <div className="rhythm-column">
-            <Meter label="Done today" value={habitsDoneOn(data, today)} max={data.rhythm.habits.length} />
             <p className="rhythm-error" role="alert">{error}</p>
             <GroupedList header="Non-negotiables" footer="Some also tick themselves when you log sleep, a workout, a meal, a note, a finished task or a mental reset.">
               {data.rhythm.habits.map((habit) => {
                 const done = habit.history.includes(today);
                 const days = streak(habit.history, today);
-                const Icon = done ? CircleCheck : Circle;
+                const Icon = done ? CheckCircleIcon : CircleIcon;
                 return (
                   <GroupedRow
                     key={habit.id}
@@ -40,7 +45,7 @@ export default function RhythmRegion() {
                     subtitle={habit.detail}
                     leading={
                       <button type="button" className="rhythm-toggle" aria-pressed={done} aria-label={habit.label} onClick={() => void toggle(habit.id)}>
-                        <Icon aria-hidden size={26} strokeWidth={1.5} />
+                        <Icon size={26} />
                       </button>
                     }
                     trailing={<span className="rhythm-streak num">{days} {days === 1 ? 'day' : 'days'}<span className="visually-hidden"> streak</span></span>}

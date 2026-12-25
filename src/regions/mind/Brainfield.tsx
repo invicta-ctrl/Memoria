@@ -1,8 +1,8 @@
 // The brainfield: picks a tier, mounts the 3D scene or the 2D map, and keeps it in step with the data.
-import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { PauseIcon, PlayIcon, TurnLeftIcon, TurnRightIcon } from '../../components/icons';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, GroupedList, SegmentedControl } from '../../components';
-import { mindByPillar, PILLAR_LABELS, pillarToken } from '../../core/rules';
+import { mindByPillar, PILLAR_LABELS, pillarToken, memoryNodes } from '../../core/rules';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState } from '../../core/types';
 import { hasWebGL } from '../../core/webgl';
@@ -106,7 +106,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
         ref={host}
         className="mind-canvas"
         role="img"
-        aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${mind.nodes.length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
+        aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
         data-tier={tier}
         onPointerDown={(e) => {
           press.current = { x: e.clientX, last: e.clientX, moved: false };
@@ -138,10 +138,10 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
       )}
       {tier !== 'flat' && (
         <div className="mind-controls">
-          <Button icon={RotateCcw} aria-label="Turn left" onClick={() => turn(-0.4)} />
-          <Button icon={RotateCw} aria-label="Turn right" onClick={() => turn(0.4)} />
+          <Button icon={TurnLeftIcon} aria-label="Turn left" onClick={() => turn(-0.4)} />
+          <Button icon={TurnRightIcon} aria-label="Turn right" onClick={() => turn(0.4)} />
           {swaying && (
-            <Button icon={paused ? Play : Pause} onClick={() => setPaused(!paused)}>
+            <Button icon={paused ? PlayIcon : PauseIcon} onClick={() => setPaused(!paused)}>
               {paused ? 'Play motion' : 'Pause motion'}
             </Button>
           )}

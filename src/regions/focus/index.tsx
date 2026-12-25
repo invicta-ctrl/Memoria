@@ -7,6 +7,7 @@ import type { DayKey, Task } from '../../core/types';
 import { useToday } from '../../core/use-today';
 import { Calendar } from './Calendar';
 import { FocusSheet, useSheet } from './FocusSheet';
+import { NextDue } from './NextDue';
 import { Projects } from './Projects';
 import { AddTask, EditTask } from './TaskForms';
 import './focus.css';
@@ -24,8 +25,9 @@ export default function FocusRegion({ path }: RegionProps) {
   const edit = (task: Task) => show(task);
 
   return (
-    <div className="screen">
-      <ScreenHeader title="Focus" subtitle="Prefrontal" />
+    <div className="screen" data-area="focus">
+      <ScreenHeader title="Focus" />
+      {data && <NextDue data={data} today={today} onEdit={edit} />}
       {data && (
         <SegmentedTabs
           label="Focus view"

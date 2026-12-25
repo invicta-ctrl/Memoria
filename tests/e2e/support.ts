@@ -18,6 +18,8 @@ export const test = base.extend<{ errors: string[] }>({
 });
 
 export const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+/** Home's heading is a greeting for the time of day. */
+export const homeHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ });
 
 /** Waits until the data has loaded and the screen's heading is up, whatever the screen shows. */
 export async function openApp(page: Page, path = '/') {
@@ -48,7 +50,7 @@ export async function checkNoOverflow(page: Page) {
 
 export async function checkTapTargets(page: Page) {
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, label.segment, [role="tab"], [role="switch"]')]
+    [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, [role="radio"], [role="tab"], [role="switch"]')]
       .filter((el) => el.checkVisibility())
       .map((el) => ({ el: `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
@@ -58,6 +60,22 @@ export async function checkTapTargets(page: Page) {
 }
 
 export async function checkAccessibility(page: Page) {
+  // Contrast is judged on the settled screen, not halfway through a fade.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getTiming().iterations !== Infinity).map((x) => x.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
+  // A row can happen to lie under the floating tab bar at this scroll position. Each such target is checked
+  // again in the middle of the screen, and still fails if something covers it there.
+  for (const violation of violations.filter((v) => v.id === 'target-size')) {
+    const scroll = await page.evaluate(() => window.scrollY);
+    const stillSmall = [];
+    for (const node of violation.nodes) {
+      const selector = node.target.join(' ');
+      await page.locator(selector).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const again = await new AxeBuilder({ page }).include(selector).withRules(['target-size']).analyze();
+      if (again.violations.length) stillSmall.push(node);
+    }
+    violation.nodes = stillSmall;
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), scroll);
+  }
+  expect(violations.filter((v) => v.nodes.length).map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
 }

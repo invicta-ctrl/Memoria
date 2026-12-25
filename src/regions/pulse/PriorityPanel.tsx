@@ -1,9 +1,8 @@
-import { Check, Pencil, Undo2 } from 'lucide-react';
+import { CheckIcon, PencilIcon, UndoIcon } from '../../components/icons';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import type { AppData, DayKey } from '../../core/types';
-import { Panel } from './Panel';
 
 export function PriorityPanel({ data, today }: { data: AppData; today: DayKey }) {
   const { dispatch } = useAppData();
@@ -49,7 +48,7 @@ export function PriorityPanel({ data, today }: { data: AppData; today: DayKey })
   }
 
   return (
-    <Panel header="Top priority" footer={priority?.taskId && !form ? 'Linked to a Focus task. Marking it done here leaves the task open.' : undefined}>
+    <section className="card pulse-priority" aria-label="Top priority">
       {form ? (
         <form className="pulse-stack" onSubmit={save} noValidate>
           <TextField label="The one thing for today" value={title} onChange={(e) => setTitle(e.target.value)} error={error} autoFocus={editing} enterKeyHint="done" />
@@ -74,14 +73,15 @@ export function PriorityPanel({ data, today }: { data: AppData; today: DayKey })
         </form>
       ) : (
         <div className="pulse-stack">
-          <p className={priority.done ? 'pulse-title pulse-done' : 'pulse-title'}>{priority.title}</p>
+          <h2 className={priority.done ? 'pulse-title pulse-done' : 'pulse-title'} tabIndex={-1}>{priority.title}</h2>
+          <p className="pulse-quiet">{priority.taskId ? 'Today’s one thing. Marking it done finishes its Focus task too.' : 'Today’s one thing.'}</p>
           <p className="visually-hidden" role="status">{priority.done ? 'Priority done' : 'Priority open'}</p>
           <div className="pulse-actions">
-            <Button variant={priority.done ? 'secondary' : 'primary'} icon={priority.done ? Undo2 : Check} onClick={() => toggle(!priority.done)}>
+            <Button className="pulse-mark" variant={priority.done ? 'secondary' : 'primary'} icon={priority.done ? UndoIcon : CheckIcon} onClick={() => toggle(!priority.done)}>
               {priority.done ? 'Not done yet' : 'Mark done'}
             </Button>
             <Button
-              icon={Pencil}
+              icon={PencilIcon}
               onClick={edit}
               ref={(el) => {
                 if (el && refocus.current) {
@@ -96,6 +96,6 @@ export function PriorityPanel({ data, today }: { data: AppData; today: DayKey })
           {error && <p className="field-error" role="alert">{error}</p>}
         </div>
       )}
-    </Panel>
+    </section>
   );
 }

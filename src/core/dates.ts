@@ -20,6 +20,9 @@ export function addDays(day: DayKey, days: number): DayKey {
   return dayKey(date);
 }
 
+/** How many days `to` is after `from`; negative when it is before. */
+export const daysBetween = (from: DayKey, to: DayKey): number => Math.round((fromDayKey(to).getTime() - fromDayKey(from).getTime()) / 86_400_000);
+
 /** 0 is Sunday. */
 export const weekday = (day: DayKey): number => fromDayKey(day).getDay();
 

@@ -326,7 +326,7 @@ export function createSeed(now: Date): AppData {
   });
 
   return {
-    settings: { theme: 'dark', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 140 },
+    settings: { theme: 'system', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 140 },
     priority: { date: today, title: 'Finish the beam design problem set', done: false, taskId: 'task-steel-1' },
     sleep,
     body: {

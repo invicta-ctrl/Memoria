@@ -1,6 +1,6 @@
 // The Brainstem sheet, opened by the Core pill. Everything about devices, storage and agents is sample data
 // until Phase 1 adds a server.
-import { Monitor, Smartphone, Watch } from 'lucide-react';
+import { DesktopIcon, PhoneIcon, WatchIcon, type IconType } from '../../components/icons';
 import { useState } from 'react';
 import { Button, GroupedList, GroupedRow, Pill, SegmentedControl, SegmentedTabs, Sheet, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -26,10 +26,10 @@ const AREAS: { value: VaultItem['area']; label: string }[] = [
   { value: 'drive', label: 'Drive' },
 ];
 
-const DEVICES: Record<Device['kind'], { icon: typeof Monitor; label: string }> = {
-  pc: { icon: Monitor, label: 'PC' },
-  phone: { icon: Smartphone, label: 'Phone' },
-  watch: { icon: Watch, label: 'Watch' },
+const DEVICES: Record<Device['kind'], { icon: IconType; label: string }> = {
+  pc: { icon: DesktopIcon, label: 'PC' },
+  phone: { icon: PhoneIcon, label: 'Phone' },
+  watch: { icon: WatchIcon, label: 'Watch' },
 };
 
 const AUDIT_SHOWN = 20;
@@ -77,7 +77,7 @@ function Status({ data }: { data: AppData }) {
           return (
             <GroupedRow
               key={device.id}
-              leading={<Icon aria-hidden size={20} strokeWidth={1.5} />}
+              leading={<Icon size={20} />}
               title={device.name}
               subtitle={<span className="num">{label}, last heartbeat {ago(device.lastSeen, now)}</span>}
               trailing={device.batteryPct === undefined ? undefined : <span className="num">{device.batteryPct}% battery</span>}
@@ -164,6 +164,10 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       <p className="core-hub-error" role="alert">{error || (status.state === 'volatile' ? 'Changes are not being saved on this device and will be lost when the app closes.' : '')}</p>
       {data && access ? (
         <>
+          <section className="hero core-hub-hero" aria-label="Agents can">
+            <p className="hero-label">Agents can</p>
+            <p className="hero-number">{access.read && access.write ? 'Read and write' : access.read ? 'Read only' : access.write ? 'Write only' : 'Nothing'}</p>
+          </section>
           <GroupedList header="Agent access" footer="Takes effect only once a server exists. No agent can connect today. Your choice is kept for then.">
             <li className="row-item core-hub-switch">
               <Switch label="Agent Read" description={access.read ? 'On: agents may read your records' : 'Off: agents may not read your records'} checked={access.read} onCheckedChange={(read) => void send({ type: 'agents.setAccess', read })} />
@@ -177,7 +181,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       ) : <p className="loading" role="status">Loading</p>}
       <section className="core-hub-section">
         <h2 className="group-header">Appearance</h2>
-        <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'dark'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
+        <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
       </section>
       <AppControls />
     </Sheet>

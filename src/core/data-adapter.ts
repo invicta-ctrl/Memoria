@@ -121,7 +121,7 @@ function parseStored(raw: string): AppData | null {
 export function peekTheme(storage = browserStorage()): ThemePreference {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    return (raw ? parseStored(raw)?.settings.theme : undefined) ?? 'dark';
+    return (raw ? parseStored(raw)?.settings.theme : undefined) ?? 'system';
   } catch {
     return 'dark';
   }

@@ -5,6 +5,7 @@ import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { useToday } from '../../core/use-today';
+import { FuelHero, TrainHero } from './BodyHero';
 import { FuelPanel } from './FuelPanel';
 import { ModelPanel } from './ModelPanel';
 import { RestBar } from './RestBar';
@@ -36,10 +37,13 @@ export default function BodyRegion({ path }: RegionProps) {
   };
 
   return (
-    <div className="screen">
-      <ScreenHeader title="Body" subtitle="Motor Cortex" />
+    <div className="screen" data-area="body">
+      <ScreenHeader title="Body" />
       {data && (
         <>
+          {/* A logger has the screen to itself, and the 3D figure is its own centrepiece. */}
+          {tab === 'train' && !splitId && <TrainHero data={data} today={today} />}
+          {tab === 'fuel' && <FuelHero data={data} today={today} />}
           {(lifting || timer.running) && (
             <RestBar
               seconds={data.settings.restSeconds}

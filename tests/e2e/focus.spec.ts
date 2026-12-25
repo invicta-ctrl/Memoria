@@ -28,6 +28,16 @@ test('shows the academic projects, the 48-cylinder matrix and the Astral pointer
   await expect(page.getByText('Astral Bridge')).toBeVisible();
 });
 
+test('the hero counts down to the next deadline and can finish it', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  const hero = page.getByRole('region', { name: 'Next due' });
+  await expect(hero).toContainText('1 day left');
+  const title = await hero.locator('.hero-title').innerText();
+  await hero.getByRole('button', { name: 'Mark done' }).click();
+  await expect(hero.getByRole('status')).toHaveText(`${title} marked done.`);
+  await expect(hero.locator('.hero-title')).not.toHaveText(title);
+});
+
 test('Kawing takes a fourth task, refuses the fifth in words and takes it once a place frees up', async ({ page }) => {
   await openApp(page, '/#/focus');
   await expect(active(page)).toHaveAttribute('aria-valuenow', '3');

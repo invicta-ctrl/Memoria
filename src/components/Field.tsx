@@ -1,5 +1,8 @@
 // A labelled control with an optional hint and a validation message that screen readers announce.
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { Input } from './ui/input';
+import { NativeSelect } from './ui/native-select';
+import { Textarea } from './ui/textarea';
 
 interface FieldText {
   label: string;
@@ -29,7 +32,7 @@ export function TextField({ label, hint, error, ...props }: FieldText & Componen
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <input {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)} />
+      <Input {...props} id={id} {...describe(id, { label, hint, error }, props)} />
     </Field>
   );
 }
@@ -39,7 +42,7 @@ export function TextArea({ label, hint, error, ...props }: FieldText & Component
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <textarea rows={4} {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)} />
+      <Textarea rows={4} {...props} id={id} {...describe(id, { label, hint, error }, props)} />
     </Field>
   );
 }
@@ -49,7 +52,7 @@ export function SelectField({ label, hint, error, children, ...props }: FieldTex
   const id = props.id ?? generated;
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <select {...props} id={id} className="control" {...describe(id, { label, hint, error }, props)}>{children}</select>
+      <NativeSelect {...props} id={id} {...describe(id, { label, hint, error }, props)}>{children}</NativeSelect>
     </Field>
   );
 }

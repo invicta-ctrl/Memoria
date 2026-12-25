@@ -1,16 +1,22 @@
 # Current state
 
-- **Stage:** 1, launcher. On `feat/phase0-frontend-shell` every Phase 0 slice is built: S0.1 (shell), S0.2 (Pulse, Notes, Rhythm, Focus), S0.3 (Body) and S0.4 (Network, Mind, Core sheet). Nothing is merged or deployed. A pull request into `main` is open for this branch.
-- **Checks:** passed locally on 2026-12-26: `node --test scripts/*.test.mjs` (29), `check-repo`, `privacy-scan`, `typecheck`, `check:tokens`, `test` (137), `build`, `check:budget` (first load 84.6 kB of 95 kB JavaScript, 4.3 kB of 12 kB CSS) and `test:e2e` (232). The browser tests cover every region and the Core sheet at 390x844, 768x1024 and 1440x900 (overflow, console errors, WCAG 2.2 AA with axe, 44 px targets), that the launcher and Pulse ask for no 3D library, and that a logged workout raises the Mind screen's node count. The build warns that two lazy 3D chunks are over 500 kB. CI has not run this work: it runs on a pull request.
-- **Looked at:** screenshots from desktop Chromium of Network and Mind at the three sizes in dark and at 390 in light. Focus, Body and the Core sheet were looked at the same way in an earlier wave.
-- **Not verified:** nothing was tried on a physical phone or in Safari, so keyboard anchoring, real microphone recording, 3D performance and battery use, touch turning of the 3D views, installed-app behaviour and sheet focus with a phone screen reader are untested. No screen-reader pass. No design audit (Impeccable, Hallmark or sloplint) was run.
+## Redesign (branch `feat/redesign`)
+
+Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.
+
+**Next:** open a pull request into `main`, wait for `checks` and merge, then try it on a real iPhone. Nothing is deployed.
+
+- **Stage:** 1, launcher. Phase 0 is merged into `main`; the redesign is not.
+- **Checks:** passed locally on 2026-12-26: `node --test scripts/*.test.mjs` (29), `check-repo`, `privacy-scan`, `typecheck`, `check:tokens`, `test` (141), `build`, `check:budget` (first load 90.1 kB of 95 kB JavaScript, 6.8 kB of 12 kB CSS) and `test:e2e` (247). The browser tests run at 390x844, 768x1024 and 1440x900 (overflow, console errors, WCAG 2.2 AA with axe, 44 px targets). CI has not run this branch: it runs on a pull request.
+- **Test changes:** expectations follow the approved decisions (greeting instead of "Memoria", theme following the device, radio groups). The accessibility check now waits for fades to finish, and a `target-size` hit is checked again with the element in the middle of the screen, because a row can lie under the floating tab bar at one scroll position.
+- **Looked at:** desktop Chromium screenshots of every screen at the three sizes in light and dark.
+- **Not verified:** nothing was tried on a physical phone or in Safari, so the floating tab bar, the loop swipe, keyboard anchoring, microphone recording, 3D performance, installed-app behaviour and sheet focus with a phone screen reader are untested. No screen-reader pass. No design audit (Impeccable, Hallmark or sloplint) was run.
+- **Budget:** 4.9 kB of JavaScript is left in the first load.
 - **Unfinished:**
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. On a 390 px screen some names in the 3D view overlap. A ring with more than about a dozen people would crowd its circle. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsent note text, added thoughts and unsaved lift sets are kept while the app is open; a reload drops them.
-- **Owner decision open:** finishing a priority linked to a task in Pulse leaves the Focus task open. Say whether it should finish the task too.
-- **Next:** get `checks` green on the pull request, then wait for Earl's go-ahead to merge it. A redesign is queued after that: new Home and Pulse looks are shown to Earl first, on a separate branch, and the app changes only after Earl's yes.
 - **To confirm:** the placeholders listed under "Assumptions to confirm" in [SPEC.md](../SPEC.md), and two from Body: a run's aim pace is the last run's pace times the heat factor (an already adjusted run is not adjusted twice), and the month picker shows the last three saved months plus this one. The Core sheet's reset deletes all data saved on this device after one confirmation.
 - **Deferred:** `/api/*` and `/mcp` answer with the app page until the Phase 1 Worker exists. The privacy scan does not read Git history.
 - **Known limit:** GitHub does not offer branch protection for this private repository on its current plan, so a red pull request can still be merged by hand.

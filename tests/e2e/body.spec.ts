@@ -22,6 +22,22 @@ test('shows the split under three tabs that have links', async ({ page }) => {
   await expect(tab(page, 'Fuel')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('the hero shows the next session on Train and the calories left on Fuel', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+  await openApp(page, '/#/body');
+  const train = page.getByRole('region', { name: 'Today’s training' });
+  await expect(train.locator('.hero-number')).toHaveText(/^\d\d:\d\d$/);
+  await train.getByRole('link', { name: 'Start session' }).click();
+  await expect(page).toHaveURL(/#\/body\/train\/.+/);
+  await expect(train).toHaveCount(0);
+
+  await page.goto('/#/body/fuel');
+  const fuel = page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number');
+  const before = await fuel.innerText();
+  await page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click();
+  await expect(fuel).not.toHaveText(before);
+});
+
 test('logs a lift with a rest timer and reaches Rhythm', async ({ page }) => {
   await page.clock.install();
   await openApp(page, '/#/body/train/upper-a');

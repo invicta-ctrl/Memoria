@@ -1,5 +1,5 @@
 // A person's profile: their ring, relations, and facts, with your own words kept apart from derived ones.
-import { Lock } from 'lucide-react';
+import { LockIcon } from '../../components/icons';
 import { GroupedList, GroupedRow, Pill, Sheet } from '../../components';
 import { personLinks, RING_LABELS } from '../../core/rules';
 import type { AppData, Fact, Person } from '../../core/types';
@@ -27,7 +27,7 @@ export function Profile({ data, person, open, onClose, onSelect }: { data: AppDa
         <>
           <p className="network-badges">
             <Pill tone={isFriction(person.ring) ? 'danger' : 'neutral'}>{RING_LABELS[person.ring]}</Pill>
-            {person.private && <Pill tone="accent"><Lock aria-hidden size={14} strokeWidth={1.5} />Private</Pill>}
+            {person.private && <Pill tone="accent"><LockIcon size={14} />Private</Pill>}
           </p>
           <GroupedList header="About">
             <GroupedRow title="Handle" trailing={person.handle ? `@${person.handle}` : 'None'} />

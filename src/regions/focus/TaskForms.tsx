@@ -1,4 +1,4 @@
-import { Pause, Play, Plus, Trash2 } from 'lucide-react';
+import { PauseIcon, PlayIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -53,7 +53,7 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
       )}
       <TaskFields title={title} onTitle={(v) => { setTitle(v); setTitleError(''); setError(''); }} titleError={titleError} delegateTo={delegateTo} onDelegate={setDelegate} due={due} onDue={setDue} />
       <p className="focus-error" role="alert">{error}</p>
-      <Button type="submit" variant="primary" icon={Plus} block>Add task</Button>
+      <Button type="submit" variant="primary" icon={PlusIcon} block>Add task</Button>
     </form>
   );
 }
@@ -86,10 +86,10 @@ export function EditTask({ task, onDone }: { task: Task; onDone: () => void }) {
       <p className="focus-error" role="alert">{error}</p>
       <Button type="submit" variant="primary" block>Save</Button>
       <div className="focus-actions">
-        <Button icon={active ? Pause : Play} onClick={() => void send({ type: 'task.update', taskId: task.id, patch: { status: active ? 'parked' : 'active' } })}>
+        <Button icon={active ? PauseIcon : PlayIcon} onClick={() => void send({ type: 'task.update', taskId: task.id, patch: { status: active ? 'parked' : 'active' } })}>
           {active ? 'Park' : task.status === 'done' ? 'Reopen' : 'Resume'}
         </Button>
-        <Button variant={confirming ? 'destructive' : 'plain'} icon={Trash2} onClick={() => (confirming ? void send({ type: 'task.remove', taskId: task.id }) : setConfirming(true))}>
+        <Button variant={confirming ? 'destructive' : 'plain'} icon={TrashIcon} onClick={() => (confirming ? void send({ type: 'task.remove', taskId: task.id }) : setConfirming(true))}>
           {confirming ? 'Confirm delete' : 'Delete'}
         </Button>
       </div>

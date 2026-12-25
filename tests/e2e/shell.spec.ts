@@ -1,25 +1,20 @@
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
 
 const REGIONS = [
-  ['pulse', 'Pulse', 'Executive Cortex'],
-  ['mind', 'Mind', 'Connectome'],
-  ['notes', 'Notes', 'Hippocampus'],
-  ['body', 'Body', 'Motor Cortex'],
-  ['rhythm', 'Rhythm', 'Basal Ganglia'],
-  ['focus', 'Focus', 'Prefrontal'],
-  ['network', 'Network', 'Fusiform Gyrus'],
+  ['pulse', 'Pulse'],
+  ['mind', 'Mind'],
+  ['notes', 'Notes'],
+  ['body', 'Body'],
+  ['rhythm', 'Rhythm'],
+  ['focus', 'Focus'],
+  ['network', 'Network'],
 ] as const;
 
 for (const theme of ['dark', 'light'] as const) {
   test(`every screen fits, is reachable by touch and passes WCAG 2.2 AA (${theme})`, async ({ page }, info) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The theme follows the device until the person picks one.
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
     await openApp(page);
-    if (theme === 'light') {
-      await page.getByRole('button', { name: 'Core' }).click();
-      await page.getByRole('dialog').getByText('Light', { exact: true }).click();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeHidden();
-    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     for (const [name, path] of [['home', '#/'], ...REGIONS.map(([id]) => [id, `#/${id}`]), ['not-found', '#/nowhere']] as const) {
@@ -43,14 +38,12 @@ for (const theme of ['dark', 'light'] as const) {
   });
 }
 
-test('home lists the seven regions with both names', async ({ page }) => {
+test('home lists the seven regions by name, without the brain names', async ({ page }) => {
   await openApp(page);
   const tiles = page.locator('.home-grid a');
   await expect(tiles).toHaveCount(7);
-  for (const [i, [, name, brain]] of REGIONS.entries()) {
-    await expect(tiles.nth(i)).toContainText(name);
-    await expect(tiles.nth(i)).toContainText(brain);
-  }
+  await expect(tiles.locator('h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Notes', 'Mind', 'Network']);
+  await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
 });
 
 test('the dock is for narrow screens and the sidebar for wide ones', async ({ page }) => {
@@ -99,7 +92,7 @@ test('navigation is linkable and the back button works', async ({ page }) => {
   await page.goBack();
   await expect(heading(page, 'Body')).toBeVisible();
   await page.goBack();
-  await expect(heading(page, 'Memoria')).toBeVisible();
+  await expect(heading(page, 'Good morning').or(heading(page, 'Good afternoon')).or(heading(page, 'Good evening'))).toBeVisible();
   await page.goForward();
   await expect(heading(page, 'Body')).toBeVisible();
 
@@ -109,12 +102,47 @@ test('navigation is linkable and the back button works', async ({ page }) => {
   await expect(page.locator('main h1')).toHaveText('Network');
 });
 
-test('every region stays on screen in the dock of the narrowest phones', async ({ page }) => {
+test('the narrowest phones reach every region from the tab bar or More', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openApp(page);
-  for (const link of await page.locator('.dock a').all()) await expect(link).toBeInViewport({ ratio: 1 });
+  const tabs = page.locator('.dock a, .dock button');
+  await expect(tabs).toHaveCount(5);
+  for (const tab of [...(await tabs.all()), page.getByRole('button', { name: 'Add' })]) await expect(tab).toBeInViewport({ ratio: 1 });
   await checkNoOverflow(page);
   await checkTapTargets(page);
+
+  const more = page.getByRole('dialog', { name: 'More' });
+  await page.locator('.dock').getByRole('button', { name: 'More' }).click();
+  await expect(more.getByRole('link')).toHaveText([/^Notes/, /^Rhythm/, /^Mind/, /^Network/]);
+  await expect(more.getByRole('button', { name: /^Core/ })).toBeVisible();
+  await page.waitForTimeout(500);
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+  await more.getByRole('link', { name: /Rhythm/ }).click();
+  await expect(more).toBeHidden();
+  await expect(heading(page, 'Rhythm')).toBeVisible();
+  await expect(page.locator('main')).toBeFocused();
+});
+
+test('the add button captures a note from any screen', async ({ page }) => {
+  await openApp(page, '/#/body');
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const sheet = page.getByRole('dialog', { name: 'Add' });
+  await add.click();
+  await page.waitForTimeout(500);
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet.getByRole('alert')).not.toBeEmpty();
+  await sheet.getByLabel('Note').fill('captured from the plus button');
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved to Notes' })).toBeVisible();
+  await expect(add).toBeFocused();
+  await page.goto('/#/notes');
+  await expect(page.getByText('captured from the plus button').first()).toBeVisible();
 });
 
 test('the Core sheet closes with Escape, its button or back, and returns focus', async ({ page }) => {

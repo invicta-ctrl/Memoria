@@ -1,16 +1,17 @@
-import type { LucideIcon } from 'lucide-react';
+import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
+import { cn } from '../lib/utils';
+import type { IconType } from './icons';
+import { buttonVariants } from './ui/button';
 
-export interface ButtonProps extends ComponentProps<'button'> {
-  variant?: 'primary' | 'secondary' | 'plain' | 'destructive';
-  icon?: LucideIcon;
-  block?: boolean;
+export interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+  icon?: IconType;
 }
 
-export function Button({ variant = 'secondary', icon: Icon, block, className, children, type = 'button', ...props }: ButtonProps) {
+export function Button({ variant, icon: Icon, block, className, children, type = 'button', ...props }: ButtonProps) {
   return (
-    <button type={type} className={['btn', `btn-${variant}`, block && 'btn-block', className].filter(Boolean).join(' ')} {...props}>
-      {Icon && <Icon aria-hidden size={18} strokeWidth={1.5} />}
+    <button data-slot="button" type={type} className={cn(buttonVariants({ variant, block }), className)} {...props}>
+      {Icon && <Icon size={18} />}
       {children}
     </button>
   );

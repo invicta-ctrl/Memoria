@@ -1,5 +1,5 @@
 // The Train tab: the weekly hybrid split, or one session's logger at #/body/train/<split id>.
-import { Dumbbell, Footprints, Users } from 'lucide-react';
+import { BarbellIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
 import { GroupedList, GroupedRow, Pill } from '../../components';
 import { weekday } from '../../core/dates';
 import { href } from '../../core/router';
@@ -9,7 +9,7 @@ import { doneThisWeek } from './logic';
 
 // Monday first, as the weekly snapshots are.
 const WEEK: [number, string][] = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']];
-const ICONS: Record<SessionType, typeof Dumbbell> = { lift: Dumbbell, run: Footprints, bjj: Users };
+const ICONS: Record<SessionType, IconType> = { lift: BarbellIcon, run: RunIcon, bjj: UsersIcon };
 
 const detail = (s: SplitSession) => (s.run ? `${s.run.distanceKm} km ${s.run.kind}` : s.type === 'lift' ? `${s.exercises.length} lifts` : 'Mat class');
 
@@ -28,7 +28,7 @@ export function TrainPanel({ data, today, splitId, onSetDone }: { data: AppData;
               <GroupedRow
                 key={s.id}
                 href={href('body', 'train', s.id)}
-                leading={<Icon aria-hidden size={22} strokeWidth={1.5} />}
+                leading={<Icon size={22} />}
                 title={s.title}
                 subtitle={<span className="num">{s.time}, {detail(s)}</span>}
                 trailing={done.has(s.id) ? <Pill tone="success">Done</Pill> : undefined}

@@ -11,3 +11,5 @@ export { ScreenHeader } from './ScreenHeader';
 export { SegmentedControl, SegmentedTabs, type SegmentOption } from './SegmentedControl';
 export { Sheet } from './Sheet';
 export { Switch } from './Switch';
+export { buttonVariants } from './ui/button';
+export { Input } from './ui/input';

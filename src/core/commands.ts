@@ -88,7 +88,10 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     }
     case 'priority.toggle': {
       if (!data.priority) return fail('not_found', 'There is no priority to mark.');
-      return done({ ...data, priority: { ...data.priority, done: command.done } });
+      const marked = { ...data, priority: { ...data.priority, done: command.done } };
+      // Marking a linked priority done also finishes its Focus task. Undoing leaves the task finished.
+      const task = command.done && data.priority.taskId ? findTask(data.priority.taskId) : undefined;
+      return task && task.status !== 'done' ? applyCommand(marked, { type: 'task.complete', taskId: task.id }, ctx) : done(marked);
     }
     case 'sleep.log': {
       if (!between(command.hours, 0, 24)) return fail('invalid', 'Sleep hours must be between 0 and 24.');

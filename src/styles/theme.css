@@ -1,50 +1,102 @@
 /*
  * Every design token. This is the only file in src/ that may hold raw color values (npm run check:tokens).
- * All neutrals share one hue angle (--hue). Dark is the default; light is opted into with data-theme="light".
+ * Warm paper in light, warm dark in dark, one persimmon accent and one color per area.
+ * The theme follows the device unless the person picks one: applyTheme sets data-theme.
  */
 
+/* Tailwind for the shadcn/ui pieces, without Preflight and without Tailwind's own palette. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components";
+
+/* shadcn's color names, pointing at the tokens below. */
+@theme inline {
+  --color-*: initial;
+  --color-foreground: var(--text);
+  --color-card: var(--surface-1);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--fill);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--fill);
+  --color-muted-foreground: var(--text-2);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--on-danger);
+  --color-input: var(--border);
+  --color-tint: var(--tint);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+}
+
 :root {
-  --hue: 250;
-  color-scheme: dark;
+  --hue: 65;
+  color-scheme: light;
 
   /* Surfaces */
-  --bg: oklch(0.17 0.008 var(--hue));
-  --surface-1: oklch(0.22 0.01 var(--hue));
-  --surface-2: oklch(0.27 0.012 var(--hue));
-  --surface-3: oklch(0.32 0.014 var(--hue));
-  --fill: oklch(0.45 0.014 var(--hue) / 0.32);
-  --fill-strong: oklch(0.55 0.014 var(--hue) / 0.4);
-  --segment-on: oklch(0.47 0.016 var(--hue));
-  --vibrancy: oklch(0.2 0.01 var(--hue) / 0.72);
-  --scrim: oklch(0.08 0.006 var(--hue) / 0.6);
+  --bg: oklch(0.952 0.014 78);
+  --surface-1: oklch(0.993 0.005 85);
+  --surface-2: oklch(0.963 0.011 80);
+  --surface-3: oklch(0.925 0.016 78);
+  --raised: oklch(0.993 0.005 85);
+  --side: oklch(0.928 0.018 76);
+  --fill: oklch(0.55 0.04 65 / 0.13);
+  --fill-strong: oklch(0.55 0.04 65 / 0.22);
+  --segment-on: var(--raised);
+  --switch-thumb: var(--surface-1);
+  --scrim: oklch(0.25 0.03 55 / 0.32);
+
+  /* Glass: the top bar, tab bar, sheets and the add button only. Content stays solid. */
+  --glass: oklch(0.982 0.01 82 / 0.68);
+  --glass-sheet: oklch(0.958 0.014 80 / 0.87);
+  --glass-edge: oklch(1 0 0 / 0.75);
+  --vibrancy: var(--glass);
+  --blur: blur(22px) saturate(180%);
 
   /* Text */
-  --text: oklch(0.96 0.004 var(--hue));
-  --text-2: oklch(0.8 0.012 var(--hue));
-  --text-3: oklch(0.72 0.014 var(--hue));
+  --text: oklch(0.235 0.018 55);
+  --text-2: oklch(0.405 0.024 58);
+  --text-3: oklch(0.44 0.026 60);
 
   /* Lines */
-  --hairline: oklch(0.7 0.012 var(--hue) / 0.24);
-  --border: oklch(0.62 0.016 var(--hue) / 0.55);
+  --hairline: oklch(0.38 0.035 60 / 0.14);
+  --line-strong: oklch(0.38 0.035 60 / 0.28);
+  --border: oklch(0.45 0.035 60 / 0.55);
 
-  /* Accent and status */
-  --tint: oklch(0.77 0.12 235);
-  --tint-soft: oklch(0.77 0.12 235 / 0.16);
-  --on-tint: oklch(0.17 0.03 var(--hue));
-  --focus: oklch(0.83 0.13 235);
-  --success: oklch(0.79 0.15 150);
-  --warning: oklch(0.83 0.14 80);
-  --danger: oklch(0.73 0.17 25);
-  --on-danger: oklch(0.17 0.03 var(--hue));
+  /* Accent: --accent fills, --tint is the same persimmon dark enough to be text */
+  --accent: oklch(0.565 0.165 46);
+  --on-accent: oklch(0.995 0.006 85);
+  --accent-soft: oklch(0.565 0.165 46 / 0.13);
+  --accent-glass: oklch(0.565 0.165 46 / 0.9);
+  --tint: oklch(0.48 0.145 43);
+  --tint-soft: var(--accent-soft);
+  --on-tint: var(--on-accent);
+  --focus: oklch(0.52 0.17 255);
 
-  /* Region accents (icons and Mind node groups) */
-  --accent-pulse: oklch(0.75 0.15 30);
-  --accent-mind: oklch(0.77 0.11 305);
-  --accent-notes: oklch(0.83 0.13 85);
-  --accent-body: oklch(0.79 0.14 150);
-  --accent-rhythm: oklch(0.8 0.11 195);
-  --accent-focus: oklch(0.77 0.11 255);
-  --accent-network: oklch(0.76 0.14 355);
+  /* The one filled hero card */
+  --hero: oklch(0.515 0.15 45);
+  --hero-2: oklch(0.45 0.135 40);
+  --on-hero: oklch(0.99 0.008 60);
+  --on-hero-2: oklch(0.95 0.025 30);
+  --on-hero-fill: oklch(1 0 0 / 0.16);
+  --hero-button-ink: oklch(0.42 0.13 42);
+
+  /* Status */
+  --success: oklch(0.47 0.12 150);
+  --warning: oklch(0.49 0.11 70);
+  --danger: oklch(0.51 0.19 27);
+  --on-danger: oklch(0.99 0.004 var(--hue));
+
+  /* One color per area, and how much of it a tile and a page wash take */
+  --accent-pulse: oklch(0.525 0.19 18);
+  --accent-notes: oklch(0.515 0.108 82);
+  --accent-body: oklch(0.485 0.115 150);
+  --accent-rhythm: oklch(0.49 0.088 200);
+  --accent-focus: oklch(0.49 0.15 255);
+  --accent-mind: oklch(0.49 0.17 302);
+  --accent-network: oklch(0.51 0.175 350);
+  --wash: 7%;
+  --tile: 14%;
 
   /* Life pillars (Mind clusters) */
   --pillar-academic: var(--accent-focus);
@@ -55,36 +107,39 @@
   --pillar-people: var(--accent-network);
 
   /* Muscle heatmap ramp, none to most */
-  --heat-0: oklch(0.34 0.01 var(--hue));
-  --heat-1: oklch(0.48 0.07 200);
-  --heat-2: oklch(0.63 0.11 160);
-  --heat-3: oklch(0.77 0.14 100);
-  --heat-4: oklch(0.71 0.18 35);
+  --heat-0: oklch(0.89 0.012 var(--hue));
+  --heat-1: oklch(0.8 0.07 200);
+  --heat-2: oklch(0.7 0.11 160);
+  --heat-3: oklch(0.72 0.15 90);
+  --heat-4: oklch(0.6 0.19 32);
 
   /* Relationship rings (Network). Tension and enemy are also drawn dashed. */
-  --ring-self: oklch(0.96 0.004 var(--hue));
-  --ring-family: oklch(0.8 0.13 75);
-  --ring-best-friend: oklch(0.77 0.13 320);
-  --ring-friend: oklch(0.77 0.12 235);
-  --ring-bjj-partner: oklch(0.79 0.14 150);
-  --ring-colleague: oklch(0.8 0.1 195);
-  --ring-acquaintance: oklch(0.7 0.02 var(--hue));
-  --ring-tension: oklch(0.66 0.19 20);
-  --ring-enemy: oklch(0.57 0.2 18);
+  --ring-self: var(--text);
+  --ring-family: oklch(0.56 0.12 70);
+  --ring-best-friend: oklch(0.52 0.16 320);
+  --ring-friend: oklch(0.5 0.14 250);
+  --ring-bjj-partner: oklch(0.52 0.13 150);
+  --ring-colleague: oklch(0.52 0.09 200);
+  --ring-acquaintance: oklch(0.55 0.02 var(--hue));
+  --ring-tension: oklch(0.52 0.2 20);
+  --ring-enemy: oklch(0.43 0.17 18);
 
   /* Elevation */
-  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3);
-  --shadow-2: 0 12px 32px oklch(0 0 0 / 0.45);
+  --shadow-1: 0 1px 2px oklch(0.35 0.05 60 / 0.07), 0 4px 14px -8px oklch(0.35 0.05 60 / 0.16);
+  --shadow-2: 0 2px 6px oklch(0.3 0.04 55 / 0.1), 0 14px 34px -12px oklch(0.3 0.04 55 / 0.3);
 
   /* Type */
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", var(--font-display);
   --text-xs: 0.6875rem;
   --text-sm: 0.8125rem;
   --text-md: 0.9375rem;
   --text-lg: 1.0625rem;
-  --text-xl: 1.375rem;
+  --text-xl: 1.3125rem;
   --text-2xl: 1.75rem;
   --text-3xl: 2.125rem;
+  --text-hero: 4rem;
   --leading: 1.4;
 
   /* Spacing */
@@ -100,18 +155,20 @@
   /* Shape */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 18px;
   --radius-xl: 22px;
+  --radius-sheet: 30px;
   --radius-pill: 999px;
   --hairline-width: 0.5px;
 
   /* Layout */
   --tap: 44px;
-  --dock-height: 58px;
-  --header-height: 60px;
+  --dock-height: 60px;
+  --header-height: 52px;
   --sidebar-width: 232px;
-  --content-max: 72rem;
-  --sheet-max: 40rem;
+  --content-max: 74rem;
+  --column-max: 36rem;
+  --sheet-max: 30rem;
   --vv-keyboard-offset: 0px;
 
   /* Layers */
@@ -122,140 +179,193 @@
 
   /* Motion */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-bounce: linear(0, 0.035 2%, 0.141, 0.406 8%, 0.723 13%, 0.938 17%, 1.077, 1.149 24%, 1.161, 1.129 33%, 1.051 40%, 0.991 47%, 0.974 54%, 0.997 70%, 1.004 84%, 1);
   --dur-fast: 120ms;
   --dur-base: 240ms;
   --dur-slow: 420ms;
-  --blur: blur(24px) saturate(180%);
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-  --bg: oklch(0.962 0.004 var(--hue));
-  --surface-1: oklch(0.995 0.002 var(--hue));
-  --surface-2: oklch(0.945 0.006 var(--hue));
-  --surface-3: oklch(0.91 0.008 var(--hue));
-  --fill: oklch(0.62 0.014 var(--hue) / 0.16);
-  --fill-strong: oklch(0.55 0.014 var(--hue) / 0.24);
-  --segment-on: oklch(0.995 0.002 var(--hue));
-  --vibrancy: oklch(0.98 0.004 var(--hue) / 0.74);
-  --scrim: oklch(0.3 0.012 var(--hue) / 0.4);
+  --bg: oklch(0.172 0.008 58);
+  --surface-1: oklch(0.228 0.012 60);
+  --surface-2: oklch(0.268 0.014 60);
+  --surface-3: oklch(0.32 0.018 60);
+  --raised: oklch(0.395 0.022 60);
+  --switch-thumb: var(--text);
+  --side: oklch(0.205 0.011 58);
+  --fill: oklch(0.75 0.04 70 / 0.14);
+  --fill-strong: oklch(0.75 0.04 70 / 0.24);
+  --scrim: oklch(0.07 0.008 55 / 0.6);
+  --glass: oklch(0.245 0.014 60 / 0.72);
+  --glass-sheet: oklch(0.21 0.012 60 / 0.78);
+  --glass-edge: oklch(1 0 0 / 0.12);
 
-  --text: oklch(0.21 0.012 var(--hue));
-  --text-2: oklch(0.41 0.016 var(--hue));
-  --text-3: oklch(0.47 0.016 var(--hue));
+  --text: oklch(0.955 0.012 82);
+  --text-2: oklch(0.81 0.02 76);
+  --text-3: oklch(0.76 0.022 74);
 
-  --hairline: oklch(0.4 0.012 var(--hue) / 0.18);
-  --border: oklch(0.45 0.016 var(--hue) / 0.55);
+  --hairline: oklch(0.86 0.03 72 / 0.12);
+  --line-strong: oklch(0.86 0.03 72 / 0.26);
+  --border: oklch(0.75 0.03 70 / 0.45);
 
-  --tint: oklch(0.49 0.15 250);
-  --tint-soft: oklch(0.49 0.15 250 / 0.12);
-  --on-tint: oklch(0.99 0.004 var(--hue));
-  --focus: oklch(0.52 0.17 250);
-  --success: oklch(0.47 0.12 150);
-  --warning: oklch(0.49 0.11 70);
-  --danger: oklch(0.51 0.19 27);
-  --on-danger: oklch(0.99 0.004 var(--hue));
+  --accent: oklch(0.745 0.142 52);
+  --on-accent: oklch(0.19 0.045 45);
+  --accent-soft: oklch(0.745 0.142 52 / 0.18);
+  --accent-glass: oklch(0.745 0.142 52 / 0.92);
+  --tint: oklch(0.8 0.125 56);
+  --focus: oklch(0.82 0.13 250);
 
-  --accent-pulse: oklch(0.52 0.17 30);
-  --accent-mind: oklch(0.5 0.15 305);
-  --accent-notes: oklch(0.5 0.11 75);
-  --accent-body: oklch(0.49 0.13 150);
-  --accent-rhythm: oklch(0.49 0.09 200);
-  --accent-focus: oklch(0.5 0.14 255);
-  --accent-network: oklch(0.52 0.17 355);
+  --hero: oklch(0.47 0.135 45);
+  --hero-2: oklch(0.39 0.11 40);
+  --on-hero: oklch(0.975 0.012 60);
+  --on-hero-2: oklch(0.89 0.04 28);
+  --on-hero-fill: oklch(1 0 0 / 0.13);
+  --hero-button-ink: oklch(0.38 0.12 42);
 
-  --heat-0: oklch(0.89 0.006 var(--hue));
-  --heat-1: oklch(0.8 0.07 200);
-  --heat-2: oklch(0.7 0.11 160);
-  --heat-3: oklch(0.72 0.15 90);
-  --heat-4: oklch(0.6 0.19 32);
+  --success: oklch(0.79 0.15 150);
+  --warning: oklch(0.83 0.14 80);
+  --danger: oklch(0.73 0.17 25);
+  --on-danger: oklch(0.17 0.03 var(--hue));
 
-  --ring-self: oklch(0.21 0.012 var(--hue));
-  --ring-family: oklch(0.56 0.12 70);
-  --ring-best-friend: oklch(0.52 0.16 320);
-  --ring-friend: oklch(0.5 0.14 250);
-  --ring-bjj-partner: oklch(0.52 0.13 150);
-  --ring-colleague: oklch(0.52 0.09 200);
-  --ring-acquaintance: oklch(0.55 0.02 var(--hue));
-  --ring-tension: oklch(0.52 0.2 20);
-  --ring-enemy: oklch(0.43 0.17 18);
+  --accent-pulse: oklch(0.745 0.15 16);
+  --accent-notes: oklch(0.83 0.125 87);
+  --accent-body: oklch(0.8 0.135 152);
+  --accent-rhythm: oklch(0.81 0.105 197);
+  --accent-focus: oklch(0.77 0.115 253);
+  --accent-mind: oklch(0.77 0.12 303);
+  --accent-network: oklch(0.77 0.14 350);
+  --wash: 10%;
+  --tile: 20%;
 
-  --shadow-1: 0 1px 2px oklch(0.3 0.012 250 / 0.12);
-  --shadow-2: 0 12px 32px oklch(0.3 0.012 250 / 0.2);
+  --heat-0: oklch(0.34 0.012 var(--hue));
+  --heat-1: oklch(0.48 0.07 200);
+  --heat-2: oklch(0.63 0.11 160);
+  --heat-3: oklch(0.77 0.14 100);
+  --heat-4: oklch(0.71 0.18 35);
+
+  --ring-family: oklch(0.8 0.13 75);
+  --ring-best-friend: oklch(0.77 0.13 320);
+  --ring-friend: oklch(0.77 0.12 235);
+  --ring-bjj-partner: oklch(0.79 0.14 150);
+  --ring-colleague: oklch(0.8 0.1 195);
+  --ring-acquaintance: oklch(0.7 0.02 var(--hue));
+  --ring-tension: oklch(0.66 0.19 20);
+  --ring-enemy: oklch(0.57 0.2 18);
+
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-2: 0 2px 8px oklch(0 0 0 / 0.35), 0 16px 36px -12px oklch(0 0 0 / 0.6);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/* Before the script has set data-theme, a dark device does not flash paper. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: oklch(0.172 0.008 58);
+  }
 }
 
-html,
-body {
-  overflow-x: clip;
+/* Solid instead of glass when the person asks, or the browser cannot blur. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme] {
+    --glass: var(--surface-1);
+    --glass-sheet: var(--surface-1);
+    --accent-glass: var(--accent);
+    --blur: none;
+  }
 }
 
-html {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 100%;
-  line-height: var(--leading);
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme] {
+    --glass: var(--surface-1);
+    --glass-sheet: var(--surface-1);
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100svh;
-  font-size: var(--text-md);
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    --hairline: var(--line-strong);
+    --text-3: var(--text-2);
+  }
 }
 
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-  overflow-wrap: break-word;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-h1 {
-  font-size: var(--text-3xl);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
+  html,
+  body {
+    overflow-x: clip;
+  }
 
-h2 {
-  font-size: var(--text-xl);
-  line-height: 1.2;
-}
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 100%;
+    line-height: var(--leading);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-h3 {
-  font-size: var(--text-lg);
-}
+  body {
+    margin: 0;
+    min-height: 100svh;
+    font-size: var(--text-md);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-a {
-  color: var(--tint);
-}
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
+  h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
 
-button {
-  white-space: nowrap;
-}
+  h2 {
+    font-size: var(--text-xl);
+    line-height: 1.2;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  h3 {
+    font-size: var(--text-lg);
+  }
+
+  a {
+    color: var(--tint);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    white-space: nowrap;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
 
 /* Timers and metrics */
