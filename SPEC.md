@@ -15,15 +15,15 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | S0.1 | Shell, design tokens, contracts, data layer, Neural Bus, PWA, checks | Built |
 | S0.2 | Pulse, Notes, Rhythm, Focus | Built |
 | S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
-| S0.4 | Network, Mind, the full Core sheet | Core sheet built. Network and Mind not built |
+| S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
 
-A region that is not built says so and shows no data.
+Every slice of Phase 0 is built. Nothing is merged or deployed; [docs/CURRENT.md](docs/CURRENT.md) says what is verified and what is not.
 
 ## Regions
 
 `src/core/regions.manifest.ts` is the only registry. Each region has a bold action name over a quiet biological name.
 
-| Id | Name | Subtitle | What it will hold |
+| Id | Name | Subtitle | What it holds |
 |---|---|---|---|
 | `pulse` | Pulse | Executive Cortex | Today: top priority, sleep gate that narrows the screen under 6.5 h, fuel target, 14-day strips, open loops. A full grid on wide screens |
 | `mind` | Mind | Connectome | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, sticky search box, Open Loops, Treemap and Days lenses |
@@ -31,9 +31,9 @@ A region that is not built says so and shows no data.
 | `body` | Body | Motor Cortex | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
 | `rhythm` | Rhythm | Basal Ganglia | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
 | `focus` | Focus | Prefrontal | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
-| `network` | Network | Fusiform Gyrus | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge |
+| `network` | Network | Fusiform Gyrus | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
 
-The Core sheet (Brainstem, the pill at the top right) will hold device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. It also holds appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+The Core sheet (Brainstem, the pill at the top right) holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. It also holds appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
 ## Contracts for region writers
 
@@ -41,7 +41,7 @@ A region writer changes only `src/regions/<id>/**`, `tests/unit/<id>*.test.ts` a
 
 ### Region component
 
-`src/regions/<id>/index.tsx` default-exports a component that receives `RegionProps` (`src/core/regions.manifest.ts`): `{ path: string[] }`, the route after the region. `src/regions/core-hub/index.tsx` default-exports the sheet and receives `CoreSheetProps`, `{ open, onOpenChange }`. Every region loads lazily. `src/regions/NotBuilt.tsx` is the stub; leave it for the change that removes the last one.
+`src/regions/<id>/index.tsx` default-exports a component that receives `RegionProps` (`src/core/regions.manifest.ts`): `{ path: string[] }`, the route after the region. `src/regions/core-hub/index.tsx` default-exports the sheet and receives `CoreSheetProps`, `{ open, onOpenChange }`. Every region loads lazily.
 
 ```tsx
 import { ScreenHeader } from '../../components';
@@ -269,4 +269,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that the launcher and Pulse ask for no 3D library.

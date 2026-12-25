@@ -2,6 +2,8 @@
 
 A personal second brain that installs like an app. Phase 0 is the launcher: it runs entirely in the browser with made-up sample data. The brain comes after the launcher is hardened.
 
+All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. Nothing is deployed, and nothing has been tried on a physical phone.
+
 See the [specification](SPEC.md), the [roadmap](docs/ROADMAP.md) and the [current state](docs/CURRENT.md).
 
 ## Working on it

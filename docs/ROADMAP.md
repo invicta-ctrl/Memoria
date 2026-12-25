@@ -2,7 +2,7 @@
 
 | Stage | State | Starts when |
 |---|---|---|
-| 1. Launcher | In progress: slice S0.1 built | The repository setup is merged |
+| 1. Launcher | In progress: every Phase 0 slice (S0.1 to S0.4) is built on a branch; not merged or deployed | The repository setup is merged |
 | 2. Launcher hardening | Not started | The launcher works |
 | 3. Brain | Not started | The launcher is hardened |
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the Network screen: a 3D and a flat social map with you in the middle and friction links in dashed crimson, a Bloodlines filter, search and person profiles.
+- Add the Mind screen: the brainfield in full 3D, light 3D and a 2D map, the pillar cluster shape, search, and the Open Loops, Treemap and Days lenses. Remove the unused "Not built yet" screen.
+- Add browser tests that the launcher and Pulse ask for no 3D library, and that a logged workout raises the count on the Mind screen.
 - Add the Focus screen: Projects (academic tasks with the 48-cylinder thesis matrix, Kawing & Co. with the four-task limit and `delegate_to`, Astral pointers) and Calendar (month grid and day agenda).
 - Add the Body screen: Train (weekly split, lift, run and BJJ loggers, previous-session recall, pinned rest timer, heat adjust), Fuel, and 3D Body with a procedural placeholder figure and a flat fallback.
 - Add the Core sheet: agent read and write switches, sample devices, storage, telemetry and audit log, sample-data reset and the update button.
