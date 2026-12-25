@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the Focus screen: Projects (academic tasks with the 48-cylinder thesis matrix, Kawing & Co. with the four-task limit and `delegate_to`, Astral pointers) and Calendar (month grid and day agenda).
+- Add the Body screen: Train (weekly split, lift, run and BJJ loggers, previous-session recall, pinned rest timer, heat adjust), Fuel, and 3D Body with a procedural placeholder figure and a flat fallback.
+- Add the Core sheet: agent read and write switches, sample devices, storage, telemetry and audit log, sample-data reset and the update button.
+- Sheets take the focus when they open and give it back when they close; with reduced motion, a theme change applies at once; a switch inside a form no longer reaches past the screen edge; Pulse's fuel link opens the Fuel tab.
+- Add the browser test for a logged workout reaching Rhythm, the Body heatmap and Mind.
 - Keep unsent note words (typed, spoken and added thoughts) when the sheet closes or the screen changes, and show a priority's linked task in its picker after the task is parked or done, so it can be unlinked.
 - Add the Pulse screen: today's top priority, a sleep gate that narrows the screen under 6.5 h (with a preview control), fuel against target, 14-day strips and open loops.
 - Add the Notes screen: search and tag filter, text capture with live `#tag`, `[[link]]` and `@handle` parsing, voice recording with the words typed by hand (the audio is not stored), note detail and added thoughts.

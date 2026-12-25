@@ -13,9 +13,9 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | Slice | Content | State |
 |---|---|---|
 | S0.1 | Shell, design tokens, contracts, data layer, Neural Bus, PWA, checks | Built |
-| S0.2 | Pulse, Notes, Rhythm, Focus | Pulse, Notes and Rhythm built. Focus not built |
-| S0.3 | Body: Train, Fuel, 3D Body | Not built |
-| S0.4 | Network, Mind, the full Core sheet | Not built |
+| S0.2 | Pulse, Notes, Rhythm, Focus | Built |
+| S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
+| S0.4 | Network, Mind, the full Core sheet | Core sheet built. Network and Mind not built |
 
 A region that is not built says so and shows no data.
 
@@ -33,7 +33,7 @@ A region that is not built says so and shows no data.
 | `focus` | Focus | Prefrontal | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
 | `network` | Network | Fusiform Gyrus | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge |
 
-The Core sheet (Brainstem, the pill at the top right) will hold device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. Today it holds the appearance setting only.
+The Core sheet (Brainstem, the pill at the top right) will hold device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches. It also holds appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
 ## Contracts for region writers
 
@@ -184,7 +184,7 @@ Import from `src/components`. Colors come from tokens only.
 | `SegmentedTabs` | `label`, `tabs` (`value`, `label`, `content`), `value`, `onChange`. Only the chosen panel is mounted |
 | `TextField`, `TextArea`, `SelectField` | `label`, `hint`, `error`, and the control's attributes |
 | `Switch` | `label`, `description`, `checked`, `onCheckedChange`, `disabled` |
-| `Sheet` | `open`, `onOpenChange`, `title`, `description`, children |
+| `Sheet` | `open`, `onOpenChange`, `title`, `description`, children. It takes the focus on opening and gives it back on closing |
 | `ScreenHeader` | `title`, `subtitle`, `actions` |
 | `EmptyState` | `icon`, `title`, `description`, `action` |
 | `Meter` | `label`, `value`, `max`, `unit`. An amount against a target |
@@ -269,4 +269,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-Still owed by later slices: a browser test that logging a workout updates Rhythm, the Body heatmap and the Mind node count. The unit tests cover that rule today.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count.
