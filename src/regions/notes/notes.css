@@ -1,0 +1,54 @@
+.notes-screen { max-width: 48rem; }
+.notes-saved { color: var(--success); font-weight: 600; }
+.notes-saved:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+
+.notes-filters { display: grid; gap: var(--space-3); }
+.notes-filters > * { min-width: 0; }
+
+@media (min-width: 768px) {
+  .notes-filters { grid-template-columns: 2fr 1fr; }
+}
+
+.notes-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.notes-token { color: var(--tint); font-weight: 600; }
+
+.notes-form { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.notes-form audio { width: 100%; }
+.notes-muted { color: var(--text-2); font-size: var(--text-sm); }
+.notes-problem { color: var(--danger); }
+.notes-timer { font-size: var(--text-3xl); font-weight: 600; text-align: center; }
+
+.notes-found { display: flex; flex-direction: column; gap: var(--space-2); }
+.notes-found:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.notes-found-row { display: flex; align-items: baseline; gap: var(--space-2); }
+.notes-found-label { flex: none; min-width: 3.5rem; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
+.notes-found ul { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.notes-found li { min-width: 0; max-width: 100%; }
+.notes-found .pill, .notes-meta .pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+.notes-detail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.notes-back { align-self: flex-start; padding-inline: 0; text-decoration: none; }
+.notes-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.notes-entry { padding: var(--space-3) var(--space-4); }
+.notes-entry + .notes-entry { border-top: var(--hairline-width) solid var(--hairline); }
+.notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Stays above the dock, and above the on-screen keyboard while typing. */
+.notes-composer {
+  position: sticky;
+  bottom: calc(var(--dock-height) + env(safe-area-inset-bottom) + var(--space-4) + var(--vv-keyboard-offset));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--hairline-width) solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+/* The dock is hidden while the keyboard is open. */
+:root[data-keyboard] .notes-composer { bottom: calc(var(--vv-keyboard-offset) + var(--space-2)); }
+
+@media (min-width: 768px) {
+  .notes-composer { bottom: calc(var(--vv-keyboard-offset) + var(--space-4)); }
+}
