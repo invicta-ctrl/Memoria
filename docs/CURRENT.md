@@ -11,7 +11,7 @@ Looks and choices are approved ([decisions](looks/home-pulse/decisions.md), shot
 - [x] 4. Shared components
 - [x] 5. Home
 - [x] 6. Pulse (Today rail, usual meals, mark done finishes the task)
-- [x] 6b. shadcn/ui as the base of the shared pieces ()
+- [x] 6b. shadcn/ui as the base of the shared pieces (`src/components/ui`)
 - [ ] 7. Focus, Body, Notes, Rhythm, Mind, Network, Core sheet (one commit each)
 - [ ] 8. Full gate, screenshots, CHANGELOG, SPEC, this file
 
