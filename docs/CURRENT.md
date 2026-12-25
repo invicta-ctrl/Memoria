@@ -11,7 +11,7 @@
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsent note text, added thoughts and unsaved lift sets are kept while the app is open; a reload drops them.
 - **Owner decision open:** finishing a priority linked to a task in Pulse leaves the Focus task open. Say whether it should finish the task too.
-- **Next:** wait for Earl's yes on the looks and the decisions. Then, on a new branch from `main`, rebuild the shared pieces first and one area at a time, keeping the working logic and tests.
+- **Next:** Earl approved the looks and decisions for now on 2026-12-26. After the usage window resets, on a new branch from `main`, rebuild the shared pieces first and one area at a time, keeping the working logic and tests.
 - **To confirm:** the placeholders listed under "Assumptions to confirm" in [SPEC.md](../SPEC.md), and two from Body: a run's aim pace is the last run's pace times the heat factor (an already adjusted run is not adjusted twice), and the month picker shows the last three saved months plus this one. The Core sheet's reset deletes all data saved on this device after one confirmation.
 - **Deferred:** `/api/*` and `/mcp` answer with the app page until the Phase 1 Worker exists. The privacy scan does not read Git history.
 - **Known limit:** GitHub does not offer branch protection for this private repository on its current plan, so a red pull request can still be merged by hand.
