@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep unsent note words (typed, spoken and added thoughts) when the sheet closes or the screen changes, and show a priority's linked task in its picker after the task is parked or done, so it can be unlinked.
 - Add the Pulse screen: today's top priority, a sleep gate that narrows the screen under 6.5 h (with a preview control), fuel against target, 14-day strips and open loops.
 - Add the Notes screen: search and tag filter, text capture with live `#tag`, `[[link]]` and `@handle` parsing, voice recording with the words typed by hand (the audio is not stored), note detail and added thoughts.
 - Add the Rhythm screen: the non-negotiables with today toggles and streaks, the 8 h sleep gate, 7 and 14-day consistency and a mental reset timer.

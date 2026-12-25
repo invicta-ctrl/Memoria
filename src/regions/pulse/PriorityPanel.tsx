@@ -14,7 +14,8 @@ export function PriorityPanel({ data, today }: { data: AppData; today: DayKey })
   const [taskId, setTaskId] = useState('');
   const [error, setError] = useState('');
   const refocus = useRef(false);
-  const tasks = data.focus.tasks.filter((t) => t.status === 'active');
+  // The linked task is listed even when it is no longer active, so the link shows and can be removed.
+  const tasks = data.focus.tasks.filter((t) => t.status === 'active' || t.id === priority?.taskId);
   const form = editing || !priority;
 
   const edit = () => {

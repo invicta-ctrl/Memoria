@@ -8,6 +8,7 @@ import { href } from '../../core/router';
 import type { Note } from '../../core/types';
 import { formatWhen, timeline } from './logic';
 import { Found, Highlighted } from './parts';
+import { useDraft } from './use-draft';
 
 export function BackToNotes() {
   return (
@@ -21,7 +22,7 @@ export function BackToNotes() {
 export function NoteDetail({ note }: { note: Note }) {
   const { data, dispatch } = useAppData();
   const [version, setVersion] = useState<'own' | 'derived'>('own');
-  const [thought, setThought] = useState('');
+  const [thought, setThought] = useDraft(`thought:${note.id}`);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

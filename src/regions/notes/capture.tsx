@@ -55,10 +55,16 @@ export function TextCapture({ draft, onDraft, onSaved }: FormProps) {
   );
 }
 
-export function VoiceCapture({ onSaved, onWriteInstead }: { onSaved: () => void; onWriteInstead: () => void }) {
+interface VoiceProps {
+  words: string;
+  onWords: (text: string) => void;
+  onSaved: () => void;
+  onWriteInstead: () => void;
+}
+
+export function VoiceCapture({ words, onWords, onSaved, onWriteInstead }: VoiceProps) {
   const { data } = useAppData();
-  const [words, setWords] = useState('');
-  const { save, error, busy } = useCapture(words, setWords, onSaved);
+  const { save, error, busy } = useCapture(words, onWords, onSaved);
   const { state, elapsed, start, stop } = useRecorder();
   const { phase } = state;
 
@@ -76,7 +82,7 @@ export function VoiceCapture({ onSaved, onWriteInstead }: { onSaved: () => void;
 
   return (
     <div className="notes-form">
-      <p className="notes-muted">Nothing is transcribed. After recording, type what you said. The note keeps your words and the length; the audio is not saved, and closing discards it.</p>
+      <p className="notes-muted">Nothing is transcribed. After recording, type what you said. The note keeps your words and the length; the audio is not saved, and closing discards it. Typed words are kept for your next recording.</p>
       <p role="status" className={phase === 'denied' || phase === 'failed' || phase === 'unsupported' ? 'notes-problem' : undefined}>{status}</p>
       {phase === 'recording' && <p className="notes-timer num" role="timer" aria-label="Recorded time">{formatClock(elapsed)}</p>}
       {/* One button throughout, so keyboard focus stays on it as the state changes. */}
@@ -95,7 +101,7 @@ export function VoiceCapture({ onSaved, onWriteInstead }: { onSaved: () => void;
         <form className="notes-form" onSubmit={submit}>
           <audio controls src={state.url} aria-label="Your recording" />
           <p className="notes-muted num">Length {formatClock(state.durationSec)}</p>
-          <TextArea label="What you said" hint={HINT} error={error} value={words} onChange={(e) => setWords(e.target.value)} />
+          <TextArea label="What you said" hint={HINT} error={error} value={words} onChange={(e) => onWords(e.target.value)} />
           <Found text={words} people={data?.people ?? []} />
           <Button type="submit" variant="primary" block disabled={busy}>Save voice note</Button>
         </form>

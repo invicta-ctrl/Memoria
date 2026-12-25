@@ -9,13 +9,14 @@ import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
 import { allTags, filterNotes, formatWhen } from './logic';
 import { Highlighted } from './parts';
+import { useDraft } from './use-draft';
 import './notes.css';
 
 export default function NotesRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const [sheet, setSheet] = useState<'text' | 'voice' | null>(null);
-  // Held here so that closing the sheet by accident does not lose the words.
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useDraft('note');
+  const [words, setWords] = useDraft('voice');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const [saved, setSaved] = useState(false);
@@ -89,7 +90,7 @@ export default function NotesRegion({ path }: RegionProps) {
 
       <Sheet open={sheet !== null} onOpenChange={(next) => { if (!next) setSheet(null); }} title={sheet === 'voice' ? 'Voice note' : 'New note'}>
         {sheet === 'voice'
-          ? <VoiceCapture onSaved={onSaved} onWriteInstead={() => setSheet('text')} />
+          ? <VoiceCapture words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => setSheet('text')} />
           : <TextCapture draft={draft} onDraft={setDraft} onSaved={onSaved} />}
       </Sheet>
     </div>

@@ -37,6 +37,28 @@ test('the priority can be set, edited and completed, and is kept', async ({ page
   await expect(priority.getByRole('button', { name: 'Not done yet' })).toBeVisible();
 });
 
+test('a linked task that is no longer active still shows and can be unlinked', async ({ page }) => {
+  await openApp(page, '/#/pulse');
+  const priority = region(page, 'Top priority');
+  // Any write saves the sample data, which is then edited: no screen can park a task yet.
+  await priority.getByRole('button', { name: 'Mark done' }).click();
+  await expect(priority.getByRole('button', { name: 'Not done yet' })).toBeVisible();
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('memoria:data')!);
+    const { taskId } = stored.data.priority;
+    stored.data.focus.tasks.find((t: { id: string }) => t.id === taskId).status = 'parked';
+    localStorage.setItem('memoria:data', JSON.stringify(stored));
+  });
+  await page.reload();
+  await priority.getByRole('button', { name: 'Edit' }).click();
+  const select = priority.getByLabel('Or take a Focus task');
+  await expect(select).not.toHaveValue('');
+  await select.selectOption('');
+  await priority.getByRole('button', { name: 'Save priority' }).click();
+  await expect(priority.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(priority.getByText('Linked to a Focus task.')).toHaveCount(0);
+});
+
 test('a short night narrows the screen, and Full brings it back', async ({ page }) => {
   await openApp(page, '/#/pulse');
   await expect(days(page)).toBeVisible();
@@ -56,10 +78,10 @@ test('a new day drops yesterday\u2019s priority while the screen stays open', as
   await openApp(page, '/#/pulse');
   const priority = region(page, 'Top priority');
   await expect(priority.getByRole('button', { name: 'Edit' })).toBeVisible();
-  await expect(page.locator('.topbar-date')).toContainText('1');
+  await expect(page.locator('.topbar-date')).toContainText('Tuesday, January 1');
   await page.clock.fastForward('02:00');
   await expect(priority.getByRole('button', { name: 'Set priority' })).toBeVisible();
-  await expect(page.locator('.topbar-date')).toContainText('2');
+  await expect(page.locator('.topbar-date')).toContainText('Wednesday, January 2');
 });
 
 test('the Essentials preview logs nothing', async ({ page }) => {
