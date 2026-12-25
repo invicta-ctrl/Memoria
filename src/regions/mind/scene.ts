@@ -44,8 +44,10 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
   let phase = 0;
   let clock = 0;
   let request = 0;
+  let disposed = false;
 
   const draw = () => {
+    if (disposed) return;
     group.rotation.y = yaw + sway;
     renderer.render(scene, camera);
   };
@@ -92,6 +94,8 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
     if (morphing || swaying) run();
   };
   const run = () => {
+    // React can still call a view in the commit that disposed it; a new frame then would loop for good.
+    if (disposed) return;
     request ||= requestAnimationFrame(tick);
   };
 
@@ -174,6 +178,7 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
       });
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(request);
       resize.disconnect();
       canvas.removeEventListener('webglcontextlost', onLost);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix the Mind screen: a change of quality from Light to Full no longer leaves the removed 3D scene drawing for good; All nodes counts hubs apart, so a pillar shows one number everywhere; a long Treemap name wraps instead of being cut off.
 - Add the Network screen: a 3D and a flat social map with you in the middle and friction links in dashed crimson, a Bloodlines filter, search and person profiles.
 - Add the Mind screen: the brainfield in full 3D, light 3D and a 2D map, the pillar cluster shape, search, and the Open Loops, Treemap and Days lenses. Remove the unused "Not built yet" screen.
 - Add browser tests that the launcher and Pulse ask for no 3D library, and that a logged workout raises the count on the Mind screen.

@@ -24,6 +24,14 @@ test('shows the node count, draws the field and lists every node', async ({ page
   await checkScreen(page);
 });
 
+test('a pillar shows one count in the clusters legend and in All nodes', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  await pick(page, 'Shape', 'Pillar clusters');
+  const legend = await page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem').locator('.num').allInnerTexts();
+  const all = await page.locator('.mind-all summary .mind-count').allInnerTexts();
+  expect(all.map((text) => /^\d+/.exec(text)![0])).toEqual(legend);
+});
+
 test('every quality and both shapes draw one canvas', async ({ page }) => {
   await openApp(page, '/#/mind');
   for (const [name, tier] of [['2D', 'flat'], ['Full', 'full'], ['Light', 'light'], ['2D', 'flat']] as const) {

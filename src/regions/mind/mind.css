@@ -80,7 +80,7 @@
   cursor: pointer;
 }
 
-.mind-tile > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.mind-tile > span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .mind-tile[aria-pressed="true"] { background: var(--surface-3); }
 .mind-tile[aria-pressed="true"] > span:first-child { text-decoration: underline; }
 .mind-tile:focus-visible { outline-offset: -4px; }
