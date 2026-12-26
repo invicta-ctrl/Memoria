@@ -39,30 +39,27 @@
 
 .body-icon:active { transform: scale(var(--press-scale)); }
 
-.body-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.body-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .body-canvas { position: relative; height: min(26rem, 60svh); cursor: grab; touch-action: pan-y; }
 .body-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.body-flat { display: flex; justify-content: center; gap: var(--space-4); }
-.body-flat figure { flex: 1; max-width: 12rem; margin: 0; color: var(--text-3); font-size: var(--text-sm); text-align: center; }
-.body-flat svg { width: 100%; height: auto; }
+/* The still figure has its place's height, and takes its width from that. */
+.body-still { display: flex; justify-content: center; height: min(28rem, 60svh); }
+.body-still .figure { width: auto; height: 100%; }
+.body-view > .figure { align-self: center; width: auto; height: min(26rem, 60svh); }
 
-.body-neutral { fill: var(--surface-3); }
-.body-heat-0 { fill: var(--heat-0); }
-.body-heat-1 { fill: var(--heat-1); }
-.body-heat-2 { fill: var(--heat-2); }
-.body-heat-3 { fill: var(--heat-3); }
-.body-heat-4 { fill: var(--heat-4); }
 .body-swatch { display: inline-block; flex: none; width: 1rem; height: 1rem; border: var(--hairline-width) solid var(--border); border-radius: var(--space-1); }
-.body-fill-0 { background: var(--heat-0); }
-.body-fill-1 { background: var(--heat-1); }
-.body-fill-2 { background: var(--heat-2); }
-.body-fill-3 { background: var(--heat-3); }
-.body-fill-4 { background: var(--heat-4); }
+/* The same orange as the figure's working muscle, as strong as it shows there. */
+.body-fill-0 { background: var(--surface-3); }
+.body-fill-1 { background: color-mix(in oklab, var(--accent) 35%, var(--surface-3)); }
+.body-fill-2 { background: color-mix(in oklab, var(--accent) 55%, var(--surface-3)); }
+.body-fill-3 { background: color-mix(in oklab, var(--accent) 80%, var(--surface-3)); }
+.body-fill-4 { background: var(--accent); }
 
 .body-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; color: var(--text-2); font-size: var(--text-sm); list-style: none; }
 .body-legend li { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .body-slider { display: flex; flex-direction: column; min-width: 0; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
 .body-slider input { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--tint); }
+.body-ends { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--space-2)); color: var(--text-3); font-weight: 400; }
 
 .body-tight { gap: var(--space-3); }
 .body-tight .group-header { font-size: var(--text-md); }

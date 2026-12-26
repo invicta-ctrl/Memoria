@@ -1,7 +1,7 @@
 // Body's own pure rules: previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
 import { addDays, fromDayKey, weekStart } from '../../core/dates';
 import { formatClock } from '../../core/countdown';
-import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
+import type { AppData, BodyMorph, BodySnapshot, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
 import { LIMITS, timeLabel } from '../../core/workouts';
 import { weekPlan, type WeekSession } from './plan';
 
@@ -9,6 +9,27 @@ export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back
 
 /** "Dec 21" */
 export const shortDate = (day: DayKey): string => fromDayKey(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+export interface ShapeDraft {
+  month: string;
+  heightCm: string;
+  weightKg: string;
+  morph: BodyMorph;
+}
+
+/** The monthly shape as its form starts. Height and weight are blank until the person has saved them: none is made up. */
+export const shapeDraft = (month: string, saved?: BodySnapshot): ShapeDraft => ({
+  month,
+  heightCm: String(saved?.heightCm ?? ''),
+  weightKg: String(saved?.weightKg ?? ''),
+  morph: saved?.morph ?? { bodyFat: 0.5, shoulders: 0.5, waist: 0.5, muscle: 0.5 },
+});
+
+/** The height the 3D figure is drawn at as it is. */
+export const REFERENCE_HEIGHT_CM = 170;
+
+/** A slider from 0 to 1 as a morph target of figure.glb: the middle is the body as drawn, the ends are -1 and 1. */
+export const influence = (value: number): number => (value - 0.5) * 2;
 
 /** A typed number, or NaN for a blank, which Number() would read as 0. */
 export const typed = (text: string): number => (text.trim() ? Number(text) : Number.NaN);

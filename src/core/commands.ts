@@ -4,17 +4,20 @@ import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
 import { changeHabits, type HabitCommand } from './habit-commands';
 import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
+import { meProblem } from './me';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, Me, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
   | { type: 'priority.toggle'; done: boolean }
   | { type: 'sleep.log'; hours: number; quality: SleepLog['quality']; date?: DayKey }
   | { type: 'settings.update'; patch: Partial<Settings> }
+  /** Replaces the whole profile card, so a detail that is left out is gone. */
+  | { type: 'me.save'; me: Me }
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
@@ -82,7 +85,7 @@ const badDue = 'The due date must be written as YYYY-MM-DD.';
 /** How long a note just saved can be taken back. */
 export const UNDO_MS = 120_000;
 
-const SETTING_OK: { [K in keyof Required<Settings>]: (value: Required<Settings>[K]) => boolean } = {
+const SETTING_OK: { [K in Exclude<keyof Settings, 'me'>]-?: (value: Required<Settings>[K]) => boolean } = {
   theme: (v) => v === 'dark' || v === 'light' || v === 'system',
   heatAdjust: (v) => typeof v === 'boolean',
   heatIndexC: (v) => between(v, 0, 70),
@@ -397,6 +400,11 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (next.priority?.taskId !== command.taskId) return done(next);
       const { taskId: _, ...priority } = next.priority;
       return done({ ...next, priority });
+    }
+
+    case 'me.save': {
+      const problem = meProblem(command.me, dayKey(ctx.now));
+      return problem ? fail('invalid', problem) : done({ ...data, settings: { ...data.settings, me: command.me } });
     }
 
     case 'matrix.update': {

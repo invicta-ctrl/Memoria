@@ -26,12 +26,14 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
 | 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
 | 2026-12-26 | The thesis stays out of the app for now. What is saved is kept |
+| 2026-12-26 | One exception: Focus shows the RCA Thesis row from the made-up sample records only. "If sample yes for real no": a thesis record Earl made or changed stays hidden and saved, and the rest of the app keeps hiding the thesis |
 | 2026-12-26 | Everything on screen is neat and clean, in few words, with no technical details |
 | 2026-12-26 | MindCorpus is not a reference for anything in Memoria. Look at better apps and open-source alternatives instead, and mind their licenses |
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
 | 2026-12-26 | Its own sign-in page with a username and password, and a guided first-time setup with a walkthrough and a profile that is already filled in. No more work on Cloudflare's own sign-in, because Memoria has its own; its settings stay as they are |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
 | 2026-12-26 | Body takes the look of the [run and lift drawings](looks/run-lift/spec-change.md) ("Build as drawn"), with the timeline lower on Today. Workouts are written by hand, with a total time: "I dont need the prebuilt workout plan now". Automatic plans are parked |
+| 2026-12-26 | Rhythm and Focus become rows that fill, with a week strip, a ring sheet and statistics, after the habit app Grit and in the studio look: "Build it exactly like that". [Change and drawings](looks/rhythm-focus/spec-change.md) |
 | 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
 | 2026-12-26 | The profile has a photo, nickname and a bar for the share of life lived. Neat, few words, no technical details, and no thesis there for now ([direction.md](looks/player/direction.md)). The game-style look first chosen with it, with an avatar and floating 3D pieces, was dropped the same day |
 | 2026-12-26 | The whole app gets a formal, modern look: "Use a more photorealistic anatomy natural and realistic. More formal and modern", "palantir/anduril design langiage mixed with Apple HIG", and, with six pictures, "For the workout app and the launcher theme i want this exact look and feel of UI/UX". Rules: [studio/direction.md](looks/studio/direction.md) |

@@ -47,7 +47,20 @@ export function sessionLoad(session: Pick<WorkoutSession, 'type' | 'sets' | 'run
   return { muscles, intensity: heavy ? 'heavy' : (planned ?? 'moderate') };
 }
 
-/** 0 (nothing) to 4 (most), for the --heat-* ramp. */
+/** What a day's planned sessions work, each muscle as a share of the most worked one. */
+export function plannedMuscles(data: AppData, day: DayKey): Partial<MuscleSets> {
+  const total: Partial<MuscleSets> = {};
+  for (const session of splitFor(data, day)) {
+    const sets = session.exercises.flatMap(({ exerciseId, sets: count }) => Array.from({ length: count }, () => ({ exerciseId, reps: 0, loadKg: 0 })));
+    const worked = session.type === 'lift' ? muscleSets(sets, data.body.exercises) : CARDIO_MUSCLES[session.type];
+    for (const muscle of MUSCLE_GROUPS) if (worked[muscle]) total[muscle] = (total[muscle] ?? 0) + worked[muscle];
+  }
+  const most = Math.max(...Object.values(total));
+  for (const muscle of MUSCLE_GROUPS) if (total[muscle]) total[muscle] /= most;
+  return total;
+}
+
+/** 0 (nothing) to 4 (most), for the heat levels. */
 export const heatLevel = (sets: number): 0 | 1 | 2 | 3 | 4 => (sets <= 0 ? 0 : sets < NEGLECTED_SETS ? 1 : sets < 9 ? 2 : sets < 15 ? 3 : 4);
 
 export function weekSets(data: AppData, day: DayKey): MuscleSets {
@@ -56,13 +69,6 @@ export function weekSets(data: AppData, day: DayKey): MuscleSets {
 }
 
 export const neglectedMuscles = (sets: MuscleSets): MuscleGroup[] => MUSCLE_GROUPS.filter((m) => sets[m] < NEGLECTED_SETS);
-
-/** Muscle XP: ten points for every weighted set ever recorded in a weekly snapshot. */
-export function muscleXp(data: AppData): MuscleSets {
-  const xp = emptyMuscleSets();
-  for (const week of data.body.weekly) for (const muscle of MUSCLE_GROUPS) xp[muscle] += Math.round(week.sets[muscle] * 10);
-  return xp;
-}
 
 /** The most recent earlier session of the same split day or saved workout, for previous-session recall. */
 export function previousSession(data: AppData, splitId: string, before?: DayKey, workoutId?: string) {
@@ -217,3 +223,6 @@ export function searchMind(mind: MindState, query: string): MindNode[] {
   const tagged = new Set(mind.edges.filter((e) => tags.has(e.target)).map((e) => e.source));
   return mind.nodes.filter((n) => n.kind !== 'hub' && (matches(n) || tagged.has(n.id)));
 }
+
+/** The longest run of days that any one habit is on right now. */
+export const bestStreak = (data: AppData, today: DayKey): number => Math.max(0, ...data.rhythm.habits.map((h) => streak(h.history, today)));

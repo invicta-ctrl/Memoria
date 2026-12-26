@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test } from './support';
+import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const meter = (page: Page, name: string) => page.getByRole('meter', { name });
@@ -12,6 +12,31 @@ const checkAll = async (page: Page) => {
 
 /** A Wednesday noon: Upper B at 07:00 and BJJ at 18:00 are set, and nothing is logged yet. */
 const wednesday = (page: Page) => page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+
+/** Takes whole lists out of the saved data. Reload to see it. */
+const deleteSaved = (page: Page, lists: string[]) => page.evaluate((gone) => new Promise<void>((resolve, reject) => {
+  const open = indexedDB.open('memoria', 1);
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const t = open.result.transaction(['rows', 'meta'], 'readwrite');
+    t.objectStore('rows').openCursor().onsuccess = (event) => {
+      const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
+      if (!cursor) return;
+      if (gone.includes((cursor.value as { c: string }).c)) cursor.delete();
+      cursor.continue();
+    };
+    t.oncomplete = () => { open.result.close(); resolve(); };
+    t.onabort = () => reject(t.error);
+  };
+}), lists);
+
+/** The 3D figure is only drawn once its place has come on screen. */
+const shape3d = async (page: Page) => {
+  await page.locator('.body-canvas').scrollIntoViewIfNeeded();
+  // Software drawing can take a while.
+  await expect(page.locator('.body-canvas canvas')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByText('Loading the 3D view.')).toHaveCount(0, { timeout: 20_000 });
+};
 
 /** One saved workout in Train's list. */
 const workoutRow = (page: Page, name: string) => page.getByRole('region', { name: 'Workouts' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -196,21 +221,7 @@ test('with no workout and no plan, Today is one line and New workout', async ({ 
   await wednesday(page);
   await openApp(page, '/#/body');
   // The sample without its plan, its workouts and today's meals.
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open('memoria', 1);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const t = open.result.transaction(['rows', 'meta'], 'readwrite');
-      t.objectStore('rows').openCursor().onsuccess = (event) => {
-        const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-        if (!cursor) return;
-        if (['body.split', 'body.workouts', 'body.meals'].includes((cursor.value as { c: string }).c)) cursor.delete();
-        cursor.continue();
-      };
-      t.oncomplete = () => { open.result.close(); resolve(); };
-      t.onabort = () => reject(t.error);
-    };
-  }));
+  await deleteSaved(page, ['body.split', 'body.workouts', 'body.meals']);
   await page.reload();
   await expect(page.getByText('Write your first workout and it shows here.')).toBeVisible();
   await checkAll(page);
@@ -712,7 +723,8 @@ test('a usual logs in one tap and can be removed', async ({ page }) => {
 test('the 3D tab scrubs weeks and saves this month', async ({ page }) => {
   await openApp(page, '/#/body/3d');
   await expect(page.getByRole('img', { name: /3D body\./ })).toBeVisible();
-  await expect(page.locator('.body-canvas canvas')).toHaveCount(1);
+  await shape3d(page);
+  await expect(page.getByText(/\bXP\b|placeholder/)).toHaveCount(0);
   const week = page.getByRole('slider', { name: /Week/ });
   const last = await week.getAttribute('aria-valuetext');
   await week.press('ArrowLeft');
@@ -725,7 +737,7 @@ test('the 3D tab scrubs weeks and saves this month', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
-test('draws the flat view without WebGL', async ({ page }) => {
+test('shows still pictures without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -733,17 +745,65 @@ test('draws the flat view without WebGL', async ({ page }) => {
     } as typeof original;
   });
   await openApp(page, '/#/body/3d');
-  await expect(page.getByRole('img', { name: /Front view\./ })).toBeVisible();
-  await expect(page.getByRole('img', { name: /Back view\./ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Front view\./ })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Still figure.' })).toBeVisible();
+  await checkFigures(page, 2);
+  await expect(page.locator('canvas')).toHaveCount(0);
   await checkAll(page);
 });
 
-test('loads three only when Progress opens', async ({ page }) => {
-  const rig: string[] = [];
-  page.on('request', (request) => { if (/\/assets\/rig-/.test(request.url())) rig.push(request.url()); });
+test('asks for three and the model only when the monthly shape comes on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asked: string[] = [];
+  page.on('request', (request) => { if (/\/assets\/(rig-[^/]*\.js|[^/]*\.glb)$/.test(request.url())) asked.push(request.url()); });
   await openApp(page, '/#/body');
   await page.waitForLoadState('networkidle');
-  expect(rig).toEqual([]);
+  expect(asked).toEqual([]);
+  await tab(page, 'Progress').click();
+  await checkFigures(page, 1);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
+  await shape3d(page);
+  expect(asked.some((url) => url.endsWith('.glb'))).toBe(true);
+});
+
+test('the week is lit on the still figure, from either side and in the theme on screen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page, '/#/body/3d');
+  const week = page.getByRole('region', { name: 'Muscles this week' });
+  const worked = await page.getByRole('listitem').filter({ has: page.locator('.body-swatch'), hasText: /sets?$/ }).evaluateAll((rows) =>
+    rows.filter((row) => !/\D0 sets$/.test(row.textContent!)).map((row) => row.querySelector('.row-title')!.textContent!.toLowerCase()));
+  expect(worked.length).toBeGreaterThan(0);
+  const drawn = () => week.locator('img').evaluateAll((images) => images.map((img) => (img as HTMLElement).dataset.part!).filter((part) => part !== 'figure').sort());
+  const not = { Front: ['glutes', 'hamstrings'], Back: ['biceps', 'chest'] };
+  for (const side of ['Front', 'Back'] as const) {
+    await week.getByRole('radio', { name: side }).click();
+    await expect(week.getByRole('img', { name: new RegExp(`^${side} view\\. Week of .*: \\d+ of 11 muscles`) })).toBeVisible();
+    await expect.poll(drawn).toEqual(worked.filter((m) => !not[side].includes(m)).sort());
+  }
+  await checkFigures(page, 1);
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect.poll(() => week.locator('img').evaluateAll((images) => [...new Set(images.map((img) => /\/assets\/(light|dark)-/.exec(img.getAttribute('src')!)?.[1]))])).toEqual([theme]);
+  }
+});
+
+test('with nothing saved, height and weight start empty and saving asks for them', async ({ page }) => {
+  await openApp(page, '/#/body/3d');
+  await deleteSaved(page, ['body.monthly']);
+  await page.reload();
+  const [height, weight] = [page.getByLabel('Height (cm)'), page.getByLabel('Weight (kg)')];
+  await expect(height).toHaveValue('');
+  await expect(weight).toHaveValue('');
+  await page.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Enter a height in cm and a weight in kg.' })).toBeVisible();
+  expect(await readSaved(page, 'body.monthly')).toEqual([]);
+  await height.fill('165');
+  await weight.fill('60');
+  await page.getByRole('button', { name: /^Save / }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'saved.' })).toBeVisible();
+  await checkAll(page);
 });
 
 for (const scheme of ['dark', 'light'] as const) {
@@ -754,7 +814,10 @@ for (const scheme of ['dark', 'light'] as const) {
     for (const [path, name] of [['/#/body', 'today'], ['/#/body/train', 'train'], ['/#/body/workout/new', 'new-workout'], ['/#/body/workout/workout-upper-a', 'builder'], ['/#/body/train/upper-a', 'session'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-      if (name === '3d') await expect(page.locator('.body-canvas canvas')).toHaveCount(1);
+      if (name === '3d') {
+        await shape3d(page);
+        await checkFigures(page, 1);
+      }
       await checkAll(page);
       await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${scheme}-body-${name}.png`, fullPage: true });
     }

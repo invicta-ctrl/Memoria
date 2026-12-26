@@ -16,11 +16,11 @@ for (const theme of ['dark', 'light'] as const) {
     // The theme follows the device until the person picks one.
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
     await openApp(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    for (const [name, path] of [['home', '#/'], ...REGIONS.map(([id]) => [id, `#/${id}`]), ['not-found', '#/nowhere']] as const) {
+    for (const [name, path] of [['home', '#/'], ['me', '#/me'], ...REGIONS.map(([id]) => [id, `#/${id}`]), ['not-found', '#/nowhere']] as const) {
       await page.goto(`/${path}`);
       await expect(page.locator('h1')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await checkNoOverflow(page);
       await checkTapTargets(page);
       await checkAccessibility(page);
@@ -31,6 +31,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Core' }).click();
     const sheet = page.getByRole('dialog', { name: 'Core' });
     await expect(sheet).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.waitForTimeout(300);
     await checkNoOverflow(page);
     await checkTapTargets(page);
@@ -99,7 +100,8 @@ test.describe('the first screens', () => {
   // Without the service worker, every script the page needs is a request the page makes.
   test.use({ serviceWorkers: 'block' });
 
-  test('the launcher and Pulse ask for no 3D library, and Network does', async ({ page }) => {
+  /** Counts the scripts holding a 3D library, by the same text the bundle budget looks for. */
+  function watch3d(page: Page) {
     const scripts: Promise<string>[] = [];
     page.on('response', (response) => {
       if (!response.url().endsWith('.js')) return;
@@ -108,36 +110,58 @@ test.describe('the first screens', () => {
       body.catch(() => {});
       scripts.push(body);
     });
-    // The same text the bundle budget looks for in three and react-force-graph-3d.
-    const threeD = async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
+    return async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
+  }
 
-    await openApp(page);
-    await page.waitForLoadState('networkidle');
-    await page.locator('.home-grid').getByRole('link', { name: /Pulse/ }).click();
-    await expect(heading(page, 'Pulse')).toBeVisible();
-    await page.waitForLoadState('networkidle');
+  test('Home, the profile and Pulse ask for no 3D library or model, and Network does', async ({ page }) => {
+    const threeD = watch3d(page);
+    const models: string[] = [];
+    page.on('request', (request) => { if (request.url().endsWith('.glb')) models.push(request.url()); });
+    for (const path of ['/#/', '/#/me', '/#/pulse']) {
+      await openApp(page, path);
+      await page.waitForLoadState('networkidle');
+    }
     expect(await threeD()).toBe(0);
+    expect(models).toEqual([]);
 
     await page.goto('/#/network');
     await expect.poll(threeD).toBeGreaterThan(0);
   });
 });
 
-test('every Home box goes into its place, and Reset goes on to the timer', async ({ page }) => {
+test('every Home box goes into its place', async ({ page }) => {
   await openApp(page);
+  const home = async () => {
+    await page.goto('/#/');
+    await expect(page.locator('.home-grid a')).toHaveCount(7);
+  };
   // The whole tile is the target, not just its title.
-  await page.locator('.home-grid').locator('.area-mind .board').click();
-  await expect(heading(page, 'Mind')).toBeVisible();
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'Reset', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Mental reset' })).toBeInViewport();
+  for (const [id, name] of REGIONS) {
+    await page.locator(`.home-grid .area-${id} .board`).click();
+    await expect(heading(page, name)).toBeVisible();
+    await home();
+  }
+  await page.locator('.home-mission .board').click({ position: { x: 8, y: 8 } });
+  await expect(heading(page, 'Pulse')).toBeVisible();
+  await home();
+  const numbers = page.getByRole('list', { name: 'Today in numbers' });
+  for (const [label, name] of [['day streak', 'Rhythm'], ['due soon', 'Focus'], ['workouts', 'Body']] as const) {
+    await numbers.getByRole('link', { name: new RegExp(label) }).click();
+    await expect(heading(page, name)).toBeVisible();
+    await home();
+  }
+  for (const [link, url] of [['Profile', /#\/me$/], [/, your profile$/, /#\/me$/]] as const) {
+    await page.locator('.home-stage').getByRole('link', { name: link, exact: typeof link === 'string' }).click();
+    await expect(page).toHaveURL(url);
+    await home();
+  }
 });
 
 test('the mission can be marked done and undone, and an empty day opens Pulse', async ({ page }) => {
   await openApp(page);
   const mission = page.getByRole('region', { name: 'Current mission' });
   await mission.getByRole('button', { name: /^Mark done: / }).click();
-  await expect(mission.getByText('Today’s one thing, done')).toBeVisible();
+  await expect(mission.getByText('Done. Nice work.')).toBeVisible();
   await mission.getByRole('button', { name: /^Undo done: / }).click();
   await expect(mission.getByRole('button', { name: /^Mark done: / })).toBeVisible();
 
@@ -149,12 +173,12 @@ test('the mission can be marked done and undone, and an empty day opens Pulse', 
 
 test('completing a task on Home leaves the focus on the list', async ({ page }) => {
   await openApp(page);
-  const attention = page.getByRole('region', { name: 'Needs attention' });
+  const attention = page.getByRole('region', { name: 'Up next' });
   const checks = attention.getByRole('button', { name: /^Mark done: / });
   const first = await checks.first().getAttribute('aria-label');
   await checks.first().press('Enter');
   await expect(attention.getByRole('button', { name: first!, exact: true })).toHaveCount(0);
-  await expect(attention.getByRole('heading', { name: 'Needs attention' })).toBeFocused();
+  await expect(attention.getByRole('heading', { name: 'Up next' })).toBeFocused();
 });
 
 test('navigation is linkable and the back button works', async ({ page }) => {
@@ -272,6 +296,14 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  // The choice holds on every screen.
+  await page.getByRole('dialog').getByText('Light', { exact: true }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  for (const [hash, theme] of [['#/notes', 'light'], ['#/', 'light'], ['#/me', 'light']] as const) {
+    await page.goto(`/${hash}`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  }
 });
 
 test('damaged saved data is kept aside and said so', async ({ page }) => {
@@ -295,9 +327,8 @@ test('Home links a due run and a task to their own screens, and a finished task 
   // A Saturday noon: the interval run is set and unlogged, and sample tasks are due.
   await page.clock.setFixedTime(new Date(2026, 2, 14, 12));
   await openApp(page);
-  const attention = page.getByRole('region', { name: 'Needs attention' });
+  const attention = page.getByRole('region', { name: 'Up next' });
   await expect(attention.getByRole('link', { name: 'Log Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
-  await expect(page.locator('.quick').getByRole('link', { name: 'Voice note' })).toHaveAttribute('href', '#/notes/voice');
 
   const check = attention.getByRole('button', { name: /^Mark done: / }).first();
   const title = (await check.getAttribute('aria-label'))!.replace('Mark done: ', '');
@@ -312,7 +343,7 @@ test('Home links a due run and a task to their own screens, and a finished task 
   await attention.getByRole('button', { name: `Undo: ${title}`, exact: true }).click();
   await expect(attention.getByRole('button', { name: `Mark done: ${title}`, exact: true })).toBeVisible();
   await expect(attention.getByRole('status')).toBeEmpty();
-  await expect(attention.getByRole('heading', { name: 'Needs attention' })).toBeFocused();
+  await expect(attention.getByRole('heading', { name: 'Up next' })).toBeFocused();
 });
 
 // The closing Add sheet hands the focus to the page after the form has taken it, so the form must end up with it.

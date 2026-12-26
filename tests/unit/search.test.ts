@@ -89,7 +89,8 @@ describe('one search for everything', () => {
     const first = (query: string) => searchAll(data, query, NOW).found[0];
     expect(first('surveying mock')).toMatchObject({ kind: 'task', href: '#/focus/task/task-mste' });
     expect(first('ana example')).toMatchObject({ kind: 'person', href: '#/network/person/ana' });
-    expect(searchAll(data, 'tempo run', NOW).found.map((f) => f.kind)).toContain('workout');
+    const run = searchAll(data, 'tempo run', NOW).found.find((f) => f.kind === 'workout')!;
+    expect(data.body.sessions.map((s) => `#/body/session/${s.id}`)).toContain(run.href);
   });
 
   it('puts the person’s own words before an AI’s and says whose they are', () => {
