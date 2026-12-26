@@ -3,6 +3,7 @@ import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
 import { clearDrafts } from './drafts';
 import type { AppData, MemoryEvent } from './types';
+import { visible } from './visible';
 
 interface DataValue {
   /** null until the first load finishes. */
@@ -49,7 +50,7 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   // Stable across data changes, so effects that subscribe do not restart on every change.
   const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  const value = useMemo<DataValue>(() => ({ data, status, failed, dispatch, reset, subscribe }), [data, status, failed, dispatch, reset, subscribe]);
+  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe }), [data, status, failed, dispatch, reset, subscribe]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

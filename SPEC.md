@@ -26,9 +26,9 @@ Every slice of Phase 0 is built. It is not live yet; [docs/CURRENT.md](docs/CURR
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
 | `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen |
+| `mind` | Mind | violet | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
 | `notes` | Notes | ochre | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
-| `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
+| `body` | Body | green | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the day in time order with Start and Change, what the plan changed and why with Undo, suggestions that wait for a tap, recovery with the person's own word on top), Train (the week as done, moved, let go, open or planned, the next session with last time's numbers, runs typed in at `#/body/run`, earlier workouts to change or delete at `#/body/session/<id>`, the weekly plan, the logger with its pinned rest timer and heat adjust), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). What I've learned, at `#/body/learned`, has a switch for each plan rule. Without a plan, Today asks three questions and builds a light first week. The rules are in `src/regions/body/plan.ts` |
 | `rhythm` | Rhythm | teal | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
 | `focus` | Focus | blue | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
 | `network` | Network | pink | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
@@ -89,6 +89,10 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `run?`, `date?` | Unknown exercise, reps or load out of range, run without a positive distance and time |
 | `meal.log`, `meal.remove` | `name`, `kcal`, `proteinG`, `usualId?`, `date?`; `mealId` | No name, values out of range |
 | `fuel.setIntensity` | `intensity`, `date?` | |
+| `plan.start` | `setup`, `split`, `exercises` | A plan exists already, or the new one is not complete |
+| `plan.mark` | `mark` (`PlanMark`): one planned session moved or let go, how to come back, a suggestion undone, a rule switched, recovery corrected | Gone session, a day in another week |
+| `plan.unmark` | `markId` | |
+| `plan.slot` | `splitId`, `slot` (`weekday`, `time`) or null to take it out | Gone session, no real day or time |
 | `body.saveSnapshot` | `snapshot` (`BodySnapshot`) | Month still to come, height, weight or a slider out of range |
 | `habit.toggle` | `habitId`, `date?` | Unknown habit |
 | `reset.complete` | `minutes` | Outside 1 to 240 |
@@ -139,7 +143,7 @@ personLinks(data): { source, target, kind }[]        // the target is the source
 bloodline(data): Set<personId>                       // you, plus blood relations (BLOOD_KEYS)
 // Mind
 PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
-mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
+mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view, graph chips and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
@@ -227,6 +231,7 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ### 3D
 
+- Mind draws in 3D only on its Brain view. Its graph is a 2D canvas with its own small force layout and loads no 3D library.
 - Load `three`, `react-force-graph-3d` and `three-spritetext` only in the screen that draws with them, with `import()` or from a module that is itself loaded that way (`npm run check:budget`).
 - The security headers allow scripts from this site only: no external URL, no `eval`, no WebAssembly. So no Draco or Meshopt decoder, and keep the graph's default `d3` engine (`ngraph` compiles code at run time).
 - Models are procedural or uncompressed GLB files imported from your folder with `?url`.
@@ -270,7 +275,7 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens.
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
 - Primus is a PC and Omnitrix a phone.
 - The six Mind pillars: academic, kawing, astral, body, mind, people.
 - A week is neglected for a muscle below 4 weighted sets.
@@ -288,4 +293,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen. `tests/e2e/mind.spec.ts` checks that Mind asks for no 3D library until its Brain view is opened.

@@ -24,6 +24,10 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Home is a dashboard: the profile and general information about every area. Pressing a box opens its place, with no "Open in Pulse" button |
 | 2026-12-26 | Body's Today screen is "Day as a timeline" |
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
+| 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
+| 2026-12-26 | The thesis stays out of the app for now. What is saved is kept |
+| 2026-12-26 | Everything on screen is neat and clean, in few words, with no technical details |
+| 2026-12-26 | MindCorpus is not a reference for anything in Memoria. Look at better apps and open-source alternatives instead, and mind their licenses |
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
 | 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
@@ -35,9 +39,11 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | # | Task | Status and branch | Done when | Waits for Earl |
 |---|---|---|---|---|
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
-| 5 | Body: Today, Train, Eat, Cook | In progress, the Body session, paused. The data foundation is merged (pull request 5) and the screens come next, on `Board` and the contract | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Yes to merge. Food targets, budget, training days, equipment, foods to avoid |
+| 5 | Body: Eat, Cook | Not started. The data foundation, Today and Train are merged | Steps 3 and 4 in [spec-change.md](looks/body/spec-change.md), one pull request each | Food targets, budget, training days, equipment, foods to avoid |
 | 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 7 | Try it on a real iPhone and iPad | Waits for the live address | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
+| 5 | Body: Today, Train, Eat, Cook | In progress, handed to a cloud session on 2026-12-26. The data foundation is merged (pull request 5). The screens come next, on `Board` and the contract, once `feat/device-storage` is on `main` | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Food targets, budget, training days, equipment, foods to avoid |
+| 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 
 ## Later
 
