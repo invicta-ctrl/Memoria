@@ -1,4 +1,4 @@
-// Body's own pure rules: the lift draft, previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
+// Body's own pure rules: previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
 import { fromDayKey, weekStart } from '../../core/dates';
 import { splitFor } from '../../core/rules';
 import { formatClock } from '../../core/countdown';
@@ -10,24 +10,6 @@ export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back
 
 /** "Dec 21" */
 export const shortDate = (day: DayKey): string => fromDayKey(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-export interface DraftSet {
-  exerciseId: string;
-  /** Which exercise of the session, since one may be in it twice. */
-  item: number;
-  reps: string;
-  /** Only for a set by time. */
-  seconds?: string;
-  loadKg: string;
-  done: boolean;
-}
-
-/** One row per planned set, with exactly what was written. */
-export function draftFor(session: SplitSession): DraftSet[] {
-  return session.exercises.flatMap((planned, item) =>
-    Array.from({ length: planned.sets }, () => ({ exerciseId: planned.exerciseId, item, reps: String(planned.reps), ...(planned.seconds === undefined ? {} : { seconds: String(planned.seconds) }), loadKg: String(planned.loadKg ?? 0), done: false })),
-  );
-}
 
 export interface ShapeDraft {
   month: string;
@@ -53,12 +35,6 @@ export const influence = (value: number): number => (value - 0.5) * 2;
 /** A typed number, or NaN for a blank, which Number() would read as 0. */
 export const typed = (text: string): number => (text.trim() ? Number(text) : Number.NaN);
 
-/** The sets marked done. null when one of them has a number that cannot be saved. */
-export function doneSets(draft: DraftSet[]): SetLog[] | null {
-  const sets = draft.filter((s) => s.done).map((s) => ({ exerciseId: s.exerciseId, reps: typed(s.reps), loadKg: typed(s.loadKg), ...(s.seconds === undefined ? {} : { seconds: typed(s.seconds) }) }));
-  return sets.every((s) => Number.isInteger(s.reps) && s.reps >= 1 && s.reps <= 1000 && s.loadKg >= 0 && s.loadKg <= 1000 && (s.seconds === undefined || (s.seconds >= 1 && s.seconds <= 3600))) ? sets : null;
-}
-
 /** The newest session that did an exercise, before a day when one is given. */
 export function lastSession(data: AppData, exerciseId: string, before?: DayKey): WorkoutSession | undefined {
   return data.body.sessions
@@ -66,18 +42,7 @@ export function lastSession(data: AppData, exerciseId: string, before?: DayKey):
     .sort((a, b) => b.date.localeCompare(a.date) || b.completedAt.localeCompare(a.completedAt))[0];
 }
 
-const amount = (set: { reps?: number; seconds?: number }) => (set.seconds === undefined ? String(set.reps) : `${set.seconds} s`);
-
-/** "6 x 60 kg, 6 x 60 kg" folded to "2 x 6 at 60 kg". Empty when the exercise was not done. */
-export function recall(previous: WorkoutSession | undefined, exerciseId: string): string {
-  const groups: { count: number; what: string; loadKg: number }[] = [];
-  for (const set of previous?.sets.filter((s) => s.exerciseId === exerciseId) ?? []) {
-    const last = groups.at(-1);
-    if (last && last.what === amount(set) && last.loadKg === set.loadKg) last.count += 1;
-    else groups.push({ count: 1, what: amount(set), loadKg: set.loadKg });
-  }
-  return groups.map((g) => `${g.count} × ${g.what}${g.loadKg ? ` at ${g.loadKg} kg` : ''}`).join(', ');
-}
+export const amount = (set: { reps?: number; seconds?: number }) => (set.seconds === undefined ? String(set.reps) : `${set.seconds} s`);
 
 /** "Last time 20 kg: 10, 10, 10". Empty when there are no sets. */
 export function lastLine(sets: SetLog[]): string {

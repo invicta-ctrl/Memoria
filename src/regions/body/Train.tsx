@@ -9,6 +9,7 @@ import type { AppData, DayKey, Workout } from '../../core/types';
 import { timeLabel } from '../../core/workouts';
 import { WEEK_ORDER } from './Builder';
 import { ChangeSheet, slotKey } from './ChangeSheet';
+import { ContinueSession } from './Lift';
 import { detail, formatTime, outcome, shortDate } from './logic';
 import { changeMark, DAY_NAMES, dayName, freeDay, weekPlan, type WeekSession } from './plan';
 import { Outcome, useSend } from './send';
@@ -63,6 +64,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
   return (
     <div className="body-grid">
       <div className="body-column">
+        <ContinueSession />
         <section className="body-column body-tight" aria-labelledby="body-workouts">
           <h2 className="body-heading" id="body-workouts">Workouts</h2>
           {data.body.workouts.length ? <ul className="group-list">{data.body.workouts.map(row)}</ul> : <p className="card body-rest-day">No workouts yet.</p>}

@@ -4,6 +4,8 @@ For the two threads redesigning Memoria phone first, from `main` at `38e9e10`. *
 
 ## Look
 
+Since 2026-12-26 Earl's [studio look](../looks/studio/direction.md) wins over this section and over any color, shape or motion below: neutral greys, one orange, cards without area color.
+
 For Home and the profile, Earl's later [direction](../looks/player/direction.md) wins: a dark, glowing dashboard with an avatar and floating 3D pieces.
 
 Earl: "a video game dashboard but a blend of professionalism". Home is a player hub; the tools stay calm.
@@ -15,33 +17,30 @@ Earl: "a video game dashboard but a blend of professionalism". Home is a player 
 
 ## Tokens
 
-`src/styles/theme.css` is the only place for values and raw colors. Light is `:root`, dark is `:root[data-theme="dark"]`. **Nothing is renamed or removed.** If a rename is ever needed, the old name stays as `--old: var(--new)`.
+`src/styles/theme.css` is the only place for values and raw colors. Light is `:root`, dark is `:root[data-theme="dark"]`. A token that nothing reads is removed. If a rename is ever needed, the old name stays as `--old: var(--new)` while anything reads it.
 
 | Kind | Exists today |
 |---|---|
-| Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--side`, `--fill`, `--fill-strong`, `--scrim` |
+| Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--card`, `--card-line`, `--fill`, `--fill-strong`, `--scrim`, `--glow` |
 | Text, lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--line-strong`, `--border` |
-| Accent, status | `--accent`, `--on-accent`, `--tint`, `--hero`, `--hero-2`, `--on-hero`, `--on-hero-2`, `--on-hero-fill`, `--hero-button-ink`, `--focus`, `--success`, `--warning`, `--danger` |
-| Area color | `--accent-<region>`, `--area` (set by `data-area`), `--wash`, `--tile` |
+| Accent, status | `--accent`, `--accent-2`, `--accent-fill`, `--accent-soft`, `--on-accent`, `--tint`, `--current`, `--on-current`, `--current-edge`, `--secondary`, `--focus`, `--success`, `--warning`, `--danger` |
+| Area color | `--accent-<region>`, for the calendar and Mind pillars only |
 | Data | `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
 | Radius | `--radius-sm`, `-md`, `-lg`, `-xl`, `-sheet`, `-pill` |
 | Space | `--space-1` to `-6`, `-8`, `-10` |
-| Type | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-3xl`, `--text-hero`, `--leading` |
+| Type | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-4xl`, `--text-title`, `--text-hero`, `--leading`, `--title-soft` |
 | Shadow, material | `--shadow-1`, `--shadow-2`; `--glass`, `--glass-sheet`, `--glass-edge`, `--blur` (bars, sheets, add button only) |
-| Motion | `--ease-spring`, `--ease-bounce`, `--dur-fast`, `--dur-base`, `--dur-slow` |
-| Layout | `--tap` (44px), `--dock-height`, `--header-height`, `--sidebar-width`, `--content-max`, `--column-max`, `--vv-keyboard-offset` |
+| Motion | `--ease-spring`, `--dur-fast`, `--dur-base`, `--dur-slow` |
+| Layout | `--tap` (44px), `--tab` (48px), `--control-main` (50px), `--dock-height`, `--header-height`, `--sidebar-width`, `--content-max`, `--column-max`, `--vv-keyboard-offset` |
 
 Added by this redesign, all aliases or plain sizes, so dark needs no second value:
 
 | Token | Value |
 |---|---|
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | `env(safe-area-inset-<side>, 0px)` |
-| `--gutter` | `var(--space-4)`; `var(--space-8)` from 768px |
-| `--box-bg`, `--box-radius`, `--box-pad`, `--box-gap` | `var(--surface-1)`, `var(--radius-xl)`, `var(--space-4)`, `var(--space-3)` |
-| `--box-shadow` | `0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1)` |
-| `--text-4xl` | `2.25rem` (a board's big number) |
-| `--on-area` | `var(--surface-1)`, text on an `--area` fill |
-| `--area-wash`, `--area-edge`, `--area-track` | `color-mix(in oklab, var(--area) X, var(--surface-1))` with X = `var(--wash)`, 30%, 18%; declared on `[data-area]`, not `:root` |
+| `--box-bg`, `--box-radius`, `--box-pad`, `--box-gap` | `var(--card)`, `var(--radius-xl)`, `var(--space-4)`, `var(--space-3)` |
+| `--box-shadow` | `0 0 0 1px var(--card-line), var(--shadow-1)` |
+| `--text-4xl` | `2.5rem` (a board's big number) |
 | `--box-press` | `var(--surface-2)`, a pressed box's background |
 | `--press-scale` | `0.98`; `1` under reduced motion |
 | `--enter-shift` | `8px`; `0px` under reduced motion |
@@ -49,9 +48,9 @@ Added by this redesign, all aliases or plain sizes, so dark needs no second valu
 
 Reduced motion, reduced transparency and more contrast are already handled in `theme.css`; do not override them.
 
-Area colors exist in light and dark as `--accent-<region>`: pulse crimson, mind violet, notes ochre, body green, rhythm teal, focus blue, network pink. `data-area` turns one into `--area`.
+Area colors exist in light and dark as `--accent-<region>`: mind violet, notes ochre, body green, rhythm teal, focus blue, network pink. They tell things apart in the calendar and among Mind pillars; meters, rails and boards are neutral.
 
-Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Text never fades in: it would be below AA contrast on the way. Nothing loops.
+Motion: press in over `--dur-press`, release over `--dur-base` with `--ease-spring`. A new place rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Text never fades in: it would be below AA contrast on the way. Nothing loops.
 
 ## Card contract: the pressable board
 
@@ -61,7 +60,7 @@ One component, `Board`, in `src/components/Board.tsx`, styled in `components.css
 interface BoardProps {
   href: string;            // where the whole box goes, from href() in core/router
   title: string;           // visible heading and the link's accessible name
-  area?: RegionId;         // sets data-area, so --area colors it
+  area?: RegionId;         // sets data-area; colors nothing
   icon?: IconType;
   level?: 2 | 3;           // heading level, default 3
   status?: string;         // live status in a few words, e.g. "Low sleep"
@@ -88,7 +87,7 @@ interface BoardProps {
 - Focus on the link rings the whole box (`.board:has(.board-link:focus-visible)`); each action keeps its own ring.
 - Pressing the box scales it by `--press-scale` and shows `--box-press`; pressing an action does neither.
 - Every board has the area icon, title and status at the top, one big number or line, then its progress. `attention` edges it in `--warning`, `done` in `--success`, `empty` says what to do first. Never color alone.
-- Progress is `Meter` inside the body. `ring` draws it as a ring: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
+- Progress is `Meter` inside the body. `ring` draws it as a ring: same `role="meter"` and text, drawn round in `--text` over `--fill`. No ring without a real target.
 - A box with nowhere to go is not a board: use `.card`.
 - In areas: `<Board area="body" title="Fuel" href={href('body', 'fuel')}>…</Board>`. Do not restyle it.
 - A list row that needs both a target and an action follows the same rules. `GroupedRow` takes it as `action`; a control in `trailing` of a linked row would be nested inside the link.
@@ -121,7 +120,7 @@ No new breakpoints without a reason. No sideways scrolling at any size.
 In order:
 
 1. **Profile card:** the greeting (`h1`, still nameless) and date, then a card for the `is_self` person: initials (there is no picture field), name, groups, opening `#/network/person/<id>`. Its key stats are sleep, due by tomorrow and habits, each its own sibling target. It is a card of its own that follows the board's rules, because `Board` has no place for initials. The repo holds only made-up data (the sample person is "Me"); real details stay on the device, never committed, logged or screenshotted.
-2. **Current mission:** today's priority as a `mission` board in `--hero`, `--hero-2` and `--on-hero`, the only filled block, labelled "Current mission", opening Pulse, with "Mark done" as a sibling. Done: it says so and offers undo. None today: an `empty` board that opens Pulse to pick one.
+2. **Current mission:** today's priority as a `mission` board, a card with a large title whose main button carries the orange, labelled "Current mission", opening Pulse, with "Mark done" as a sibling. Done: it says so and offers undo. None today: an `empty` board that opens Pulse to pick one.
 3. **Needs attention:** each item is one box or row opening its place, with "Mark done" and "Log" as siblings. "Open in Pulse" goes away: the box itself goes there.
 4. Quick actions.
 5. **Area tiles,** one board each, all opening the area (table below). Core is not an area; it stays behind its button.

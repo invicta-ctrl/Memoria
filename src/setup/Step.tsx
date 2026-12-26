@@ -41,7 +41,7 @@ export function Step({ title, lead, at, next, onNext, busy = false, onBack, asid
         {onBack && <button type="button" className="round" aria-label="Back" onClick={onBack} disabled={busy}><BackIcon size={20} /></button>}
         {at !== undefined && (
           <div className="setup-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={SETUP_STEPS} aria-valuenow={at} aria-valuetext={`Step ${at} of ${SETUP_STEPS}`}>
-            <span style={{ width: `${(at / SETUP_STEPS) * 100}%` }} />
+            <span style={{ transform: `translateX(${(at / SETUP_STEPS - 1) * 100}%)` }} />
           </div>
         )}
       </header>

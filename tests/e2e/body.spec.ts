@@ -71,10 +71,11 @@ test('Today is the day in time order, and its next session starts from there', a
   await expect(page.getByText('sessions', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Start Upper B' }).click();
   await expect(page).toHaveURL(/#\/body\/train\/upper-b$/);
-  await page.getByRole('button', { name: 'Overhead press set 1 done' }).click();
-  await page.getByRole('radio', { name: '7', exact: true }).check();
-  await page.getByRole('button', { name: 'Save workout' }).click();
-  await expect(page.getByText('Upper B saved with 1 set.')).toBeVisible();
+  await done(page).click();
+  await endAndFinish(page, 'Upper B');
+  await page.getByRole('radio', { name: 'Hard', exact: true }).check();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Upper B saved.' })).toBeVisible();
   await tab(page, 'Today').click();
   await expect(day.getByRole('link', { name: /Upper B/ })).toContainText('Done');
   await expect(page.getByRole('link', { name: 'Start Upper B' })).toHaveCount(0);
@@ -174,6 +175,17 @@ test('with no workout and no plan, Today is one line and New workout', async ({ 
 const total = (page: Page) => page.getByRole('status').filter({ hasText: 'exercise' });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const names = (page: Page) => page.locator('.body-item h3 b').allInnerTexts();
+
+/** The main button of a session. */
+const done = (page: Page) => page.getByRole('button', { name: /^Done/ });
+const sets = (page: Page) => page.getByRole('list', { name: 'Sets' }).getByRole('button');
+const restLeft = (page: Page) => page.getByRole('timer', { name: 'Rest left' });
+
+async function endAndFinish(page: Page, name: string) {
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  await page.getByRole('dialog', { name: `End ${name}?` }).getByRole('button', { name: 'Finish' }).click();
+  await expect(heading(page, `${name} is done`)).toBeVisible();
+}
 
 /** Adds an exercise that is not on the list yet, so no earlier sets change its numbers. */
 async function addNew(page: Page, name: string) {
@@ -286,16 +298,19 @@ test('a workout with no day starts with what was written, and is logged', async 
 
   await workoutRow(page, 'Anytime').getByRole('link', { name: 'Start Anytime' }).click();
   await expect(page).toHaveURL(/#\/body\/train\/workout-/);
-  await expect(field(page, 'Sled push set 1 reps')).toHaveValue('10');
-  await expect(field(page, 'Sled push set 2 load in kg')).toHaveValue('42.5');
-  await expect(field(page, 'Sled push set 3 reps')).toHaveCount(0);
-  await expect(field(page, 'Wall sit set 3 seconds')).toHaveValue('30');
-  await page.getByRole('button', { name: 'Sled push set 1 done' }).click();
-  await expect(page.getByRole('timer', { name: 'Rest left' })).toHaveText(/^1:(15|14)$/);
-  await expect(page.getByRole('radiogroup', { name: 'Rest length' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Wall sit set 1 done' }).click();
-  await page.getByRole('button', { name: 'Save workout' }).click();
-  await expect(page.getByText('Anytime saved with 2 sets.')).toBeVisible();
+  await expect(field(page, 'Reps')).toHaveValue('10');
+  await expect(field(page, 'Weight in kg')).toHaveValue('42.5');
+  await expect(sets(page)).toHaveText(['Set 1', 'Set 2']);
+  await expect(done(page)).toHaveText('Done, rest 1:15');
+  await done(page).click();
+  await expect(restLeft(page)).toHaveText(/^1:(15|14)$/);
+  await page.getByRole('button', { name: /^2, Wall sit/ }).click();
+  await expect(field(page, 'Seconds')).toHaveValue('30');
+  await expect(sets(page)).toHaveCount(3);
+  await done(page).click();
+  await endAndFinish(page, 'Anytime');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Anytime saved.' })).toBeVisible();
 
   const saved = (await readSaved(page, 'body.sessions')).map((r) => r.v as { title: string; workoutId?: string; splitId?: string; sets: object[] }).find((s) => s.title === 'Anytime')!;
   expect(saved.workoutId).toMatch(/^workout-/);
@@ -337,21 +352,279 @@ test('Eat shows the calories left', async ({ page }) => {
 test('logs a lift with a rest timer and reaches Rhythm', async ({ page }) => {
   await page.clock.install();
   await openApp(page, '/#/body/train/upper-a');
-  await page.getByRole('button', { name: 'Save workout' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'at least one set' })).toBeVisible();
+  // Nothing done, so there is nothing to finish or save.
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  const end = page.getByRole('dialog', { name: 'End Upper A?' });
+  await expect(end.getByRole('button', { name: 'Discard' })).toBeVisible();
+  await expect(end.getByRole('button', { name: 'Finish' })).toHaveCount(0);
+  await end.getByRole('button', { name: 'Keep going' }).click();
+  await expect(end).toBeHidden();
 
-  await page.getByRole('button', { name: 'Bench press set 1 done' }).click();
-  const rest = page.getByRole('timer', { name: 'Rest left' });
-  await expect(rest).toHaveText(/^1:(30|29)$/);
+  await done(page).click();
+  await expect(restLeft(page)).toHaveText(/^1:(30|29)$/);
   await checkAll(page);
   await page.clock.fastForward(91_000);
   await expect(page.getByText('Rest over. Next set.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save workout' }).click();
-  await expect(page.getByText('Upper A saved with 1 set.')).toBeVisible();
+  await endAndFinish(page, 'Upper A');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Upper A saved.' })).toBeVisible();
   await page.goto('/#/rhythm');
   await expect(page.getByRole('button', { name: 'Train', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a whole session, set by set, to Finish', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 2, 11, 12) });
+  await openApp(page, '/#/body/train/upper-b');
+  await expect(heading(page, 'Upper B')).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByText(/Exercise 1 of 4/)).toBeVisible();
+  await expect(page.getByText(/^Last time/)).toBeVisible();
+  await expect(field(page, 'Weight in kg')).toHaveValue('40');
+  await expect(field(page, 'Reps')).toHaveValue('6');
+  await expect(done(page)).toHaveText('Done, rest 1:30');
+  await done(page).click();
+  await expect(restLeft(page)).toHaveText(/^1:(30|29)$/);
+  await page.getByRole('button', { name: '+15 s' }).click();
+  await expect(restLeft(page)).toHaveText(/^1:4[45]$/);
+  await page.getByRole('button', { name: '−15 s' }).click();
+  await expect(restLeft(page)).toHaveText(/^1:(30|29|28)$/);
+  await page.clock.fastForward(91_000);
+  await expect(page.getByRole('status').filter({ hasText: 'Rest over. Next set.' })).toBeVisible();
+  await expect(restLeft(page)).toHaveCount(0);
+  // It waits for the person.
+  await expect(sets(page).nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(sets(page).nth(1)).toHaveText('Set 2');
+
+  for (let set = 2; set < 14; set += 1) await done(page).click();
+  await page.getByRole('button', { name: 'Skip rest' }).click();
+  await expect(restLeft(page)).toHaveCount(0);
+  // Nothing rests after the last set of all.
+  await expect(done(page)).toHaveText('Done');
+  await done(page).click();
+  await expect(heading(page, 'Upper B is done')).toBeFocused();
+  await expect(page.getByText('2 min · 14 sets · 4 exercises')).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'This week' })).toHaveAttribute('aria-valuetext', /^[1-9]\d* of [1-9]\d*$/);
+  expect((await readSaved(page, 'body.sessions')).filter((r) => (r.v as { date: string }).date === '2026-03-11')).toEqual([]);
+
+  await page.getByRole('radio', { name: 'Good', exact: true }).check();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page).toHaveURL(/#\/body\/train$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Upper B saved.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
+  const today = (await readSaved(page, 'body.sessions')).map((r) => r.v as { date: string; sets: object[] }).filter((v) => v.date === '2026-03-11');
+  expect(today).toHaveLength(1);
+  expect(today[0]).toMatchObject({ splitId: 'upper-b', workoutId: expect.any(String), title: 'Upper B', durationMin: 2, effort: 5 });
+  expect(today[0]!.sets).toHaveLength(14);
+});
+
+test('the session and its running rest come back after a reload, and from Train and Today', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 2, 11, 12) });
+  await openApp(page, '/#/body/train/upper-b');
+  await field(page, 'Weight in kg').fill('42.5');
+  await done(page).click();
+  await page.clock.fastForward(20_000);
+  await page.reload();
+  await expect(restLeft(page)).toHaveText(/^1:(10|09|08|07)$/);
+  await expect(page.getByText(/^0:2\d · Exercise 1 of 4$/)).toBeVisible();
+  await expect(sets(page).first()).toHaveAccessibleName('Set 1, 6 reps, done');
+  await expect(page.getByText('The workout changed. Done sets are kept.')).toHaveCount(0);
+  // What was typed for one set carries to the next.
+  await expect(field(page, 'Weight in kg')).toHaveValue('42.5');
+
+  await page.goto('/#/body/train');
+  await expect(page.getByRole('link', { name: 'Continue Upper B' })).toBeVisible();
+  await checkAll(page);
+  await page.goto('/#/body');
+  await page.getByRole('link', { name: 'Continue Upper B' }).click();
+  await expect(sets(page).nth(1)).toHaveAttribute('aria-current', 'step');
+});
+
+test('sets are skipped, corrected, undone and done in another order', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  await page.getByRole('button', { name: 'Skip this set' }).click();
+  await expect(sets(page).first()).toHaveText('Skipped');
+  await expect(restLeft(page)).toHaveCount(0);
+  await done(page).click();
+
+  await sets(page).nth(1).click();
+  await field(page, 'Reps').fill('5');
+  await expect(sets(page).nth(1)).toHaveText('5 reps');
+  await page.getByRole('button', { name: 'Next set' }).click();
+  await expect(field(page, 'Reps')).toHaveValue('5');
+
+  // An exercise further down first, from the list of what is next.
+  await page.getByRole('region', { name: 'Next' }).getByRole('button').nth(2).click();
+  await expect(page.getByText(/Exercise 4 of 5/)).toBeVisible();
+  await done(page).click();
+  await page.getByRole('navigation', { name: 'Exercises' }).getByRole('button').first().click();
+  await sets(page).nth(1).click();
+  await page.getByRole('button', { name: 'Undo this set' }).click();
+  await expect(sets(page).nth(1)).toHaveText('Set 2');
+
+  await endAndFinish(page, 'Upper A');
+  await expect(page.getByText('1 set · 1 exercise')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(heading(page, 'Upper A')).toBeFocused();
+  await endAndFinish(page, 'Upper A');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Upper A saved.' })).toBeVisible();
+  const last = (await readSaved(page, 'body.sessions')).map((r) => r.v as { title: string; completedAt: string; sets: { exerciseId: string }[] }).sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]!;
+  expect(last.sets.map((set) => set.exerciseId)).toEqual(['curl']);
+});
+
+test('a set by time counts down, or is just marked done', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 2, 11, 12) });
+  await openApp(page, '/#/body/workout/new');
+  await field(page, 'Workout name').fill('Holds');
+  await addNew(page, 'Wall sit');
+  await page.getByRole('button', { name: 'Move or remove Wall sit' }).click();
+  await page.getByRole('button', { name: 'Time it' }).click();
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await workoutRow(page, 'Holds').getByRole('link', { name: 'Start Holds' }).click();
+
+  const left = page.getByRole('timer', { name: 'Set time left' });
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(left).toHaveText(/^0:(30|29)$/);
+  await checkAll(page);
+  await page.reload();
+  await expect(left).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole('status').filter({ hasText: 'Time is up.' })).toBeVisible();
+  await expect(sets(page).first()).toHaveText('Set 1');
+  await done(page).click();
+  await expect(sets(page).first()).toHaveText('30 s');
+  await done(page).click();
+  await expect(sets(page).nth(1)).toHaveText('30 s');
+});
+
+test('End can discard, and only one session is open at a time', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  await done(page).click();
+  const count = (await readSaved(page, 'body.sessions')).length;
+
+  await page.goto('/#/body/train/upper-b');
+  await expect(heading(page, 'Upper A is still open')).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
+  await checkAll(page);
+  await page.getByRole('link', { name: 'Continue Upper A' }).click();
+  await expect(sets(page).first()).toHaveAccessibleName(/done$/);
+
+  await page.goto('/#/body/train/upper-b');
+  await page.getByRole('button', { name: 'Discard it and start Upper B' }).click();
+  await expect(heading(page, 'Upper B')).toBeVisible();
+  await expect(sets(page).first()).toHaveText('Set 1');
+
+  await done(page).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  const end = page.getByRole('dialog', { name: 'End Upper B?' });
+  await page.waitForTimeout(500);
+  await checkAll(page);
+  await end.getByRole('button', { name: 'Discard' }).click();
+  await expect(page).toHaveURL(/#\/body\/train$/);
+  await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
+  expect((await readSaved(page, 'body.sessions')).length).toBe(count);
+});
+
+test('a workout edited meanwhile keeps the sets already done', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  await done(page).click();
+  await page.goto('/#/body/workout/workout-upper-a');
+  await field(page, 'Workout name').fill('Upper A2');
+  await field(page, 'Bench press weight in kg').fill('65');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await page.getByRole('link', { name: 'Continue Upper A', exact: true }).click();
+  await expect(heading(page, 'Upper A2')).toBeVisible();
+  await expect(page.getByText('The workout changed. Done sets are kept.')).toBeVisible();
+  await expect(sets(page).first()).toHaveAccessibleName('Set 1, 6 reps, done');
+  await expect(field(page, 'Weight in kg')).toHaveValue('65');
+});
+
+test('two tabs show one session, and neither writes over the other', async ({ page, context }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  const other = await context.newPage();
+  await openApp(other, '/#/body/train/upper-a');
+  await done(page).click();
+  await expect(sets(other).first()).toHaveAccessibleName(/done$/);
+  await done(other).click();
+  await expect(sets(page).nth(1)).toHaveAccessibleName(/done$/);
+  await expect(sets(page).first()).toHaveAccessibleName(/done$/);
+  await endAndFinish(other, 'Upper A');
+  await other.getByRole('button', { name: 'Finish', exact: true }).click();
+  // Saved in one, so the other has nothing left to save.
+  await expect(page).toHaveURL(/#\/body\/train$/);
+});
+
+test('a session that cannot be saved is kept', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-b');
+  await done(page).click();
+  await endAndFinish(page, 'Upper B');
+  // An exercise that is not on the list is refused on saving.
+  await page.evaluate(() => {
+    const drafts = JSON.parse(localStorage.getItem('memoria:drafts')!) as Record<string, string>;
+    const session = JSON.parse(drafts['body:session']!) as { items: { exerciseId: string }[] };
+    session.items[0]!.exerciseId = 'gone';
+    localStorage.setItem('memoria:drafts', JSON.stringify({ ...drafts, 'body:session': JSON.stringify(session) }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'not on the list' })).toBeVisible();
+  await page.reload();
+  await expect(heading(page, 'Upper B is done')).toBeVisible();
+  await expect(page.getByText('1 set · 1 exercise')).toBeVisible();
+});
+
+for (const refused of [false, true]) {
+  test(`the screen is kept awake during a session${refused ? ', and a refusal is silent' : ''}`, async ({ page }) => {
+    await page.addInitScript((no) => {
+      const held = { locks: 0, asked: 0 };
+      Object.assign(window, { held });
+      Object.defineProperty(navigator, 'wakeLock', {
+        value: {
+          request: async () => {
+            held.asked += 1;
+            if (no) throw new DOMException('no', 'NotAllowedError');
+            held.locks += 1;
+            return { release: async () => { held.locks -= 1; } };
+          },
+        },
+      });
+    }, refused);
+    const held = () => page.evaluate(() => (window as unknown as { held: { locks: number; asked: number } }).held);
+    await openApp(page, '/#/body/train/upper-a');
+    await expect.poll(async () => (await held()).asked).toBeGreaterThan(0);
+    await expect.poll(async () => (await held()).locks).toBe(refused ? 0 : 1);
+    await page.getByRole('button', { name: 'End', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
+    await expect(page).toHaveURL(/#\/body\/train$/);
+    await expect.poll(async () => (await held()).locks).toBe(0);
+  });
+}
+
+test('a workout put on a day that has passed is not already open', async ({ page }) => {
+  await wednesday(page);
+  await openApp(page, '/#/body/workout/new');
+  await field(page, 'Workout name').fill('Late');
+  await addNew(page, 'Sled push');
+  await page.getByRole('button', { name: 'Mon', exact: true }).click();
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(workoutRow(page, 'Late')).toContainText('Mon');
+  await expect(page.getByRole('button', { name: 'Let go: Late' })).toHaveCount(0);
+});
+
+for (const width of [320, 390]) {
+  test(`the session, its rest and the finish screen fit and can be pressed at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openApp(page, '/#/body/train/upper-a');
+    await field(page, 'Weight in kg').fill('102.5');
+    await done(page).click();
+    await expect(restLeft(page)).toBeVisible();
+    await checkAll(page);
+    await endAndFinish(page, 'Upper A');
+    await page.getByRole('radio', { name: 'Too much' }).check();
+    await checkAll(page);
+  });
+}
 
 test('a BJJ class raises the current week on the body', async ({ page }) => {
   const back = () => page.getByRole('listitem').filter({ hasText: /^Back/ });
@@ -481,7 +754,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
     await openApp(page, '/#/?core');
     await page.getByRole('dialog').getByText('System', { exact: true }).click();
-    for (const [path, name] of [['/#/body', 'today'], ['/#/body/train', 'train'], ['/#/body/workout/new', 'new-workout'], ['/#/body/workout/workout-upper-a', 'builder'], ['/#/body/train/upper-a', 'logger'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
+    for (const [path, name] of [['/#/body', 'today'], ['/#/body/train', 'train'], ['/#/body/workout/new', 'new-workout'], ['/#/body/workout/workout-upper-a', 'builder'], ['/#/body/train/upper-a', 'session'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
       if (name === '3d') {

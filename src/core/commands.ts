@@ -226,7 +226,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       // A row that stays keeps its id and time, so history and moved days still point at it.
       const stays = weekdays.flatMap((day) => own.find((s) => s.weekday === day) ?? []);
       const time = (stays[0] ?? own[0])?.time ?? '17:00';
-      const added = weekdays.filter((day) => !stays.some((s) => s.weekday === day)).map((weekday): SplitSession => ({ id: ctx.newId('split'), weekday, time, type: 'lift', title: workout.name, exercises, intensity: 'moderate', workoutId: id }));
+      const added = weekdays.filter((day) => !stays.some((s) => s.weekday === day)).map((weekday): SplitSession => ({ id: ctx.newId('split'), weekday, time, type: 'lift', title: workout.name, exercises, intensity: 'moderate', workoutId: id, since: today }));
       const gone = new Set(own.filter((s) => !stays.includes(s)).map((s) => s.id));
       const split = [...body.split.filter((s) => !gone.has(s.id)).map((s) => (s.workoutId === id ? { ...s, title: workout.name, exercises } : s)), ...added];
       const workouts = given ? body.workouts.map((w) => (w.id === id ? workout : w)) : [...body.workouts, workout];

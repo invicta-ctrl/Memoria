@@ -111,6 +111,8 @@ export interface SplitSession {
   intensity: DayIntensity;
   /** The saved workout this row was written from. */
   workoutId?: string;
+  /** The first day it counts as planned. Without one it always has. */
+  since?: DayKey;
 }
 
 export interface SetLog {
