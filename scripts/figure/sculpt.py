@@ -27,14 +27,14 @@ def add(group,h,f,across,along,gate=1.0):
 def poly(pts,w):
     p=np.array(pts); q=np.stack([X,ZZ],1); d=np.full(N,9.); ins=np.zeros(N,bool)
     for i in range(len(p)):
-        a,b=p[i],p[(i+1)%len(p)]; ab=b-a; t=np.clip(((q-a)@ab)/(ab@ab),0,1); d=np.minimum(d,np.linalg.norm(q-a-t[:,None]*ab,axis=1))
+        a,b=p[i],p[(i+1)%len(p)]; ab=b-a; t=np.clip(((q-a) @ ab)/(ab @ ab),0,1); d=np.minimum(d,np.linalg.norm(q-a-t[:,None]*ab,axis=1))
         c=((a[1]>q[:,1])!=(b[1]>q[:,1]))&(q[:,0]<(b[0]-a[0])*(q[:,1]-a[1])/(b[1]-a[1]+1e-12)+a[0]); ins^=c
     x=np.clip(np.where(ins,d,0)/w,0,1); return np.sqrt(1-(1-x)**2)
 def fan(cx,cz): a=np.arctan2(ZZ-cz,X-cx); return a*4.0, np.hypot(X-cx,ZZ-cz)*10
 def line(pts,w,front=True):
     q=np.stack([X,ZZ],1); d=np.full(N,9.)
     for a,b in zip(pts,pts[1:]):
-        a=np.array(a);b=np.array(b);ab=b-a; t=np.clip(((q-a)@ab)/(ab@ab),0,1); d=np.minimum(d,np.linalg.norm(q-a-t[:,None]*ab,axis=1))
+        a=np.array(a);b=np.array(b);ab=b-a; t=np.clip(((q-a) @ ab)/(ab @ ab),0,1); d=np.minimum(d,np.linalg.norm(q-a-t[:,None]*ab,axis=1))
     return np.exp(-(d/w)**2)
 fr=ss(.25,-.05,nrm[:,1])*(1-ss(.45,.75,arm))*(1-ss(.6,.9,leg)); bk=ss(-.25,.05,nrm[:,1])*(1-ss(.45,.75,arm))*(1-ss(.6,.9,leg))
 frs=ss(.75,.35,nrm[:,1])*(1-ss(.45,.75,arm))
@@ -70,9 +70,9 @@ a,l=fan(.165,.02); gl=ss(-.55,-.05,nrm[:,1])*(1-ss(.8,.99,arm))
 add('glutes',.0115,poly([(.006,.13),(.03,.182),(.09,.205),(.14,.175),(.165,.11),(.16,.055),(.12,.022),(.06,.012),(.012,.035)],.055),a*1.6,l,gl)
 # --- limbs: t along the bone, angle around it from the front
 def limb(A,B,front,skew=0):
-    q=np.stack([X,Y,ZZ],1); u=B-A; L=np.linalg.norm(u); u=u/L; e1=np.array(front,float); e1-=e1@u*u; e1/=np.linalg.norm(e1); e2=np.cross(u,e1)
-    if e2@np.array([1,0,.5])<0: e2=-e2
-    r=q-A; return r@u/L,np.degrees(np.arctan2(r@e2,r@e1)),L
+    q=np.stack([X,Y,ZZ],1); u=B-A; L=np.linalg.norm(u); u=u/L; e1=np.array(front,float); e1-=e1 @ u*u; e1/=np.linalg.norm(e1); e2=np.cross(u,e1)
+    if e2 @ np.array([1,0,.5])<0: e2=-e2
+    r=q-A; return r @ u/L,np.degrees(np.arctan2(r @ e2,r @ e1)),L
 def sp(group,h,TA,t0,t1,c0,c1,w,gate,peak=.5,p=.6):
     t,phi,L=TA; tau=np.clip((t-t0)/(t1-t0),0,1); g=math.log(.5)/math.log(peak); s=np.sin(np.pi*tau**g)**p
     c=c0+(c1-c0)*tau; d=(phi-c+180)%360-180; x=d/(w*np.maximum(s,.02)); f=np.sqrt(np.clip(1-x*x,0,1))*s**.7; f[(t<t0)|(t>t1)]=0

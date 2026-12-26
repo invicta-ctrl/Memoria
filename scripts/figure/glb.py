@@ -35,7 +35,7 @@ M=masks[near]; i1=np.where(M.max(1)>.02,M.argmax(1)+1,0)
 c=me.color_attributes.new('muscle','FLOAT_COLOR','POINT'); col=np.zeros((n,4),np.float32); col[:,0]=i1/16; col[:,1]=np.clip(M.max(1),0,1); col[:,2]=0; col[:,3]=1; c.data.foreach_set('color',col.ravel())
 b.shape_key_add(name='Basis')
 for k,dl in morph.items():
-    s=b.shape_key_add(name=k); dv=(dl[:13380][I]*W[:,:,None]).sum(1); s.data.foreach_set('co',(P2+dv).astype(np.float32).ravel()); print(k,round(float(np.abs(dv).max()),4))
+    s=b.shape_key_add(name=k); s.value=0; dv=(dl[:13380][I]*W[:,:,None]).sum(1); s.data.foreach_set('co',(P2+dv).astype(np.float32).ravel()); print(k,round(float(np.abs(dv).max()),4))
 for p in me.polygons: p.use_smooth=True
 fn=np.cross(C[F[:,2]]-C[F[:,0]],C[F[:,3]]-C[F[:,1]]); nn=np.zeros((len(C),3))
 for k in range(4):
