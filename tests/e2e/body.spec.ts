@@ -36,24 +36,79 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await expect(tab(page, 'Eat')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Today is the day in time order, and its next session starts from there', async ({ page }) => {
+const todays = (page: Page) => page.getByRole('region', { name: 'Today' });
+const yourDay = (page: Page) => page.getByRole('region', { name: 'Your day' }).getByRole('listitem');
+const strip = (page: Page) => page.getByRole('list', { name: 'This week' }).getByRole('listitem');
+/** What a screen reader hears for one day of the strip, Monday being 0. */
+const spoken = (page: Page, day: number) => strip(page).nth(day).locator('.visually-hidden');
+
+test('Today starts the next session, then opens what was done', async ({ page }) => {
   await wednesday(page);
   await openApp(page, '/#/body');
-  const day = page.getByRole('region', { name: 'The day in time order' }).getByRole('listitem');
-  const times = await day.locator('time').allInnerTexts();
-  expect(times.length).toBeGreaterThan(2);
+  await expect(strip(page)).toHaveCount(7);
+  await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, Upper B, to do, BJJ, 6 to 8 PM, to do');
+  await expect(strip(page).nth(2)).toHaveAttribute('aria-current', 'date');
+  await expect(todays(page)).toContainText('0 of 2 done');
+  await expect(todays(page)).toContainText(/4 exercises · About \d+ min/);
+  await expect(todays(page).getByRole('link', { name: /BJJ/ })).toHaveAttribute('href', '#/body/train/bjj-wed');
+  // Food stays, below the workouts, and opens Eat.
+  const food = page.getByRole('link', { name: /kcal left · \d+ g protein left/ });
+  await expect(food).toHaveAttribute('href', '#/body/fuel');
+  expect((await food.boundingBox())!.y).toBeGreaterThan((await todays(page).boundingBox())!.y);
+  const times = await yourDay(page).locator('time').allInnerTexts();
+  expect(times.length).toBeGreaterThan(1);
   expect([...times].sort()).toEqual(times);
-  await expect(page.getByText('sessions', { exact: true })).toBeVisible();
+  await checkAll(page);
+
   await page.getByRole('link', { name: 'Start Upper B' }).click();
   await expect(page).toHaveURL(/#\/body\/train\/upper-b$/);
   await done(page).click();
+  await page.goto('/#/body');
+  // While it is open, Continue is the one main action.
+  await expect(page.getByRole('link', { name: 'Continue Upper B' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start Upper B' })).toHaveClass(/btn-secondary/);
+  await checkAll(page);
+  await page.getByRole('link', { name: 'Continue Upper B' }).click();
   await endAndFinish(page, 'Upper B');
   await page.getByRole('radio', { name: 'Hard', exact: true }).check();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Upper B saved.' })).toBeVisible();
+
   await tab(page, 'Today').click();
-  await expect(day.getByRole('link', { name: /Upper B/ })).toContainText('Done');
+  await expect(todays(page)).toContainText('1 of 2 done');
+  await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, Upper B, done, BJJ, 6 to 8 PM, to do');
   await expect(page.getByRole('link', { name: 'Start Upper B' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Start BJJ, 6 to 8 PM' })).toHaveClass(/btn-primary/);
+  await expect(yourDay(page).filter({ hasText: 'Upper B' })).toContainText('Done');
+  await checkAll(page);
+  await todays(page).getByRole('link', { name: /Upper B.*Done · 1 lift/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Upper B' })).toBeVisible();
+});
+
+test('a moved session shows on its new day, and a day with everything let go is a rest day', async ({ page }) => {
+  await wednesday(page);
+  await openApp(page, '/#/body');
+  await page.getByRole('button', { name: 'Change Upper B' }).click();
+  await page.getByRole('dialog', { name: 'Upper B' }).getByRole('button', { name: /^Saturday/ }).click();
+  await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, BJJ, 6 to 8 PM, to do');
+  await expect(spoken(page, 5)).toHaveText('Saturday 14, Interval run, to do, Upper B, to do');
+
+  await page.getByRole('button', { name: 'Change BJJ, 6 to 8 PM' }).click();
+  await page.getByRole('dialog', { name: 'BJJ, 6 to 8 PM' }).getByRole('button', { name: 'Let it go' }).click();
+  await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, rest');
+  await expect(strip(page).nth(2)).toContainText('rest');
+  await expect(todays(page)).toContainText('A rest day.');
+  await expect(todays(page)).not.toContainText('done');
+  await checkAll(page);
+  await todays(page).getByRole('link', { name: 'Start a workout' }).click();
+  await expect(workoutRow(page, 'Upper A').getByRole('link', { name: 'Start Upper A' })).toBeVisible();
+});
+
+test('Today fits and can be pressed at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await wednesday(page);
+  await openApp(page, '/#/body');
+  await checkAll(page);
 });
 
 test('a session moves to another day, comes back, and can be let go', async ({ page }) => {
@@ -81,6 +136,8 @@ test('a session moves to another day, comes back, and can be let go', async ({ p
   await expect(row).toContainText('Let go');
   await tab(page, 'Today').click();
   await expect(page.getByRole('link', { name: 'Start Upper B' })).toHaveCount(0);
+  await expect(todays(page)).not.toContainText('Upper B');
+  await expect(spoken(page, 2)).not.toContainText('Upper B');
 });
 
 test('a run is typed in, a likely duplicate is caught, and it can be changed and deleted', async ({ page }) => {
