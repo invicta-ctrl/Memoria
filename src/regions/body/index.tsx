@@ -60,8 +60,8 @@ export default function BodyRegion({ path }: RegionProps) {
   }, [asked]);
   const logged = data?.body.sessions.find((s) => s.id === sheet?.id);
   useEffect(() => {
-    if (building || liftId) setSaved('');
-  }, [building, liftId]);
+    if (building || reading || liftId) setSaved('');
+  }, [building, reading, liftId]);
   // Replaced, so back does not reopen it.
   const leave = () => navigate(href('body', 'train'), { replace: true });
 

@@ -187,7 +187,7 @@
 .body-detail > .page-bar { position: relative; z-index: 1; }
 .body-detail > .page-bar .round { color: var(--text); }
 /* As tall as it can be with Start still above the tab bar. */
-.body-detail > .body-stage { --covered: 9rem; height: clamp(26rem, calc(100svh - 15rem), 44rem); }
+.body-detail > .body-stage { --covered: 9rem; height: clamp(26rem, calc(100svh - 15.5rem), 44rem); }
 .body-detail > .body-frost { margin-top: -9rem; gap: var(--space-3); padding-top: var(--space-2); }
 /* The workout's exercises in a row over the foot of the figure; the chosen one is the current choice. */
 .body-choose { display: flex; gap: var(--space-2); height: 100%; padding: var(--space-1) var(--live-edge, 0px); overflow-x: auto; scrollbar-width: none; }
@@ -201,7 +201,12 @@
 }
 .body-grabber { align-self: center; width: 2.25rem; height: 5px; border-radius: var(--radius-pill); background: var(--fill-strong); }
 .body-about-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.body-about-head .body-title { align-self: center; min-width: 0; }
+/* A long name takes two lines at most; the whole of it stays for a screen reader and in the screen's own title. */
+.body-about-head .body-title { display: -webkit-box; align-self: center; min-width: 0; overflow: hidden; line-height: 1.22; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Six muscles or more take a second line: the figure gives up that much, so that Start stays above the tab bar. */
+@media (max-width: 767.98px) {
+  .body-detail:has(.body-muscles li:nth-child(6)) > .body-stage { height: clamp(26rem, calc(100svh - 17.75rem), 44rem); }
+}
 .body-about-head p { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); color: var(--text-2); }
 .body-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; text-align: center; }
 .body-stats > div { display: flex; flex-direction: column-reverse; min-width: 0; }

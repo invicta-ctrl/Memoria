@@ -236,3 +236,22 @@ test('passes the accessibility and size checks in light and dark, and at 320 px'
   await checkNoOverflow(page);
   await checkTapTargets(page);
 });
+
+test('a long workout name takes two lines with Start still clear, and the saved note stays behind', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Sixty characters, on a workout with five muscles.
+  const name = 'Lower body strength with the hinge, the squat and a finisher';
+  await openApp(page, '/#/body/workout/workout-lower-b');
+  await page.getByRole('textbox', { name: 'Workout name' }).fill(name);
+  await button(page, 'Save workout').click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} saved.` })).toBeAttached();
+  await page.getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeAttached();
+  await expect(page.getByText(`${name} saved.`)).toHaveCount(0);
+  const title = page.getByRole('heading', { level: 2, name, exact: true });
+  expect(await title.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThanOrEqual(2.1);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const start = (await page.getByRole('link', { name: `Start ${name}` }).boundingBox())!;
+  const bar = await box(page, '.dock');
+  expect(start.y + start.height).toBeLessThanOrEqual(bar.y);
+});
