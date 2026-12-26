@@ -1,9 +1,8 @@
 // Body's own pure rules: previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
-import { fromDayKey, weekStart } from '../../core/dates';
-import { splitFor } from '../../core/rules';
+import { addDays, fromDayKey, weekStart } from '../../core/dates';
 import { formatClock } from '../../core/countdown';
 import type { AppData, BodyMorph, BodySnapshot, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
-import { LIMITS } from '../../core/workouts';
+import { LIMITS, timeLabel } from '../../core/workouts';
 import { weekPlan, type WeekSession } from './plan';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', core: 'Core', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
@@ -129,6 +128,15 @@ export function parseTime(text: string): number {
 /** What a planned session holds, in a few words. */
 export const detail = (s: SplitSession): string => (s.run ? `${s.run.distanceKm} km ${s.run.kind}` : s.type === 'lift' ? `${s.exercises.length} lifts` : 'Mat class');
 
+/** The second line of a session still to do. */
+export function plannedLine(data: AppData, split: SplitSession): string {
+  if (split.run) return `${detail(split)} · ${split.time}`;
+  if (split.type !== 'lift') return detail(split);
+  const workout = data.body.workouts.find((w) => w.id === split.workoutId);
+  const n = split.exercises.length;
+  return [`${n} ${n === 1 ? 'exercise' : 'exercises'}`, workout && timeLabel(workout)].filter(Boolean).join(' · ');
+}
+
 /** What a logged session came to. */
 export function outcome(s: WorkoutSession): string {
   const lifts = new Set(s.sets.map((set) => set.exerciseId)).size;
@@ -149,8 +157,7 @@ export function sameRun(data: AppData, run: RunLog, date: DayKey, but?: string):
 export type TimelineItem = { id: string; time: string } & (
   | { kind: 'done'; session: WorkoutSession }
   | { kind: 'meals'; names: string[]; kcal: number }
-  /** `next` is the first of the day that is not done. */
-  | { kind: 'planned'; plan: WeekSession; next: boolean }
+  | { kind: 'planned'; plan: WeekSession }
 );
 
 /** The day in time order: what was done, what was eaten and what is still set for it. */
@@ -169,11 +176,23 @@ export function timeline(data: AppData, today: DayKey): TimelineItem[] {
       last.kcal += meal.kcal;
     } else items.push({ id: `${time.slice(0, 2)}${Math.floor(Number(time.slice(3)) / 15)}-${meal.id}`, kind: 'meals', time, names: [meal.name], kcal: meal.kcal });
   }
-  const week = weekPlan(data, today);
-  const left = splitFor(data, today).filter((s) => !data.body.sessions.some((done) => done.date === today && done.splitId === s.id));
-  left.forEach((split, i) => {
-    const plan = week.find((s) => s.split.id === split.id);
-    if (plan && plan.state !== 'done') items.push({ id: split.id, kind: 'planned', plan, next: i === 0, time: split.time });
-  });
+  for (const plan of weekPlan(data, today)) {
+    if (plan.on === today && plan.state !== 'done') items.push({ id: plan.split.id, kind: 'planned', plan, time: plan.split.time });
+  }
   return items.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** Monday to Sunday: what was done each day, and what is still set for it by the week's own rules. */
+export function weekStrip(data: AppData, today: DayKey): { day: DayKey; marks: { title: string; done: boolean }[] }[] {
+  const plan = weekPlan(data, today).filter((s) => s.state !== 'done').sort((a, b) => a.split.time.localeCompare(b.split.time));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(weekStart(today), i);
+    return {
+      day,
+      marks: [
+        ...data.body.sessions.filter((s) => s.date === day).map((s) => ({ title: s.title, done: true })),
+        ...plan.filter((s) => s.on === day).map((s) => ({ title: s.split.title, done: false })),
+      ],
+    };
+  });
 }

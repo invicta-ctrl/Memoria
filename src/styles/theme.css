@@ -76,10 +76,9 @@
   --tint: oklch(0.525 0.135 47);
   --focus: oklch(0.52 0.17 255);
 
-  /* The current choice among pills: orange, edged so that it stands out from a white or grey surface */
+  /* The current choice among pills: orange, and read by its bolder words or filled icon as well */
   --current: var(--accent-fill);
   --on-current: var(--on-accent);
-  --current-edge: var(--tint);
   --secondary: var(--surface-1);
   --switch-thumb: var(--surface-1);
 
@@ -250,7 +249,6 @@
 
   --current: var(--text);
   --on-current: var(--bg);
-  --current-edge: transparent;
   --secondary: transparent;
   --switch-thumb: var(--text);
 

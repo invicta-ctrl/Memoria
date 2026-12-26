@@ -183,7 +183,7 @@ button.row { white-space: normal; }
 .btn-primary.w-full { min-height: var(--control-main); }
 
 /* The current pill of a segmented control */
-.segment[data-state="active"], .segment[data-state="checked"] { background: var(--current); box-shadow: inset 0 0 0 1px var(--current-edge); color: var(--on-current); }
+.segment[data-state="active"], .segment[data-state="checked"] { background: var(--current); color: var(--on-current); font-weight: 700; }
 
 /* The pressable board: the link's ::after covers the box, and actions sit above it. */
 .board {

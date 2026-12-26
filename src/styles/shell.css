@@ -125,7 +125,7 @@ main:focus { outline: none; }
   border-radius: 50%;
 }
 
-.dock .nav-link[aria-current] { background: var(--accent-fill); box-shadow: inset 0 0 0 1px var(--current-edge); color: var(--on-accent); }
+.dock .nav-link[aria-current] { background: var(--accent-fill); color: var(--on-accent); }
 .dock .nav-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .dock .nav-link:focus-visible { outline-offset: -2px; }
 
@@ -171,7 +171,7 @@ main:focus { outline: none; }
 
 /* The live region inside stays in the accessibility tree while there is nothing to say. */
 .toast:not([data-open]) { opacity: 0; pointer-events: none; }
-.toast button { min-width: var(--tap); min-height: var(--tap); padding-inline: var(--space-3); color: inherit; font-weight: 700; text-decoration: underline; }
+.toast button { border: 0; background: transparent; min-width: var(--tap); min-height: var(--tap); padding-inline: var(--space-3); color: inherit; font-weight: 700; text-decoration: underline; }
 
 /* Unseen, but large enough in type that an iPhone does not zoom to it. See holdKeyboard. */
 .keyboard-hold { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 1rem; }

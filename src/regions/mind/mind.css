@@ -7,7 +7,7 @@
   .mind-screen:has(.mind-graph) > .tabs > [role="tablist"],
   .mind-stack:has(.mind-graph) > :not(.mind-graph),
   .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; margin-inline: auto; }
-  .mind-screen:has(.mind-graph) > .mind-search { max-width: calc(48rem + 2 * var(--space-1)); }
+  .mind-screen:has(.mind-graph) > .mind-search { max-width: calc(48rem + 2 * var(--space-2)); }
 }
 
 /* Focus moved by the keyboard, and search results, stop below the pinned search box. */
@@ -17,13 +17,13 @@
 .mind-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-4); }
 .mind-total .hero-note { margin: 0; }
 
-/* A little wider than the column, so no row's edge shows beside it. */
+/* The glass is a little wider than the column, so no row shows beside it; the field lines up with the cards. */
 .mind-search {
   position: sticky;
   top: calc(var(--header-height) + env(safe-area-inset-top));
   z-index: 2;
-  margin-inline: calc(-1 * var(--space-1));
-  padding: var(--space-2) var(--space-3);
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--glass);
   -webkit-backdrop-filter: var(--blur);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { plannedMuscles, previousSession } from '../../src/core/rules';
 import type { SplitSession, WorkoutSession } from '../../src/core/types';
-import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, influence, sameRun, shapeDraft, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
+import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, influence, plannedLine, sameRun, shapeDraft, targetPace, timeline, typed, weekOptions, weekStrip } from '../../src/regions/body/logic';
 import { apply, run, seed, TODAY } from './helpers';
 
 const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
@@ -99,5 +99,31 @@ describe('the muscles of a day', () => {
     const planned = { ...data, body: { ...data.body, split: [only], plan: [] } };
     expect(plannedMuscles(planned, TODAY)).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.5 });
     expect(plannedMuscles(planned, '2026-03-12')).toEqual({});
+  });
+});
+
+describe('Today', () => {
+  const on = (data: ReturnType<typeof seed>, day: string) => weekStrip(data, TODAY).find((d) => d.day === day)!.marks.map((m) => `${m.title} ${m.done ? 'done' : 'to do'}`);
+  const change = (splitId: string, to: string | null) => ({ type: 'plan.mark', mark: { id: `change:${splitId}:${TODAY}`, kind: 'change', splitId, date: TODAY, to } }) as const;
+
+  it('marks the week Monday to Sunday: done where it was done, the rest where it is set now', () => {
+    let data = apply(seed(), change('upper-b', '2026-03-14'));
+    expect(weekStrip(data, TODAY).map((d) => d.day)).toEqual(['2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14', '2026-03-15']);
+    expect(on(data, TODAY)).toEqual(['BJJ, 6 to 8 PM to do']);
+    expect(on(data, '2026-03-14')).toEqual(['Interval run to do', 'Upper B to do']);
+    data = apply(data, change('bjj-wed', null));
+    expect(on(data, TODAY)).toEqual([]);
+    data = apply(data, { type: 'workout.complete', splitId: 'upper-b', sessionType: 'lift', title: 'Upper B', sets: [{ exerciseId: 'press', reps: 4, loadKg: 41 }], durationMin: 50 });
+    expect(on(data, TODAY)).toEqual(['Upper B done']);
+    expect(on(data, '2026-03-14')).toEqual(['Interval run to do']);
+    expect(timeline(data, TODAY).filter((i) => i.kind === 'planned')).toEqual([]);
+  });
+
+  it('says what a session still to do holds', () => {
+    const data = seed();
+    const line = (id: string) => plannedLine(data, data.body.split.find((s) => s.id === id)!);
+    expect(line('upper-b')).toMatch(/^4 exercises · About \d+ min$/);
+    expect(line('run-easy')).toBe('5 km easy · 06:00');
+    expect(line('bjj-wed')).toBe('Mat class');
   });
 });
