@@ -69,8 +69,8 @@ for i,n in enumerate(names): W[:,small(n)]+=W0[:,i]
 # the fist: where the handle sits and how it lies, from the rest hand
 def hand_frame(s):
     wrist=H[f'wrist.{s}']; kn=(H[f'finger2-1.{s}']+H[f'finger3-1.{s}']+H[f'finger4-1.{s}']+H[f'finger5-1.{s}'])/4
-    across=unit(H[f'finger2-1.{s}']-H[f'finger5-1.{s}']); d=kn-wrist; d=unit(d-across*(d@across))
-    n=unit(np.cross(d,across)); n=n if n@np.array([-1 if s=='L' else 1,0,-.3])>0 else -n
+    across=unit(H[f'finger2-1.{s}']-H[f'finger5-1.{s}']); d=kn-wrist; d=unit(d-across*(d @ across))
+    n=unit(np.cross(d,across)); n=n if n @ np.array([-1 if s=='L' else 1,0,-.3])>0 else -n
     return dict(wrist=wrist,d=d,across=across,n=n,grip=kn+n*.026-d*.012)
 HAND={s:hand_frame(s) for s in 'LR'}
 REST=np.array([p if p is not None else HAND[n[-1]]['grip'] for n,_,p in JOINTS])
@@ -78,13 +78,13 @@ REST=np.array([p if p is not None else HAND[n[-1]]['grip'] for n,_,p in JOINTS])
 # ------------------------------------------------------------------ rotations
 def rot(axis,deg):
     a=unit(axis); t=math.radians(deg); K=np.array([[0,-a[2],a[1]],[a[2],0,-a[0]],[-a[1],a[0],0]])
-    return np.eye(3)+math.sin(t)*K+(1-math.cos(t))*K@K
+    return np.eye(3)+math.sin(t)*K+(1-math.cos(t))*K @ K
 def frame(d,h):
-    d=unit(d); h=unit(h-d*(h@d)); return np.stack([d,h,np.cross(d,h)],1)
-def align(d0,h0,d1,h1): return frame(d1,h1)@frame(d0,h0).T
+    d=unit(d); h=unit(h-d*(h @ d)); return np.stack([d,h,np.cross(d,h)],1)
+def align(d0,h0,d1,h1): return frame(d1,h1) @ frame(d0,h0).T
 def arc(a,b,f=1.0):
     a=unit(a); b=unit(b); x=np.cross(a,b); s=np.linalg.norm(x)
-    return np.eye(3) if s<1e-7 else rot(x,f*math.degrees(math.atan2(s,a@b)))
+    return np.eye(3) if s<1e-7 else rot(x,f*math.degrees(math.atan2(s,a @ b)))
 def quat(M):
     """(x,y,z,w) of a rotation matrix."""
     q=Vector((0,0,0)); from mathutils import Matrix
@@ -96,7 +96,7 @@ def qmat(q):
 def two_bone(root,target,l1,l2,pole):
     """Where the middle joint goes so that the end reaches the target, bent towards the pole."""
     d=target-root; L=np.linalg.norm(d); u=d/L; L=min(L,(l1+l2)*.9999)
-    a=(l1*l1-l2*l2+L*L)/(2*L); h=math.sqrt(max(l1*l1-a*a,0)); p=unit(pole-u*(pole@u))
+    a=(l1*l1-l2*l2+L*L)/(2*L); h=math.sqrt(max(l1*l1-a*a,0)); p=unit(pole-u*(pole @ u))
     return root+u*a+p*h, root+u*L
 
 FWD=np.array([0,-1.0,0]); UP=np.array([0,0,1.0]); DOWN=-UP
@@ -104,7 +104,7 @@ def limb(a,b,c,fwd):
     """Rest lengths, directions and hinge of a two-part limb."""
     d1=REST[J[b]]-REST[J[a]]; d2=REST[J[c]]-REST[J[b]]
     h=np.cross(d1,d2)
-    if np.linalg.norm(h)<.02*np.linalg.norm(d1)*np.linalg.norm(d2) or h@np.cross(d1,fwd)<0: h=np.cross(d1,fwd)
+    if np.linalg.norm(h)<.02*np.linalg.norm(d1)*np.linalg.norm(d2) or h @ np.cross(d1,fwd)<0: h=np.cross(d1,fwd)
     return dict(l1=np.linalg.norm(d1),l2=np.linalg.norm(d2),d1=unit(d1),d2=unit(d2),h=unit(h))
 ARM={s:limb(f'upperarm.{s}',f'forearm.{s}',f'hand.{s}',FWD) for s in 'LR'}
 LEGS={s:limb(f'thigh.{s}',f'shin.{s}',f'foot.{s}',FWD) for s in 'LR'}   # the knee's elbow points forward, so it bends back
@@ -134,7 +134,7 @@ def solve(p):
     R=[None]*len(JN); P=[None]*len(JN)
     def put(n,Rw=None,at=None):
         i=J[n]; q=PARENT[i]
-        P[i]=at if at is not None else P[q]+R[q]@(REST[i]-REST[q]); R[i]=Rw if Rw is not None else R[q].copy()
+        P[i]=at if at is not None else P[q]+R[q] @ (REST[i]-REST[q]); R[i]=Rw if Rw is not None else R[q].copy()
     lean=p['lean']; br=p['breath']
     X=(1,0,0)   # + tips forward
     hips_r=rot(X,lean*.72)
@@ -148,7 +148,7 @@ def solve(p):
     trunk(0)
     if p['arms']=='bar':
         # keep the bar over the middle of the foot, so its path is upright
-        hy=(ankle_y-.055)-(P[J['chest']]+R[J['chest']]@(BAR-REST[J['chest']]))[1]; trunk(hy)
+        hy=(ankle_y-.055)-(P[J['chest']]+R[J['chest']] @ (BAR-REST[J['chest']]))[1]; trunk(hy)
     else:
         # hips go back over the heels as far as the lean asks
         trunk((ankle_y-.015)-REST[J['hips']][1]+math.sin(math.radians(lean))*.02)
@@ -156,65 +156,65 @@ def solve(p):
         put(f'thigh.{s}',np.eye(3))
         hip=P[J[f'thigh.{s}']]; yaw=rot(UP,sg*p['toes']); l=LEGS[s]
         ankle=np.array([sg*p['stance'],REST[J[f'foot.{s}']][1],REST[J[f'foot.{s}']][2]])
-        pole=unit(yaw@FWD+np.array([sg*.06,0,0]))
+        pole=unit(yaw @ FWD+np.array([sg*.06,0,0]))
         knee,end=two_bone(hip,ankle,l['l1'],l['l2'],pole)
         h=unit(np.cross(pole,end-hip))
-        if h@l['h']<0: h=-h
+        if h @ l['h']<0: h=-h
         put(f'thigh.{s}',align(l['d1'],l['h'],knee-hip,h),at=hip)
         put(f'shin.{s}',align(l['d2'],l['h'],end-knee,h)); put(f'foot.{s}',yaw)
     for s,sg in (('L',1),('R',-1)):
         a=ARM[s]; hf=HAND[s]
         if p['arms']=='bar':
-            put(f'clavicle.{s}',R[J['chest']]@rot(UP,sg*14)@rot((0,1,0),-sg*7))
+            put(f'clavicle.{s}',R[J['chest']] @ rot(UP,sg*14) @ rot((0,1,0),-sg*7))
             put(f'upperarm.{s}'); sh=P[J[f'upperarm.{s}']]; ch=R[J['chest']]
-            bar=P[J['chest']]+ch@(BAR-REST[J['chest']])
-            hd=unit(ch@np.array([-sg*.18,.10,1.0])); pn=unit(ch@np.array([0,-1.0,.12]))
-            pn=unit(pn-hd*(pn@hd)); Rh=align(hf['d'],hf['n'],hd,pn)
+            bar=P[J['chest']]+ch @ (BAR-REST[J['chest']])
+            hd=unit(ch @ np.array([-sg*.18,.10,1.0])); pn=unit(ch @ np.array([0,-1.0,.12]))
+            pn=unit(pn-hd*(pn @ hd)); Rh=align(hf['d'],hf['n'],hd,pn)
             target=bar+np.array([sg*.40,0,0])
-            wrist=target-Rh@(hf['grip']-hf['wrist'])
-            elbow,end=two_bone(sh,wrist,a['l1'],a['l2'],ch@np.array([sg*.35,.45,-.85]))
+            wrist=target-Rh @ (hf['grip']-hf['wrist'])
+            elbow,end=two_bone(sh,wrist,a['l1'],a['l2'],ch @ np.array([sg*.35,.45,-.85]))
             u=unit(elbow-sh); f=unit(end-elbow)
         else:
-            put(f'clavicle.{s}',R[J['chest']]@rot((0,1,0),-sg*br*2.0))
+            put(f'clavicle.{s}',R[J['chest']] @ rot((0,1,0),-sg*br*2.0))
             put(f'upperarm.{s}'); ch=R[J['chest']]
             side=np.array([sg*1.0,0,0])
-            u=rot((0,1,0),-sg*p['abduct'])@DOWN; u=rot(X,-p['flex'])@u
-            front=unit(FWD-u*(FWD@u)); e=math.radians(p['elbow'])
+            u=rot((0,1,0),-sg*p['abduct']) @ DOWN; u=rot(X,-p['flex']) @ u
+            front=unit(FWD-u*(FWD @ u)); e=math.radians(p['elbow'])
             f=u*math.cos(e)+front*math.sin(e)
-            out=unit(side-f*(side@f))
+            out=unit(side-f*(side @ f))
             f=unit(f+out*.13*p['supinate']*math.sin(e/2+.6))   # carrying angle: the hands clear the thighs
-            u=ch@u; f=ch@f
+            u=ch @ u; f=ch @ f
             elbow=None
         h=np.cross(u,f)
-        if np.linalg.norm(h)<.03: h=np.cross(u,R[J['chest']]@FWD)
+        if np.linalg.norm(h)<.03: h=np.cross(u,R[J['chest']] @ FWD)
         h=unit(h)
         put(f'upperarm.{s}',align(a['d1'],a['h'],u,h))
         put(f'forearm.{s}',align(a['d2'],a['h'],f,h))
         if p['arms']!='bar':
             # palm: faces the thigh when hanging (neutral), forward and up when supinated
-            inward=R[J['chest']]@np.array([-sg*1.0,0,0]); supine=unit(np.cross(f,h))   # towards the inside of the bend
+            inward=R[J['chest']] @ np.array([-sg*1.0,0,0]); supine=unit(np.cross(f,h))   # towards the inside of the bend
             sn=p['supinate']; pn=unit(inward*(1-sn)+supine*sn-inward*.0)
-            hd=unit(f); pn=unit(pn-hd*(pn@hd)); Rh=align(hf['d'],hf['n'],hd,pn)
+            hd=unit(f); pn=unit(pn-hd*(pn @ hd)); Rh=align(hf['d'],hf['n'],hd,pn)
         # the forearm takes its share of the hand's turn about its own length
-        Rf=R[J[f'forearm.{s}']]; Q=Rf.T@Rh; q=quat(Q); axis=a['d2']; proj=axis*(q[:3]@axis)
+        Rf=R[J[f'forearm.{s}']]; Q=Rf.T @ Rh; q=quat(Q); axis=a['d2']; proj=axis*(q[:3] @ axis)
         tw=np.array([*proj,q[3]]); tw/=np.linalg.norm(tw)
         if tw[3]<0: tw=-tw
-        ang=2*math.atan2(tw[:3]@axis,tw[3])
-        put(f'twist.{s}',Rf@rot(axis,math.degrees(ang)*.62)); put(f'hand.{s}',Rh)
+        ang=2*math.atan2(tw[:3] @ axis,tw[3])
+        put(f'twist.{s}',Rf @ rot(axis,math.degrees(ang)*.62)); put(f'hand.{s}',Rh)
         g=p['grip']; ax=unit(np.cross(hf['d'],hf['n']))
         for k,(a1,a2) in (('index',(62,88)),('fingers',(72,95))):
-            Fr=R[J[f'hand.{s}']]@rot(ax,a1*g); put(f'{k}1.{s}',Fr); put(f'{k}2.{s}',Fr@rot(ax,a2*g))
+            Fr=R[J[f'hand.{s}']] @ rot(ax,a1*g); put(f'{k}1.{s}',Fr); put(f'{k}2.{s}',Fr @ rot(ax,a2*g))
         t1=unit(H[f'finger1-3.{s}']-H[f'finger1-2.{s}']); t2=unit(T[f'finger1-3.{s}']-H[f'finger1-3.{s}'])
         g1=unit(hf['grip']+hf['n']*.030+hf['across']*.012-H[f'finger1-2.{s}'])
-        A1=arc(t1,g1,.85*g); put(f'thumb1.{s}',R[J[f'hand.{s}']]@A1)
-        A2=arc(A1@t2,unit(hf['n']*.3-hf['across']+hf['d']*.6),.55*g); put(f'thumb2.{s}',R[J[f'hand.{s}']]@A2@A1)
+        A1=arc(t1,g1,.85*g); put(f'thumb1.{s}',R[J[f'hand.{s}']] @ A1)
+        A2=arc(A1 @ t2,unit(hf['n']*.3-hf['across']+hf['d']*.6),.55*g); put(f'thumb2.{s}',R[J[f'hand.{s}']] @ A2 @ A1)
         put(f'grip.{s}')
     return R,P
 
 # ------------------------------------------------------------------ skinning, as the browser does it
 def skin(V,Wt,R,P):
     out=np.zeros_like(V)
-    for i in np.nonzero(Wt.sum(0))[0]: out+=Wt[:,i:i+1]*((V-REST[i])@R[i].T+P[i])
+    for i in np.nonzero(Wt.sum(0))[0]: out+=Wt[:,i:i+1]*((V-REST[i]) @ R[i].T+P[i])
     return out
 def blend_matrix(Wt,R): return np.einsum('vj,jab->vab',Wt,np.stack(R))
 def qmul(a,b):
@@ -222,10 +222,10 @@ def qmul(a,b):
     return np.stack([aw*bx+ax*bw+ay*bz-az*by,aw*by-ax*bz+ay*bw+az*bx,aw*bz+ax*by-ay*bx+az*bw,aw*bw-ax*bx-ay*by-az*bz],-1)
 def skin_dq(V,Wt,R,P):
     """Dual quaternion skinning: keeps the volume at a bent joint. Used only to make the corrective shapes."""
-    qr=np.stack([quat(r) for r in R]); t=np.stack([P[i]-R[i]@REST[i] for i in range(len(R))])
+    qr=np.stack([quat(r) for r in R]); t=np.stack([P[i]-R[i] @ REST[i] for i in range(len(R))])
     qd=.5*qmul(np.c_[t,np.zeros(len(t))],qr)
-    lead=qr[Wt.argmax(1)]; sign=np.sign(lead@qr.T); sign[sign==0]=1
-    a=(Wt*sign)@qr; b=(Wt*sign)@qd; n=np.linalg.norm(a,axis=1,keepdims=True); a/=n; b/=n
+    lead=qr[Wt.argmax(1)]; sign=np.sign(lead @ qr.T); sign[sign==0]=1
+    a=(Wt*sign) @ qr; b=(Wt*sign) @ qd; n=np.linalg.norm(a,axis=1,keepdims=True); a/=n; b/=n
     conj=a*[-1,-1,-1,1]; tr=2*qmul(b,conj)[:,:3]
     x,y,z,w=a.T; u=a[:,:3]
     rv=V+2*np.cross(u,np.cross(u,V)+w[:,None]*V)
@@ -300,7 +300,7 @@ hipj=(REST[J['thigh.L']]+REST[J['thigh.R']])/2
 armL=sum(WL[:,J[k]] for k in JN if k.split('.')[0] in ('upperarm','forearm','twist','hand','thumb1','thumb2','index1','index2','fingers1','fingers2'))
 def along_thigh(Vx):
     a=np.abs(Vx[:,0]); q=np.stack([a,Vx[:,1],Vx[:,2]],1); h=REST[J['thigh.L']]; k=REST[J['shin.L']]; u=k-h
-    return (q-h)@u/(u@u)
+    return (q-h) @ u/(u @ u)
 tt=along_thigh(V)
 WAIST=hipj[2]+.085
 def inside(Vx): return np.minimum((WAIST+.55*np.clip(Vx[:,1],-.1,.1)-Vx[:,2])/.02,(.40-along_thigh(Vx))*14)   # >0: covered
@@ -372,9 +372,9 @@ def joint_angle(R,P,kind,s):
     i=J[f'{kind}.{s}']; q=PARENT[i]
     child={'thigh':'shin','shin':'foot','forearm':'hand','upperarm':'forearm'}[kind]
     d=unit(P[J[f'{child}.{s}']]-P[i]); d0=unit(REST[J[f'{child}.{s}']]-REST[i])
-    if kind in('thigh','upperarm'): return math.degrees(math.acos(np.clip(d@(R[q]@d0),-1,1)))
+    if kind in('thigh','upperarm'): return math.degrees(math.acos(np.clip(d @ (R[q] @ d0),-1,1)))
     base={'shin':f'thigh.{s}','forearm':f'upperarm.{s}'}[kind]; up=unit(P[i]-P[J[base]])
-    return math.degrees(math.acos(np.clip(d@up,-1,1)))
+    return math.degrees(math.acos(np.clip(d @ up,-1,1)))
 MORPHS=[]; DELTA=[]; FULL={}
 for kind,(kw,joint,reach) in CORRECT.items():
     Rp,Pp=pose_of(**kw); lbs,target=mush(Rp,Pp,V,WL,E,Tr)
@@ -535,7 +535,7 @@ def qnorm(v): return np.round(units(g3(v))*127).astype(np.int8)
 rest_g=g3(REST)
 grip_rot={}
 for s in 'LR':
-    hf=HAND[s]; x=g3(hf['across']); y=g3(hf['n']); y=unit(y-x*(y@x)); grip_rot[J[f'grip.{s}']]=np.stack([x,y,np.cross(x,y)],1)
+    hf=HAND[s]; x=g3(hf['across']); y=g3(hf['n']); y=unit(y-x*(y @ x)); grip_rot[J[f'grip.{s}']]=np.stack([x,y,np.cross(x,y)],1)
 for i,nm in enumerate(JN):
     q=PARENT[i]; local=rest_g[i]-(rest_g[q] if q>=0 else 0)
     node={'name':nm,'translation':[round(float(x),5) for x in local]}
@@ -547,9 +547,9 @@ ibm=np.zeros((len(JN),16),np.float32)
 for i in range(len(JN)):
     D=np.eye(4)*half_; D[3,3]=1; D[:3,3]=centre
     I=np.eye(4)
-    if i in grip_rot: I[:3,:3]=grip_rot[i].T; I[:3,3]=-grip_rot[i].T@rest_g[i]
+    if i in grip_rot: I[:3,:3]=grip_rot[i].T; I[:3,3]=-grip_rot[i].T @ rest_g[i]
     else: I[:3,3]=-rest_g[i]
-    ibm[i]=(I@D).T.ravel()
+    ibm[i]=(I @ D).T.ravel()
 doc['skins'].append({'joints':list(range(len(JN))),'inverseBindMatrices':acc(ibm),'skeleton':J['hips']})
 doc['samplers']=[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}]
 doc['images']=[{'bufferView':view(NORMAL),'mimeType':'image/webp','name':'normal'},{'bufferView':view(DETAIL),'mimeType':'image/webp','name':'detail'}]
@@ -597,10 +597,10 @@ for name,m_ in MOTIONS.items():
     for f in range(frames+1):
         R,P=solve(pose_at(m_,0 if f==frames else f/frames)); mw[f]=morph_weights(R,P)
         for i in range(len(JN)):
-            q=PARENT[i]; L=R[i] if q<0 else R[q].T@R[i]
+            q=PARENT[i]; L=R[i] if q<0 else R[q].T @ R[i]
             if i in grip_rot: continue
             rots[f,i]=gq(quat(L))
-            if f and rots[f,i]@rots[f-1,i]<0: rots[f,i]=-rots[f,i]
+            if f and rots[f,i] @ rots[f-1,i]<0: rots[f,i]=-rots[f,i]
         trans[f]=g3(P[J['hips']])
     anim={'name':name,'channels':[],'samplers':[]}
     t_all=acc(times,minmax=True); t_two=acc(times[[0,-1]],minmax=True)

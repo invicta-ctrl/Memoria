@@ -39,8 +39,8 @@ def length(clip):
 def posed(o):
     e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me=e.to_mesh(); V=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',V)
     me.calc_loop_triangles(); t=np.empty(len(me.loop_triangles)*3,int); me.loop_triangles.foreach_get('vertices',t); e.to_mesh_clear()
-    M=np.array(o.matrix_world); return V.reshape(-1,3)@M[:3,:3].T+M[:3,3], t.reshape(-1,3)
-def bone(n): return np.array(rig.matrix_world@rig.pose.bones[n].head)
+    M=np.array(o.matrix_world); return V.reshape(-1,3) @ M[:3,:3].T+M[:3,3], t.reshape(-1,3)
+def bone(n): return np.array(rig.matrix_world @ rig.pose.bones[n].head)
 want=[a for a in sys.argv[1:] if a in clips] or clips
 for clip in want:
     show(clip); n=round(length(clip)*24)
@@ -120,14 +120,14 @@ def props(clip):
     l,r=Vector(bone('grip.L')),Vector(bone('grip.R'))
     bar.location=(l+r)/2; bar.rotation_euler=(l-r).to_track_quat('Z','Y').to_euler()
     for e,n in zip(ends,('grip.L','grip.R')):
-        M=rig.matrix_world@rig.pose.bones[n].matrix
+        M=rig.matrix_world @ rig.pose.bones[n].matrix
         e.location=bone(n); e.rotation_euler=grip_axis(n).to_track_quat('Z','Y').to_euler()
 def grip_axis(n):
     """World direction of the grip node's own x axis (the handle)."""
     pb=rig.pose.bones[n]; rest=pb.bone.matrix_local.to_3x3()
     node=next(x for x in doc['nodes'] if x['name']==n); x,y,z,w=node.get('rotation',[0,0,0,1])
     ax=Vector((1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w))); ax=Vector((ax.x,-ax.z,ax.y))   # glTF axes -> Blender
-    return (rig.matrix_world.to_3x3()@pb.matrix.to_3x3()@rest.inverted())@ax
+    return (rig.matrix_world.to_3x3() @ pb.matrix.to_3x3() @ rest.inverted()) @ ax
 
 if 'refs' not in sys.argv:
     for clip in want:
