@@ -241,8 +241,6 @@ function Areas({ data, today }: { data: AppData; today: string }) {
   const days = next ? daysBetween(today, next.due!) : 0;
   const kawing = tasksInTrack(data, 'kawing').filter((t) => t.status === 'active').slice(0, KAWING_ACTIVE_LIMIT);
   const active = kawingActiveCount(data);
-  const cylinders = data.focus.thesisMatrix;
-  const tested = cylinders.filter((c) => c.status === 'tested').length;
 
   const note = [...data.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const nodes = memoryNodes(data.mind).length;
@@ -286,7 +284,6 @@ function Areas({ data, today }: { data: AppData; today: string }) {
           <span className="slots-title">Kawing tasks, {active} of {KAWING_ACTIVE_LIMIT}</span>
           {kawing.map((t) => <span key={t.id}><span>{t.title}</span><span>{[t.delegateTo, t.due && shortDate.format(fromDayKey(t.due))].filter(Boolean).join(', ')}</span></span>)}
         </span>
-        <Meter label="Thesis cylinders tested" value={tested} max={cylinders.length} />
       </Area>
       <Area id="network" name="Network" icon={NetworkIcon} status={`${data.people.filter((p) => p.ring === 'family').length} family`}>
         <p className="area-big">{data.people.length}</p>

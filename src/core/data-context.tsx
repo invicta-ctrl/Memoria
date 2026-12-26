@@ -3,6 +3,7 @@ import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
 import { clearDrafts } from './drafts';
 import type { AppData, MemoryEvent } from './types';
+import { visible } from './visible';
 
 interface DataValue {
   /** null until the first load finishes. */
@@ -53,7 +54,7 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
   const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => adapter.restore(text), space: () => adapter.space() }), [adapter]);
-  const value = useMemo<DataValue>(() => ({ data, status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
+  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
