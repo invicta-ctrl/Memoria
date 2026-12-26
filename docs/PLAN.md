@@ -49,7 +49,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
 | 10 | Own sign-in and first-time setup | Built and merged (pull request 11). In order: set `PROFILE_DRAFT` on the Worker, check that the live address still asks for Cloudflare's sign-in, Earl does the setup, delete `PROFILE_DRAFT`, then ask about Cloudflare's lock. Without an account and without the lock, anyone could become the owner | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
 | 11 | Body: your own workouts | Step 1, the workout builder with its total time, is merged. Next, in order: the set-by-set session with the finish screen, then the new Today. They take Earl's new look once its tokens and body figure are on `main` | Part 1 of the [change](looks/run-lift/spec-change.md), one pull request for each step | Nothing |
-| 12 | Sync between the iPhone, iPad and PC | In progress, `feat/device-sync` | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
+| 12 | Sync between the iPhone, iPad and PC | Planned in full, no code yet, `feat/device-sync` | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
 
 ## Later
 

@@ -34,7 +34,41 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ### `feat/device-sync`: one set of data on every device
 
-Task 12, by a cloud session with a Sonnet 5.6 writer on the laptop (`D:\Documents\Projects\Memoria-sync`, `E2E_PORT` 8820). Built: the specification only (SPEC.md, "Sync"). Next: the server's rules and the data layer with unit tests, then the connection, the line in Core and the browser tests.
+**State, 2026-12-26 16:00:** handed over before any code was written. Specification and build plan only: SPEC.md "Sync", then [step 1](sync/step-1-data.md) and [step 2](sync/step-2-connection.md). No app code, no Cloudflare change, no pull request; nothing syncs yet. Branched from `main` at `4a412a7`. No code writer ran. Only the documents' own checks were run (`check-repo`, `privacy-scan`).
+
+**In Earl's words:**
+
+- 15:29: "Fix the biggest gap, I want them to all sync and share data right now". It answered a message that named the gap: "each device keeps its own data today. Your iPhone and iPad don't share anything yet."
+- 13:49, asked about installing the project's packages in a separate folder on the PC and merging finished changes: "Yes to both, also merge to main when each functionalities are finished. Make sure to use sonnet 5.6 high reasoning writer instead of opus".
+- 14:38, as the channel's notes have it: "Retain the sample data for now".
+- 15:50: "Prepare for handoff to claude code, create a new session."
+- From Earl's own system design (15:17, not yet confirmed as a whole): "syncs live iPhone <-> iPad even when PC is powered OFF"; "Works 100% offline"; "Service Worker NEVER caches /api/* or /mcp"; "Raw user text/transcript (`mark: 'own'`) is NEVER overwritten by AI"; and, never synced to the cloud, "Restricted company/client folders, `.env`, raw chat archives, `private: true` notes, `Network` person profiles (`private = 1` by default), body photos."
+
+**Decisions, all made by the session and open to Earl's correction:**
+
+| Decision | Why |
+|---|---|
+| The shared copy is a table in the existing `OwnerObject`, not D1, which Earl's design names | Same free limits, no new resource, one change at a time without extra code, and it can tell the other devices at once. The rules sit apart from Cloudflare, so moving to D1 later changes one adapter |
+| Devices resend commands on top of what others saved; the server never merges | The adapter already does this between two tabs, and totals, ticks and the Kawing limit come out right |
+| A number per device for each waiting command, remembered by the server | An answer lost on the way would otherwise double an entry |
+| Nothing is raised or added in the browser's database (one more key in `meta`) | An older release must still open it, so a rollback loses nothing |
+| Joining never deletes from the shared copy; reset and restore turn sync off on that device only | No device can wipe the others |
+| People, and what Mind knows of them, stay on each device | Earl's design. One function, `isLocal`, changes it. Earl was told and has not objected |
+| Sync is on by itself once signed in, with a switch in Core | "right now". The browser tests also need the switch, or they would share data |
+
+**Not settled:** whether the free plan's 10 ms applies inside a Durable Object. Cloudflare's Durable Objects limits page says 30 s a request, its FAQ says the same limits as any Worker. So the plan keeps the server's work small and sends large first uploads in parts. The free limits of 100,000 rows written a day are shared with the sign-in, so sync stops itself before them.
+
+**Next, in order:**
+
+1. Merge `main` into this branch. For every command added there since `4a412a7`, decide its clash rule in step 1, section D.
+2. Build step 1 with its unit tests, review, commit, push. Then step 2 the same way. On the laptop the worktree is `D:\Documents\Projects\Memoria-sync` (`npm ci` done, `E2E_PORT` 8820, which also takes 8821 and 8822).
+3. An independent review by a session that wrote none of it: lost or doubled entries, the session and `Origin` checks, rollback.
+4. Changelog entry, documents as they should read after the merge, pull request, all CI jobs green on the latest commit, merge. The merge deploys to the live app.
+5. Tell Earl the measured delay and the steps for the iPhone, iPad and PC. The planned steps: open Memoria on each, press Update, sign in, and look for "Up to date" in Core. Check them against the finished app first.
+
+**Must pass before it goes live:** the whole set in SPEC.md "Verification"; the scenarios listed under TESTS in step 1, the random three-device test included; every numbered browser test in step 2, with a delay under 5 s between two devices; and a check that the release before this one still opens a synced device's data. Tests use a throwaway owner on a local server and made-up data. Trying it on the real devices needs Earl's own sign-in and stays with Earl.
+
+**Skills:** none invoked or read.
 
 ## Skills used
 

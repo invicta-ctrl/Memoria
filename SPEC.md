@@ -62,7 +62,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 
 ## Sync
 
-Earl's word of 2026-12-26: "I want them to all sync and share data right now". Every signed-in device keeps a whole copy, works offline, and trades changes with one shared copy on the server.
+Earl's word of 2026-12-26: "I want them to all sync and share data right now". **Not built yet:** the plan is in [docs/sync](docs/sync/step-1-data.md), and this line goes when it works. Every signed-in device keeps a whole copy, works offline, and trades changes with one shared copy on the server.
 
 - **Where:** the `OwnerObject` that already holds the account gets a table of rows, the same rows as the browser's database: list, position, value. Not D1, which has the same free limits (100,000 rows written and 5 million read a day, 5 GB): the object needs no new Cloudflare resource, takes changes strictly one at a time, and can tell the other devices at once over a WebSocket that sleeps for free. The rules are in `worker/sync.ts`, unit tested without Cloudflare.
 - **One order.** Every changed row gets the next number. A device sends its changes together with the number it has seen. If another device was first, nothing is taken: the device gets what it missed, runs its own unsent commands again on top, and sends the result. So totals, ticks and limits are worked out on everything, and the server never merges.
