@@ -44,6 +44,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 Built on `feat/design-tokens`, in `D:\Documents\Projects\Memoria-look`. This is the branch to start the region work from; the plan is in `docs/HANDOFF.md` on `docs/handoff`.
 
 - **Built:** the figure in `src/figure/` (stills for both themes, front and back, one layer per muscle group, two running figures, a 3D body) with the scripts that draw it in `scripts/figure/`; `Figure.tsx` with labels and crops; Body's Progress on it, with no XP, no made-up height or weight, and Less and More on the sliders; the game-style stage and its look choices are gone.
+- **Checks:** before the tokens were merged in, the browser tests for Body, the profile, the shell and offline use ran on the laptop at the three sizes: 141 passed, and "the add button captures a note from any screen" failed at each size, as it does there without these changes. After the merge: typecheck, 369 unit tests, tokens, build, budget and privacy pass; the browser tests have not run again, because no pull request is open.
 - **Not built:** the new layout of Home and of the profile. Both work, plainly, with the new figure.
 - **Skills:** `impeccable` and `ponytail` were asked for in the writer's brief; its report was not in when this was written, so nothing is claimed. The figure was made with Blender 5.3 as a Python package, by the lead.
 - **Next step:** Home and the profile, wave 1 in the handoff. Their pictures need Earl's yes before the merge.
