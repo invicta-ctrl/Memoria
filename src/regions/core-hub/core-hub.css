@@ -1,7 +1,5 @@
-/* The switches sit in an inset grouped list, so they take the row's padding and hairline. */
-.core-hub-switch { padding: 0 var(--space-4); }
-.core-hub-switch + .core-hub-switch { border-top: var(--hairline-width) solid var(--hairline); }
-.core-hub-switch .switch-row { padding: var(--space-3) 0; }
+/* The padding is inside the switch row, not around it, so a press on any part of the row toggles. */
+.core-hub-switch .switch-row { padding: var(--space-3) var(--space-4); }
 
 /* Words, not a number, so a size down from the other heroes. */
 .core-hub-hero { flex: none; }
@@ -14,3 +12,14 @@
 .core-hub-error { color: var(--danger); font-size: var(--text-sm); }
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
 .core-hub-text:empty, .core-hub-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+
+/* Status.tsx: the sheet body spaces its own children, so the wrapper spaces these, a step wider to set the lists apart. */
+.core-hub-status { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.core-hub-status .core-hub-value { color: var(--text); font-family: var(--font-num); font-size: var(--text-lg); font-weight: 700; }
+
+/* AppControls.tsx: a waiting update is edged in the accent; the reset sits alone, well clear, under its own heading. */
+.core-hub-app .core-hub-update { box-shadow: inset 0 0 0 2px var(--accent); }
+.core-hub-app .core-hub-danger { margin-block: var(--space-6) var(--space-4); border: var(--hairline-width) solid var(--danger); }
+.core-hub-app .group-header + .core-hub-danger { margin-top: 0; }
+.core-hub-app .core-hub-danger h3, .core-hub-app .core-hub-reset { color: var(--danger); }
+.core-hub-app .core-hub-actions { gap: var(--space-4); }

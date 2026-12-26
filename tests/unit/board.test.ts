@@ -44,6 +44,13 @@ describe('Meter ring', () => {
   });
 });
 
+describe('Meter numbers', () => {
+  it('reads in thousands, and keeps the value a number', () => {
+    const html = renderToStaticMarkup(h(Meter, { label: 'Calories', value: 1750, max: 2000, unit: 'kcal' }));
+    expect(html).toContain('aria-valuemax="2000" aria-valuenow="1750" aria-valuetext="1,750 of 2,000 kcal"');
+  });
+});
+
 describe('GroupedRow action', () => {
   it('sits beside the link, and a row without one is unchanged', () => {
     const html = renderToStaticMarkup(h(GroupedRow, { title: 'Sleep', href: '#/pulse', action: h('button', null, 'Log: Sleep') }));

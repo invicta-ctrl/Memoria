@@ -8,6 +8,9 @@ export function ago(iso: string, now: Date): string {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
+/** At or under 20 %, where phones warn too. */
+export const batteryLow = (pct: number) => pct <= 20;
+
 export function formatSize(sizeKb: number): string {
   const units = ['KB', 'MB', 'GB', 'TB'];
   let value = sizeKb;

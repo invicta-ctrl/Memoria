@@ -104,7 +104,9 @@ button.row { white-space: normal; }
 .sheet:focus { outline: none; }
 .sheet-grabber { flex: none; width: 36px; height: 5px; margin: var(--space-2) auto 0; border-radius: var(--radius-pill); background: var(--fill-strong); }
 .sheet-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
-.sheet-title { margin: 0; font-size: var(--text-xl); }
+/* A long unbroken title wraps instead of pushing Close off the sheet, and its first line is level with Close. */
+.sheet-header > div { min-width: 0; padding-top: calc((var(--tap) - var(--text-xl) * 1.2) / 2); overflow-wrap: anywhere; }
+.sheet-title { margin: 0; font-size: var(--text-xl); line-height: 1.2; }
 .sheet-description { margin: 0; color: var(--text-2); font-size: var(--text-sm); }
 .sheet-close { flex: none; padding: 0; }
 

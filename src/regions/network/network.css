@@ -1,14 +1,25 @@
+/* The count and its words share a line where there is room, which keeps search near the top. */
+.network-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-1) var(--space-4); padding-block: var(--space-4); }
+.network-hero .hero-note { flex: 1 1 10rem; margin: 0; }
+.network-hero .hero-actions { flex-basis: 100%; margin-top: var(--space-2); }
+/* "Show map" lands clear of the top bar. */
+.network-map h2 { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-3)); }
+
 .network-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .network-column { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.network-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.network-controls .segmented { flex: 1 1 11rem; }
 .network-note { color: var(--text-3); font-size: var(--text-sm); }
+.network-private { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
 
-.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-1); }
+.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
 /* Short enough on a phone to leave page to scroll by, since dragging the 3D view turns it. */
 .network-canvas,
 .network-flat { display: block; width: 100%; max-width: 36rem; height: min(100cqw, 60svh, 36rem); margin: 0 auto; }
 p.network-canvas { display: grid; place-items: center; }
+/* Beside the list the map is sticky, so its heading, view control, drawing and legend fit a short window. */
+@media (min-width: 1100px) {
+  .network-canvas,
+  .network-flat { height: max(15rem, min(100cqw, 36rem, 100svh - var(--header-height) - 14rem)); }
+}
 
 .network-orbit { fill: none; stroke: var(--hairline); stroke-width: 1; }
 .network-link { stroke: var(--border); stroke-width: 1; }
@@ -26,6 +37,22 @@ p.network-canvas { display: grid; place-items: center; }
 .network-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .network-badges .pill { gap: var(--space-1); }
 
+.network-profile { display: flex; flex-direction: column; gap: var(--space-3); overflow-wrap: anywhere; }
+.network-profile:focus-visible { outline-offset: -2px; }
+.network-profile-top { display: flex; align-items: center; gap: var(--space-3); }
+.network-profile-initials { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-lg); background: var(--area); color: var(--surface-1); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 750; }
+.network-profile-who { min-width: 0; }
+.network-profile-handle { color: var(--text-2); font-size: var(--text-sm); }
+.network-profile-friction { color: var(--danger); font-weight: 600; }
+.network-profile .meter-value { color: var(--text-2); }
+/* Dashed and warned, so derived words never pass for your own. */
+.network-profile-derived .group-list { border: 1.5px dashed var(--warning); box-shadow: none; }
+.network-profile-derived .group-footer { color: var(--warning); }
+
 @media (min-width: 1100px) {
-  .network-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .network-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  /* The map is beside the list here, so there is nothing to jump to. */
+  .network-hero .hero-actions { display: none; }
+  /* The map stays beside the list while the list scrolls. */
+  .network-map { position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top)); }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesign Network: search and the list come first on a phone, with Show map to reach the map; 3D names keep off each other; the map draws only while it can be seen; a profile opens on a compact card with derived facts marked apart.
+- Redesign the Core sheet: what can be acted on comes first and the sample lists follow, a low battery says so, and the reset sits in its own danger zone.
 - Shared pieces for the area redesign: a `Meter` can be a ring, a list row can carry its own action beside its link, a switch row toggles wherever it is pressed, rows, buttons and segments answer a press, and a board is described by its status.
 - Redesign Pulse: sleep, the current mission and today come as clear boxes, every rail row goes to its place with Log beside it, the last 14 days are one link to Rhythm, and `#/pulse/sleep` opens the sleep form.
 - Redesign Rhythm: a ring for today, the habits left and the best current streak, each habit row is its toggle and says Done or Not done, the sleep form folds away once logged, and the reset timer has a ring.
