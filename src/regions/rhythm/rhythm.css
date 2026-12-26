@@ -5,33 +5,39 @@
   .rhythm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.rhythm-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-spring), transform var(--dur-fast) var(--ease-spring);
-}
+/* The hero: today's ring is the screen's biggest number, with the words beside it, or under it when narrow. */
+.rhythm-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-5); }
+.rhythm-hero .meter-ring .meter-track { width: 9rem; height: 9rem; }
+.rhythm-hero .meter-ring b { font-size: var(--text-hero); line-height: 1; letter-spacing: -0.03em; }
+.rhythm-hero-words { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.rhythm-hero-words .hero-title { margin-top: 0; }
 
-.rhythm-toggle[aria-pressed="true"] { color: var(--area); }
-.rhythm-toggle:active { transform: scale(0.94); }
-.rhythm-streak { font-size: var(--text-sm); white-space: nowrap; }
+/* Each habit row is its toggle: the icon and the word both say whether it is done. */
+.rhythm-toggle .row-leading { color: var(--text-3); }
+.rhythm-toggle[aria-pressed="true"] .row-leading { color: var(--area); }
+.row-trailing.rhythm-state { flex-direction: column; align-items: flex-end; gap: 0; font-size: var(--text-sm); white-space: nowrap; }
+.rhythm-toggle[aria-pressed="true"] .rhythm-done { color: var(--text); font-weight: 700; }
 
-.rhythm-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
+.rhythm-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1); }
 .rhythm-line, .rhythm-strip-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .rhythm-strip { display: flex; flex-direction: column; gap: var(--space-2); }
 .rhythm-strip-title { color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
 .rhythm-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
 .rhythm-lock:disabled { opacity: 0.45; }
-.rhythm-clock { font-size: var(--text-3xl); font-weight: 700; text-align: center; }
+.rhythm-clock { font-size: var(--text-hero); font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.rhythm-reset-dial { display: grid; place-items: center; width: min(100%, 16rem); aspect-ratio: 1; margin-inline: auto; }
+.rhythm-reset-dial > * { grid-area: 1 / 1; }
+.rhythm-reset-ring { width: 100%; height: 100%; fill: none; stroke-width: 6; }
+.rhythm-reset-track { stroke: var(--area-track); }
+.rhythm-reset-left { stroke: var(--area); stroke-linecap: round; }
+/* One second is the countdown's own step. theme.css zeroes it under reduced motion, so the ring steps. */
+.rhythm-reset-ring[data-running] .rhythm-reset-left { transition: stroke-dashoffset 1s linear; }
+.rhythm-reset-go { min-height: calc(var(--tap) + var(--space-3)); }
 .rhythm-note { color: var(--text-2); font-size: var(--text-sm); }
 .rhythm-error { color: var(--danger); font-size: var(--text-sm); }
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
 .rhythm-note:empty, .rhythm-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+
+/* Sleep gate */
+.rhythm-sleep-hours { font-size: var(--text-4xl); font-weight: 700; line-height: 1.05; }
+.rhythm-sleep-form { display: flex; flex-direction: column; gap: var(--space-3); }

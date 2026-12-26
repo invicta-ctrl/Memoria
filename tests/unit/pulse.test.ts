@@ -51,6 +51,18 @@ describe('pulse', () => {
     expect([...past, ...ahead].filter((i) => i.log).every((i) => i.state !== 'done')).toBe(true);
   });
 
+  it('gives every rail row the place it goes to', () => {
+    const data = apply(seed(), { type: 'note.capture', text: 'legs felt heavy', source: 'text' });
+    data.body.meals.push({ ...data.body.meals[0]!, id: 'meal-now', date: TODAY });
+    const { past, ahead } = rail(data, NOW);
+    const to = (id: string) => [...past, ...ahead].find((i) => i.id === id)?.href;
+    expect(to('habits')).toBe('#/rhythm');
+    expect(to('meal-now')).toBe('#/body/fuel');
+    expect(to('upper-b')).toBe('#/body');
+    const note = data.notes.find((n) => n.own === 'legs felt heavy')!;
+    expect(to(note.id)).toBe(`#/notes/${note.id}`);
+  });
+
   it('says when a night was not logged', () => {
     const data = { ...seed(), sleep: [] };
     const sleep = strips(data, TODAY)[1]!;

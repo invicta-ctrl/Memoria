@@ -93,8 +93,68 @@ test('the Essentials preview logs nothing', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('memoria:data'))).toBe(before);
 });
 
-test('open loops link to their region', async ({ page }) => {
+test('the Last 14 days card is one link to Rhythm', async ({ page }) => {
   await openApp(page, '/#/pulse');
+  await expect(days(page).getByRole('link')).toHaveCount(1);
+  await expect(days(page).getByRole('link', { name: 'Last 14 days' })).toHaveAttribute('href', '#/rhythm');
+  await expect(page.getByRole('link', { name: 'Open Rhythm' })).toHaveCount(0);
+  // The middle of the box, not the title: the whole board goes there.
+  await days(page).locator('.board').click();
+  await expect(page).toHaveURL(/#\/rhythm$/);
+});
+
+test('#/pulse/sleep opens the sleep form on the hours field and closes back to Pulse', async ({ page }) => {
+  await openApp(page, '/#/pulse/sleep');
+  const sleep = region(page, 'Sleep');
+  const hours = sleep.getByLabel('Hours slept last night');
+  const change = sleep.getByRole('button', { name: 'Change sleep' });
+  // Freshly opened: the form holds the night already logged.
+  await expect(hours).toBeFocused();
+  await expect(hours).toHaveValue(/^\d+(\.\d+)?$/);
+  await sleep.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/#\/pulse$/);
+  await expect(hours).toHaveCount(0);
+  await expect(change).toBeFocused();
+
+  // With Pulse already open, Back closes the form too.
+  const ask = () => page.evaluate(() => { location.hash = '#/pulse/sleep'; });
+  await ask();
+  await expect(hours).toBeFocused();
+  await expect(hours).toHaveValue(/^\d+(\.\d+)?$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/pulse$/);
+  await expect(hours).toHaveCount(0);
+
+  await ask();
+  await expect(hours).toBeFocused();
+  await hours.fill('7');
+  await sleep.getByRole('button', { name: 'Log sleep' }).click();
+  await expect(page).toHaveURL(/#\/pulse$/);
+  await expect(sleep.locator('.hero-number')).toContainText('7');
+  await expect(change).toBeFocused();
+});
+
+test('a rail row is pressable as a whole, and a due workout logs from its own button', async ({ page }) => {
+  // A Wednesday noon: the 07:00 lift is due and unlogged.
+  await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+  await openApp(page, '/#/pulse');
+  const today = region(page, 'Today');
+  await expect(today.locator('.pulse-now')).toBeVisible();
+  await expect(today.locator('a a, a button, button a')).toHaveCount(0);
+  await expect(today.getByRole('link', { name: 'Open Rhythm' })).toHaveCount(0);
+  await expect(today.getByRole('link', { name: 'Log Upper B', exact: true })).toHaveAttribute('href', '#/body/train/upper-b');
+
+  // A corner of the row, away from its words.
+  await today.getByRole('link', { name: /still open/ }).click({ position: { x: 8, y: 8 } });
+  await expect(page).toHaveURL(/#\/rhythm$/);
+  await page.goBack();
+  await today.getByRole('link', { name: /Upper B\s*Not logged/ }).click();
+  await expect(page).toHaveURL(/#\/body$/);
+});
+
+test('open loops say what is due by tomorrow and link to their region', async ({ page }) => {
+  await openApp(page, '/#/pulse');
+  await expect(region(page, 'Open loops').locator('b').first()).toHaveText(/^(Due today|Due tomorrow|Overdue since .+)$/);
   await region(page, 'Open loops').getByRole('link').first().click();
   await expect(page).toHaveURL(/#\/focus$/);
 });
@@ -121,6 +181,12 @@ test('a swipe shows Done, and the circle completes a loop', async ({ page }) => 
   const row = loops.locator('.pulse-swipe').last();
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await row.boundingBox())!;
+  // A drag too short to open the row is not a press either.
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 50, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/#\/pulse$/);
   await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 140, box.y + box.height / 2, { steps: 5 });

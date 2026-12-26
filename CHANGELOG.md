@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Shared pieces for the area redesign: a `Meter` can be a ring, a list row can carry its own action beside its link, a switch row toggles wherever it is pressed, rows, buttons and segments answer a press, and a board is described by its status.
+- Redesign Pulse: sleep, the current mission and today come as clear boxes, every rail row goes to its place with Log beside it, the last 14 days are one link to Rhythm, and `#/pulse/sleep` opens the sleep form.
+- Redesign Rhythm: a ring for today, the habits left and the best current streak, each habit row is its toggle and says Done or Not done, the sleep form folds away once logged, and the reset timer has a ring.
 - Add `Board`, the shared box that opens its place wherever it is pressed, with any other action beside the link and never inside it. Home uses it.
 - Redesign, shell and Home (branch `feat/shell-redesign`, not merged): Home is a player hub with a profile card, a current mission, needs attention, quick actions and an area board for each area; every box goes straight to its place; the tab bar and sidebar wear the selected area's color; More is a grid of tiles; new tokens per `docs/redesign/contract.md`.
 - Make the repository ready for any agent to continue: `AGENTS.md` is the entry point (reading order, claiming and handing over a task, which skill for which job), `docs/PLAN.md` replaces `docs/ROADMAP.md` and holds the decisions and tasks, and `docs/CURRENT.md` gives each open branch its own section and lists the skills that were really used.

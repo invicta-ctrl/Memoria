@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { buttonVariants } from '../../components';
+import { CaretRightIcon } from '../../components/icons';
 import { href } from '../../core/router';
 import type { AppData } from '../../core/types';
 import { rail, type RailItem } from './logic';
@@ -8,11 +9,14 @@ import { Panel } from './Panel';
 function Row({ item }: { item: RailItem }) {
   return (
     <li data-state={item.state} data-area={item.area}>
-      <time>{item.day && <>{item.day}<br /></>}{item.time}</time>
-      <span className="pulse-node" aria-hidden />
-      <span className="pulse-rail-text"><strong>{item.title}</strong><span>{item.note}</span></span>
+      {/* The whole row goes to its place; Log sits beside it, never inside. */}
+      <a className="pulse-rail-row row-press" href={item.href}>
+        <time>{item.day && <>{item.day}<br /></>}{item.time}</time>
+        <span className="pulse-node" aria-hidden />
+        <span className="pulse-rail-text"><strong>{item.title}</strong><span>{item.note}</span></span>
+        <CaretRightIcon className="row-chevron" size={18} />
+      </a>
       {item.log && item.state === 'due' && <a className={buttonVariants()} href={item.log.lift ? href('body', 'train', item.log.splitId) : href('body')} aria-label={`Log ${item.title}`}>Log</a>}
-      {item.id === 'habits' && <a className={buttonVariants()} href={href('rhythm')}>Open<span className="visually-hidden"> Rhythm</span></a>}
     </li>
   );
 }

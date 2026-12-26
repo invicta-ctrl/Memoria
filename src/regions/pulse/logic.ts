@@ -1,6 +1,7 @@
 // Pulse's own derived values. Anything another region needs lives in core/rules.ts.
 import { addDays, dayKey, fromDayKey, lastDays } from '../../core/dates';
 import { consistency, habitsDoneOn, openLoops, SLEEP_GATE_HOURS, splitFor } from '../../core/rules';
+import { href } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import type { StripDay } from '../../components';
 
@@ -78,6 +79,8 @@ export interface RailItem {
   area: 'body' | 'notes' | 'rhythm';
   /** done: it happened. due: its time passed unlogged. later: still to come. */
   state: 'done' | 'due' | 'later';
+  /** Where pressing the row goes. */
+  href: string;
   log?: { splitId: string; lift: boolean };
 }
 
@@ -93,17 +96,17 @@ export function rail(data: AppData, now: Date): { past: RailItem[]; ahead: RailI
   const planned = splitFor(data, today);
   for (const s of planned) {
     const logged = sessions.some((done) => done.splitId === s.id);
-    timed.push({ id: s.id, time: s.time, title: s.title, note: logged ? 'Logged' : s.time <= time ? 'Not logged' : 'Planned', area: 'body', state: logged ? 'done' : s.time <= time ? 'due' : 'later', ...(logged ? {} : { log: { splitId: s.id, lift: s.type === 'lift' } }) });
+    timed.push({ id: s.id, time: s.time, title: s.title, note: logged ? 'Logged' : s.time <= time ? 'Not logged' : 'Planned', area: 'body', href: href('body'), state: logged ? 'done' : s.time <= time ? 'due' : 'later', ...(logged ? {} : { log: { splitId: s.id, lift: s.type === 'lift' } }) });
   }
-  for (const s of sessions) if (!planned.some((p) => p.id === s.splitId)) timed.push({ id: s.id, time: clock(new Date(s.completedAt)), title: s.title, note: 'Logged', area: 'body', state: 'done' });
-  for (const m of data.body.meals) if (m.date === today) timed.push({ id: m.id, time: clock(new Date(m.at)), title: m.name, note: `${m.kcal} kcal, ${m.proteinG} g protein`, area: 'body', state: 'done' });
-  for (const n of data.notes) if (n.date === today) timed.push({ id: n.id, time: clock(new Date(n.createdAt)), title: n.own.split('\n')[0] ?? '', note: n.source === 'voice' ? 'Voice note' : 'Note', area: 'notes', state: 'done' });
+  for (const s of sessions) if (!planned.some((p) => p.id === s.splitId)) timed.push({ id: s.id, time: clock(new Date(s.completedAt)), title: s.title, note: 'Logged', area: 'body', href: href('body'), state: 'done' });
+  for (const m of data.body.meals) if (m.date === today) timed.push({ id: m.id, time: clock(new Date(m.at)), title: m.name, note: `${m.kcal} kcal, ${m.proteinG} g protein`, area: 'body', href: href('body', 'fuel'), state: 'done' });
+  for (const n of data.notes) if (n.date === today) timed.push({ id: n.id, time: clock(new Date(n.createdAt)), title: n.own.split('\n')[0] ?? '', note: n.source === 'voice' ? 'Voice note' : 'Note', area: 'notes', href: href('notes', n.id), state: 'done' });
   timed.sort((a, b) => a.time.localeCompare(b.time));
 
   const ahead = timed.filter((i) => i.time > time);
   const open = data.rhythm.habits.length - habitsDoneOn(data, today);
-  if (open) ahead.push({ id: 'habits', time: 'Later', title: `${open} ${open === 1 ? 'habit' : 'habits'} still open`, note: 'No set time', area: 'rhythm', state: 'later' });
+  if (open) ahead.push({ id: 'habits', time: 'Later', title: `${open} ${open === 1 ? 'habit' : 'habits'} still open`, note: 'No set time', area: 'rhythm', href: href('rhythm'), state: 'later' });
   const next = splitFor(data, addDays(today, 1))[0];
-  if (next) ahead.push({ id: `next-${next.id}`, time: next.time, day: weekday.format(fromDayKey(addDays(today, 1))), title: next.title, note: 'Tomorrow', area: 'body', state: 'later' });
+  if (next) ahead.push({ id: `next-${next.id}`, time: next.time, day: weekday.format(fromDayKey(addDays(today, 1))), title: next.title, note: 'Tomorrow', area: 'body', href: href('body'), state: 'later' });
   return { past: timed.filter((i) => i.time <= time), ahead, now: time };
 }
