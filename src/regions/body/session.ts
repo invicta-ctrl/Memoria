@@ -186,10 +186,8 @@ export function shiftRest(lift: Lift, seconds: number, now: number): Lift {
   return { ...lift, rest: rest > now ? rest : undefined };
 }
 
-export const lastDoneAt = (lift: Lift): number | undefined => {
-  const times = lift.items.flatMap((item) => item.sets.flatMap((set) => set.at ?? []));
-  return times.length ? Math.max(...times) : undefined;
-};
+/** When each done set was marked. */
+export const doneTimes = (lift: Lift): number[] => lift.items.flatMap((item) => item.sets.flatMap((set) => set.at ?? []));
 
 /** Whole minutes from start to finish. Left open for more than 4 hours, it ended with its last done set. */
 export function minutes(startedAt: number, endedAt: number, lastDone = endedAt): number {

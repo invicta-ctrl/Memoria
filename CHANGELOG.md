@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Focus is now rows that fill: a task can have an amount (such as 3 of 8 problems) that finishes it at its target, Today lists what is overdue and next with a week strip, each task has its own sheet with undo, projects fill by tasks finished, and there is a statistics screen. The RCA Thesis shows as a row from untouched sample records only. Saved data keeps its version.
+- Fix five faults in Body's workout screens: every run can be reached from Train; a finished session saves once, even from two tabs, takes in sets done after it was saved without ever losing one, and is dated the day of its first set; a double press on Copy makes one copy; and Skip rest, Start and Stop keep the keyboard's place.
 - Home and the profile have the studio look: today's workout with its muscles lit and one Start, three large numbers, and a profile figure lit by the last seven days of training.
 - Body's workouts take the studio look: tall figure cards on Train and Today, a new workout detail screen, set by set with muscle pictures, a smoked panel and a sets-done line, and an orange arc on the finish screen. Memoria has its own anatomy figure.
 - Rhythm is now rows that fill: a habit can have an amount, days of the week and skips, and can be added, edited and archived, with a sheet for each habit and a statistics screen. Saved data moves to version 6, and no history changes. On a phone its own buttons take the top row, and Search is also in More.

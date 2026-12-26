@@ -30,7 +30,8 @@ export type Command =
   | { type: 'routine.save'; workout: Omit<Workout, 'id'> & { id?: string }; weekdays: number[] }
   /** Takes the saved workout and its days away. Logged sessions stay. */
   | { type: 'routine.delete'; workoutId: string }
-  | { type: 'workout.complete'; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
+  /** `key` names one finished session: sent again, it is saved once, and what it adds goes into the saved one. */
+  | { type: 'workout.complete'; key?: string; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
@@ -117,6 +118,36 @@ function workoutProblem(data: AppData, { title, sets, run, durationMin, effort }
 
 const mealOk = ({ name, kcal, proteinG }: { name: string; kcal: number; proteinG: number }) => Boolean(name.trim()) && between(kcal, 0, 10000) && between(proteinG, 0, 500);
 const badMeal = 'A meal needs a name, calories and protein.';
+
+/**
+ * A finished session sent again changes the saved one as an edit does, and nothing saved is dropped. Whichever has
+ * more sets is taken as the newer: it wins where they differ, and every set the other alone has is kept.
+ */
+function sentAgain(data: AppData, saved: WorkoutSession, sent: Extract<Command, { type: 'workout.complete' }>, ctx: CommandContext): CommandResult {
+  const mine = { ...sent, title: sent.title.trim(), date: sent.date ?? saved.date, note: sent.note?.trim() || undefined };
+  const [newer, older] = mine.sets.length < saved.sets.length ? [saved, mine] : [mine, saved];
+  // shortcut: a set is known by its exercise and its place among that exercise's sets; sets need ids to tell apart two tabs that each did their own.
+  const unmatched = new Map<string, number>();
+  for (const { exerciseId } of newer.sets) unmatched.set(exerciseId, (unmatched.get(exerciseId) ?? 0) + 1);
+  const extra = older.sets.filter(({ exerciseId }) => {
+    const left = unmatched.get(exerciseId) ?? 0;
+    unmatched.set(exerciseId, left - 1);
+    return left <= 0;
+  });
+  const to = {
+    title: newer.title,
+    date: newer.date,
+    sets: [...newer.sets, ...extra],
+    durationMin: Math.max(saved.durationMin, mine.durationMin),
+    effort: newer.effort ?? older.effort,
+    note: newer.note ?? older.note,
+    run: newer.run ?? older.run,
+  };
+  const text = (s: typeof to) => JSON.stringify([s.title, s.date, s.durationMin, s.effort, s.note, s.run, s.sets.map((x) => [x.exerciseId, x.reps, x.loadKg, x.seconds])]);
+  const { title, date, sets, durationMin, effort, note, run } = saved;
+  if (text(to) === text({ title, date, sets, durationMin, effort, note, run })) return done(data, [], saved.id);
+  return applyCommand(data, { type: 'workout.edit', sessionId: saved.id, ...to }, ctx);
+}
 
 export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
   const at = ctx.now.toISOString();
@@ -261,9 +292,12 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       });
     }
     case 'workout.complete': {
+      const kept = command.key ? `session-once-${command.key}` : undefined;
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
-      const id = ctx.newId('session');
+      const saved = data.body.sessions.find((s) => s.id === kept);
+      if (saved) return sentAgain(data, saved, command, ctx);
+      const id = kept ?? ctx.newId('session');
       const date = command.date ?? today;
       const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('workoutId', command.workoutId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };

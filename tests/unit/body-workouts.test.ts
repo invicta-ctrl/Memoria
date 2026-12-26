@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Command } from '../../src/core/commands';
 import { SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { migrate } from '../../src/core/migrate';
 import type { AppData, SplitSession, Workout, WorkoutItem } from '../../src/core/types';
@@ -38,6 +39,41 @@ const upper = { name: ' Upper X ', restSec: 90, items: [item({ loadKg: 20 }), it
 const save = (data: AppData, weekdays: number[], id?: string, workout: Omit<Workout, 'id'> = upper) => apply(data, { type: 'routine.save', workout: { ...workout, ...(id ? { id } : {}) }, weekdays });
 const made = (data: AppData) => data.body.workouts.at(-1)!;
 const rows = (data: AppData, id: string) => data.body.split.filter((s) => s.workoutId === id);
+
+describe('saving a finished session', () => {
+  const finished: Command = { type: 'workout.complete', key: '1773200000000', sessionType: 'lift', title: 'Upper B', sets: [{ exerciseId: 'press', reps: 4, loadKg: 41 }], durationMin: 50 };
+
+  it('saves once, however often the same one is sent', () => {
+    const first = run(seed(), finished);
+    if (!first.ok) throw new Error(first.error.message);
+    const again = run(first.data, finished);
+    expect(again).toMatchObject({ ok: true, id: first.id, events: [] });
+    expect(again.ok && again.data).toBe(first.data);
+    expect(apply(first.data, { ...finished, key: '1773200000001' }).body.sessions).toHaveLength(first.data.body.sessions.length + 1);
+  });
+
+  const press = (reps: number) => ({ exerciseId: 'press', reps, loadKg: 41 });
+  const sent = (data: AppData, more: Partial<Extract<Command, { type: 'workout.complete' }>>) => apply(data, { ...(finished as Extract<Command, { type: 'workout.complete' }>), ...more });
+  const kept = (data: AppData) => data.body.sessions.at(-1)!;
+
+  it('brings the saved one up to what is sent with more in it', () => {
+    const first = sent(seed(), {});
+    const data = sent(first, { sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(data.body.sessions).toHaveLength(first.body.sessions.length);
+    expect(kept(data)).toMatchObject({ id: kept(first).id, completedAt: kept(first).completedAt, sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(kept(data).muscles.shoulders).toBe(2 * kept(first).muscles.shoulders!);
+    // Mind and the week still hold it once.
+    expect(data.events.filter((e) => e.refId === kept(first).id)).toHaveLength(1);
+  });
+
+  it('never shrinks the saved one for a tab that knows of fewer sets', () => {
+    const squat = { exerciseId: 'squat', reps: 6, loadKg: 80 };
+    const full = sent(seed(), { sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(sent(full, { sets: [press(4)], durationMin: 50, effort: 3 })).toBe(full);
+    // What only the older one has is added to it.
+    expect(kept(sent(full, { sets: [squat] }))).toMatchObject({ sets: [press(4), press(5), squat], durationMin: 60, effort: 8 });
+  });
+});
 
 describe('saving a workout', () => {
   it('writes one split row for each day, copied from the workout', () => {

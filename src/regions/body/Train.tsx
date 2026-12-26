@@ -149,7 +149,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
             {!others.length && <GroupedRow title="Nothing logged yet." />}
             {others.slice(0, all ? undefined : EARLIER).map((s) => { const Icon = ICONS[s.type]; return <GroupedRow key={s.id} href={href('body', 'session', s.id)} leading={<Icon size={20} />} title={s.title} subtitle={<span className="num">{s.date === today ? 'Today' : shortDate(s.date)}, {outcome(s)}</span>} />; })}
           </GroupedList>
-          {!all && newest.length > runs.length + EARLIER && <Button onClick={() => setAll(true)}>Show all {newest.length} workouts</Button>}
+          {!all && newest.length > runs.length + Math.min(others.length, EARLIER) && <Button onClick={() => setAll(true)}>Show all {newest.length} workouts</Button>}
         </div>
       </div>
       {changing && <ChangeSheet key={slotKey(changing.session)} data={data} today={today} session={changing.session} open={changing.open} onClose={() => setChanging({ ...changing, open: false })} />}
