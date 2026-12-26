@@ -1,6 +1,8 @@
 // Body's own pure rules: the lift draft, previous-session recall, run pace and the week scrubber.
-import { addDays, fromDayKey, weekStart } from '../../core/dates';
-import type { AppData, DayKey, MuscleGroup, SetLog, SplitSession, WorkoutSession } from '../../core/types';
+import { fromDayKey, weekStart } from '../../core/dates';
+import { splitFor } from '../../core/rules';
+import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutSession } from '../../core/types';
+import { weekPlan, type LiftPlan, type WeekSession } from './plan';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', core: 'Core', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
 
@@ -14,13 +16,17 @@ export interface DraftSet {
   done: boolean;
 }
 
-/** One row per planned set, filled with last time's numbers where there are any. */
-export function draftFor(session: SplitSession, previous?: WorkoutSession): DraftSet[] {
+/**
+ * One row per planned set, filled with last time's numbers where there are any. A load or a number of sets that the
+ * plan changed wins over them.
+ */
+export function draftFor(session: SplitSession, previous?: WorkoutSession, plans: LiftPlan[] = []): DraftSet[] {
   return session.exercises.flatMap((planned) => {
+    const plan = plans.find((p) => p.exerciseId === planned.exerciseId);
     const last = previous?.sets.filter((s) => s.exerciseId === planned.exerciseId) ?? [];
-    return Array.from({ length: planned.sets }, (_, i) => {
+    return Array.from({ length: plan?.sets ?? planned.sets }, (_, i) => {
       const from = last[i] ?? last.at(-1);
-      return { exerciseId: planned.exerciseId, reps: String(from?.reps ?? planned.reps), loadKg: String(from?.loadKg ?? planned.loadKg ?? 0), done: false };
+      return { exerciseId: planned.exerciseId, reps: String(plan?.change ? planned.reps : (from?.reps ?? planned.reps)), loadKg: String(plan?.change ? plan.loadKg : (from?.loadKg ?? planned.loadKg ?? 0)), done: false };
     });
   });
 }
@@ -67,9 +73,70 @@ export function weekOptions(data: AppData, today: DayKey): DayKey[] {
   return [...new Set([...data.body.weekly.map((w) => w.weekStart), current])].filter((w) => w <= current).sort();
 }
 
-/** The sessions of the split already logged in the week of `today`, by split id. */
-export function doneThisWeek(data: AppData, today: DayKey): Set<string> {
-  const start = weekStart(today);
-  const end = addDays(start, 6);
-  return new Set(data.body.sessions.flatMap((s) => (s.splitId && s.date >= start && s.date <= end ? [s.splitId] : [])));
+const pad = (n: number) => String(n).padStart(2, '0');
+export const clock = (date: Date): string => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+/** "31:40", or "1:02:05" from an hour. */
+export function formatTime(seconds: number): string {
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), Math.round(seconds % 60)];
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** Seconds from "31:40", "1:02:05" or plain minutes such as "32". NaN when it is none of them. */
+export function parseTime(text: string): number {
+  const parts = text.trim().split(/[:.]/);
+  if (parts.length > 3 || parts.some((p) => !/^\d{1,3}$/.test(p)) || parts.slice(1).some((p) => Number(p) > 59)) return Number.NaN;
+  return parts.length === 1 ? Number(parts[0]) * 60 : parts.reduce((sum, p) => sum * 60 + Number(p), 0);
+}
+
+/** What a planned session holds, in a few words. */
+export const detail = (s: SplitSession): string => (s.run ? `${s.run.distanceKm} km ${s.run.kind}` : s.type === 'lift' ? `${s.exercises.length} lifts` : 'Mat class');
+
+/** What a logged session came to. */
+export function outcome(s: WorkoutSession): string {
+  const lifts = new Set(s.sets.map((set) => set.exerciseId)).size;
+  const what = s.run ? `${s.run.distanceKm} km · ${formatTime(s.run.durationSec)}` : [lifts ? `${lifts} ${lifts === 1 ? 'lift' : 'lifts'}` : '', `${s.durationMin} min`].filter(Boolean).join(' · ');
+  return s.effort ? `${what} · effort ${s.effort}` : what;
+}
+
+/** A run that is probably the same one: that day, about that far and, where both say so, about that time. */
+export function sameRun(data: AppData, run: RunLog, date: DayKey, but?: string): WorkoutSession | undefined {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  return data.body.sessions.find((s) => {
+    if (s.id === but || s.date !== date || !s.run) return false;
+    if (Math.abs(s.run.distanceKm - run.distanceKm) > Math.max(0.2, run.distanceKm * 0.05)) return false;
+    return !s.run.start || !run.start || Math.abs(minutes(s.run.start) - minutes(run.start)) <= 20;
+  });
+}
+
+export type TimelineItem = { id: string; time: string } & (
+  | { kind: 'done'; session: WorkoutSession }
+  | { kind: 'meals'; names: string[]; kcal: number }
+  /** `next` is the first of the day that is not done. */
+  | { kind: 'planned'; plan: WeekSession; next: boolean }
+);
+
+/** The day in time order: what was done, what was eaten and what is still set for it. */
+export function timeline(data: AppData, today: DayKey): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  for (const session of data.body.sessions.filter((s) => s.date === today)) {
+    const planned = data.body.split.find((s) => s.id === session.splitId);
+    items.push({ id: session.id, kind: 'done', session, time: session.run?.start ?? planned?.time ?? clock(new Date(session.completedAt)) });
+  }
+  // Meals logged in the same quarter of an hour are one entry.
+  for (const meal of data.body.meals.filter((m) => m.date === today).sort((a, b) => a.at.localeCompare(b.at))) {
+    const time = clock(new Date(meal.at));
+    const last = items.at(-1);
+    if (last?.kind === 'meals' && last.id.startsWith(`${time.slice(0, 2)}${Math.floor(Number(time.slice(3)) / 15)}`)) {
+      last.names.push(meal.name);
+      last.kcal += meal.kcal;
+    } else items.push({ id: `${time.slice(0, 2)}${Math.floor(Number(time.slice(3)) / 15)}-${meal.id}`, kind: 'meals', time, names: [meal.name], kcal: meal.kcal });
+  }
+  const week = weekPlan(data, today);
+  const left = splitFor(data, today).filter((s) => !data.body.sessions.some((done) => done.date === today && done.splitId === s.id));
+  left.forEach((split, i) => {
+    const plan = week.find((s) => s.split.id === split.id);
+    if (plan && plan.state !== 'done') items.push({ id: split.id, kind: 'planned', plan, next: i === 0, time: split.time });
+  });
+  return items.sort((a, b) => a.time.localeCompare(b.time));
 }

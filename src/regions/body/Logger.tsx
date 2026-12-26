@@ -6,6 +6,8 @@ import { useAppData } from '../../core/data-context';
 import { heatPaceFactor, previousSession } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, RunLog, SetLog, SplitSession } from '../../core/types';
+import { ease, liftPlan, runPlan } from './plan';
+import { Effort } from './send';
 import { doneSets, draftFor, formatPace, recall, shortDate, targetPace, typed, type DraftSet } from './logic';
 
 // Unsaved sets are kept while the app is open, so switching tabs mid-workout loses nothing.
@@ -15,9 +17,13 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
   const { dispatch } = useAppData();
   const previous = previousSession(data, session.id, today);
   const key = `${session.id}:${today}`;
-  const [sets, setSets] = useState<DraftSet[]>(() => drafts.get(key) ?? draftFor(session, previous));
+  const plans = session.exercises.map((e) => liftPlan(data, session, e, today));
+  const planned = runPlan(data, session, today);
+  const easier = ease(data, today);
+  const [sets, setSets] = useState<DraftSet[]>(() => drafts.get(key) ?? draftFor(session, previous, plans));
+  const [effort, setEffort] = useState<number>();
   const [minutes, setMinutes] = useState(session.type === 'bjj' ? '120' : '60');
-  const [distance, setDistance] = useState(session.run ? String(session.run.distanceKm) : '');
+  const [distance, setDistance] = useState(planned ? String(planned.distanceKm) : '');
   const [runMin, setRunMin] = useState('');
   const [runSec, setRunSec] = useState('0');
   const [heatIndex, setHeatIndex] = useState(String(data.settings.heatIndexC));
@@ -64,7 +70,7 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
     }
     if (!(durationMin >= 0 && durationMin <= 1440)) return setError('Enter the minutes, from 0 to 1440.');
     setSaving(true);
-    const result = await dispatch({ type: 'workout.complete', splitId: session.id, sessionType: session.type, title: session.title, sets: logged, ...(run ? { run } : {}), durationMin, date: today });
+    const result = await dispatch({ type: 'workout.complete', splitId: session.id, sessionType: session.type, title: session.title, sets: logged, ...(run ? { run } : {}), durationMin, ...(effort ? { effort } : {}), date: today });
     setSaving(false);
     if (!result.ok) return setError(result.error.message);
     drafts.delete(key);
@@ -74,24 +80,26 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
 
   return (
     <form className="body-logger" onSubmit={(e) => void save(e)} noValidate>
-      <a className={buttonVariants({ variant: 'plain', className: 'body-back' })} href={href('body')}>
+      <a className={buttonVariants({ variant: 'plain', className: 'body-back' })} href={href('body', 'train')}>
         <CaretLeftIcon size={18} />
-        Week
+        Train
       </a>
       <div>
         <h2>{session.title}</h2>
-        <p className="body-note">{previous ? <>Last time, <span className="num">{shortDate(previous.date)}</span>.</> : 'No earlier session on record.'}{loggedToday ? ' Already logged today; saving adds another.' : ''}</p>
+        <p className="body-note">{previous ? <>Last time, <span className="num">{shortDate(previous.date)}</span>.</> : 'No earlier session on record.'}{loggedToday ? ' Already logged today; saving adds another.' : ''}{easier ? ` ${easier.reason}.` : ''}{planned?.reason ? ` ${planned.reason}.` : ''}</p>
       </div>
 
       {session.type === 'lift' && session.exercises.map((planned) => {
         const name = data.body.exercises.find((e) => e.id === planned.exerciseId)?.name ?? planned.exerciseId;
         const before = recall(previous, planned.exerciseId);
+        const plan = plans.find((p) => p.exerciseId === planned.exerciseId);
         let number = 0;
         return (
           <fieldset className="body-panel body-exercise" key={planned.exerciseId}>
             <legend className="visually-hidden">{name}</legend>
             <p className="body-heading" aria-hidden>{name}</p>
             <p className="body-note num">{before ? `Last: ${before}` : `Plan: ${planned.sets} × ${planned.reps}`}</p>
+            {plan?.change && <p className="body-note num">{plan.loadKg} kg today. {plan.change.reason}.</p>}
             <div className="body-set body-set-head" aria-hidden>
               <span>Set</span><span>Reps</span><span>kg</span><span>Done</span>
             </div>
@@ -143,6 +151,7 @@ export function Logger({ data, session, today, onSetDone }: { data: AppData; ses
         </div>
       )}
 
+      <div className="body-panel"><Effort value={effort} onChange={setEffort} /></div>
       <Button type="submit" variant="primary" block disabled={saving}>Save workout</Button>
       <p className="body-note" role="status">{status}</p>
       <p className="body-error" role="alert">{error}</p>
