@@ -1,6 +1,6 @@
 // Brings saved data from an earlier schema up to the current one. The result still goes through isAppData.
 import { hardest, sessionLoad } from './rules';
-import type { AppData, FuelDay, Note, WorkoutSession } from './types';
+import type { AppData, FuelDay, Habit, Note, WorkoutSession } from './types';
 import { linkWorkouts } from './workouts';
 
 /** Version 1 did not keep what a session added, or which day targets were chosen by hand. */
@@ -40,8 +40,31 @@ const toVersion4 = (data: AppData): AppData => ({ ...data, body: { ...data.body,
 /** Version 5 keeps saved workouts. The lift days already in the weekly plan become them. */
 const toVersion5 = (data: AppData): AppData => ({ ...data, body: { ...data.body, ...linkWorkouts(data.body.split, data.settings.restSeconds) } });
 
+/** The ten sample habits as version 5 named them, and what version 6 gave each. */
+const SAMPLE_HABITS: Record<string, [old: string, add: Partial<Habit>]> = {
+  'habit-sleep': ['Sleep 8 hours', { icon: 'moon' }],
+  'habit-train': ['Train', { icon: 'barbell' }],
+  'habit-fuel': ['Fuel to target', { icon: 'fork-knife' }],
+  'habit-capture': ['Capture one note', { icon: 'note' }],
+  'habit-deepwork': ['One deep work block', { icon: 'focus', days: [1, 2, 3, 4, 5] }],
+  'habit-reset': ['Mental reset', { icon: 'wind' }],
+  'habit-study': ['CELE review', { icon: 'study', target: 5, unit: 'problems', step: 1, days: [1, 2, 3, 4, 5, 6] }],
+  'habit-water': ['Drink 3 liters', { icon: 'drop', label: 'Drink water', target: 3, unit: 'L', step: 0.25 }],
+  'habit-read': ['Read 20 minutes', { icon: 'book', label: 'Read', target: 20, unit: 'min', step: 5 }],
+  'habit-plan': ['Plan tomorrow', { icon: 'list' }],
+};
+
+/** Version 6 keeps amounts and skipped days. A sample habit that was renamed is left alone, and no history changes. */
+function toVersion6(data: AppData): AppData {
+  const habits = data.rhythm.habits.map((h): Habit => {
+    const sample = SAMPLE_HABITS[h.id];
+    return sample && sample[0] === h.label ? { ...h, ...sample[1] } : h;
+  });
+  return { ...data, rhythm: { ...data.rhythm, habits, logs: [] } };
+}
+
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

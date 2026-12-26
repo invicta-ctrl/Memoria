@@ -7,7 +7,8 @@ import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/d
 import { lead } from '../core/notes';
 import { parseInput } from '../core/parse-input';
 import { href } from '../core/router';
-import { consistency, fuelTarget, fuelTotals, habitsDoneOn, KAWING_ACTIVE_LIMIT, kawingActiveCount, LOW_SLEEP_HOURS, memoryNodes, mindByPillar, openLoops, PILLAR_LABELS, SLEEP_GATE_HOURS, splitFor, streak, tasksInTrack } from '../core/rules';
+import { consistency, fuelTarget, fuelTotals, habitsDoneOn, KAWING_ACTIVE_LIMIT, kawingActiveCount, LOW_SLEEP_HOURS, memoryNodes, mindByPillar, openLoops, PILLAR_LABELS, SLEEP_GATE_HOURS, splitFor, tasksInTrack } from '../core/rules';
+import { habitStreak, plannedOn } from '../core/habits';
 import { useAppData } from '../core/data-context';
 import { PILLARS, type AppData, type Person, type RegionId } from '../core/types';
 import { useToday } from '../core/use-today';
@@ -66,7 +67,7 @@ export default function Home({ onAdd }: { onAdd: () => void }) {
 function Player({ me, data, today }: { me?: Person; data: AppData; today: string }) {
   const sleep = data.sleep.find((s) => s.date === today);
   const due = openLoops(data, today).filter((l) => l.due && l.due <= addDays(today, 1)).length;
-  const habits = data.rhythm.habits.length;
+  const habits = plannedOn(data, today).length;
   const done = habitsDoneOn(data, today);
   return (
     <div className="player">
@@ -229,9 +230,9 @@ function Areas({ data, today }: { data: AppData; today: string }) {
   const fuel = fuelTotals(data, today);
   const target = fuelTarget(data, today);
 
-  const habits = data.rhythm.habits.length;
+  const habits = plannedOn(data, today).length;
   const done = habitsDoneOn(data, today);
-  const best = Math.max(0, ...data.rhythm.habits.map((h) => streak(h.history, today)));
+  const best = Math.max(0, ...data.rhythm.habits.map((h) => habitStreak(data, h, today)));
   const [week7, week14] = [7, 14].map((days) => {
     const rows = consistency(data, today, days);
     return Math.round(share(rows.reduce((sum, r) => sum + r.done, 0), rows.reduce((sum, r) => sum + r.total, 0)) * 100);
@@ -271,7 +272,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
           ))}
         </span>
       </Area>
-      <Area id="rhythm" name="Rhythm" icon={RepeatIcon} status={done === habits ? 'All done' : best ? `Best streak ${best} ${best === 1 ? 'day' : 'days'}` : 'No streak yet'} state={done === habits ? 'done' : undefined}>
+      <Area id="rhythm" name="Rhythm" icon={RepeatIcon} status={!habits ? 'None today' : done === habits ? 'All done' : best ? `Best streak ${best} ${best === 1 ? 'day' : 'days'}` : 'No streak yet'} state={habits && done === habits ? 'done' : undefined}>
         <p className="area-big">{habits - done} <small>left</small></p>
         <p className="area-note">{done} of {habits} done today</p>
         <p className="area-note">Last 7 days {week7}%, 14 days {week14}%</p>

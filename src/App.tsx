@@ -177,7 +177,7 @@ export function App() {
       <Suspense fallback={null}>
         {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={(id, text) => { setSheet(null); setSaved({ id, text }); }} />}
         {mounted.search && <SearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} />}
-        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} />}
+        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} onSearch={() => open('search')} />}
       </Suspense>
       {coreMounted && (
         <ErrorBoundary>

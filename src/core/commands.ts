@@ -1,7 +1,9 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
 import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
-import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
+import { changeHabits, type HabitCommand } from './habit-commands';
+import { tickDay } from './habits';
+import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
@@ -35,7 +37,7 @@ export type Command =
   | { type: 'meal.remove'; mealId: string }
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
-  | { type: 'habit.toggle'; habitId: string; date?: DayKey }
+  | HabitCommand
   | { type: 'reset.complete'; minutes: number }
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
   | { type: 'task.complete'; taskId: string }
@@ -310,14 +312,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const events = data.events.map((e) => (e.kind === 'meal.logged' && e.refId === meal.id ? { ...e, title: meal.name, day: meal.date } : e));
       const next = { ...data, events, body: { ...data.body, meals: data.body.meals.map((m) => (m.id === meal.id ? meal : m)) } };
       // The tick follows only when the edit changes whether a day's target is met.
-      let { habits } = next.rhythm;
+      let { rhythm } = next;
       for (const day of new Set([before.date, meal.date])) {
         const was = fuelMet(data, day);
         const is = fuelMet(next, day);
-        if (was && !is) habits = untickHabits(habits, 'meal.logged', day);
-        if (!was && is) habits = tickDay(habits, 'meal.logged', day);
+        if (was && !is) rhythm = { ...rhythm, habits: untickHabits(rhythm.habits, 'meal.logged', day) };
+        if (!was && is) rhythm = tickDay(rhythm, 'meal.logged', day);
       }
-      return done({ ...next, rhythm: { ...next.rhythm, habits } }, [], meal.id);
+      return done({ ...next, rhythm }, [], meal.id);
     }
     case 'meal.remove': {
       const meal = data.body.meals.find((m) => m.id === command.mealId);
@@ -341,11 +343,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
       return done({ ...data, body: { ...data.body, monthly } });
     }
-    case 'habit.toggle': {
-      if (!data.rhythm.habits.some((h) => h.id === command.habitId)) return fail('not_found', 'That habit does not exist.');
-      const date = command.date ?? today;
-      const habits = data.rhythm.habits.map((h) => (h.id !== command.habitId ? h : { ...h, history: h.history.includes(date) ? h.history.filter((d) => d !== date) : [...h.history, date].sort() }));
-      return done({ ...data, rhythm: { ...data.rhythm, habits } });
+    case 'habit.toggle':
+    case 'habit.add':
+    case 'habit.set':
+    case 'habit.skip':
+    case 'habit.save':
+    case 'habit.archive': {
+      const result = changeHabits(data, command, today, ctx.newId);
+      return 'message' in result ? fail(result.code, result.message) : done(result.data, [], result.id);
     }
     case 'reset.complete': {
       if (!between(command.minutes, 1, 240)) return fail('invalid', 'A reset lasts from 1 to 240 minutes.');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { KAWING_ACTIVE_LIMIT, kawingActiveCount, streak } from '../../src/core/rules';
+import { habitStreak } from '../../src/core/habits';
+import { KAWING_ACTIVE_LIMIT, kawingActiveCount } from '../../src/core/rules';
 import { apply, run, seed, TODAY } from './helpers';
 
 const add = (title: string, projectId = 'kawing') => ({ type: 'task.add', projectId, title }) as const;
@@ -38,6 +39,7 @@ describe('Kawing & Co. holds at most four active tasks', () => {
 
 describe('streak', () => {
   it('counts back from today, or from yesterday while today is open', () => {
+    const streak = (history: string[], today: string) => habitStreak(seed(), { id: 'x', label: 'x', detail: '', autoTick: [], history }, today);
     expect(streak(['2026-03-09', '2026-03-10', TODAY], TODAY)).toBe(3);
     expect(streak(['2026-03-09', '2026-03-10'], TODAY)).toBe(2);
     expect(streak(['2026-03-08'], TODAY)).toBe(0);

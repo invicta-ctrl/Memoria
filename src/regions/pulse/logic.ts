@@ -1,4 +1,5 @@
 // Pulse's own derived values. Anything another region needs lives in core/rules.ts.
+import { plannedOn } from '../../core/habits';
 import { noteTitle } from '../../core/notes';
 import { addDays, dayKey, fromDayKey, lastDays } from '../../core/dates';
 import { consistency, habitsDoneOn, openLoops, SLEEP_GATE_HOURS, splitFor } from '../../core/rules';
@@ -106,7 +107,7 @@ export function rail(data: AppData, now: Date): { past: RailItem[]; ahead: RailI
   timed.sort((a, b) => a.time.localeCompare(b.time));
 
   const ahead = timed.filter((i) => i.time > time);
-  const open = data.rhythm.habits.length - habitsDoneOn(data, today);
+  const open = plannedOn(data, today).length - habitsDoneOn(data, today);
   if (open) ahead.push({ id: 'habits', time: 'Later', title: `${open} ${open === 1 ? 'habit' : 'habits'} still open`, note: 'No set time', area: 'rhythm', href: href('rhythm'), state: 'later' });
   const next = splitFor(data, addDays(today, 1))[0];
   if (next) ahead.push({ id: `next-${next.id}`, time: next.time, day: weekday.format(fromDayKey(addDays(today, 1))), title: next.title, note: 'Tomorrow', area: 'body', href: href('body'), state: 'later' });

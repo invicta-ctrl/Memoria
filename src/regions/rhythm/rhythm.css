@@ -1,50 +1,133 @@
-.rhythm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-.rhythm-column { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+/* The page: 16 px between blocks, as drawn. */
+.screen.rhythm { gap: var(--space-4); width: 100%; max-width: var(--column-max); }
+.rhythm-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.rhythm-bar.page-bar { align-items: flex-end; min-height: 58px; }
+.rhythm-bar .round { text-decoration: none; color: var(--text); }
+.rhythm-bar .page-bar-title { align-self: flex-end; margin: 0; line-height: 44px; letter-spacing: -0.012em; }
+.rhythm-bar-space { width: var(--tap); }
 
-@media (min-width: 1100px) {
-  .rhythm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Two lines: the first quiet, the second bold. */
+.rhythm-title { padding: 0 var(--space-1); }
+.rhythm-title h1, .rhythm-big { font-size: var(--text-3xl); line-height: 1.12; letter-spacing: -0.8px; }
+.rhythm-title h1 { font-weight: 400; color: var(--title-soft); }
+:root:not([data-theme="dark"]) .rhythm-title h1 { color: var(--text-2); }
+.rhythm-big { font-weight: 700; text-wrap: balance; }
+.rhythm-sub { margin-top: 6px; color: var(--text-2); font-size: var(--text-md); line-height: 1.3; }
+
+.rhythm-rows { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+/* An empty alert takes no gap. */
+.rhythm-error { color: var(--danger); font-size: var(--text-sm); }
+.rhythm-note { color: var(--text-2); font-size: var(--text-sm); }
+.rhythm-error:empty, .rhythm-note:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.rhythm-archived { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-left: var(--space-1); }
+
+/* Mental reset */
+.rhythm-reset { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-block: var(--space-10); }
+.rhythm-reset-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.rhythm-reset-top h2 { font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.rhythm-reset-top p { color: var(--text-2); font-size: 0.875rem; }
+.rhythm-reset-lengths { display: flex; gap: var(--space-2); }
+.rhythm-reset-lengths button { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--off-fill); font-size: var(--text-md); font-weight: 600; cursor: pointer; }
+.rhythm-reset-lengths button[data-on] { background: var(--text); color: var(--bg); }
+.rhythm-reset-run { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
+.rhythm-reset-ring .ui-ring-arc { transition: stroke-dasharray 1s linear; }
+@media (prefers-reduced-motion: reduce) { .rhythm-reset-ring .ui-ring-arc { transition: none; } }
+.rhythm-clock { font-size: var(--text-4xl); font-weight: 600; line-height: 1; }
+
+/* The habit's sheet, as drawn: round buttons over a centred name. */
+.sheet:has(.hs) { background: var(--surface-1); }
+.sheet:has(.hs) .sheet-grabber { width: 38px; margin-top: 10px; }
+.sheet:has(.hs) .sheet-header { flex-direction: column; align-items: stretch; gap: 2px; padding: var(--space-2) var(--space-5) 0; }
+.sheet:has(.hs) .sheet-header > div { order: 2; padding-top: 0; text-align: center; }
+.sheet:has(.hs) .sheet-close { order: 1; align-self: flex-start; background: var(--off-fill); box-shadow: none; }
+.sheet:has(.hs) .sheet-title { font-size: var(--text-2xl); line-height: 1.3; letter-spacing: -0.8px; }
+.sheet:has(.hs) .sheet-description { margin-top: 2px; font-size: var(--text-md); line-height: 1.3; }
+.sheet:has(.hs) .sheet-body { gap: 0; padding: 0 var(--space-5) calc(60px + env(safe-area-inset-bottom)); }
+/* On the Close button's line: the grabber and the header's padding above it. */
+.hs-actions { position: absolute; top: calc(15px + var(--space-2)); right: var(--space-5); display: flex; gap: var(--space-2); }
+.hs-actions > * { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: var(--off-fill); color: var(--text); cursor: pointer; }
+.hs { display: flex; flex-direction: column; }
+.hs > * { flex: none; }
+.hs-dial { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-5); }
+.hs-step { display: grid; flex: none; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--off-fill); cursor: pointer; }
+.hs-step:disabled { color: var(--text-3); cursor: default; }
+.hs-dial .hs-ring { width: min(var(--size), 100%); margin-inline: auto; flex: 0 1 var(--size); min-width: 0; }
+.hs-amount, .hs-mark { display: flex; flex-direction: column; align-items: center; color: var(--text-2); font-size: var(--text-lg); font-weight: 500; line-height: 1.3; }
+.hs-mark { gap: var(--space-2); color: var(--text); }
+.hs-number { width: 150px; max-width: 100%; min-height: var(--text-hero); padding: 0; border: 0; background: none; color: var(--text); font-size: var(--text-hero); font-weight: 600; line-height: 1; letter-spacing: -2.5px; text-align: center; }
+button.hs-number { cursor: text; }
+input.hs-number { border-bottom: 2px solid var(--accent); border-radius: 0; }
+.hs-amount > span:last-child { margin-top: 6px; }
+.hs-hint { margin-top: 10px; color: var(--text-2); font-size: var(--text-sm); line-height: 1.3; text-align: center; }
+.hs-acts { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; }
+.hs-act { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); width: 64px; color: var(--text-2); font-size: 0.75rem; font-weight: 500; line-height: 1.3; text-align: center; }
+.hs-act button { display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; background: var(--off-fill); color: var(--text); cursor: pointer; }
+.hs-act button:disabled { color: var(--text-3); cursor: default; }
+.hs-main { display: grid; flex: 1; place-items: center; min-width: 0; min-height: 56px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--accent-2), var(--accent)); color: var(--on-accent); font-size: var(--text-lg); font-weight: 700; white-space: normal; cursor: pointer; }
+.hs-done { background: var(--off-fill); color: var(--text-2); cursor: default; }
+.rhythm-sleep { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.hs-week { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.hs-week p { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--text-2); font-size: var(--text-sm); font-weight: 500; line-height: 1.3; }
+.hs-week ol { display: flex; justify-content: space-between; gap: 2px; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.hs-week .ui-day { font-size: var(--text-sm); }
+.hs-week .ui-day.hs-shown .ui-ring-arc { stroke: var(--accent); }
+.hs-skipped { border: 1.5px solid var(--ring-track); color: var(--text-3); }
+@media (max-width: 359.98px) {
+  .sheet:has(.hs) .sheet-body { padding-inline: var(--space-3); }
+  .hs-step { width: var(--tap); height: var(--tap); }
+  .hs-acts { gap: var(--space-1); }
+  .hs-act { width: 52px; }
+  .hs-week .ui-day, .hs-week .ui-ring { width: 32px; height: 32px; }
 }
 
-/* The hero: today's ring is the screen's biggest number, with the words beside it, or under it when narrow. */
-.rhythm-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-5); }
-.rhythm-hero .meter-ring .meter-track { width: 9rem; height: 9rem; }
-.rhythm-hero .meter-ring b { font-size: var(--text-hero); line-height: 1; letter-spacing: -0.03em; }
-.rhythm-hero-words { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
-.rhythm-hero-words .hero-title { margin-top: 0; }
+/* New and edit */
+.hf, .he { display: flex; flex-direction: column; gap: var(--space-4); }
+.hf > * { flex: none; }
+.hf fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hf legend { margin-bottom: var(--space-2); padding: 0; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
+.hf-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); gap: var(--space-1); }
+.hf-icons label { position: relative; display: grid; place-items: center; height: var(--tap); border-radius: var(--radius-md); cursor: pointer; }
+.hf-icons input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.hf-icons label:has(:checked) { background: var(--text); color: var(--bg); }
+.hf-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hf-amount { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.hf-days { display: flex; justify-content: space-between; gap: 2px; }
+.hf-days button { flex: 1; min-width: 0; max-width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--off-fill); font-weight: 600; cursor: pointer; }
+.hf-days button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+@media (max-width: 359.98px) { .hf-days { margin-inline: calc(-1 * var(--space-4)); } }
+.he ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.he h3 { margin-bottom: var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
+.he-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-lg); background: var(--surface-1); text-align: start; white-space: normal; }
+button.he-row { cursor: pointer; }
+.he-row > span { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.he-row > span > span { color: var(--text-2); font-size: var(--text-sm); }
+.he-row > svg { flex: none; }
 
-/* Each habit row is its toggle: the icon and the word both say whether it is done. */
-.rhythm-row { position: relative; transition: scale var(--dur-base) var(--ease-spring), background-color var(--dur-base) var(--ease-spring); }
-.rhythm-row:hover { background: var(--fill); }
-.rhythm-toggle { min-height: var(--tap); margin: calc(-1 * var(--space-3)) 0; padding: 0; border: 0; background: transparent; text-align: start; white-space: normal; cursor: pointer; }
-.rhythm-toggle::after { content: ""; position: absolute; inset: 0; }
-.rhythm-toggle:focus-visible { outline: none; }
-.rhythm-row:has(.rhythm-toggle:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-.rhythm-row:has(.rhythm-toggle:active) { background: var(--fill-strong); scale: var(--press-scale); transition-duration: var(--dur-press); }
-.rhythm-row .row-leading { color: var(--text-3); }
-.rhythm-row[data-done] .row-leading { color: var(--text); }
-.row-trailing.rhythm-state { flex-direction: column; align-items: flex-end; gap: 0; font-size: var(--text-sm); white-space: nowrap; }
-.rhythm-row[data-done] .rhythm-done { color: var(--text); font-weight: 700; }
+/* Statistics */
+.rhythm-picker { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding-block: 0; border-radius: 18px; }
+.rhythm-picker > svg { flex: none; }
+.rhythm-picker > svg:last-of-type { color: var(--text-3); }
+.rhythm-picker-label { flex: 1; font-weight: 600; }
+.rhythm-picker-value { min-width: 0; overflow: hidden; color: var(--text-2); font-size: var(--text-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.rhythm-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.rhythm-picker:has(select:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A 44 px target on a line of words. */
+.rhythm-period { min-height: var(--tap); margin-block: -11px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--tint); font-size: var(--text-md); font-weight: 600; text-align: end; appearance: none; cursor: pointer; }
+.rhythm-period option { color: var(--text); background: var(--surface-1); }
 
-.rhythm-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
-.rhythm-line, .rhythm-strip-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.rhythm-strip { display: flex; flex-direction: column; gap: var(--space-2); }
-.rhythm-strip-title { color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
-.rhythm-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
-.rhythm-lock:disabled { opacity: 0.45; }
-.rhythm-clock { font-size: var(--text-hero); font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
-.rhythm-reset-dial { display: grid; place-items: center; width: min(100%, 16rem); aspect-ratio: 1; margin-inline: auto; }
-.rhythm-reset-dial > * { grid-area: 1 / 1; }
-.rhythm-reset-ring { width: 100%; height: 100%; fill: none; stroke-width: 6; }
-.rhythm-reset-track { stroke: var(--fill); }
-.rhythm-reset-left { stroke: var(--text); stroke-linecap: round; }
-/* One second is the countdown's own step. theme.css zeroes it under reduced motion, so the ring steps. */
-.rhythm-reset-ring[data-running] .rhythm-reset-left { transition: stroke-dashoffset 1s linear; }
-.rhythm-reset-go { min-height: calc(var(--tap) + var(--space-3)); }
-.rhythm-note { color: var(--text-2); font-size: var(--text-sm); }
-.rhythm-error { color: var(--danger); font-size: var(--text-sm); }
-/* Live regions stay in the accessibility tree while empty, without taking a gap. */
-.rhythm-note:empty, .rhythm-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+/* Week grid marks */
+.rhythm-cell { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
+.rhythm-cell.is-done { background: var(--done-day); color: var(--on-done-day); }
+.rhythm-cell.is-done.is-now { background: var(--accent); color: var(--on-accent); }
+.rhythm-cell.is-skip { color: var(--text-3); }
+.rhythm-cell.is-unplanned { width: 8px; height: 2px; border-radius: 0; background: var(--ring-track); }
+.rhythm-cell.is-ahead { background: var(--off-fill); }
+.rhythm-cell-ring .ui-ring-arc { stroke: var(--done-day); }
+.rhythm-cell-ring.is-now .ui-ring-arc { stroke: var(--accent); }
 
-/* Sleep habit */
-.rhythm-sleep-hours { font-size: var(--text-4xl); font-weight: 600; line-height: 1.05; }
-.rhythm-sleep-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.rhythm-aside { display: none; }
+@media (min-width: 1100px) {
+  .screen.rhythm:not(.rhythm-stats) { display: grid; grid-template-columns: minmax(0, var(--column-max)) minmax(0, 28rem); justify-content: center; align-content: start; align-items: start; column-gap: var(--space-8); max-width: var(--content-max); }
+  .screen.rhythm > .rhythm-bar { grid-column: 1 / -1; }
+  .rhythm-aside { display: flex; flex-direction: column; gap: var(--space-4); }
+}
