@@ -146,7 +146,7 @@ function* entries(data: AppData): Generator<Entry> {
     yield {
       record: session,
       texts: [{ text: () => session.title, weight: 0.8, line: true }, { text: () => [session.type, ...new Set(session.sets.map((s) => exercises.get(s.exerciseId) ?? ''))].join(' '), weight: 0.5 }],
-      found: { kind: 'workout', id: session.id, at: session.completedAt, href: href('body') },
+      found: { kind: 'workout', id: session.id, at: session.completedAt, href: href('body', 'session', session.id) },
     };
   }
 }

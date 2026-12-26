@@ -8,8 +8,22 @@ export type IsoDateTime = string;
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 
+/** The owner's own profile card. It is typed in by hand and nothing here is guessed. */
+export interface Me {
+  nickname?: string;
+  /** One short line under the name. */
+  line?: string;
+  /** A small JPEG as a data: address. */
+  photo?: string;
+  birthday?: DayKey;
+  /** In years, for the life bar. LIFE_EXPECTANCY until it is changed. */
+  expectedAge?: number;
+}
+
 export interface Settings {
   theme: ThemePreference;
+  /** Missing until something on the profile is filled in. */
+  me?: Me;
   /** Pampanga Heat Adjust for runs. */
   heatAdjust: boolean;
   heatIndexC: number;

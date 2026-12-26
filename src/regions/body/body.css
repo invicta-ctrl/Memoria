@@ -39,30 +39,27 @@
 
 .body-icon:active { transform: scale(var(--press-scale)); }
 
-.body-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.body-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .body-canvas { position: relative; height: min(26rem, 60svh); cursor: grab; touch-action: pan-y; }
 .body-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.body-flat { display: flex; justify-content: center; gap: var(--space-4); }
-.body-flat figure { flex: 1; max-width: 12rem; margin: 0; color: var(--text-3); font-size: var(--text-sm); text-align: center; }
-.body-flat svg { width: 100%; height: auto; }
+/* The still figure has its place's height, and takes its width from that. */
+.body-still { display: flex; justify-content: center; height: min(28rem, 60svh); }
+.body-still .figure { width: auto; height: 100%; }
+.body-view > .figure { align-self: center; width: auto; height: min(26rem, 60svh); }
 
-.body-neutral { fill: var(--surface-3); }
-.body-heat-0 { fill: var(--heat-0); }
-.body-heat-1 { fill: var(--heat-1); }
-.body-heat-2 { fill: var(--heat-2); }
-.body-heat-3 { fill: var(--heat-3); }
-.body-heat-4 { fill: var(--heat-4); }
 .body-swatch { display: inline-block; flex: none; width: 1rem; height: 1rem; border: var(--hairline-width) solid var(--border); border-radius: var(--space-1); }
-.body-fill-0 { background: var(--heat-0); }
-.body-fill-1 { background: var(--heat-1); }
-.body-fill-2 { background: var(--heat-2); }
-.body-fill-3 { background: var(--heat-3); }
-.body-fill-4 { background: var(--heat-4); }
+/* The same orange as the figure's working muscle, as strong as it shows there. */
+.body-fill-0 { background: var(--surface-3); }
+.body-fill-1 { background: color-mix(in oklab, var(--accent) 35%, var(--surface-3)); }
+.body-fill-2 { background: color-mix(in oklab, var(--accent) 55%, var(--surface-3)); }
+.body-fill-3 { background: color-mix(in oklab, var(--accent) 80%, var(--surface-3)); }
+.body-fill-4 { background: var(--accent); }
 
 .body-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; color: var(--text-2); font-size: var(--text-sm); list-style: none; }
 .body-legend li { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .body-slider { display: flex; flex-direction: column; min-width: 0; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
 .body-slider input { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--tint); }
+.body-ends { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--space-2)); color: var(--text-3); font-weight: 400; }
 
 .body-tight { gap: var(--space-3); }
 .body-tight .group-header { font-size: var(--text-md); }
@@ -72,34 +69,171 @@
 .body-sheet-part { display: flex; flex-direction: column; gap: var(--space-3); }
 .body-sheet-part h3 { font-size: var(--text-md); font-weight: 700; }
 
-/* Today: the week, then the next session. */
-.body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: 0; font-size: var(--text-sm); text-align: center; list-style: none; }
-.body-week li { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; padding: var(--space-2) 0; border-radius: var(--radius-md); }
-.body-week li[aria-current] { box-shadow: inset 0 0 0 2px var(--text); font-weight: 700; }
-.body-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); }
-.body-marks i { width: 0.75rem; height: 0.75rem; border: 2px solid var(--text); border-radius: 50%; }
-.body-marks i[data-done] { background: var(--text); }
-.body-next { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); overflow-wrap: anywhere; }
-.body-next .body-buttons > :first-child { flex: 1; }
+/* Today: the week as tall pills with today in orange, then the next session. */
+.body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); align-self: center; width: 100%; max-width: 32rem; margin: 0; padding: 0; font-size: var(--text-sm); text-align: center; list-style: none; }
+.body-week li { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-3) 0 var(--space-2); border-radius: var(--radius-pill); background: var(--card); box-shadow: var(--box-shadow); color: var(--text-2); }
+.body-week b { display: grid; place-items: center; width: min(100% - var(--space-2), 2.25rem); aspect-ratio: 1; border-radius: 50%; background: var(--surface-2); color: var(--text); font-weight: 600; }
+.body-week li[aria-current] { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
+.body-week li[aria-current] b { background: var(--surface-1); }
+.body-marks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; min-height: var(--space-4); font-size: var(--text-xs); }
+.body-marks i { display: grid; place-items: center; width: 0.625rem; height: 0.625rem; border: 2px solid currentColor; border-radius: 50%; }
+.body-marks i[data-done] { width: 0.75rem; height: 0.75rem; border: 0; }
 .body-today { display: flex; flex-direction: column; gap: var(--space-3); }
 .body-today .head { margin: 0; }
 .body-rest-day { padding: var(--space-4); color: var(--text-2); }
 .body-add { margin-top: var(--space-2); }
 .body-add > * { flex: 1; }
 
-/* Train: each saved workout, what it takes, and what can be done with it. */
-.body-workout { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-4); }
-.body-workout-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.body-workout-text h3 { font-size: var(--text-lg); line-height: 1.3; }
-.body-workout-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); width: 100%; font-size: var(--text-md); }
-.body-workout-actions .btn-secondary { min-width: 5rem; }
+/* The area's name, light, over what is true today, bold. */
+.body-head h1 { font-size: var(--text-2xl); font-weight: 400; line-height: 1.2; }
+.body-head p { font-size: var(--text-2xl); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+
+/* Train: pill filters, then a tall card for each workout and run. */
+.body-filters .body-choices > div { gap: var(--space-2); }
+.body-filters legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.body-filters .body-choice span { display: flex; align-items: center; gap: var(--space-2); background: var(--card); box-shadow: var(--box-shadow); }
+.body-filters .body-choice input:checked + span { background: var(--current); }
+.body-filters .body-choice span .body-pill-icon { justify-content: center; width: 1.75rem; min-width: 0; height: 1.75rem; min-height: 0; margin-left: calc(-1 * var(--space-2)); padding: 0; border-radius: 50%; background: var(--fill); box-shadow: none; }
+.body-filters .body-choice input:checked + span .body-pill-icon { background: var(--surface-1); color: var(--text); }
+.body-pill-icon i { display: flex; }
+.body-pill-icon i svg { width: 18px; height: 18px; }
+.wcards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.wcards > li { display: flex; min-width: 0; }
+@media (min-width: 768px) {
+  .wcards { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+}
+
+/* The figure on the left, large and cut at the waist by the card's edge; the words centred on the right. */
+.wcard { position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-width: 0; min-height: 14rem; overflow: hidden; border-radius: var(--radius-sheet); background: var(--card); box-shadow: var(--box-shadow); }
+.wcard-art { position: relative; min-width: 0; overflow: hidden; }
+.wcard-art .figure { position: absolute; inset: var(--space-3) 0 0; width: 100%; height: calc(100% - var(--space-3)); }
+/* The picture is zoomed inside its own box, so that nothing reaches past the screen's edge. */
+.wcard-art .figure img { height: 218%; object-fit: cover; object-position: 50% 0; }
+/* Legs need more of the figure: head to shins. */
+.wcard-art[data-legs] .figure img { height: 126%; object-fit: contain; }
+.wcard-art img[width="760"][height="980"] { position: absolute; inset: var(--space-3) 0; width: 100%; height: calc(100% - 2 * var(--space-3)); object-fit: contain; }
+.wcard-text { display: grid; grid-template-rows: 1fr auto 1fr; min-width: 0; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-1); }
+.wcard-words { display: flex; flex-direction: column; grid-row: 2; align-items: flex-start; gap: var(--space-1); min-width: 0; }
+.wcard-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.wcard-tag { padding: 2px var(--space-3); border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-sm); font-weight: 600; }
+.wcard h3 { align-self: stretch; font-size: var(--text-title); line-height: 1.15; letter-spacing: -0.02em; }
+.wcard-link { display: flex; align-items: center; min-height: var(--tap); color: var(--text); text-decoration: none; }
+.wcard-link span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* The link covers the card; what can be pressed beside it stands above. */
+.wcard-link::after { content: ""; position: absolute; inset: 0; }
+.wcard-link:focus-visible { outline: none; }
+.wcard:has(.wcard-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wcard-facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-2); font-size: var(--text-sm); }
+.wcard-facts span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.wcard-actions { display: flex; flex-wrap: wrap; grid-row: 3; align-items: center; align-self: end; justify-content: flex-end; gap: var(--space-1) var(--space-2); min-width: 0; }
+.wcard-actions > :is(a, button) { position: relative; z-index: 1; }
+.wcard-change { order: -1; margin-right: auto; padding: 0 var(--space-1); }
+.wcard-details { display: none; }
+/* In light the card is the way in, so Start is a quiet round button, except on the one next session. */
+:root:not([data-theme="dark"]) .wcard:not([data-main]) .wcard-start { width: var(--tap); padding: 0; background: var(--fill); color: var(--text); }
+:root:not([data-theme="dark"]) .wcard:not([data-main]) .wcard-start span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* In dark the card is warmer and lighter than the page; the figure stands on top, then the name, and Details beside Start. */
+:root[data-theme="dark"] .wcard { grid-template-columns: minmax(0, 1fr); align-content: start; background: var(--glow), color-mix(in oklab, var(--surface-2), var(--accent) 9%); }
+:root[data-theme="dark"] .wcard-art { height: 16rem; -webkit-mask-image: linear-gradient(var(--text) 78%, transparent); mask-image: linear-gradient(var(--text) 78%, transparent); }
+:root[data-theme="dark"] .wcard-art .figure img { height: 232%; object-fit: contain; object-position: 50% 0; }
+:root[data-theme="dark"] .wcard-art[data-legs] .figure img { height: 124%; }
+:root[data-theme="dark"] .wcard-text { display: flex; flex-direction: column; padding: 0 var(--space-4) var(--space-4); }
+:root[data-theme="dark"] .wcard-facts > span { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--fill); }
+:root[data-theme="dark"] .wcard-actions { align-self: stretch; justify-content: stretch; margin-top: var(--space-3); }
+:root[data-theme="dark"] .wcard-details { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: var(--control-main); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--line-strong); font-weight: 600; pointer-events: none; }
+:root[data-theme="dark"] .wcard-start { flex: 1; min-height: var(--control-main); }
+:root[data-theme="dark"] .wcard-change { order: 1; flex-basis: 100%; }
+/* The name fades to grey at its end. */
+:root[data-theme="dark"] :is(.wcard-link span, .body-title) { background: linear-gradient(90deg, var(--text) 45%, var(--title-soft)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.body-title { display: inline-block; max-width: 100%; }
+
+/* The figure on top of a screen, large, and the sheet that rises over it. The picture is zoomed inside its own box. */
+.body-stage { position: relative; min-width: 0; overflow: hidden; container-type: inline-size; }
+.body-stage .figure { width: 100%; height: 100%; }
+.body-stage .figure img { object-fit: cover; object-position: 50% 0; }
+.body-frost { position: relative; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--radius-sheet); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge), var(--shadow-1); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+/* In light the sheet is smoked glass: dark grey, so what stands on it takes white words. */
+:root:not([data-theme="dark"]) .body-frost {
+  --text: var(--paper);
+  --text-2: color-mix(in oklab, var(--paper) 90%, transparent);
+  --text-3: var(--text-2);
+  --hairline: color-mix(in oklab, var(--paper) 22%, transparent);
+  --line-strong: color-mix(in oklab, var(--paper) 30%, transparent);
+  --fill: color-mix(in oklab, var(--paper) 16%, transparent);
+  --fill-strong: color-mix(in oklab, var(--paper) 30%, transparent);
+  --surface-1: color-mix(in oklab, var(--paper) 14%, transparent);
+  --surface-2: color-mix(in oklab, var(--paper) 9%, transparent);
+  --tint: var(--accent-2);
+  --focus: var(--accent-2);
+  --danger: color-mix(in oklab, var(--alarm) 35%, var(--paper));
+  background: color-mix(in oklab, var(--ink) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--text);
+}
+/* A white button on the smoke. */
+:root:not([data-theme="dark"]) .body-frost .btn-secondary { background: var(--paper); box-shadow: none; color: var(--ink); }
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-theme="dark"]) .body-frost { background: var(--ink); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:not([data-theme="dark"]) .body-frost { background: var(--ink); }
+}
+.body-detail, .body-lift { --ink: var(--text); --paper: var(--surface-1); --alarm: var(--danger); }
+.body-title { align-self: flex-start; font-size: var(--text-2xl); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+
+/* One workout, before it is done. */
+.body-detail { display: flex; flex-direction: column; width: 100%; max-width: var(--column-max); margin: 0 auto; }
+.body-detail > .page-bar { position: relative; z-index: 1; }
+.body-detail > .page-bar .round { color: var(--text); }
+.body-detail > .body-stage { height: clamp(22rem, 65svh, 44rem); }
+/* As wide as the shoulders need to fill the screen: head at the top, the waist under the sheet. */
+.body-detail > .body-stage .figure img { height: calc(120cqw * 1640 / 760); }
+/* For the legs the whole figure down to the shins stands above the sheet. */
+.body-detail > .body-stage[data-legs] .figure img { height: calc((65svh - 9rem) * 1.25); object-fit: contain; }
+/* A small, quiet switch. */
+.body-detail > .body-stage > .segmented { position: absolute; top: var(--space-1); right: 0; flex-direction: column; gap: 0; padding: 0; background: var(--glass); box-shadow: var(--box-shadow); }
+.body-detail > .body-stage > .segmented .segment { flex: none; font-size: var(--text-xs); }
+.body-detail > .body-stage > .segmented .segment[data-state="checked"] { background: var(--fill-strong); color: var(--text); }
+.body-detail > .body-frost { margin-top: -9rem; gap: var(--space-3); padding-top: var(--space-2); }
+.body-grabber { align-self: center; width: 2.25rem; height: 5px; border-radius: var(--radius-pill); background: var(--fill-strong); }
+.body-about-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.body-about-head .body-title { align-self: center; min-width: 0; }
+.body-about-head p { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); color: var(--text-2); }
+.body-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; text-align: center; }
+.body-stats > div { display: flex; flex-direction: column-reverse; min-width: 0; }
+.body-stats > div + div { border-left: 1px solid var(--line-strong); }
+.body-stats dt { color: var(--text-2); font-size: var(--text-sm); }
+.body-stats dd { margin: 0; font-family: var(--font-num); font-size: var(--text-3xl); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.body-muscles { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.body-muscles li { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--fill); font-size: var(--text-sm); font-weight: 600; }
+.body-detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.body-detail-actions .btn { min-height: var(--control-main); }
+.body-lines { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.body-lines li { display: flex; flex-direction: column; padding: var(--space-3) 0; border-top: var(--hairline-width) solid var(--line-strong); overflow-wrap: anywhere; }
+.body-lines b { font-weight: 600; }
+.body-lines span { color: var(--text-2); font-size: var(--text-sm); }
+
+/* A phone's sheets reach both edges of the screen. */
+@media (max-width: 767.98px) {
+  .body-detail > :is(.body-stage, .body-frost), .body-lift > :is(.body-stage, .body-frost) { margin-inline: calc(-1 * var(--space-4)); }
+  .body-detail > .body-stage > .segmented { right: var(--space-4); }
+  .body-detail > .body-frost { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+}
+
+@media (min-width: 1100px) {
+  .body-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); gap: var(--space-4) var(--space-6); align-items: start; max-width: 64rem; }
+  .body-detail > .page-bar { grid-column: 1 / -1; }
+  .body-detail > .body-stage { position: sticky; top: var(--header-height); height: 44rem; max-height: calc(100svh - var(--header-height) - var(--space-10)); }
+  .body-detail > .body-stage .figure img { height: 100%; object-fit: contain; }
+  .body-detail > .body-frost { margin-top: 0; }
+}
 
 /* The builder: one column, its own header, and no tabs. */
 .body-builder { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 30rem; margin: 0 auto; container-type: inline-size; }
 .body-builder :is(input, button, a) { scroll-margin-block: calc(var(--header-height) + var(--space-4)) calc(var(--dock-height) + var(--space-8)); }
-.body-builder-head { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); align-items: center; gap: var(--space-2); }
-.body-builder-head h1 { grid-column: 2; font-size: var(--text-lg); letter-spacing: 0; text-align: center; }
-.body-builder-head .round { color: var(--text); }
+.body-builder > .page-bar .round { color: var(--text); }
+.body-bar-space { width: var(--tap); }
 .body-end { justify-content: flex-end; }
 .body-draft { padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-radius: var(--radius-pill); background: var(--fill); }
 
@@ -174,18 +308,92 @@
 /* A lift and its finish screen: one column, its own header, and no tabs. */
 .body-lift { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 30rem; margin: 0 auto; overflow-wrap: anywhere; container-type: inline-size; }
 .body-lift :is(input, button, a) { scroll-margin-block: calc(var(--header-height) + var(--space-4)) calc(var(--dock-height) + var(--space-8)); }
-.body-lift h1 { font-size: var(--text-2xl); }
-.body-lift-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.body-lift-head > div { min-width: 0; }
-.body-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.body-chip { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--fill); font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
-.body-chip[aria-current] { box-shadow: inset 0 0 0 2px var(--text); }
-.body-main { min-height: calc(var(--tap) + var(--space-2)); }
-.body-count { font-size: var(--text-4xl); font-weight: 700; text-align: center; }
+.body-lift > h1, .body-finish h1 { font-size: var(--text-2xl); }
+/* Focus comes here for a screen reader when the screen changes; it is nothing to press. */
+.body-lift h1:focus { outline: none; }
+.body-lift > .page-bar { position: relative; z-index: 1; }
+.body-lift > .page-bar .round { color: var(--text); }
+.body-lift > .body-stage { height: clamp(16rem, 44svh, 28rem); margin-top: calc(-1 * var(--space-4)); }
+/* Cut to the muscle at work: its height on the figure (--spot) comes near the middle of what the panel leaves. */
+.body-lift > .body-stage .figure img { height: calc(112cqw * 1640 / 760); object-position: 50% min(0px, calc(14.5rem - var(--spot) * 112cqw * 1640 / 760)); }
+.body-lift > .body-stage[data-legs] .figure img { object-position: 50% calc(7rem - var(--spot) * 112cqw * 1640 / 760); }
+/* No head to cut at, so the top edge fades. */
+.body-lift > .body-stage[data-legs] { -webkit-mask-image: linear-gradient(transparent, var(--text) 18%); mask-image: linear-gradient(transparent, var(--text) 18%); }
+.body-deck { margin-top: -7rem; padding: var(--space-3) var(--space-3) var(--space-4); gap: var(--space-2); }
+.body-exercise > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
+.body-exercise .body-title { font-size: var(--text-xl); }
+
+/* One small picture for each exercise; the one on screen is outlined. */
+.body-thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding: 4px; }
+.body-thumbs button { position: relative; flex: 1 1 0; min-width: var(--tap); max-width: 5rem; height: 5rem; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--fill); cursor: pointer; }
+:root:not([data-theme="dark"]) .body-thumbs button { background: color-mix(in oklab, var(--paper) 86%, var(--ink)); }
+.body-thumbs button[aria-current] { outline: 2px solid var(--text); outline-offset: 2px; }
+.body-thumbs button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.thumb { position: absolute; inset: 0; overflow: hidden; }
+.thumb .figure { position: absolute; inset: 0; width: 100%; height: 100%; }
+.thumb .figure img { height: 290%; object-fit: cover; object-position: 50% min(0px, calc(2.5rem - var(--spot) * 5rem * 2.9)); }
+.body-over { position: absolute; right: var(--space-1); bottom: var(--space-1); padding: 2px; border-radius: 50%; background: var(--paper); color: var(--ink); }
+
+.body-progress { padding: var(--space-2) var(--space-2) 0; }
+.body-progress [role="progressbar"] { height: var(--space-1); border-radius: var(--radius-pill); background: var(--fill-strong); }
+.body-progress i { position: relative; display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width var(--dur-slow) var(--ease-spring); }
+.body-progress i::after { content: ""; position: absolute; top: 50%; right: calc(-1 * var(--space-2)); width: var(--space-4); height: var(--space-4); border: 4px solid var(--accent); border-radius: 50%; background: var(--paper); translate: 0 -50%; }
+.body-progress p { display: flex; justify-content: space-between; margin-top: var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
+
+/* Round buttons during a rest: less, skip in orange, more. */
 .body-resting { display: flex; flex-direction: column; gap: var(--space-2); text-align: center; }
-.body-rest-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.body-resting:not(:has(.body-count)) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.body-resting:not(:has(.body-count)):has(.body-note:not(:empty)) { position: static; width: auto; height: auto; }
+.body-count { font-size: var(--text-4xl); font-weight: 700; line-height: 1.1; text-align: center; }
+.body-transport { display: flex; align-items: center; justify-content: center; gap: var(--space-6); }
+.body-transport button { width: 3.5rem; height: 3.5rem; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: scale var(--dur-base) var(--ease-spring); }
+.body-transport .body-go { display: grid; place-items: center; width: 5rem; height: 5rem; border: 0; background: var(--accent-fill); color: var(--on-accent); }
+.body-transport button:active { scale: var(--press-scale); }
+
+.body-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.body-strip li { display: flex; flex: 1; }
+.body-chip { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--fill); font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
+.body-chip[aria-current] { background: var(--surface-1); box-shadow: inset 0 0 0 2px var(--tint); }
+.body-deck .body-chip { padding: 0 var(--space-2); }
+/* Weight and reps large, between less and more. */
+.body-deck .body-step-value input { height: var(--tap); font-size: var(--text-2xl); }
+.body-deck .body-step-value input::placeholder { font-size: var(--text-xl); }
+.body-deck .body-step button { background: var(--surface-1); }
+/* A narrow phone: the number takes its own line, with less and more under it. */
+@container (max-width: 21rem) {
+  .body-deck .body-step { flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); }
+  .body-deck .body-step-value { flex: 1 0 100%; order: -1; }
+  .body-deck .body-step button { flex: 1; width: auto; }
+}
+.body-main { min-height: calc(var(--tap) + var(--space-3)); }
+
+@media (min-width: 768px) {
+  .body-lift > .body-stage { margin-top: 0; }
+}
+@media (min-width: 1100px) {
+  .body-lift:has(.body-deck) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); align-items: start; column-gap: var(--space-6); max-width: 60rem; }
+  .body-lift:has(.body-deck) > * { grid-column: 2; }
+  .body-lift:has(.body-deck) > .page-bar { grid-column: 1 / -1; }
+  .body-lift > .body-stage { position: sticky; top: var(--header-height); grid-column: 1; grid-row: 2 / span 4; height: min(36rem, 70svh); -webkit-mask-image: linear-gradient(var(--text) 80%, transparent); mask-image: linear-gradient(var(--text) 80%, transparent); }
+  .body-lift > .body-stage .figure img, .body-lift > .body-stage[data-legs] .figure img { height: calc(100cqw * 1640 / 760); object-position: 50% min(0px, calc(18rem - var(--spot) * 100cqw * 1640 / 760)); }
+  .body-deck { margin-top: 0; }
+}
+
+/* Finish: the week as a thick orange arc, then white cards. */
 .body-finish { text-align: center; }
 .body-finish > div:first-child { display: flex; flex-direction: column; gap: var(--space-2); }
+.body-finish h1 { font-size: var(--text-3xl); }
+.body-finish .body-panel { align-items: center; }
+.body-finish .body-choices > div { justify-content: center; }
+.body-arc { padding: var(--space-5) var(--space-4) var(--space-4); }
+.body-arc svg { display: block; width: 100%; max-width: 18rem; margin: 0 auto; overflow: visible; fill: none; stroke-linecap: round; }
+.body-arc-track { stroke: var(--fill-strong); }
+.body-arc-fill { stroke: var(--accent); }
+.body-arc circle { fill: var(--surface-1); stroke: var(--accent); stroke-width: 4; }
+/* In light the arc runs from amber to orange. */
+:root:not([data-theme="dark"]) .body-arc :is(.body-arc-fill, circle) { stroke: url("#body-amber"); }
+.body-arc p { margin-top: calc(-1 * var(--space-10) - var(--space-5)); color: var(--text-2); }
+.body-arc b { display: block; color: var(--text); font-size: var(--text-3xl); font-weight: 700; line-height: 1.15; }
 
 /* Choices: the box or dot is there for keys and screen readers, and the pill around it is what is pressed. */
 .body-choices { min-width: 0; margin: 0; padding: 0; border: 0; }

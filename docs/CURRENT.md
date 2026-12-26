@@ -8,7 +8,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 **Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
 
-**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next is the new Today) are taken. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
+**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next they take the new look) and Rhythm and Focus (task 13) are taken. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
@@ -40,6 +40,16 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 - **Checks:** typecheck, unit tests, tokens, build, budget and privacy passed on the laptop before that merge. The pull request's `checks` job says how the merged branch does.
 - **Next:** Earl's look at pictures, and merge. The three small touches are in: no brown edge on the current orange pill, Mind's search in line with its neighbours, an even edge on text fields.
 - **Left for the next change:** Home's composition, the figure, XP and the percent signs on the shape sliders, middle-dot strings, long help texts, the height and weight that Progress fills in by itself, the Treemap's colored top edge, and the PNG app icons, which still show the old mark.
+
+### `feat/player-look`: the body figure, then Home and the profile (task 9)
+
+Built on `feat/design-tokens`, in `D:\Documents\Projects\Memoria-look`. This is the branch to start the region work from; the plan is in `docs/HANDOFF.md` on `docs/handoff`.
+
+- **Built:** the figure in `src/figure/` (stills for both themes, front and back, one layer per muscle group, two running figures, a 3D body) with the scripts that draw it in `scripts/figure/`; `Figure.tsx` with labels and crops; Body's Progress on it, with no XP, no made-up height or weight, and Less and More on the sliders; the game-style stage and its look choices are gone.
+- **Checks:** before the tokens were merged in, the browser tests for Body, the profile, the shell and offline use ran on the laptop at the three sizes: 141 passed, and "the add button captures a note from any screen" failed at each size, as it does there without these changes. After the merge: typecheck, 369 unit tests, tokens, build, budget and privacy pass; the browser tests have not run again, because no pull request is open.
+- **Not built:** the new layout of Home and of the profile. Both work, plainly, with the new figure.
+- **Skills:** `impeccable` and `ponytail` were asked for in the writer's brief; its report was not in when this was written, so nothing is claimed. The figure was made with Blender 5.3 as a Python package, by the lead.
+- **Next step:** Home and the profile, wave 1 in the handoff. Their pictures need Earl's yes before the merge.
 
 Each branch adds its own section, on that branch. The one here is work that no branch has taken yet.
 
@@ -95,6 +105,17 @@ Each branch adds its own section, on that branch. The one here is work that no b
 - A planned run shows its distance and start time, not how long it takes: no duration is saved with it. Only the next session on Today has Change; the others are changed from Train.
 - Nothing was tried on a real iPhone or in Safari: keeping the screen awake, the rest timer after a lock, and typing in the number fields come first. An iPhone cannot vibrate from a web page, so the end of a rest is silent there.
 - No separate design audit was run on the workout screens. The new look needs one.
+
+### `feat/rhythm-amounts`: Rhythm and Focus as rows that fill
+
+Task 13. Handed over on 2026-12-26 at Earl's word, with no app code written yet.
+
+- **Ready on this branch:** the accepted [change](looks/rhythm-focus/spec-change.md) with its rules and commands, the seven approved [drawings](looks/rhythm-focus/shots/) with their source, Earl's five reference pictures cut to the app, and [how to build it](looks/rhythm-focus/build.md): Earl's words, every measurement, and four steps with their tests. `feat/design-tokens` is merged in as it stood at `613a35a`, documents only.
+- **Not built:** everything else. No writer ran, and no check but the document checks was run.
+- **Exact next step:** step 1 in build.md, Rhythm's data. Then merge the finished studio tokens in, and do step 2, Rhythm's screens. Rhythm merges first, then Focus on its own branch from `main`.
+- **Earl's yes:** the drawings are approved ("Build it exactly like that"), and each finished area merges once every CI job passes on its latest commit. The studio tokens still wait for Earl's look at their own pictures.
+- **Thesis:** Focus shows the RCA Thesis row from untouched sample records only, counting finished tasks. Real records stay hidden and saved (step 3 in build.md).
+- **On the laptop:** worktree `D:\Documents\Projects\Memoria-rhythm`, clean, `npm ci` done, `E2E_PORT` 8830.
 
 ## Skills used
 

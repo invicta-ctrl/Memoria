@@ -41,6 +41,7 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'task.update': { type: 'task.update', taskId: 'task-steel-1', patch: { title: 'x' } },
   'task.remove': { type: 'task.remove', taskId: 'task-steel-1' },
   'matrix.update': { type: 'matrix.update', cellId: 'note-1', status: 'cast' },
+  'me.save': { type: 'me.save', me: { nickname: 'x' } },
   'person.save': { type: 'person.save', person: { ...seed().people[1]!, name: 'Renamed Fixture' } },
   'agents.setAccess': { type: 'agents.setAccess', write: true },
 };

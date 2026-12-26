@@ -1,12 +1,13 @@
 // The Today tab: the week, today's sessions with Start first, what is left to eat, then the day in time order.
 import { useState } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow } from '../../components';
-import { BarbellIcon, CheckCircleIcon, MealIcon, PlusIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
+import { BarbellIcon, CheckCircleIcon, CheckIcon, MealIcon, PlusIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { useDraft } from '../../core/drafts';
 import { fuelTarget, fuelTotals } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, SessionType } from '../../core/types';
+import { planFace, WorkoutCard, workoutFace } from './Card';
 import { ChangeSheet, slotKey } from './ChangeSheet';
 import { ContinueSession } from './Lift';
 import { outcome, plannedLine, timeline, weekStrip, type TimelineItem } from './logic';
@@ -43,15 +44,31 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
   const done = items.filter((i) => i.kind === 'done').length;
   const planned = items.flatMap((i) => (i.kind === 'planned' ? [i.plan] : []));
   const next = planned[0];
-  const line = ({ split, date, on }: WeekSession) => `${on !== date ? `Moved from ${dayName(date)} · ` : ''}${plannedLine(data, split)}`;
+  const moved = ({ date, on }: WeekSession) => (on !== date ? `Moved from ${dayName(date)}` : '');
+  const line = (plan: WeekSession) => [moved(plan), plannedLine(data, plan.split)].filter(Boolean).join(', ');
   const others = items.flatMap((item) => {
     if (item.kind === 'done') {
-      return [<GroupedRow key={item.id} href={href('body', 'session', item.session.id)} leading={<CheckCircleIcon size={22} />} title={item.session.title} subtitle={<span className="num">Done · {outcome(item.session)}</span>} />];
+      return [<GroupedRow key={item.id} href={href('body', 'session', item.session.id)} leading={<CheckCircleIcon size={22} />} title={item.session.title} subtitle={<span className="num">Done, {outcome(item.session)}</span>} />];
     }
     if (item.kind !== 'planned' || item.plan === next) return [];
     const Icon = ICONS[item.plan.split.type];
     return [<GroupedRow key={item.id} href={href('body', 'train', item.plan.split.id)} leading={<Icon size={22} />} title={item.plan.split.title} subtitle={<span className="num">{line(item.plan)}</span>} />];
   });
+
+  const card = () => {
+    const { split } = next!;
+    const workout = data.body.workouts.find((w) => w.id === split.workoutId);
+    const face = workout ? workoutFace(data, workout) : planFace(split);
+    const count = split.exercises.length ? `${split.exercises.length} ${split.exercises.length === 1 ? 'exercise' : 'exercises'}` : '';
+    const note = [moved(next!), count || face.note, count ? '' : split.time].filter(Boolean).join(', ');
+    const start = href('body', 'train', split.id);
+    return (
+      // While a session is open, Continue above is the one main action.
+      <WorkoutCard face={{ ...face, note }} title={split.title} href={workout ? href('body', 'workout', workout.id, 'details') : start} start={start} main quiet={parseLift(draft) !== null}>
+        <Button variant="plain" className="wcard-change" onClick={() => setChanging({ session: next!, open: true })} aria-label={`Change ${split.title}`}>Change</Button>
+      </WorkoutCard>
+    );
+  };
 
   return (
     <div className="body-column body-narrow">
@@ -66,7 +83,8 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
               <span className="visually-hidden">{`${dayName(day)} ${date}, ${day === today ? 'today, ' : ''}${said}`}</span>
               <span aria-hidden>{dayName(day).slice(0, 3)}</span>
               <b className="num" aria-hidden>{date}</b>
-              <span className="body-marks" aria-hidden>{marks.length ? marks.map((m, i) => <i key={i} data-done={m.done || undefined} />) : 'rest'}</span>
+              {/* A tick for done and a ring for still to do, so that colour is not what tells them apart. */}
+              <span className="body-marks" aria-hidden>{marks.length ? marks.map((m, i) => <i key={i} data-done={m.done || undefined}>{m.done && <CheckIcon size={12} />}</i>) : 'rest'}</span>
             </li>
           );
         })}
@@ -77,19 +95,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
           <h2 id="body-today">Today</h2>
           {done + planned.length > 0 && <span className="aside num">{done} of {done + planned.length} done</span>}
         </div>
-        {next && (
-          <div className="card body-next">
-            <div>
-              <h3 className="body-heading">{next.split.title}</h3>
-              <p className="body-note num">{line(next)}</p>
-            </div>
-            <div className="body-buttons">
-              {/* While a session is open, Continue above is the one main action. */}
-              <a className={buttonVariants({ variant: parseLift(draft) ? 'secondary' : 'primary' })} href={href('body', 'train', next.split.id)} aria-label={`Start ${next.split.title}`}>Start</a>
-              <Button onClick={() => setChanging({ session: next, open: true })} aria-label={`Change ${next.split.title}`}>Change</Button>
-            </div>
-          </div>
-        )}
+        {next && card()}
         {others.length > 0 && <GroupedList>{others}</GroupedList>}
         {!done && !next && (
           <>
@@ -100,7 +106,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
       </section>
 
       <GroupedList>
-        <GroupedRow href={href('body', 'fuel')} leading={<MealIcon size={22} />} title={<span className="num">{Math.abs(left).toLocaleString('en-US')} kcal {left < 0 ? 'over' : 'left'} · {protein} g protein left</span>} />
+        <GroupedRow href={href('body', 'fuel')} leading={<MealIcon size={22} />} title={<span className="num">{Math.abs(left).toLocaleString('en-US')} kcal {left < 0 ? 'over' : 'left'}</span>} subtitle={<span className="num">{protein} g protein left</span>} />
       </GroupedList>
 
       {items.length > 0 && (

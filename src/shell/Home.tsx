@@ -1,23 +1,32 @@
-// The player hub: who and how today stands, the one mission, what needs attention, quick actions, then one tile per area.
-// Every box goes straight to its place. Other actions are siblings of the box's link, never inside it.
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Board, Button, buttonVariants, Meter } from '../components';
-import { BarbellIcon, BrainIcon, CaretRightIcon, CheckIcon, CrosshairIcon, HeartbeatIcon, MealIcon, MicrophoneIcon, NetworkIcon, NotePencilIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
-import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
-import { lead } from '../core/notes';
-import { parseInput } from '../core/parse-input';
-import { href } from '../core/router';
-import { consistency, fuelTarget, fuelTotals, habitsDoneOn, KAWING_ACTIVE_LIMIT, kawingActiveCount, LOW_SLEEP_HOURS, memoryNodes, mindByPillar, openLoops, PILLAR_LABELS, SLEEP_GATE_HOURS, splitFor, tasksInTrack } from '../core/rules';
-import { habitStreak, plannedOn } from '../core/habits';
+// The dashboard: who you are, today's workout with its figure, three numbers, the one mission, what comes next, and one card per area. Every card goes straight to its place. Other actions are siblings of its link, never inside it.
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Board, Button, buttonVariants } from '../components';
+import { BarbellIcon, CheckIcon, CoreIcon, CrosshairIcon, FlagIcon, PlayIcon, RunIcon, SearchIcon, TimerIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
-import { PILLARS, type AppData, type Person, type RegionId } from '../core/types';
+import { plannedOn } from '../core/habits';
+import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
+import { card } from '../core/me';
+import { REGIONS } from '../core/regions.manifest';
+import { href, ME, openCore } from '../core/router';
+import { bestStreak, CARDIO_MUSCLES, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, muscleSets, splitFor } from '../core/rules';
+import { useThemeName } from '../core/theme';
+import { MUSCLE_GROUPS, type AppData, type MuscleSets, type RegionId, type SplitSession, type WorkoutSession } from '../core/types';
 import { useToday } from '../core/use-today';
+import { timeLabel } from '../core/workouts';
+import { Figure } from '../figure/Figure';
+import { bestView } from '../figure/layers';
+import runDark from '../figure/still/run-dark.webp';
+import runLight from '../figure/still/run-light.webp';
+import { onFigure } from '../me/muscles';
+import { Portrait } from '../me/Portrait';
+import { Stats } from '../me/Stats';
 import './home.css';
 
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
-const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const shortDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const narrowDay = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The tag on the card and the bold half of the heading, for each kind of session. */
+const DAY_KINDS = { lift: ['Strength', 'Lift day'], run: ['Cardio', 'Run day'], bjj: ['Mat', 'Mat day'] } as const;
 
 function dueWords(due: string, today: string): string {
   if (due < today) return 'Overdue';
@@ -26,112 +35,159 @@ function dueWords(due: string, today: string): string {
   return shortDate.format(fromDayKey(due));
 }
 
-const initials = (name: string) => name.split(' ').slice(0, 2).map((word) => word[0]).join('');
-const share = (value: number, max: number) => (max > 0 ? Math.min(1, Math.max(0, value / max)) : 0);
+// From here the whole figure and its labels fit beside the cards.
+const WIDE = '(min-width: 1100px)';
+const watchWide = (onChange: () => void) => {
+  const media = window.matchMedia(WIDE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+};
 
-/** Goes on to a section that has no route of its own, once the lazy screen has drawn it. */
-function reveal(id: string) {
-  const main = document.getElementById('main');
-  if (!main) return;
-  const seen = new MutationObserver(() => {
-    const section = document.getElementById(id);
-    if (!section) return;
-    seen.disconnect();
-    section.scrollIntoView({ block: 'start' });
-  });
-  seen.observe(main, { childList: true, subtree: true });
-  window.setTimeout(() => seen.disconnect(), 4000);
-}
-
-export default function Home({ onAdd }: { onAdd: () => void }) {
+export default function Home({ onSearch }: { onSearch: () => void }) {
   const { data } = useAppData();
   const today = useToday();
+  const sessions = data ? splitFor(data, today) : [];
+  const logged = data?.body.sessions.filter((s) => s.date === today) ?? [];
+  const [next, ...later] = sessions.filter((s) => !logged.some((w) => w.splitId === s.id));
+  const trained = !next && (sessions.length > 0 || logged.length > 0);
   return (
     <div className="screen home">
-      <header className="home-title">
-        <h1>{greeting(new Date().getHours())}</h1>
-        <p>{longDate.format(fromDayKey(today))}</p>
+      <header className="page-bar home-bar">
+        {data && <Who data={data} />}
+        <span className="page-bar-end">
+          <button type="button" className="round" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}><SearchIcon size={22} /></button>
+          <button type="button" className="round" aria-label="Core" aria-haspopup="dialog" onClick={openCore}><CoreIcon size={22} /></button>
+        </span>
       </header>
-      {data ? <Overview data={data} today={today} onAdd={onAdd} /> : (
+      <div className="home-heading">
+        <h1>{greeting(new Date().getHours())}</h1>
+        {data && <p>{next ? DAY_KINDS[next.type][1] : trained ? 'Nicely done' : 'Time to recover'}</p>}
+      </div>
+      {data ? (
+        <>
+          <Hero data={data} next={next} done={trained ? logged : []} trained={trained} />
+          <Numbers data={data} today={today} />
+          <div className="home-col">
+            <Mission data={data} hasStart={Boolean(next)} />
+            <Next data={data} today={today} later={later} hasHero={Boolean(next)} />
+          </div>
+          <Areas data={data} today={today} />
+        </>
+      ) : (
         <div className="card home-skeleton" role="status">
           <span className="visually-hidden">Loading today</span>
           <span /><span /><span />
         </div>
       )}
-      <p className="home-note">Early preview. It starts with sample data and saves on this device only.</p>
     </div>
   );
 }
 
-/** The person's own card, then today's three numbers, each its own way in. */
-function Player({ me, data, today }: { me?: Person; data: AppData; today: string }) {
-  const sleep = data.sleep.find((s) => s.date === today);
-  const due = openLoops(data, today).filter((l) => l.due && l.due <= addDays(today, 1)).length;
-  const habits = plannedOn(data, today).length;
-  const done = habitsDoneOn(data, today);
+function Who({ data }: { data: AppData }) {
+  const me = card(data.settings.me, data.people.find((p) => p.is_self));
+  const name = me.nickname || 'You';
   return (
-    <div className="player">
-      {me && (
-        <a className="player-who" href={href('network', 'person', me.id)}>
-          <span className="avatar" aria-hidden>{initials(me.name)}</span>
-          <span className="player-name"><b>{me.name}</b><span>{me.groups.join(', ') || 'Your profile'}</span></span>
-          <CaretRightIcon size={18} />
-        </a>
-      )}
-      <section className="stats" aria-label="Today in numbers">
-        <Stat area="pulse" to={href('pulse')} ring={share(sleep?.hours ?? 0, SLEEP_GATE_HOURS)} label={sleep ? 'sleep last night' : 'sleep logged'}>
-          {sleep ? <>{sleep.hours}<small>h</small></> : <small>none</small>}
-        </Stat>
-        <Stat area="focus" to={href('focus')} label="due by tomorrow">{due}</Stat>
-        <Stat area="rhythm" to={href('rhythm')} ring={share(done, habits)} label="habits done">{done}<small>/{habits}</small></Stat>
-      </section>
-    </div>
-  );
-}
-
-/** A number in a ring. The ring is only drawn where there is a target to fill. */
-function Stat({ area, to, ring, label, children }: { area: RegionId; to: string; ring?: number; label: string; children: ReactNode }) {
-  return (
-    <a className="stat" data-area={area} href={to}>
-      <span className="stat-ring" data-open={ring === undefined ? '' : undefined}>
-        {ring !== undefined && <i aria-hidden style={{ '--share': ring } as CSSProperties} />}
-        <b>{children}</b>
-      </span>
-      <span>{label}</span>
+    <a className="home-who" href={ME}>
+      <Portrait photo={me.photo} name={name} />
+      <span className="home-name">{name}</span>
+      <span className="visually-hidden">, your profile</span>
     </a>
   );
 }
 
-function Mission({ data }: { data: AppData }) {
-  const { dispatch } = useAppData();
-  const today = useToday();
-  const priority = data.priority?.date === today ? data.priority : undefined;
+/** A planned session's weighted sets per muscle. Runs and BJJ log no sets, so they count as the rules say. */
+const plannedSets = (data: AppData, { type, exercises }: SplitSession): Partial<MuscleSets> => (type === 'lift'
+  ? muscleSets(exercises.flatMap(({ exerciseId, sets }) => Array.from({ length: sets }, () => ({ exerciseId, reps: 0, loadKg: 0 }))), data.body.exercises)
+  : CARDIO_MUSCLES[type]);
+
+/** Today's workout with its muscles lit: the next one not done, or a quiet word when there is none. */
+function Hero({ data, next, done, trained }: { data: AppData; next?: SplitSession; done: WorkoutSession[]; trained: boolean }) {
+  const theme = useThemeName();
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches);
+  const sets: Partial<MuscleSets> = next ? { ...plannedSets(data, next) } : {};
+  for (const session of done) for (const m of MUSCLE_GROUPS) if (session.muscles[m]) sets[m] = (sets[m] ?? 0) + session.muscles[m];
+  const worked = MUSCLE_GROUPS.filter((m) => sets[m]);
+  const view = bestView(worked);
+  const { lit, labels } = onFigure(sets, view);
+  const running = next ? next.type === 'run' : done.length > 0 && done.every((s) => s.type === 'run');
+  // The card's edge would cut leg work off, so on a phone the figure moves up to show the legs.
+  const legs = !wide && (['glutes', 'quads', 'hamstrings', 'calves'] as const).reduce((total, m) => total + (sets[m] ?? 0), 0) > worked.reduce((total, m) => total + sets[m]!, 0) / 2;
+  const words = worked.length ? ` ${next ? 'Planned' : 'Worked'} today: ${worked.join(', ')}.` : '';
+  const workout = data.body.workouts.find((w) => w.id === next?.workoutId);
+  const line = next
+    ? (next.run ? `${next.run.distanceKm} km at ${next.time}` : (workout && timeLabel(workout)) || `At ${next.time}`)
+    : done.map((s) => s.title).join(', ');
+
   return (
-    <section aria-labelledby="home-mission">
-      <div className="head"><h2 id="home-mission">Current mission</h2></div>
-      {priority ? (
-        <Board mission href={href('pulse')} title={priority.title} status={priority.done ? 'Today’s one thing, done' : 'Today’s one thing'} state={priority.done ? 'done' : undefined}
-          actions={(
-            <Button variant={priority.done ? 'secondary' : 'primary'} className="attention-mark" icon={priority.done ? undefined : CheckIcon} aria-label={`${priority.done ? 'Undo done' : 'Mark done'}: ${priority.title}`} onClick={() => void dispatch({ type: 'priority.toggle', done: !priority.done })}>
-              {priority.done ? 'Undo' : 'Mark done'}
-            </Button>
-          )}
-        />
-      ) : <Board mission href={href('pulse')} title="No mission yet" status="Pick today’s one thing" state="empty" />}
+    <section className="home-hero" aria-label="Today's workout">
+      <div className="home-hero-figure" data-legs={legs && !running ? '' : undefined}>
+        {running
+          ? <img className="home-run" src={theme === 'dark' ? runDark : runLight} alt="Running figure." width={760} height={980} decoding="async" />
+          : <Figure view={view} lit={lit} labels={wide && next?.type === 'lift' ? labels : []} alt={`Body figure.${words}`} />}
+      </div>
+      <div className="home-hero-text">
+        {next && <p className="home-tag">{DAY_KINDS[next.type][0]}</p>}
+        <h2 data-long={next && next.title.length > 24 ? '' : undefined}>{next ? next.title : trained ? 'Done for today' : 'Rest day'}</h2>
+        {line && <p className="home-time">{next && <TimerIcon size={18} />}<span>{line}</span></p>}
+        {next && (
+          <a className={buttonVariants({ variant: 'primary', className: 'home-start' })} href={href('body', 'train', next.id)} aria-label={`Start ${next.title}`}>
+            <PlayIcon size={18} filled />Start
+          </a>
+        )}
+      </div>
     </section>
   );
 }
 
-function Attention({ data, today }: { data: AppData; today: string }) {
+/** Three numbers that no card below repeats, each its own way in. */
+function Numbers({ data, today }: { data: AppData; today: string }) {
+  const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1)).length;
+  const week = lastDays(today, daysBetween(weekStart(today), today) + 1);
+  const trained = data.body.sessions.filter((s) => week.includes(s.date)).length;
+  return (
+    <div className="home-numbers">
+      <Stats label="Today in numbers" stats={[
+        [href('rhythm'), bestStreak(data, today), 'Day streak'],
+        [href('focus'), due, 'Due soon'],
+        [href('body'), trained, 'Workouts'],
+      ]} />
+    </div>
+  );
+}
+
+function Mission({ data, hasStart }: { data: AppData; hasStart: boolean }) {
   const { dispatch } = useAppData();
-  const loops = openLoops(data, today);
+  const today = useToday();
   const priority = data.priority?.date === today ? data.priority : undefined;
-  const planned = splitFor(data, today).filter((s) => !data.body.sessions.some((w) => w.date === today && w.splitId === s.id));
-  const soon = loops.filter((l) => l.due && l.due <= addDays(today, 1) && l.id !== priority?.taskId && l.id !== 'priority').slice(0, 3);
-  // The task just finished here, so it can be taken back. The list's heading takes the focus of whatever row or button goes.
+  return (
+    <section aria-labelledby="home-mission" className="home-mission">
+      <h2 id="home-mission" className="home-label"><FlagIcon size={16} />Current mission</h2>
+      {priority ? (
+        <Board mission href={href('pulse')} title={priority.title} state={priority.done ? 'done' : undefined} status={priority.done ? 'Done. Nice work.' : undefined}
+          actions={(
+            // While the card above has its Start, that is the one orange button.
+            <Button variant={priority.done || hasStart ? 'secondary' : 'primary'} className="attention-mark" icon={priority.done ? undefined : CheckIcon} aria-label={`${priority.done ? 'Undo done' : 'Mark done'}: ${priority.title}`} onClick={() => void dispatch({ type: 'priority.toggle', done: !priority.done })}>
+              {priority.done ? 'Undo' : 'Mark done'}
+            </Button>
+          )}
+        />
+      ) : <Board mission href={href('pulse')} title="No mission yet" status="Pick your one thing for today" state="empty" />}
+    </section>
+  );
+}
+
+/** Today's other sessions, and what is due by tomorrow. */
+function Next({ data, today, later, hasHero }: { data: AppData; today: string; later: SplitSession[]; hasHero: boolean }) {
+  const { dispatch } = useAppData();
+  const priority = data.priority?.date === today ? data.priority : undefined;
+  const soon = data.focus.tasks
+    .filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1) && t.id !== priority?.taskId)
+    .sort((a, b) => a.due!.localeCompare(b.due!))
+    .slice(0, 3);
+  // The task just finished here, so it can be taken back. The heading takes the focus of whatever row or button goes.
   const [finished, setFinished] = useState<{ id: string; title: string }>();
   const [error, setError] = useState('');
-  const keepFocus = () => document.getElementById('home-attention')?.focus();
+  const keepFocus = () => document.getElementById('home-next')?.focus();
   const finish = async (id: string, title: string) => {
     keepFocus();
     const result = await dispatch({ type: 'task.complete', taskId: id });
@@ -146,30 +202,24 @@ function Attention({ data, today }: { data: AppData; today: string }) {
   };
 
   return (
-    <section aria-labelledby="home-attention">
-      <div className="head"><h2 id="home-attention" tabIndex={-1}>Needs attention</h2></div>
+    <section aria-labelledby="home-next" className="home-next">
+      <h2 id="home-next" className="home-label" tabIndex={-1}>Up next</h2>
       <ul className="card attention">
-        {planned.map((s) => (
-          <li key={s.id} className="attention-row box accent-body">
+        {later.map((s) => (
+          <li key={s.id} className="attention-row box">
             <span className="row-tile">{s.type === 'run' ? <RunIcon size={22} /> : <BarbellIcon size={22} />}</span>
-            <a className="attention-text stretch" href={href('body')}><b>{s.title}</b><span>Set for {s.time}, not logged</span></a>
+            <a className="attention-text stretch" href={href('body')}><b>{s.title}</b><span>Today, {s.time}</span></a>
             <a className={buttonVariants({ className: 'attention-log' })} href={href('body', 'train', s.id)} aria-label={`Log ${s.title}`}>Log</a>
           </li>
         ))}
         {soon.map((task) => (
-          <li key={task.id} className="attention-row box accent-focus">
+          <li key={task.id} className="attention-row box">
             <span className="row-tile"><CrosshairIcon size={22} /></span>
             <a className="attention-text stretch" href={href('focus', 'task', task.id)}><b>{task.title}</b><span>{dueWords(task.due!, today)}</span></a>
             <button type="button" className="check" aria-pressed="false" aria-label={`Mark done: ${task.title}`} onClick={() => void finish(task.id, task.title)}><i><CheckIcon size={16} /></i></button>
           </li>
         ))}
-        {!planned.length && !soon.length && <li className="home-quiet">Nothing else needs you right now.</li>}
-        {loops.length > 0 && (
-          <li className="attention-row attention-all box">
-            <a className="attention-text stretch" href={href('pulse')}><b>Open loops</b><span>{loops.length} open</span></a>
-            <CaretRightIcon size={18} />
-          </li>
-        )}
+        {!later.length && !soon.length && <li className="home-quiet">{hasHero ? 'Nothing else for now.' : 'All clear for now.'}</li>}
       </ul>
       <div className="home-done">
         <p role="status">{finished && `Finished: ${finished.title}`}</p>
@@ -180,129 +230,33 @@ function Attention({ data, today }: { data: AppData; today: string }) {
   );
 }
 
-function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd: () => void }) {
-  return (
-    <>
-      <div className="home-day">
-        <Player me={data.people.find((p) => p.is_self)} data={data} today={today} />
-        <Mission data={data} />
-        <Attention data={data} today={today} />
-        <section aria-labelledby="home-quick">
-          <div className="head"><h2 id="home-quick">Quick actions</h2></div>
-          <div className="quick">
-            <button type="button" className="accent-notes" aria-haspopup="dialog" onClick={onAdd}><NotePencilIcon size={28} /><span>New note</span></button>
-            <a className="accent-notes" href={href('notes', 'voice')}><MicrophoneIcon size={28} /><span>Voice note</span></a>
-            <a className="accent-body" href={href('body', 'fuel')}><MealIcon size={28} /><span>Log meal</span></a>
-            <a className="accent-rhythm" href={href('rhythm')} onClick={() => reveal('rhythm-reset')}><RepeatIcon size={28} /><span>Reset</span></a>
-          </div>
-        </section>
-      </div>
-
-      <section className="home-areas" aria-labelledby="home-areas">
-        <div className="head"><h2 id="home-areas">Your areas</h2></div>
-        <Areas data={data} today={today} />
-      </section>
-    </>
-  );
-}
-
-/** One area's board in its grid cell. */
-function Area({ id, name, wide, ...board }: { id: RegionId; name: string; icon: IconType; wide?: boolean; status: string; state?: 'attention' | 'done'; children: ReactNode }) {
-  return (
-    <li className={wide ? `area area-${id} area-wide` : `area area-${id}`}>
-      <Board area={id} title={name} href={href(id)} {...board} />
-    </li>
-  );
-}
-
+/** One small card per area: its icon, its name and one line. */
 function Areas({ data, today }: { data: AppData; today: string }) {
   const sleep = data.sleep.find((s) => s.date === today);
-  const low = sleep !== undefined && sleep.hours < LOW_SLEEP_HOURS;
-  // The sleep bar runs from zero to twice the gate, so the gate sits in its middle.
-  const gate = sleep ? share(sleep.hours, LOW_SLEEP_HOURS * 2) * 100 : 0;
-
-  const runs = splitFor(data, today);
-  const run = runs.find((s) => s.run);
-  const logged = data.body.sessions.filter((s) => s.date === today);
-  const toLog = runs.filter((s) => !logged.some((w) => w.splitId === s.id)).length;
-  const week = lastDays(addDays(weekStart(today), 6), 7);
-  const trained = week.filter((day) => data.body.sessions.some((s) => s.date === day)).length;
-  const fuel = fuelTotals(data, today);
-  const target = fuelTarget(data, today);
-
-  const habits = plannedOn(data, today).length;
-  const done = habitsDoneOn(data, today);
-  const best = Math.max(0, ...data.rhythm.habits.map((h) => habitStreak(data, h, today)));
-  const [week7, week14] = [7, 14].map((days) => {
-    const rows = consistency(data, today, days);
-    return Math.round(share(rows.reduce((sum, r) => sum + r.done, 0), rows.reduce((sum, r) => sum + r.total, 0)) * 100);
-  });
-
-  const next = data.focus.tasks.filter((t) => t.status === 'active' && t.due).sort((a, b) => a.due!.localeCompare(b.due!))[0];
-  const days = next ? daysBetween(today, next.due!) : 0;
-  const kawing = tasksInTrack(data, 'kawing').filter((t) => t.status === 'active').slice(0, KAWING_ACTIVE_LIMIT);
-  const active = kawingActiveCount(data);
-
-  const note = [...data.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  const nodes = memoryNodes(data.mind).length;
-  const pillars = mindByPillar(data.mind);
-  const connected = PILLARS.filter((p) => pillars[p].length).sort((a, b) => pillars[b].length - pillars[a].length);
-  const others = data.people.filter((p) => !p.is_self);
-  const closest = [...others].sort((a, b) => (b.closeness ?? 0) - (a.closeness ?? 0)).slice(0, 4);
-
+  const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due).map((t) => t.due!).sort()[0];
+  const days = due ? daysBetween(today, due) : 0;
+  const lines: [RegionId, ReactNode][] = [
+    ['pulse', !sleep ? 'No sleep logged' : `${sleep.hours} h sleep${sleep.hours < LOW_SLEEP_HOURS ? ', go easy' : ''}`],
+    ['body', `${fuelTotals(data, today).kcal.toLocaleString('en-US')} kcal eaten`],
+    ['rhythm', `${habitsDoneOn(data, today)} of ${count(plannedOn(data, today).length, 'habit')}`],
+    ['focus', !due ? 'Nothing due' : days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${count(days, 'day')}`],
+    ['network', count(data.people.filter((p) => !p.is_self).length, 'person', 'people')],
+    ['mind', <><span className="area-big num">{memoryNodes(data.mind).length}</span> ideas and memories</>],
+    ['notes', count(data.notes.length, 'note')],
+  ];
   return (
-    <ul className="home-grid">
-      <Area id="pulse" name="Pulse" icon={HeartbeatIcon} wide status={!sleep ? 'No sleep yet' : low ? 'Low sleep' : 'Full day'} state={low ? 'attention' : undefined}>
-        <p className="area-big">{sleep ? <>{sleep.hours} <small>h slept</small></> : <small>Log last night</small>}</p>
-        <p className="area-note">{low ? `Under the ${LOW_SLEEP_HOURS} h gate, only essentials show.` : sleep ? `Meets the ${LOW_SLEEP_HOURS} h gate.` : `Under ${LOW_SLEEP_HOURS} h, only essentials show.`}</p>
-        <span className="gate" aria-hidden><b style={{ width: `${gate}%` }} /><u /></span>
-      </Area>
-      <Area id="body" name="Body" icon={BarbellIcon} status={toLog ? `${toLog} to log` : logged.length ? 'Logged today' : 'Rest day'} state={!toLog && logged.length ? 'done' : undefined}>
-        <p className="area-big">{run?.run ? <>{run.run.distanceKm} <small>km</small></> : runs.length ? <>{runs.length} <small>today</small></> : 'Rest'}</p>
-        <p className="area-note">{run ? run.title : runs.map((s) => s.title).join(', ') || 'Nothing set today'}</p>
-        <Meter label="Calories" value={fuel.kcal} max={target} unit="kcal" />
-        <Meter label="Protein" value={fuel.proteinG} max={data.settings.proteinTargetG} unit="g" />
-        <span className="visually-hidden">{trained} training days this week</span>
-        <span className="week" aria-hidden>
-          {week.map((day) => (
-            <span key={day} data-today={day === today ? '' : undefined}>
-              <i data-state={data.body.sessions.some((s) => s.date === day) ? 'done' : day >= today && splitFor(data, day).length ? 'planned' : undefined} />
-              {narrowDay.format(fromDayKey(day))}
-            </span>
-          ))}
-        </span>
-      </Area>
-      <Area id="rhythm" name="Rhythm" icon={RepeatIcon} status={!habits ? 'None today' : done === habits ? 'All done' : best ? `Best streak ${best} ${best === 1 ? 'day' : 'days'}` : 'No streak yet'} state={habits && done === habits ? 'done' : undefined}>
-        <p className="area-big">{habits - done} <small>left</small></p>
-        <p className="area-note">{done} of {habits} done today</p>
-        <p className="area-note">Last 7 days {week7}%, 14 days {week14}%</p>
-        <span className="ten" aria-hidden>{data.rhythm.habits.map((h, i) => <i key={h.id} data-on={i < done ? '' : undefined} />)}</span>
-      </Area>
-      <Area id="focus" name="Focus" icon={CrosshairIcon} wide status={next ? dueWords(next.due!, today) : 'No deadlines'} state={next && days < 0 ? 'attention' : undefined}>
-        {next && <p className="area-big">{Math.abs(days)} <small>{Math.abs(days) === 1 ? 'day' : 'days'} {days < 0 ? 'over' : 'left'}</small></p>}
-        {next && <p className="area-note">{next.title}</p>}
-        <span className="slots">
-          <span className="slots-title">Kawing tasks, {active} of {KAWING_ACTIVE_LIMIT}</span>
-          {kawing.map((t) => <span key={t.id}><span>{t.title}</span><span>{[t.delegateTo, t.due && shortDate.format(fromDayKey(t.due))].filter(Boolean).join(', ')}</span></span>)}
-        </span>
-      </Area>
-      <Area id="network" name="Network" icon={NetworkIcon} status={`${data.people.filter((p) => p.ring === 'family').length} family`}>
-        <p className="area-big">{data.people.length}</p>
-        <p className="area-note">people</p>
-        <span className="faces" aria-hidden>{closest.map((p) => <i key={p.id}>{initials(p.name)}</i>)}</span>
-      </Area>
-      <Area id="mind" name="Mind" icon={BrainIcon} status={`${connected.length} ${connected.length === 1 ? 'pillar' : 'pillars'}`}>
-        <p className="area-big">{nodes} <small>nodes</small></p>
-        {connected[0] && <p className="area-note">Largest pillar: {PILLAR_LABELS[connected[0]]}</p>}
-      </Area>
-      <Area id="notes" name="Notes" icon={NotePencilIcon} wide status={`${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}`}>
-        {note ? (
-          <>
-            <p className="quote">{parseInput(lead(note).text).tokens.map((t, i) => (t.type === 'text' ? <span key={i}>{t.raw}</span> : <em key={i}>{t.raw}</em>))}</p>
-            <p className="area-note">Newest, {shortDate.format(new Date(note.createdAt))}</p>
-          </>
-        ) : <p className="area-note">No notes yet. Add the first one.</p>}
-      </Area>
-    </ul>
+    <section aria-labelledby="home-areas" className="home-areas">
+      <h2 id="home-areas" className="home-label">Your areas</h2>
+      <ul className="home-grid">
+        {lines.map(([id, line]) => {
+          const { name, icon } = REGIONS.find((r) => r.id === id)!;
+          return (
+            <li key={id} className={`area area-${id}`}>
+              <Board area={id} icon={icon} title={name} href={href(id)}><p className="area-line">{line}</p></Board>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

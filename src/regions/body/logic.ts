@@ -1,14 +1,76 @@
 // Body's own pure rules: previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
 import { addDays, fromDayKey, weekStart } from '../../core/dates';
 import { formatClock } from '../../core/countdown';
-import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
+import { muscleSets, splitFor } from '../../core/rules';
+import { MUSCLE_GROUPS, type AppData, type BodyMorph, type BodySnapshot, type DayKey, type MuscleGroup, type MuscleSets, type RunLog, type SetLog, type SplitSession, type Workout, type WorkoutItem, type WorkoutSession } from '../../core/types';
+import type { Lit } from '../../figure/layers';
 import { LIMITS, timeLabel } from '../../core/workouts';
 import { weekPlan, type WeekSession } from './plan';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', core: 'Core', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
 
+const UPPER: readonly MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms'];
+const LOWER: readonly MuscleGroup[] = ['glutes', 'quads', 'hamstrings', 'calves'];
+
+export type Group = 'Upper body' | 'Lower body' | 'Full body' | 'Core';
+
+/** Which filter a workout stands under: a half is named when it has at least twice the other's sets. null when it names no muscle. */
+export function groupOf(sets: Partial<MuscleSets>): Group | null {
+  const sum = (list: readonly MuscleGroup[]) => list.reduce((total, m) => total + (sets[m] ?? 0), 0);
+  const [upper, lower] = [sum(UPPER), sum(LOWER)];
+  if (!upper && !lower) return sets.core ? 'Core' : null;
+  return upper >= 2 * lower ? 'Upper body' : lower >= 2 * upper ? 'Lower body' : 'Full body';
+}
+
+/**
+ * What exercises work, by their own muscle groups: how many sets each muscle gets, the muscles most worked first,
+ * those that some exercise works first hand, and how strongly each shows on the figure.
+ */
+export function worked(data: AppData, items: { exerciseId: string; sets: number }[]) {
+  const sets = muscleSets(items.flatMap(({ exerciseId, sets: n }) => Array.from({ length: n }, () => ({ exerciseId, reps: 0, loadKg: 0 }))), data.body.exercises);
+  const muscles = MUSCLE_GROUPS.filter((m) => sets[m]).sort((a, b) => sets[b]! - sets[a]!);
+  const main = new Set(items.flatMap(({ exerciseId }) => data.body.exercises.find((e) => e.id === exerciseId)?.primary ?? []));
+  const lit: Lit = Object.fromEntries(muscles.map((m) => [m, sets[m]! / sets[muscles[0]!]!]));
+  return { sets, muscles, primary: muscles.filter((m) => main.has(m)), lit };
+}
+
+/** The height of each muscle's middle on the figure, as a share of the picture (src/figure/README.md), to crop to it. */
+export const SPOT: Record<MuscleGroup, number> = { chest: 0.24, back: 0.28, shoulders: 0.22, biceps: 0.3, triceps: 0.28, forearms: 0.37, core: 0.36, glutes: 0.47, quads: 0.6, hamstrings: 0.6, calves: 0.77 };
+
+/** The address Start goes to: today's row of the plan, or the next one, so that the week counts it. */
+export function startOf(data: AppData, workout: Workout, today: DayKey): string {
+  const left = weekPlan(data, today).filter((s) => s.split.workoutId === workout.id && s.state !== 'done');
+  // The next one still ahead, or else what was missed.
+  const own = left.find((s) => (s.on ?? s.date) >= today) ?? left[0];
+  return splitFor(data, today).find((s) => s.workoutId === workout.id)?.id ?? own?.split.id ?? data.body.split.find((s) => s.workoutId === workout.id)?.id ?? workout.id;
+}
+
+/** "35 min", "1 h 5 min". Empty when there is no set. */
+export const minutesLabel = (workout: Pick<Workout, 'restSec' | 'items'>): string => timeLabel(workout).replace('About ', '');
+
 /** "Dec 21" */
 export const shortDate = (day: DayKey): string => fromDayKey(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+export interface ShapeDraft {
+  month: string;
+  heightCm: string;
+  weightKg: string;
+  morph: BodyMorph;
+}
+
+/** The monthly shape as its form starts. Height and weight are blank until the person has saved them: none is made up. */
+export const shapeDraft = (month: string, saved?: BodySnapshot): ShapeDraft => ({
+  month,
+  heightCm: String(saved?.heightCm ?? ''),
+  weightKg: String(saved?.weightKg ?? ''),
+  morph: saved?.morph ?? { bodyFat: 0.5, shoulders: 0.5, waist: 0.5, muscle: 0.5 },
+});
+
+/** The height the 3D figure is drawn at as it is. */
+export const REFERENCE_HEIGHT_CM = 170;
+
+/** A slider from 0 to 1 as a morph target of figure.glb: the middle is the body as drawn, the ends are -1 and 1. */
+export const influence = (value: number): number => (value - 0.5) * 2;
 
 /** A typed number, or NaN for a blank, which Number() would read as 0. */
 export const typed = (text: string): number => (text.trim() ? Number(text) : Number.NaN);
@@ -30,9 +92,9 @@ export function lastLine(sets: SetLog[]): string {
   return `Last time${first.loadKg ? ` ${first.loadKg} kg` : ''}: ${sets.map(amount).join(', ')}`;
 }
 
-/** A closed exercise of the builder: "3 × 10 · 45 kg · rest 1:30". */
+/** A closed exercise of the builder: "3 × 10, 45 kg, rest 1:30". */
 export const itemLine = (item: WorkoutItem, restSec: number): string =>
-  [`${item.sets} × ${amount(item)}`, item.loadKg === undefined ? '' : `${item.loadKg} kg`, `rest ${formatClock(item.restSec ?? restSec)}`].filter(Boolean).join(' · ');
+  [`${item.sets} × ${amount(item)}`, item.loadKg === undefined ? '' : `${item.loadKg} kg`, `rest ${formatClock(item.restSec ?? restSec)}`].filter(Boolean).join(', ');
 
 /** An exercise as it is added: 3 × 10 with no weight, or the numbers of the last logged sets. */
 export function newItem(id: string, exerciseId: string, last: SetLog[]): WorkoutItem {
@@ -109,18 +171,18 @@ export const detail = (s: SplitSession): string => (s.run ? `${s.run.distanceKm}
 
 /** The second line of a session still to do. */
 export function plannedLine(data: AppData, split: SplitSession): string {
-  if (split.run) return `${detail(split)} · ${split.time}`;
+  if (split.run) return `${detail(split)}, ${split.time}`;
   if (split.type !== 'lift') return detail(split);
   const workout = data.body.workouts.find((w) => w.id === split.workoutId);
   const n = split.exercises.length;
-  return [`${n} ${n === 1 ? 'exercise' : 'exercises'}`, workout && timeLabel(workout)].filter(Boolean).join(' · ');
+  return [`${n} ${n === 1 ? 'exercise' : 'exercises'}`, workout && timeLabel(workout).toLowerCase()].filter(Boolean).join(', ');
 }
 
 /** What a logged session came to. */
 export function outcome(s: WorkoutSession): string {
   const lifts = new Set(s.sets.map((set) => set.exerciseId)).size;
-  const what = s.run ? `${s.run.distanceKm} km · ${formatTime(s.run.durationSec)}` : [lifts ? `${lifts} ${lifts === 1 ? 'lift' : 'lifts'}` : '', `${s.durationMin} min`].filter(Boolean).join(' · ');
-  return s.effort ? `${what} · effort ${s.effort}` : what;
+  const what = s.run ? `${s.run.distanceKm} km, ${formatTime(s.run.durationSec)}` : [lifts ? `${lifts} ${lifts === 1 ? 'lift' : 'lifts'}` : '', `${s.durationMin} min`].filter(Boolean).join(', ');
+  return s.effort ? `${what}, effort ${s.effort}` : what;
 }
 
 /** A run that is probably the same one: that day, about that far and, where both say so, about that time. */

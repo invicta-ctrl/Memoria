@@ -1,12 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { previousSession } from '../../src/core/rules';
-import { MUSCLE_GROUPS, type WorkoutSession } from '../../src/core/types';
-import { morphPart, PARTS } from '../../src/regions/body/figure';
-import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, plannedLine, sameRun, targetPace, timeline, typed, weekOptions, weekStrip } from '../../src/regions/body/logic';
-import { apply, seed, TODAY } from './helpers';
+import { plannedMuscles, previousSession } from '../../src/core/rules';
+import type { SplitSession, WorkoutSession } from '../../src/core/types';
+import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, influence, plannedLine, sameRun, shapeDraft, targetPace, timeline, typed, weekOptions, weekStrip, groupOf, worked } from '../../src/regions/body/logic';
+import { apply, run, seed, TODAY } from './helpers';
 
+const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
 const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', date: '2026-03-02', completedAt: '2026-03-02T09:00:00.000Z', type: 'lift', title: 'Upper', sets: [], durationMin: 60, muscles: {}, intensity: 'moderate', ...more });
 const bench = (reps: number, loadKg: number) => ({ exerciseId: 'bench', reps, loadKg });
+
+describe('what a workout works', () => {
+  it('lights only the muscles its exercises name, the most worked strongest', () => {
+    const data = seed();
+    const { muscles, primary, lit } = worked(data, [{ exerciseId: 'bench', sets: 4 }]);
+    expect(muscles).toEqual(['chest', 'shoulders', 'triceps']);
+    expect(primary).toEqual(['chest']);
+    expect(lit).toEqual({ chest: 1, shoulders: 0.5, triceps: 0.5 });
+    expect(worked(data, [{ exerciseId: 'gone', sets: 3 }])).toMatchObject({ muscles: [], lit: {} });
+  });
+
+  it('files it under the half that has twice the other, or under both', () => {
+    expect(groupOf({ chest: 4, quads: 2 })).toBe('Upper body');
+    expect(groupOf({ back: 3, quads: 4, glutes: 2 })).toBe('Lower body');
+    expect(groupOf({ back: 3, quads: 4 })).toBe('Full body');
+    expect(groupOf({ core: 3 })).toBe('Core');
+    expect(groupOf({})).toBeNull();
+  });
+});
 
 describe('recall and the builder', () => {
   it('reads a blank field as no number, never as zero', () => {
@@ -21,8 +40,8 @@ describe('recall and the builder', () => {
     expect(newItem('a', 'bench', [])).toEqual({ id: 'a', exerciseId: 'bench', sets: 3, reps: 10 });
     expect(newItem('a', 'bench', [bench(8, 40), bench(6, 45)])).toEqual({ id: 'a', exerciseId: 'bench', sets: 2, reps: 6, loadKg: 45 });
     expect(newItem('a', 'plank', [{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 3 }])).toEqual({ id: 'a', exerciseId: 'plank', sets: 1, seconds: 5 });
-    expect(itemLine({ id: 'a', exerciseId: 'row', sets: 3, reps: 10, loadKg: 45 }, 90)).toBe('3 × 10 · 45 kg · rest 1:30');
-    expect(itemLine({ id: 'a', exerciseId: 'plank', sets: 2, seconds: 45, restSec: 60 }, 90)).toBe('2 × 45 s · rest 1:00');
+    expect(itemLine({ id: 'a', exerciseId: 'row', sets: 3, reps: 10, loadKg: 45 }, 90)).toBe('3 × 10, 45 kg, rest 1:30');
+    expect(itemLine({ id: 'a', exerciseId: 'plank', sets: 2, seconds: 45, restSec: 60 }, 90)).toBe('2 × 45 s, rest 1:00');
   });
 
   it('reads back a builder draft, and nothing that is not one', () => {
@@ -73,21 +92,32 @@ describe('week scrubber', () => {
   });
 });
 
-describe('figure', () => {
-  const middle = { bodyFat: 0.5, shoulders: 0.5, waist: 0.5, muscle: 0.5 };
-
-  it('has a part for every muscle group', () => {
-    for (const muscle of MUSCLE_GROUPS) expect(PARTS.some((p) => p.muscle === muscle), muscle).toBe(true);
+describe('the monthly shape', () => {
+  it('makes up no height or weight when nothing is saved, and saving asks for them', () => {
+    const draft = shapeDraft('2026-03');
+    expect(draft).toMatchObject({ heightCm: '', weightKg: '' });
+    const data = seed();
+    const result = run(data, { type: 'body.saveSnapshot', snapshot: { month: draft.month, heightCm: typed(draft.heightCm), weightKg: typed(draft.weightKg), morph: draft.morph } });
+    expect(result).toMatchObject({ ok: false, error: { message: 'Enter a height in cm and a weight in kg.' } });
   });
 
-  it('is unchanged with every slider in the middle, and each slider moves its own parts', () => {
-    for (const part of PARTS) expect(morphPart(part, middle)).toEqual({ x: part.x, rx: part.rx, rz: part.rz });
-    const arm = PARTS.find((p) => p.muscle === 'biceps' && p.x > 0)!;
-    const core = PARTS.find((p) => p.muscle === 'core')!;
-    expect(morphPart(arm, { ...middle, muscle: 1 }).rx).toBeGreaterThan(arm.rx);
-    expect(morphPart(arm, { ...middle, shoulders: 1 }).x).toBeGreaterThan(arm.x);
-    expect(morphPart(core, { ...middle, waist: 1 }).rx).toBeGreaterThan(core.rx);
-    expect(morphPart(core, { ...middle, bodyFat: 0 }).rx).toBeLessThan(core.rx);
+  it('starts from what was saved', () => {
+    const saved = seed().body.monthly[0]!;
+    expect(shapeDraft('2026-03', saved)).toEqual({ month: '2026-03', heightCm: String(saved.heightCm), weightKg: String(saved.weightKg), morph: saved.morph });
+  });
+
+  it('turns a slider into a morph target, with the middle as drawn', () => {
+    expect([0, 0.5, 1].map(influence)).toEqual([-1, 0, 1]);
+  });
+});
+
+describe('the muscles of a day', () => {
+  it('are a share of the most worked one, and nothing on a rest day', () => {
+    const data = seed();
+    const only: SplitSession = { ...upper, weekday: 3, exercises: [{ exerciseId: 'bench', sets: 4, reps: 6 }] };
+    const planned = { ...data, body: { ...data.body, split: [only], plan: [] } };
+    expect(plannedMuscles(planned, TODAY)).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.5 });
+    expect(plannedMuscles(planned, '2026-03-12')).toEqual({});
   });
 });
 
@@ -111,8 +141,8 @@ describe('Today', () => {
   it('says what a session still to do holds', () => {
     const data = seed();
     const line = (id: string) => plannedLine(data, data.body.split.find((s) => s.id === id)!);
-    expect(line('upper-b')).toMatch(/^4 exercises · About \d+ min$/);
-    expect(line('run-easy')).toBe('5 km easy · 06:00');
+    expect(line('upper-b')).toMatch(/^4 exercises, about \d+ min$/);
+    expect(line('run-easy')).toBe('5 km easy, 06:00');
     expect(line('bjj-wed')).toBe('Mat class');
   });
 });
