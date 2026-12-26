@@ -32,7 +32,9 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. Each branch adds its own, on that branch.
+### `feat/rhythm-amounts`: Rhythm as rows that fill
+
+Task 13, by a cloud session with a Sonnet 5.6 writer on the laptop (`D:\Documents\Projects\Memoria-rhythm`, `E2E_PORT` 8830). Built: the accepted [change](looks/rhythm-focus/spec-change.md) and its drawings only. Next: the data (habits with amounts, days, skip, archive; `rhythm.logs`; saved data one version up) with unit tests, then the screens.
 
 ## Skills used
 
