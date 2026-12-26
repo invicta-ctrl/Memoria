@@ -188,6 +188,17 @@ test('one task by keyboard: move its day, hand it over, give it an amount, finis
   await expect(button(page, 'Surveying mock exam')).toHaveCount(0);
 });
 
+test('a task’s sheet opens its project’s statistics, and Focus still answers afterwards', async ({ page }) => {
+  await open(page);
+  await button(page, 'Beam design problem set').click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Statistics', exact: true }).click();
+  await expect(page).toHaveURL(/#\/focus\/statistics\/steeldes$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Close statistics' }).click();
+  await button(page, 'Beam design problem set').click();
+  await expect(page.getByRole('dialog', { name: 'Beam design problem set' })).toBeVisible();
+});
+
 test('a missed day is said on the row, at the project and in the calendar', async ({ page }) => {
   // The sample is saved on the 11th, then read again on the 14th.
   await open(page);
