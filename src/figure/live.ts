@@ -315,7 +315,8 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
   let drawn = false;
   return {
     show(state) {
-      holding = state.props;
+      // A motion the file does not have yet stands empty-handed: a bar between hanging hands would cut through the hips.
+      holding = gltf.animations.some((c) => c.name === state.motion) ? state.props : [];
       for (let i = 0; i < MUSCLE_GROUPS.length; i += 1) target[i + 1] = state.lit[MUSCLE_GROUPS[i]!] ?? 0;
       if (!drawn || motion !== state.motion) {
         motion = state.motion;
