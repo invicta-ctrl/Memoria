@@ -40,3 +40,12 @@ export function tokenRgb(name: `--${string}`): { r: number; g: number; b: number
   const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
   return { r: r / 255, g: g / 255, b: b / 255, a: a / 255 };
 }
+
+/**
+ * Home and the profile are a dark stage in both themes. With the Core sheet open they show the chosen theme, so the
+ * switch there can be seen working.
+ */
+export function applyScreenTheme(stage: boolean, preference: ThemePreference): () => void {
+  document.documentElement.toggleAttribute('data-stage', stage);
+  return applyTheme(stage ? 'dark' : preference);
+}

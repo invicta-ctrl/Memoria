@@ -11,13 +11,19 @@ export interface Route {
   /** The Core sheet is open over the current screen. */
   core: boolean;
   notFound: boolean;
+  /** The owner's profile, #/me. */
+  me: boolean;
 }
+
+/** Home and the profile, which are drawn as a dark stage. */
+export const onStage = (route: Route): boolean => !route.region && !route.notFound && !route.core;
 
 export function parseHash(hash: string): Route {
   const [pathname = '', query = ''] = hash.replace(/^#/, '').split('?');
   const [first, ...path] = pathname.split('/').filter(Boolean).map(safeDecode);
   const region = REGION_IDS.find((id) => id === first) ?? null;
-  return { region, path: region ? path : [], core: query === 'core', notFound: first !== undefined && region === null };
+  const me = first === 'me';
+  return { region, path: region || me ? path : [], core: query === 'core', notFound: first !== undefined && region === null && !me, me };
 }
 
 function safeDecode(part: string): string {
@@ -30,6 +36,8 @@ function safeDecode(part: string): string {
 
 /** The link to a screen: href('focus', 'calendar') is "#/focus/calendar". */
 export const href = (region: RegionId | null = null, ...path: string[]): string => (region ? `#/${[region, ...path.map(encodeURIComponent)].join('/')}` : '#/');
+
+export const ME = '#/me';
 
 export function navigate(to: string, { replace = false } = {}): void {
   if (replace) window.location.replace(to);

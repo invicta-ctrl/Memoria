@@ -1,11 +1,11 @@
 import { PlusIcon } from './components/icons';
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
-import { closeCore, href, useRoute } from './core/router';
+import { closeCore, href, onStage, useRoute } from './core/router';
 import { SIGN_IN_PATH } from './core/session';
-import { applyTheme } from './core/theme';
+import { applyScreenTheme } from './core/theme';
 import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
 import { watchKeyboard } from './core/viewport';
@@ -17,6 +17,7 @@ import { TopBar } from './shell/TopBar';
 
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
 const Home = lazy(() => import('./shell/Home'));
+const Me = lazy(() => import('./me/Me'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 const AddSheet = lazy(() => import('./shell/AddSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
@@ -55,13 +56,15 @@ export function App() {
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
-  const screen = `${route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
+  const screen = `${route.me ? 'me' : route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
   const previous = useRef(screen);
   const [coreMounted, setCoreMounted] = useState(route.core);
   if (route.core && !coreMounted) setCoreMounted(true);
 
   const theme = data?.settings.theme;
-  useEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
+  const stage = onStage(route);
+  // Before the paint, so a screen is never seen in the other one's colors.
+  useLayoutEffect(() => (theme ? applyScreenTheme(stage, theme) : undefined), [theme, stage]);
   useEffect(watchKeyboard, []);
 
   // Which of the two shell sheets is showing, and which have been asked for at least once.
@@ -83,7 +86,7 @@ export function App() {
 
   useEffect(() => {
     const region = REGIONS.find((r) => r.id === route.region);
-    document.title = region ? `${region.name} · Memoria` : 'Memoria';
+    document.title = region ? `${region.name} · Memoria` : route.me ? 'Profile · Memoria' : 'Memoria';
     if (previous.current === screen) return;
     previous.current = screen;
     // A tab or a list that stays on screen keeps the focus and the scroll position.
@@ -92,9 +95,9 @@ export function App() {
     // Moving to another screen starts at its top, and screen readers follow.
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [screen, route.region]);
+  }, [screen, route.region, route.me]);
 
-  const active = route.notFound ? undefined : route.region;
+  const active = route.notFound || route.me ? undefined : route.region;
   const Screen = route.region && SCREENS[route.region];
 
   return (
@@ -104,14 +107,14 @@ export function App() {
         <TopBar />
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />
-          <ErrorBoundary key={route.region ?? 'home'}>
+          <ErrorBoundary key={route.me ? 'me' : route.region ?? 'home'}>
             <Suspense fallback={loading}>
               {route.notFound ? (
                 <div className="screen">
                   <ScreenHeader title="Page not found" />
                   <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : <Home onAdd={() => open('add')} />}
+              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me path={route.path} /> : <Home />}
             </Suspense>
           </ErrorBoundary>
         </main>

@@ -29,7 +29,16 @@ As of 2026-12-26, 12:17 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. The Body session adds its own on its next branch.
+### `feat/player-look`: game-style profile and dashboard (task 9)
+
+Handed over on 2026-12-26, unfinished, no pull request yet. The direction and the three pictures are already on `main` (pull request 13, [direction.md](looks/player/direction.md)).
+
+- **Written:** the dashboard (`src/shell/Home.tsx`, `home.css`), the profile at `#/me` (`src/me/`: card, life bar, numbers, look picker, edit sheet with photo), the 3D stage and the seven floating pieces (`src/stage/`), `me.save` and the life bar rule (`src/core/me.ts`). Home and the profile are always dark (`data-stage`, `applyScreenTheme`). Thesis tasks are kept off both (`offDashboard`).
+- **Where the details live:** `settings.me` on the device only: nickname, line, photo, birthday, expected age, look. It fits the storage branch as it is. It is not in the sign-in branch's server profile, so it does not follow Earl to another device yet; agree on that with `feat/own-login`.
+- **Models:** three characters from Quaternius' Ultimate Modular Men, CC0, in `src/stage/LICENSE.md`. The pieces are made in code.
+- **Checked:** typecheck, check:tokens, 198 unit tests, the build, check-repo and privacy-scan pass, with a first load of 93.0 kB of 95 kB JavaScript and 8.5 kB of 12 kB CSS. Browser tests NOT RUN, and no one has seen it drawn: this cloud session has no browser.
+- **Known problems:** every picture in `src/stage/art/` is an empty placeholder. The browser tests still describe the old Home (Needs attention, Quick actions, "no 3D on the launcher", the theme read on Home) and must be updated, and `me.ts` has no unit tests. SPEC.md, the redesign contract and the changelog still describe the old Home. The Home quick actions were dropped, since the add button has them, but Reset is only in Rhythm now. `feat/own-login` also changes `router.ts`, `App.tsx` and `main.tsx`; `feat/device-storage` changes `Home.tsx` and the shape of a note.
+- **Next step:** make a throwaway branch like `chore/shots` that draws each piece from `createPiece()` and the avatar on a clear background, save them as `src/stage/art/<area>.webp` (224 px) and `avatar.webp`, then take pictures of Home and `#/me` on a phone and a PC and fix what looks wrong. Then tests and documents, take in `main`, open the pull request, and show Earl the pictures. **Do not merge before Earl says yes to them.**
 
 
 ## Skills used

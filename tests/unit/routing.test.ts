@@ -5,7 +5,7 @@ import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
 
 describe('hash routes', () => {
   it('parses home, regions, sub-screens and the Core sheet', () => {
-    expect(parseHash('')).toEqual({ region: null, path: [], core: false, notFound: false });
+    expect(parseHash('')).toEqual({ region: null, path: [], core: false, notFound: false, me: false });
     expect(parseHash('#/body/3d')).toMatchObject({ region: 'body', path: ['3d'] });
     expect(parseHash('#/network/person/ana?core')).toMatchObject({ region: 'network', path: ['person', 'ana'], core: true });
     expect(parseHash('#/?core')).toMatchObject({ region: null, core: true, notFound: false });
