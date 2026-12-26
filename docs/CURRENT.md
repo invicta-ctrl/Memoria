@@ -1,6 +1,6 @@
 # Current state
 
-As of 2026-12-26, 09:50 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+As of 2026-12-26, 09:55 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
@@ -44,8 +44,8 @@ As of 2026-12-26, 09:50 (Asia/Manila). Branches move faster than this file, so c
 
 ### `claude/project-thread-24vs2y` (Body)
 
-- **State:** the proposal and drawings are in `docs/looks/body/`. The data foundation is built: saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals. No pull request, so CI has not run it, and no screen has changed.
-- **Next:** the Body screens, on `Board` and the contract from the two branches above.
+- **State:** the proposal and drawings are in `docs/looks/body/`. The data foundation is built: saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals. Pull request 5 is open for it; see its checks there. No screen has changed.
+- **Next:** merge pull request 5 after Earl's yes and after pull request 4, which also edits `src/core`. Then the Body screens, on `Board` and the contract from the two branches above.
 - **Careful:** a build from before version 2 cannot read upgraded data. It copies that data aside and shows the sample.
 - **Related:** `feat/body-train-eat` (worktree `Memoria-body`) holds only the icons for the drawings.
 
