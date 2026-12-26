@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Board, Button, buttonVariants } from '../components';
 import { BarbellIcon, CheckIcon, CoreIcon, CrosshairIcon, FlagIcon, PlayIcon, RunIcon, SearchIcon, TimerIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
+import { plannedOn } from '../core/habits';
 import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
 import { card } from '../core/me';
 import { REGIONS } from '../core/regions.manifest';
@@ -237,7 +238,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
   const lines: [RegionId, ReactNode][] = [
     ['pulse', !sleep ? 'No sleep logged' : `${sleep.hours} h sleep${sleep.hours < LOW_SLEEP_HOURS ? ', go easy' : ''}`],
     ['body', `${fuelTotals(data, today).kcal.toLocaleString('en-US')} kcal eaten`],
-    ['rhythm', `${habitsDoneOn(data, today)} of ${count(data.rhythm.habits.length, 'habit')}`],
+    ['rhythm', `${habitsDoneOn(data, today)} of ${count(plannedOn(data, today).length, 'habit')}`],
     ['focus', !due ? 'Nothing due' : days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${count(days, 'day')}`],
     ['network', count(data.people.filter((p) => !p.is_self).length, 'person', 'people')],
     ['mind', <><span className="area-big num">{memoryNodes(data.mind).length}</span> ideas and memories</>],
