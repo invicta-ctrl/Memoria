@@ -1,12 +1,16 @@
 # Current state
 
+## Body rebuild (proposed)
+
+The [spec change](looks/body/spec-change.md) and [drawings](looks/body/decisions.md) are waiting for the owner's choice of look. No app screen has changed. **Next:** pick the look, then the foundation slice (data migration, backup and restore).
+
 ## Redesign (branch `feat/redesign`)
 
 Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.
 
-**Next:** open a pull request into `main`, wait for `checks` and merge, then try it on a real iPhone. Nothing is deployed.
+Merged into `main` in pull request #3 (38e9e10). **Next:** try it on a real iPhone. Nothing is deployed.
 
-- **Stage:** 1, launcher. Phase 0 is merged into `main`; the redesign is not.
+- **Stage:** 1, launcher. Phase 0 and the redesign are merged into `main`.
 - **Checks:** passed locally on 2026-12-26: `node --test scripts/*.test.mjs` (29), `check-repo`, `privacy-scan`, `typecheck`, `check:tokens`, `test` (141), `build`, `check:budget` (first load 90.1 kB of 95 kB JavaScript, 6.8 kB of 12 kB CSS) and `test:e2e` (247). The browser tests run at 390x844, 768x1024 and 1440x900 (overflow, console errors, WCAG 2.2 AA with axe, 44 px targets). CI has not run this branch: it runs on a pull request.
 - **Test changes:** expectations follow the approved decisions (greeting instead of "Memoria", theme following the device, radio groups). The accessibility check now waits for fades to finish, and a `target-size` hit is checked again with the element in the middle of the screen, because a row can lie under the floating tab bar at one scroll position.
 - **Looked at:** desktop Chromium screenshots of every screen at the three sizes in light and dark.
