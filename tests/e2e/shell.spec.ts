@@ -60,7 +60,13 @@ test.describe('the first screens', () => {
 
   test('the launcher and Pulse ask for no 3D library, and Network does', async ({ page }) => {
     const scripts: Promise<string>[] = [];
-    page.on('response', (response) => { if (response.url().endsWith('.js')) scripts.push(response.text()); });
+    page.on('response', (response) => {
+      if (!response.url().endsWith('.js')) return;
+      const body = response.text();
+      // A body still on its way when the test ends must not fail it. One that fails earlier still fails the reads below.
+      body.catch(() => {});
+      scripts.push(body);
+    });
     // The same text the bundle budget looks for in three and react-force-graph-3d.
     const threeD = async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
 
