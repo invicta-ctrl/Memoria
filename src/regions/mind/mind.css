@@ -1,5 +1,15 @@
 /* A reading column: rows and the treemap do not stretch across a wide window. The search height is the box below. */
 .mind-screen { --mind-search-height: 5.5rem; max-width: 48rem; }
+/* On a wide window the graph's map is as wide as Home, and everything around it keeps the reading width. */
+@media (min-width: 1100px) {
+  .mind-screen:has(.mind-graph) { max-width: var(--content-max); }
+  .mind-screen:has(.mind-graph) > :not(.tabs, .visually-hidden),
+  .mind-screen:has(.mind-graph) > .tabs > [role="tablist"],
+  .mind-stack:has(.mind-graph) > :not(.mind-graph),
+  .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; margin-inline: auto; }
+  .mind-screen:has(.mind-graph) > .mind-search { max-width: calc(48rem + 2 * var(--space-1)); }
+}
+
 /* Focus moved by the keyboard, and search results, stop below the pinned search box. */
 .mind-screen :is(a, button, summary, .mind-results) { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--mind-search-height) + var(--space-2)); }
 
@@ -102,3 +112,31 @@
 .mind-tile:focus-visible { outline-offset: -8px; }
 /* Where a picked pillar's first row stops: clear of the floating tab bar. */
 .mind-treemap-list li:first-child { scroll-margin-bottom: calc(var(--dock-height) + var(--safe-bottom) + var(--space-8)); }
+
+/* The graph view. The map and its buttons are one solid card; the rules above stay the brain's. */
+.mind-graph { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.mind-graph-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+/* graph-view.ts puts the canvas in, sized to this box, and says which touches are the map's. */
+.mind-graph-canvas { position: relative; width: 100%; height: clamp(20rem, 60svh, 36rem); overflow: hidden; user-select: none; }
+.mind-graph-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-top: var(--hairline-width) solid var(--hairline); }
+.mind-graph-glyph { font-size: var(--text-xl); }
+
+/* The legend and the filter. A hidden group is hollow and struck through, not only paler. */
+.mind-graph-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mind-graph-chip { padding-inline: var(--space-3); font-size: var(--text-sm); }
+.mind-graph-chip[aria-pressed="false"] { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-2); }
+.mind-graph-chip[aria-pressed="false"] .mind-graph-name { text-decoration: line-through; }
+.mind-graph-swatch { flex: none; width: 10px; height: 10px; border: 2px solid; border-radius: 50%; }
+
+/* Where a picked node's row stops: clear of the floating tab bar. */
+.mind-graph-picked { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); scroll-margin-bottom: calc(var(--dock-height) + var(--safe-bottom) + var(--space-8)); }
+.mind-graph-picked > :first-child { align-self: stretch; }
+.mind-graph-picked [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+
+.mind-graph-full { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); border: 0; overflow: hidden; background: var(--box-bg); color: var(--text); overscroll-behavior: contain; }
+.mind-graph-full[open] { display: flex; flex-direction: column; }
+.mind-graph-full > .mind-graph-controls { border-top: 0; border-bottom: var(--hairline-width) solid var(--hairline); }
+.mind-graph-full-map { flex: 1; min-height: 0; }
+.mind-graph-full .mind-graph-canvas { height: 100%; }
+.mind-graph-full-panel { display: flex; flex-direction: column; gap: var(--space-3); max-height: 35dvh; overflow-y: auto; padding: var(--space-3) max(var(--box-pad), (100% - 48rem) / 2); border-top: var(--hairline-width) solid var(--hairline); }
+html:has(.mind-graph-full[open]) { overflow: hidden; }
