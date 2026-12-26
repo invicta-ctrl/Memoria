@@ -36,14 +36,12 @@ test('a release from before the sign-in makes way for it', async ({ page }) => {
   await page.goto('/signin');
   await expect(step(page, 'Welcome to Memoria')).toBeVisible();
   // What an older release's service worker is replaced with: it goes away and takes its saved pages along.
-  const left = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     await caches.open('memoria-shell-old');
-    const registration = await navigator.serviceWorker.register('/sw.js');
-    const worker = registration.installing ?? registration.waiting ?? registration.active;
-    await new Promise<void>((resolve) => { if (worker?.state === 'activated') resolve(); else worker?.addEventListener('statechange', () => { if (worker.state === 'activated') resolve(); }); });
-    return { caches: await caches.keys(), registrations: (await navigator.serviceWorker.getRegistrations()).length };
+    await navigator.serviceWorker.register('/sw.js');
   });
-  expect(left).toEqual({ caches: [], registrations: 0 });
+  const left = () => page.evaluate(async () => ({ caches: await caches.keys(), registrations: (await navigator.serviceWorker.getRegistrations()).length }));
+  await expect.poll(left).toEqual({ caches: [], registrations: 0 });
 });
 
 test('the owner sets Memoria up, signs out, signs in and gets back in with the recovery code', async ({ page, context, errors }) => {

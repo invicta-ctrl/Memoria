@@ -84,7 +84,7 @@ function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Respon
 async function api(request: Request, path: string, owner: DurableObjectStub<OwnerObject>, session: string | null): Promise<Response> {
   const route = `${request.method} ${path}`;
   // A page on another site cannot act as the owner.
-  if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
+  if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
 
   if (route === 'GET /api/account') return json(await owner.state(session));
 
@@ -116,6 +116,8 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
 
   if (!session || !(await owner.isSignedIn(session))) return refuse(401, 'Sign in first.');
 
+  // The app asks with HEAD whether its sign-in still holds.
+  if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
   if (route === 'DELETE /api/session') {
     await owner.signOut(session);
     return json({}, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });
@@ -139,7 +141,8 @@ const RETIRE = `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
   for (const key of await caches.keys()) await caches.delete(key);
   await self.registration.unregister();
-  for (const client of await self.clients.matchAll({ type: 'window' })) await client.navigate(client.url);
+  // Not awaited: a page cannot load while its worker is still starting.
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
 })()));`;
 
 export default {

@@ -9,8 +9,8 @@ import type { AppData } from './types';
 /** Offline, or without a server, the app simply stays open with what this device has. */
 export async function checkOwner(data: AppData, dispatch: ReturnType<typeof useAppData>['dispatch']): Promise<void> {
   const account = await getAccount();
-  if (account.ok ? !account.value.signedIn : account.reason === 'gate') return goToSignIn();
   if (!account.ok) return;
+  if (!account.value.signedIn) return goToSignIn();
   const saved = await getProfile();
   if (!saved.ok) return;
   if (!saved.value.confirmed) return parseHash(window.location.hash).setup ? undefined : navigate('#/setup');

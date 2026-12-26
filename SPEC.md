@@ -45,6 +45,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 |---|---|
 | `GET /api/account` | Whether there is an owner, whether this device is signed in, and the salt |
 | `POST /api/account` | Creates the owner, once. Answers with the recovery code |
+| `HEAD /api/session` | 200 while this device is signed in, else 401 |
 | `POST /api/session`, `DELETE /api/session` | Signs in and out |
 | `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
 | `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
