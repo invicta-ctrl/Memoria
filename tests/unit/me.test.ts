@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isAppData } from '../../src/core/data-adapter';
 import { card, life, meProblem, ownDetails } from '../../src/core/me';
+import { onFigure } from '../../src/me/muscles';
 import { apply, NOW, seed, TODAY } from './helpers';
 
 describe('the life bar', () => {
@@ -56,5 +57,22 @@ describe('a profile card', () => {
   it('keeps only what differs from the person', () => {
     expect(ownDetails(card(undefined, self), self)).toEqual({});
     expect(ownDetails({ ...card(undefined, self), nickname: 'Bee', birthday: '', line: 'Hi' }, self)).toEqual({ nickname: 'Bee', line: 'Hi' });
+  });
+});
+
+describe('muscles on the figure', () => {
+  const sets = { chest: 7, back: 8, shoulders: 3.5, triceps: 1, biceps: 5 };
+
+  it('lights each as a share of the most worked', () => {
+    expect(onFigure(sets, 'front').lit).toEqual({ chest: 7 / 8, back: 1, shoulders: 3.5 / 8, biceps: 5 / 8, triceps: 1 / 8 });
+  });
+
+  it('labels the three most worked that the side shows, with their sets', () => {
+    expect(onFigure(sets, 'front').labels.map((l) => l.text)).toEqual(['Chest, 7 sets', 'Biceps, 5 sets', 'Shoulders, 3.5 sets']);
+    expect(onFigure(sets, 'back').labels.map((l) => l.text)).toEqual(['Back, 8 sets', 'Shoulders, 3.5 sets', 'Triceps, 1 set']);
+  });
+
+  it('is plain with no training', () => {
+    expect(onFigure({}, 'front')).toEqual({ lit: {}, labels: [] });
   });
 });

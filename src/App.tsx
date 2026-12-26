@@ -163,7 +163,7 @@ export function App() {
                   <ScreenHeader title="Page not found" />
                   <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Home />}
+              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Home onSearch={() => open('search')} />}
             </Suspense>
           </ErrorBoundary>
         </main>

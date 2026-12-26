@@ -12,7 +12,7 @@ const sheetOf = (page: Page) => page.getByRole('dialog', { name: 'Edit profile' 
 
 test('the profile opens from Home, asks for a birthday and shows no number without one', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await page.getByRole('link', { name: /, your profile$/ }).click();
   await expect(page).toHaveURL(/#\/me$/);
   await expect(page).toHaveTitle('Profile · Memoria');
   await expect(heading(page, 'Me')).toBeVisible();
@@ -61,14 +61,28 @@ test('Home and the profile show the still figure in the theme on screen, with no
   await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    for (const path of ['/#/', '/#/me']) {
+    for (const [path, name] of [['/#/', /^Body figure\. Planned today: .*back.*\./], ['/#/me', /^Body figure\. Worked in the last 7 days: .*back.*\./]] as const) {
       await openApp(page, path);
-      await expect(page.getByRole('img', { name: /^Body figure\. Planned today: .*back.*\.$/ })).toBeVisible();
+      await expect(page.getByRole('img', { name })).toBeVisible();
       await checkFigures(page, 1);
       for (const src of await page.locator('.figure img').evaluateAll((images) => images.map((img) => img.getAttribute('src')))) expect(src).toContain(`/assets/${theme}-front-`);
       await expect(page.locator('.figure img[data-part="back"]')).toHaveCount(1);
       await expect(page.locator('canvas')).toHaveCount(0);
     }
+  }
+  await checkAll(page);
+});
+
+test('the profile figure turns, with labels that carry the sets of the last seven days', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+  await openApp(page, '/#/me');
+  const figure = page.locator('.figure');
+  for (const side of ['front', 'back']) {
+    await page.getByRole('radio', { name: new RegExp(side, 'i') }).click();
+    await expect(figure.locator('img[data-part="figure"]')).toHaveAttribute('src', new RegExp(`-${side}-figure`));
+    await expect(figure.locator('text').first()).toHaveText(/^[A-Z][a-z]+\d+(\.5)? sets?$/);
+    expect(await figure.locator('text').count()).toBeLessThanOrEqual(3);
+    expect((await figure.boundingBox())!.height).toBeGreaterThanOrEqual(420);
   }
   await checkAll(page);
 });
