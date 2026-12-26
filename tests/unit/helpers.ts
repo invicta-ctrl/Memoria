@@ -1,4 +1,6 @@
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
+import type { Aside, DeviceStore, Meta, Save } from '../../src/core/device-store';
+import type { StoredRow } from '../../src/core/rows';
 import { createSeed } from '../../src/core/seed-data';
 import type { AppData } from '../../src/core/types';
 
@@ -28,5 +30,56 @@ export class MemoryStorage implements Storage {
   setItem(key: string, value: string) {
     if (this.quota) throw new DOMException('full', 'QuotaExceededError');
     this.map.set(key, value);
+  }
+}
+
+/** The database, in memory and just as strict: rows are copied in and out, and a save is all or nothing. */
+export class MemoryStore implements DeviceStore {
+  rows = new Map<string, StoredRow>();
+  now: Meta | null = null;
+  asides: Aside[] = [];
+  /** Rows written by each save. */
+  wrote: number[] = [];
+  quota = false;
+  broken = false;
+  private readonly listeners: (() => void)[] = [];
+
+  private ready() {
+    if (this.broken) throw new Error('no database');
+  }
+  private room() {
+    this.ready();
+    if (this.quota) throw new DOMException('full', 'QuotaExceededError');
+  }
+  async read() {
+    this.ready();
+    const rows = structuredClone([...this.rows.values()]).sort((a, b) => (a.c === b.c ? a.p - b.p : a.c < b.c ? -1 : 1));
+    return { meta: this.now, rows };
+  }
+  async meta() {
+    this.ready();
+    return this.now;
+  }
+  async save({ puts, gone, meta, expected, clear, aside }: Save) {
+    this.room();
+    if (expected !== undefined && (this.now?.rev ?? 0) !== expected) return false;
+    if (clear) this.rows.clear();
+    for (const [c, p] of gone) this.rows.delete(`${c}|${p}`);
+    for (const row of structuredClone(puts)) this.rows.set(`${row.c}|${row.p}`, row);
+    if (aside) this.asides.push(aside);
+    this.now = meta;
+    this.wrote.push(puts.length);
+    return true;
+  }
+  async setAside(aside: Aside) {
+    this.room();
+    this.asides.push(aside);
+  }
+  watch(listener: () => void) {
+    this.listeners.push(listener);
+  }
+  /** What a message from another tab does. */
+  tell() {
+    for (const listener of this.listeners) listener();
   }
 }

@@ -5,7 +5,7 @@ import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutWo
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, Track, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, TextBlock, Track, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -130,7 +130,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const id = ctx.newId('note');
       const { tags, links, handles } = parseInput(own);
       const date = command.date ?? today;
-      const note = { id, createdAt: at, date, source: command.source, own, thoughts: [], tags, links, handles, ...optional('derived', command.derived?.trim()), ...optional('durationSec', command.durationSec) };
+      const derived = command.derived?.trim();
+      const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
+      const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
       const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
@@ -142,7 +144,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const id = ctx.newId('thought');
       const parsed = parseInput(text);
       const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
-      const notes = data.notes.map((n) => (n.id === note.id ? { ...n, thoughts: [...n.thoughts, { id, at, text }], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
+      const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
       const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
     }

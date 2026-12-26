@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const days = (page: Page) => region(page, 'Last 14 days');
@@ -43,12 +43,10 @@ test('a linked task that is no longer active still shows and can be unlinked', a
   // Any write saves the sample data, which is then edited: no screen can park a task yet.
   await priority.getByRole('button', { name: 'Mark done' }).click();
   await expect(priority.getByRole('button', { name: 'Not done yet' })).toBeVisible();
-  await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('memoria:data')!);
-    const { taskId } = stored.data.priority;
-    stored.data.focus.tasks.find((t: { id: string }) => t.id === taskId).status = 'parked';
-    localStorage.setItem('memoria:data', JSON.stringify(stored));
-  });
+  const [priorityRow] = await readSaved(page, 'priority');
+  const { taskId } = priorityRow!.v as { taskId: string };
+  const task = (await readSaved(page, 'focus.tasks')).find((row) => (row.v as { id: string }).id === taskId)!;
+  await writeSaved(page, [{ ...task, v: { ...(task.v as object), status: 'parked' } }]);
   await page.reload();
   await priority.getByRole('button', { name: 'Edit' }).click();
   const select = priority.getByLabel('Or take a Focus task');
@@ -86,11 +84,11 @@ test('a new day drops yesterday\u2019s priority while the screen stays open', as
 
 test('the Essentials preview logs nothing', async ({ page }) => {
   await openApp(page, '/#/pulse');
-  const before = await page.evaluate(() => localStorage.getItem('memoria:data'));
+  const before = await readSaved(page);
   await show(page, 'Essentials');
   await expect(days(page)).toBeHidden();
   await expect(page.locator('.pulse-notice')).toContainText('No sleep was logged.');
-  expect(await page.evaluate(() => localStorage.getItem('memoria:data'))).toBe(before);
+  expect(await readSaved(page)).toEqual(before);
 });
 
 test('the Last 14 days card is one link to Rhythm', async ({ page }) => {

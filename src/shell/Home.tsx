@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Board, Button, buttonVariants, Meter } from '../components';
 import { BarbellIcon, BrainIcon, CaretRightIcon, CheckIcon, CrosshairIcon, HeartbeatIcon, MealIcon, MicrophoneIcon, NetworkIcon, NotePencilIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
 import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
+import { lead } from '../core/notes';
 import { parseInput } from '../core/parse-input';
 import { href } from '../core/router';
 import { consistency, fuelTarget, fuelTotals, habitsDoneOn, KAWING_ACTIVE_LIMIT, kawingActiveCount, LOW_SLEEP_HOURS, memoryNodes, mindByPillar, openLoops, PILLAR_LABELS, SLEEP_GATE_HOURS, splitFor, streak, tasksInTrack } from '../core/rules';
@@ -296,7 +297,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
       <Area id="notes" name="Notes" icon={NotePencilIcon} wide status={`${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}`}>
         {note ? (
           <>
-            <p className="quote">{parseInput(note.own).tokens.map((t, i) => (t.type === 'text' ? <span key={i}>{t.raw}</span> : <em key={i}>{t.raw}</em>))}</p>
+            <p className="quote">{parseInput(lead(note).text).tokens.map((t, i) => (t.type === 'text' ? <span key={i}>{t.raw}</span> : <em key={i}>{t.raw}</em>))}</p>
             <p className="area-note">Newest, {shortDate.format(new Date(note.createdAt))}</p>
           </>
         ) : <p className="area-note">No notes yet. Add the first one.</p>}

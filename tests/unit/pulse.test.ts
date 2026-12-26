@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lead } from '../../src/core/notes';
 import { dueLabel, essentialLoops, loopGroups, parseHours, rail, shortDay, strips } from '../../src/regions/pulse/logic';
 import { apply, NOW, seed, TODAY } from './helpers';
 
@@ -59,7 +60,7 @@ describe('pulse', () => {
     expect(to('habits')).toBe('#/rhythm');
     expect(to('meal-now')).toBe('#/body/fuel');
     expect(to('upper-b')).toBe('#/body');
-    const note = data.notes.find((n) => n.own === 'legs felt heavy')!;
+    const note = data.notes.find((n) => lead(n).text === 'legs felt heavy')!;
     expect(to(note.id)).toBe(`#/notes/${note.id}`);
   });
 

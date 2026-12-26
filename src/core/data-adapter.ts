@@ -1,15 +1,17 @@
-// The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a WorkerApiAdapter beside
-// LocalMockAdapter and changes the line in main.tsx that picks one.
-import { applyCommand, type Command, type CommandError } from './commands';
+// The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
+// keeps everything in the browser's database.
+import type { applyCommand, Command, CommandContext, CommandError } from './commands';
+import type { Aside, DeviceStore, Meta } from './device-store';
 import { CURRENT_VERSION, migrate } from './migrate';
+import { assemble, difference, type Layout, type StoredRow } from './rows';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
 
 export type StorageStatus =
   | { state: 'ok' }
   /** Saved data could not be read. It was copied aside and sample data was loaded. */
-  | { state: 'recovered'; backupKey: string | null }
-  /** Changes live in memory only and are lost when the app closes. */
-  | { state: 'volatile'; reason: 'unavailable' | 'quota' };
+  | { state: 'recovered' }
+  /** Changes live in memory only and are lost when the app closes. "newer" data is from a later version of the app. */
+  | { state: 'volatile'; reason: 'unavailable' | 'quota' | 'newer' };
 
 export interface AdapterState {
   data: AppData;
@@ -34,20 +36,15 @@ export interface DataAdapter {
   restore(text: string): Promise<DispatchResult>;
 }
 
-export const STORAGE_KEY = 'memoria:data';
+/** Where everything was saved before it moved to the database. Read once, then left as it is until a later release. */
+export const LEGACY_KEY = 'memoria:data';
+/** Kept beside the database because the first paint cannot wait for it. */
+export const THEME_KEY = 'memoria:theme';
 export const SCHEMA_VERSION = CURRENT_VERSION;
 
 interface Stored {
   version: number;
   data: AppData;
-}
-
-export interface LocalMockOptions {
-  seed: (now: Date) => AppData | Promise<AppData>;
-  /** null when the browser refuses storage. */
-  storage?: Storage | null;
-  key?: string;
-  now?: () => Date;
 }
 
 export function browserStorage(): Storage | null {
@@ -64,7 +61,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** What each row of each list must carry for a screen to draw it without crashing, as field:typeof. */
 const ROWS: Record<string, string> = {
   sleep: 'date:string hours:number quality:string',
-  notes: 'id:string createdAt:string date:string own:string thoughts:array tags:array links:array handles:array',
+  notes: 'id:string createdAt:string date:string blocks:array tags:array links:array handles:array',
   people: 'id:string name:string ring:string tags:array groups:array facts:array',
   events: 'id:string day:string kind:string refId:string',
   'body.exercises': 'id:string name:string primary:array secondary:array',
@@ -89,6 +86,8 @@ const ROWS: Record<string, string> = {
   'core.audit': 'id:string at:string actor:string action:string target:string allowed:boolean',
 };
 
+const LISTS = Object.keys(ROWS);
+
 const hasFields = (row: unknown, fields: string) =>
   isObject(row) &&
   fields.split(' ').every((field) => {
@@ -108,7 +107,8 @@ export function isAppData(value: unknown): value is AppData {
     Object.entries(ROWS).every(([path, fields]) => {
       const list = at(path);
       return Array.isArray(list) && list.every((row) => hasFields(row, fields));
-    })
+    }) &&
+    (value.notes as { blocks: unknown[] }[]).every(({ blocks }) => blocks.length > 0 && blocks.every((block) => hasFields(block, 'id:string kind:string by:string text:string at:string')))
   );
 }
 
@@ -136,51 +136,113 @@ const isNewer = (raw: string): boolean => {
 /** The theme saved last, read before the app renders so it does not flash. */
 export function peekTheme(storage = browserStorage()): ThemePreference {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
+    const theme = storage?.getItem(THEME_KEY);
+    if (theme === 'dark' || theme === 'light' || theme === 'system') return theme;
+    const raw = storage?.getItem(LEGACY_KEY);
     return (raw ? parseStored(raw)?.data.settings.theme : undefined) ?? 'system';
   } catch {
     return 'dark';
   }
 }
 
-export class LocalMockAdapter implements DataAdapter {
-  private readonly seed: LocalMockOptions['seed'];
-  private readonly storage: Storage | null;
-  private readonly key: string;
+export interface DeviceOptions {
+  store: DeviceStore;
+  seed: (now: Date) => AppData | Promise<AppData>;
+  /** The browser's small storage: the theme, and what was saved before the database. null when it is refused. */
+  small?: Storage | null;
+  now?: () => Date;
+}
+
+/** A command that ran, with what it was given, so that it can run again on what another tab saved. */
+interface Ran {
+  command: Command;
+  now: Date;
+  ids: string[];
+}
+
+/** What is known to be in the database. */
+interface Saved {
+  layout: Layout | null;
+  meta: Meta;
+}
+
+const isFull = (error: unknown) => (error as { name?: string } | null)?.name === 'QuotaExceededError';
+/** Half of what opening the app would load is the rules for changing things, so they load just after it. */
+const loadRules = () => import('./commands').then((m) => m.applyCommand);
+
+/** Two tabs saving at once settle in a try or two. */
+const TRIES = 8;
+
+export class DeviceAdapter implements DataAdapter {
+  private readonly store: DeviceStore;
+  private readonly seed: DeviceOptions['seed'];
+  private readonly small: Storage | null;
   private readonly now: () => Date;
   private readonly listeners = new Set<AdapterListener>();
   private state: AdapterState | null = null;
-  private lastRaw: string | null = null;
-  /** A damaged value that has no copy yet. Nothing may overwrite it until it has one. */
-  private uncopied: string | null = null;
+  /** null while the database cannot be used. Then nothing is written to it. */
+  private saved: Saved | null = null;
+  /** Ran, but not in the database yet. */
+  private unsaved: Ran[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private counter = 0;
+  private rules: typeof applyCommand | null = null;
 
-  constructor({ seed, storage = browserStorage(), key = STORAGE_KEY, now = () => new Date() }: LocalMockOptions) {
+  constructor({ store, seed, small = browserStorage(), now = () => new Date() }: DeviceOptions) {
+    this.store = store;
     this.seed = seed;
-    this.storage = storage;
-    this.key = key;
+    this.small = small;
     this.now = now;
-    globalThis.addEventListener?.('storage', (event) => {
-      if ((event as StorageEvent).key === this.key) void this.run(async () => { if (this.sync()) this.emit([]); });
-    });
+    store.watch(() => void this.run(() => this.follow()).catch(() => undefined));
   }
 
   load(): Promise<AdapterState> {
-    return this.run(() => this.current());
+    return this.run(async () => {
+      const state = await this.current();
+      // Not waited for. A change that comes first waits for them itself.
+      void this.ready().catch(() => undefined);
+      return state;
+    });
   }
 
   dispatch(command: Command): Promise<DispatchResult> {
     return this.run(async (): Promise<DispatchResult> => {
-      await this.current();
-      // Another tab may have written since we last read.
-      this.sync();
-      const state = this.state as AdapterState;
-      const result = applyCommand(state.data, command, { now: this.now(), newId: (prefix) => this.newId(prefix) });
-      if (!result.ok) return result;
-      this.save(result.data, state.status.state === 'recovered' ? state.status : { state: 'ok' });
+      let state = await this.current();
+      try {
+        await this.ready();
+      } catch {
+        return { ok: false, error: { code: 'unavailable', message: 'That could not be saved. Check the connection and try again.' } };
+      }
+      const ran: Ran = { command, now: this.now(), ids: [] };
+      const first = this.apply(state.data, ran);
+      if (!first.ok) return first;
+      let result = first;
+      let status: StorageStatus = state.status.state === 'volatile' ? state.status : { state: 'volatile', reason: 'unavailable' };
+
+      try {
+        for (let tries = 0; this.saved && tries < TRIES; tries += 1) {
+          if (await this.write(result.data)) {
+            this.unsaved = [];
+            this.set(result.data, state.status.state === 'recovered' ? state.status : { state: 'ok' });
+            this.emit(result.events);
+            return this.answer(result);
+          }
+          // Another tab saved first. What ran here runs again on top of that.
+          state = await this.reload();
+          const again = this.apply(state.data, ran);
+          if (!again.ok) {
+            this.emit([]);
+            return again;
+          }
+          result = again;
+        }
+      } catch (error) {
+        status = { state: 'volatile', reason: isFull(error) ? 'quota' : 'unavailable' };
+      }
+      this.unsaved.push(ran);
+      this.set(result.data, status);
       this.emit(result.events);
-      return { ok: true, events: result.events, ...(result.id ? { id: result.id } : {}) };
+      return this.answer(result);
     });
   }
 
@@ -191,7 +253,8 @@ export class LocalMockAdapter implements DataAdapter {
 
   reset(): Promise<void> {
     return this.run(async () => {
-      this.save(await this.seed(this.now()), { state: 'ok' });
+      await this.current();
+      await this.replace(await this.seed(this.now()));
       this.emit([]);
     });
   }
@@ -199,8 +262,8 @@ export class LocalMockAdapter implements DataAdapter {
   backup(): Promise<string> {
     return this.run(async () => {
       await this.current();
-      this.sync();
-      return serialize((this.state as AdapterState).data);
+      await this.follow();
+      return serialize(this.state!.data);
     });
   }
 
@@ -209,15 +272,12 @@ export class LocalMockAdapter implements DataAdapter {
       const parsed = parseStored(text);
       if (!parsed) return { ok: false, error: { code: 'invalid', message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' } };
       await this.current();
-      this.sync();
+      await this.follow();
       try {
-        if (!this.storage) throw new Error('no storage');
-        const held = serialize((this.state as AdapterState).data);
-        this.storage.setItem(this.backupSlot(held), held);
+        await this.replace(parsed.data, this.aside('replaced', serialize(this.state!.data)));
       } catch {
-        return { ok: false, error: { code: 'unavailable', message: 'There is no room to keep a copy of what is here now, so nothing was changed.' } };
+        return { ok: false, error: { code: 'unavailable', message: 'A copy of what is here now could not be kept, so nothing was changed.' } };
       }
-      this.save(parsed.data, { state: 'ok' });
       this.emit([]);
       return { ok: true, events: [] };
     });
@@ -229,90 +289,176 @@ export class LocalMockAdapter implements DataAdapter {
     return next;
   }
 
+  private answer = (result: { events: MemoryEvent[]; id?: string }): DispatchResult => ({ ok: true, events: result.events, ...(result.id ? { id: result.id } : {}) });
+
+  private async ready(): Promise<void> {
+    this.rules ??= await loadRules();
+  }
+
+  /** The ids a command was given the first time are given again, so links to its records keep working. */
+  private apply(data: AppData, ran: Ran) {
+    let used = 0;
+    const newId: CommandContext['newId'] = (prefix) => {
+      used += 1;
+      return (ran.ids[used - 1] ??= this.newId(prefix));
+    };
+    // Nothing runs before ready().
+    return this.rules!(data, ran.command, { now: ran.now, newId });
+  }
+
   private newId(prefix: string): string {
     this.counter += 1;
     return `${prefix}-${this.now().getTime().toString(36)}-${this.counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   }
 
+  private aside = (reason: Aside['reason'], text: string): Aside => ({ at: this.now().toISOString(), reason, text });
+
+  private set(data: AppData, status: StorageStatus): AdapterState {
+    this.state = { data, status };
+    try {
+      if (status.state !== 'volatile' && this.small?.getItem(THEME_KEY) !== data.settings.theme) this.small?.setItem(THEME_KEY, data.settings.theme);
+    } catch {
+      // Only the first paint reads it.
+    }
+    return this.state;
+  }
+
+  /** Saves what changed. False when another tab saved first. */
+  private async write(data: AppData): Promise<boolean> {
+    const { layout: before, meta: { rev } } = this.saved!;
+    const { change, layout } = difference(before, data, LISTS);
+    const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
+    const wrote = await this.store.save({ ...change, meta, expected: rev, clear: !before });
+    if (wrote) this.saved = { layout, meta };
+    return wrote;
+  }
+
+  /** Puts `data` in place of everything, whatever is there. */
+  private async replace(data: AppData, aside?: Aside): Promise<void> {
+    const { change, layout } = difference(null, data, LISTS);
+    const meta = { version: SCHEMA_VERSION, rev: ((await this.store.meta())?.rev ?? 0) + 1 };
+    await this.store.save({ ...change, meta, clear: true, ...(aside ? { aside } : {}) });
+    this.saved = { layout, meta };
+    this.unsaved = [];
+    this.set(data, { state: 'ok' });
+  }
+
   private async current(): Promise<AdapterState> {
-    if (this.state) return this.state;
-    let raw: string | null = null;
-    let readable = this.storage !== null;
-    try {
-      raw = this.storage?.getItem(this.key) ?? null;
-    } catch {
-      readable = false;
-    }
-    const parsed = raw === null ? null : parseStored(raw);
-    if (parsed) {
-      if (parsed.from === SCHEMA_VERSION) {
-        this.lastRaw = raw;
-        this.state = { data: parsed.data, status: { state: 'ok' } };
-      } else {
-        // The older value is kept beside the upgraded one, and stays in place if there is no room for both.
-        this.uncopied = raw;
-        this.save(parsed.data, { state: 'ok' });
+    return this.state ?? (await this.open());
+  }
+
+  /** Reads the database, moving in or upgrading what an earlier version saved. */
+  private async open(): Promise<AdapterState> {
+    for (let tries = 0; tries < TRIES; tries += 1) {
+      let held: { meta: Meta | null; rows: StoredRow[] };
+      try {
+        held = await this.store.read();
+      } catch {
+        // No database. What was saved before it is shown, and nothing is written over it.
+        const old = this.legacy();
+        const parsed = old === null ? null : parseStored(old);
+        return this.set(parsed?.data ?? (await this.seed(this.now())), { state: 'volatile', reason: 'unavailable' });
       }
-      return this.state!;
+      const state = await (held.meta?.version ? this.adopt(held.meta, held.rows) : this.moveIn(held.meta?.rev ?? 0));
+      if (state) return state;
     }
-    const seeded = await this.seed(this.now());
-    if (!readable) {
-      this.state = { data: seeded, status: { state: 'volatile', reason: 'unavailable' } };
-      return this.state;
-    }
-    this.uncopied = raw;
-    this.save(seeded, raw === null ? { state: 'ok' } : { state: 'recovered', backupKey: this.backupSlot(raw) });
-    // save() has just set the state.
-    return this.state!;
+    this.saved = null;
+    return this.set(await this.seed(this.now()), { state: 'volatile', reason: 'unavailable' });
   }
 
-  private save(data: AppData, status: StorageStatus): void {
-    const raw = serialize(data);
+  /** Takes over what the database holds. null when another tab changed it meanwhile. */
+  private async adopt(meta: Meta, rows: StoredRow[]): Promise<AdapterState | null> {
+    if (meta.version > SCHEMA_VERSION) {
+      this.saved = null;
+      return this.set(await this.seed(this.now()), { state: 'volatile', reason: 'newer' });
+    }
+    const { data: raw, layout } = assemble(rows, LISTS);
+    let data: AppData | null = null;
     try {
-      if (!this.storage) throw new Error('no storage');
-      if (this.uncopied !== null) {
-        this.storage.setItem(this.backupSlot(this.uncopied), this.uncopied);
-        this.uncopied = null;
-      }
-      this.storage.setItem(this.key, raw);
-      this.lastRaw = raw;
-      this.state = { data, status };
+      const upgraded = migrate(meta.version, raw as AppData);
+      if (upgraded && isAppData(upgraded)) data = upgraded;
     } catch {
-      this.state = { data, status: { state: 'volatile', reason: this.storage ? 'quota' : 'unavailable' } };
+      // Damaged, as below.
     }
+    if (data && meta.version === SCHEMA_VERSION) {
+      this.saved = { layout, meta };
+      return this.set(data, { state: 'ok' });
+    }
+    const aside = this.aside(data ? 'upgraded' : 'unreadable', JSON.stringify({ version: meta.version, data: raw }));
+    return this.fill(data ?? (await this.seed(this.now())), meta.rev, data ? { state: 'ok' } : { state: 'recovered' }, aside);
   }
 
-  /** Where to copy a value aside: the first backup key that is free, so an earlier copy is never lost. */
-  private backupSlot(value: string): string {
-    let slot = `${this.key}:backup`;
-    for (let n = 2; ; n += 1) {
-      const held = this.storage?.getItem(slot) ?? null;
-      if (held === null || held === value) return slot;
-      slot = `${this.key}:backup:${n}`;
-    }
-  }
+  /** An empty database: what was saved before it moves in, is read back and compared, and only then counts. */
+  private async moveIn(rev: number): Promise<AdapterState | null> {
+    const raw = this.legacy();
+    if (raw === null) return this.fill(await this.seed(this.now()), rev, { state: 'ok' });
+    const parsed = parseStored(raw);
+    if (!parsed) return this.fill(await this.seed(this.now()), rev, { state: 'recovered' }, this.aside('unreadable', raw));
 
-  /** Takes over what another tab saved. */
-  private sync(): boolean {
-    if (!this.state) return false;
-    let raw: string | null;
+    const { change, layout } = difference(null, parsed.data, LISTS);
+    const moving = { version: 0, rev: rev + 1 };
     try {
-      raw = this.storage?.getItem(this.key) ?? null;
+      if (!(await this.store.save({ ...change, meta: moving, expected: rev, clear: true }))) return null;
+      const back = await this.store.read();
+      if (back.meta?.rev !== moving.rev) return null;
+      if (back.rows.length !== change.puts.length || JSON.stringify(assemble(back.rows, LISTS).data) !== JSON.stringify(assemble(change.puts, LISTS).data)) throw new Error('What was read back differs.');
+      const meta = { version: SCHEMA_VERSION, rev: moving.rev + 1 };
+      if (!(await this.store.save({ puts: [], gone: [], meta, expected: moving.rev }))) return null;
+      this.saved = { layout, meta };
+      return this.set(parsed.data, { state: 'ok' });
+    } catch (error) {
+      // The old copy is untouched, and the next opening tries again.
+      this.saved = null;
+      return this.set(parsed.data, { state: 'volatile', reason: isFull(error) ? 'quota' : 'unavailable' });
+    }
+  }
+
+  private async fill(data: AppData, rev: number, status: StorageStatus, aside?: Aside): Promise<AdapterState | null> {
+    const { change, layout } = difference(null, data, LISTS);
+    const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
+    try {
+      if (!(await this.store.save({ ...change, meta, expected: rev, clear: true, ...(aside ? { aside } : {}) }))) return null;
+      this.saved = { layout, meta };
+      return this.set(data, status);
+    } catch (error) {
+      this.saved = null;
+      return this.set(data, { state: 'volatile', reason: isFull(error) ? 'quota' : 'unavailable' });
+    }
+  }
+
+  private legacy(): string | null {
+    try {
+      return this.small?.getItem(LEGACY_KEY) ?? null;
     } catch {
-      return false;
+      return null;
     }
-    if (raw === null || raw === this.lastRaw) return false;
-    // Unsaved changes in memory are not traded for the other tab's value.
-    // Neither is a value from an older build still open in another tab, which would replace upgraded data.
-    const parsed = this.state.status.state === 'volatile' ? null : parseStored(raw);
-    if (!parsed || parsed.from !== SCHEMA_VERSION) {
-      // What cannot be taken over is copied aside before the next save writes over it.
-      this.uncopied = raw;
-      return false;
+  }
+
+  /** Takes over what another tab saved, with what is unsaved here on top. */
+  private async reload(): Promise<AdapterState> {
+    const mine = this.state;
+    this.state = null;
+    const theirs = await this.open();
+    if (!this.unsaved.length) return theirs;
+    let { data } = theirs;
+    let refused = false;
+    for (const ran of this.unsaved) {
+      const result = this.apply(data, ran);
+      if (result.ok) data = result.data;
+      else refused = true;
     }
-    this.lastRaw = raw;
-    this.state = { data: parsed.data, status: this.state.status };
-    return true;
+    // A change that no longer fits is not dropped without a trace.
+    if (refused && mine) await this.store.setAside(this.aside('conflict', serialize(mine.data))).catch(() => undefined);
+    return this.set(data, theirs.status);
+  }
+
+  /** Looks whether another tab saved, and shows it. Unsaved changes wait for the next save, which brings both together. */
+  private async follow(): Promise<void> {
+    if (!this.state || !this.saved || this.unsaved.length) return;
+    const meta = await this.store.meta().catch(() => null);
+    if (!meta || meta.rev === this.saved.meta.rev) return;
+    await this.reload();
+    this.emit([]);
   }
 
   private emit(events: MemoryEvent[]): void {
