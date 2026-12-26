@@ -13,10 +13,17 @@
 .rhythm-hero-words .hero-title { margin-top: 0; }
 
 /* Each habit row is its toggle: the icon and the word both say whether it is done. */
-.rhythm-toggle .row-leading { color: var(--text-3); }
-.rhythm-toggle[aria-pressed="true"] .row-leading { color: var(--area); }
+.rhythm-row { position: relative; transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring); }
+.rhythm-row:hover { background: var(--fill); }
+.rhythm-toggle { min-height: var(--tap); margin: calc(-1 * var(--space-3)) 0; padding: 0; border: 0; background: transparent; text-align: start; white-space: normal; cursor: pointer; }
+.rhythm-toggle::after { content: ""; position: absolute; inset: 0; }
+.rhythm-toggle:focus-visible { outline: none; }
+.rhythm-row:has(.rhythm-toggle:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rhythm-row:has(.rhythm-toggle:active) { background: var(--fill-strong); scale: var(--press-scale); transition-duration: var(--dur-press); }
+.rhythm-row .row-leading { color: var(--text-3); }
+.rhythm-row[data-done] .row-leading { color: var(--area); }
 .row-trailing.rhythm-state { flex-direction: column; align-items: flex-end; gap: 0; font-size: var(--text-sm); white-space: nowrap; }
-.rhythm-toggle[aria-pressed="true"] .rhythm-done { color: var(--text); font-weight: 700; }
+.rhythm-row[data-done] .rhythm-done { color: var(--text); font-weight: 700; }
 
 .rhythm-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1); }
 .rhythm-line, .rhythm-strip-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -38,6 +45,6 @@
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
 .rhythm-note:empty, .rhythm-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
-/* Sleep gate */
+/* Sleep habit */
 .rhythm-sleep-hours { font-size: var(--text-4xl); font-weight: 700; line-height: 1.05; }
 .rhythm-sleep-form { display: flex; flex-direction: column; gap: var(--space-3); }

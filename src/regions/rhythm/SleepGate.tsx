@@ -45,13 +45,13 @@ export function SleepGate({ data, today }: { data: AppData; today: DayKey }) {
 
   return (
     <section aria-labelledby="rhythm-sleep">
-      <h2 className="group-header" id="rhythm-sleep">{SLEEP_GATE_HOURS} hour sleep gate</h2>
+      <h2 className="group-header" id="rhythm-sleep">{SLEEP_GATE_HOURS} hour sleep habit</h2>
       <div className="rhythm-panel">
         {log ? (
           <>
             <p className="rhythm-line">
               <span className="rhythm-sleep-hours num">{log.hours} h</span>
-              <Pill tone={log.hours >= SLEEP_GATE_HOURS ? 'success' : 'warning'}>{log.hours >= SLEEP_GATE_HOURS ? 'Gate met' : 'Under the gate'}</Pill>
+              <Pill tone={log.hours >= SLEEP_GATE_HOURS ? 'success' : 'warning'}>{log.hours >= SLEEP_GATE_HOURS ? 'Habit met' : `Short of ${SLEEP_GATE_HOURS} h`}</Pill>
             </p>
             <Meter label="Slept today" value={log.hours} max={SLEEP_GATE_HOURS} unit="h" />
           </>

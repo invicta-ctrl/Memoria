@@ -152,6 +152,13 @@ test('a rail row is pressable as a whole, and a due workout logs from its own bu
   await expect(page).toHaveURL(/#\/body$/);
 });
 
+test('a due run logs from its own logger', async ({ page }) => {
+  // A Saturday noon: the 06:00 interval run is due and unlogged.
+  await page.clock.setFixedTime(new Date(2026, 2, 14, 12));
+  await openApp(page, '/#/pulse');
+  await expect(region(page, 'Today').getByRole('link', { name: 'Log Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
+});
+
 test('open loops say what is due by tomorrow and link to their region', async ({ page }) => {
   await openApp(page, '/#/pulse');
   await expect(region(page, 'Open loops').locator('b').first()).toHaveText(/^(Due today|Due tomorrow|Overdue since .+)$/);

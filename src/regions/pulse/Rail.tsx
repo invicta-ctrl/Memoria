@@ -16,7 +16,7 @@ function Row({ item }: { item: RailItem }) {
         <span className="pulse-rail-text"><strong>{item.title}</strong><span>{item.note}</span></span>
         <CaretRightIcon className="row-chevron" size={18} />
       </a>
-      {item.log && item.state === 'due' && <a className={buttonVariants()} href={item.log.lift ? href('body', 'train', item.log.splitId) : href('body')} aria-label={`Log ${item.title}`}>Log</a>}
+      {item.log && item.state === 'due' && <a className={buttonVariants()} href={href('body', 'train', item.log)} aria-label={`Log ${item.title}`}>Log</a>}
     </li>
   );
 }

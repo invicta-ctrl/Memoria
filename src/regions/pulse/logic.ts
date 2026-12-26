@@ -81,7 +81,8 @@ export interface RailItem {
   state: 'done' | 'due' | 'later';
   /** Where pressing the row goes. */
   href: string;
-  log?: { splitId: string; lift: boolean };
+  /** The split session its Log button opens the logger for. */
+  log?: string;
 }
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -96,7 +97,7 @@ export function rail(data: AppData, now: Date): { past: RailItem[]; ahead: RailI
   const planned = splitFor(data, today);
   for (const s of planned) {
     const logged = sessions.some((done) => done.splitId === s.id);
-    timed.push({ id: s.id, time: s.time, title: s.title, note: logged ? 'Logged' : s.time <= time ? 'Not logged' : 'Planned', area: 'body', href: href('body'), state: logged ? 'done' : s.time <= time ? 'due' : 'later', ...(logged ? {} : { log: { splitId: s.id, lift: s.type === 'lift' } }) });
+    timed.push({ id: s.id, time: s.time, title: s.title, note: logged ? 'Logged' : s.time <= time ? 'Not logged' : 'Planned', area: 'body', href: href('body'), state: logged ? 'done' : s.time <= time ? 'due' : 'later', ...(logged ? {} : { log: s.id }) });
   }
   for (const s of sessions) if (!planned.some((p) => p.id === s.splitId)) timed.push({ id: s.id, time: clock(new Date(s.completedAt)), title: s.title, note: 'Logged', area: 'body', href: href('body'), state: 'done' });
   for (const m of data.body.meals) if (m.date === today) timed.push({ id: m.id, time: clock(new Date(m.at)), title: m.name, note: `${m.kcal} kcal, ${m.proteinG} g protein`, area: 'body', href: href('body', 'fuel'), state: 'done' });

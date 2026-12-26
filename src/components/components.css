@@ -73,6 +73,8 @@ button.row { white-space: normal; }
 /* Switch row */
 .switch-row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; }
 .switch-row label::after { content: ""; position: absolute; inset: 0; }
+/* The switch itself stays on top of the label's cover, so a press on it is its own. */
+.switch-row .switch { position: relative; z-index: 1; }
 .switch-row label, .switch-row .switch:not(:disabled) { cursor: pointer; }
 .switch-row:has(.switch:disabled) label { cursor: default; }
 /* Inside a form, Radix adds a hidden checkbox shifted left by its own width; this keeps it on screen. */

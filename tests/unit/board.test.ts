@@ -60,6 +60,7 @@ describe('Switch row', () => {
     expect(html).toContain(`id="${id}"`);
     expect(html).toContain(`aria-describedby="${id}-description"`);
     expect(css).toContain('.switch-row label::after { content: ""; position: absolute; inset: 0; }');
+    expect(css).toContain('.switch-row .switch { position: relative; z-index: 1; }');
   });
 });
 

@@ -24,8 +24,10 @@ test('a today toggle updates the count and survives a reload', async ({ page }) 
   await expect(read).toHaveAttribute('aria-pressed', 'false');
   await expect(read).toHaveAccessibleDescription(/\S.*Not done\s*\d+ days? streak/);
   const before = Number(await meter(page).getAttribute('aria-valuenow'));
-  // The word at the far end of the row: the whole row is the button.
-  await read.getByText('Not done').click();
+  // The far end of the row, away from the name: the whole row is the toggle.
+  const row = page.locator('.rhythm-row', { has: read });
+  const box = (await row.boundingBox())!;
+  await row.click({ position: { x: box.width - 20, y: box.height / 2 } });
   await expect(read).toHaveAttribute('aria-pressed', 'true');
   await read.press('Enter');
   await expect(read).toHaveAttribute('aria-pressed', 'false');
@@ -34,12 +36,12 @@ test('a today toggle updates the count and survives a reload', async ({ page }) 
   await expect(read).toBeFocused();
   await expect(read).toHaveAccessibleDescription(/Done\s*\d+ days? streak/);
   await expect(meter(page)).toHaveAttribute('aria-valuenow', String(before + 1));
-  await expect(hero(page)).toContainText(new RegExp(`\\b${9 - before} habits? left`));
+  await expect(hero(page).locator('.hero-title')).toHaveText(new RegExp(`^${9 - before} habits? left$`));
   await page.reload();
   await expect(toggle(page, 'Read 20 minutes')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the sleep gate refuses a blank and ticks the habit only from 8 hours', async ({ page }) => {
+test('the sleep habit refuses a blank and ticks the habit only from 8 hours', async ({ page }) => {
   await openApp(page, '/#/rhythm');
   const hours = page.getByLabel('Hours slept');
   const submit = page.getByRole('button', { name: /Log sleep|Replace today/ });
@@ -64,7 +66,7 @@ test('the sleep gate refuses a blank and ticks the habit only from 8 hours', asy
   await expect(hours).toHaveCount(0);
   await expect(page.getByText('Logged 8.5 h for today.')).toBeVisible();
   await expect(slept).toHaveAttribute('aria-valuetext', '8.5 of 8 h');
-  await expect(page.getByText('Gate met')).toBeVisible();
+  await expect(page.getByText('Habit met')).toBeVisible();
   await expect(toggle(page, 'Sleep 8 hours')).toHaveAttribute('aria-pressed', 'true');
 
   await change.click();
@@ -73,7 +75,7 @@ test('the sleep gate refuses a blank and ticks the habit only from 8 hours', asy
   await expect(change).toBeFocused();
   await expect(page.getByText('Logged 7 h for today.')).toBeVisible();
   await expect(slept).toHaveAttribute('aria-valuetext', '7 of 8 h');
-  await expect(page.getByText('Under the gate')).toBeVisible();
+  await expect(page.getByText('Short of 8 h')).toBeVisible();
   await expect(toggle(page, 'Sleep 8 hours')).toHaveAttribute('aria-pressed', 'false');
 });
 

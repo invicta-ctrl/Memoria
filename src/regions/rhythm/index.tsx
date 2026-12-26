@@ -49,19 +49,19 @@ export default function RhythmRegion() {
                 const detailId = `rhythm-${habit.id}-detail`;
                 const stateId = `rhythm-${habit.id}-state`;
                 return (
-                  // Not a GroupedRow: the row itself is the toggle and needs aria-pressed.
+                  // Not a GroupedRow: the toggle's ::after covers the row, and its name is the habit alone.
                   <li className="row-item" key={habit.id}>
-                    <button type="button" className="row row-press rhythm-toggle" aria-pressed={habit.done} aria-label={habit.label} aria-describedby={`${detailId} ${stateId}`} onClick={() => void toggle(habit.id)}>
+                    <div className="row rhythm-row" data-done={habit.done ? '' : undefined}>
                       <span className="row-leading"><Icon size={26} /></span>
                       <span className="row-text">
-                        <span className="row-title">{habit.label}</span>
+                        <button type="button" className="row-title rhythm-toggle" aria-pressed={habit.done} aria-describedby={`${detailId} ${stateId}`} onClick={() => void toggle(habit.id)}>{habit.label}</button>
                         <span className="row-subtitle" id={detailId}>{habit.detail}</span>
                       </span>
                       <span className="row-trailing rhythm-state" id={stateId}>
                         <span className="rhythm-done">{habit.done ? 'Done' : 'Not done'}</span>
                         <span className="rhythm-streak num">{dayCount(habit.days)}<span className="visually-hidden"> streak</span></span>
                       </span>
-                    </button>
+                    </div>
                   </li>
                 );
               })}
