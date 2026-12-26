@@ -20,9 +20,11 @@
 .stretch:focus-visible { outline: none; }
 .box:has(> .stretch:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .box > :is(button, .btn) { position: relative; z-index: 1; }
+/* The reset section is scrolled to from Home, so it has to clear the top bar. */
+#rhythm-reset { scroll-margin-top: calc(var(--header-height) + var(--safe-top) + var(--space-3)); }
 
-.mission, .player-who, .stat, .area > a, .quick > * { transition: transform var(--dur-slow) var(--ease-bounce), background-color var(--dur-press); }
-.mission:has(> .stretch:active), .stat:active, .area > a:active, .quick > *:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
+.player-who, .stat, .quick > * { transition: transform var(--dur-slow) var(--ease-bounce), background-color var(--dur-press); }
+.stat:active, .quick > *:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 
 /* The player card: who, then today's three numbers */
 .player { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
@@ -36,7 +38,7 @@
 .player :focus-visible { outline-offset: -2px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: var(--hairline-width) solid var(--line-strong); }
-.stat { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--tap); padding: var(--space-4) var(--space-1) var(--space-3); border-radius: var(--radius-md); color: var(--text-2); font-size: var(--text-sm); text-align: center; text-decoration: none; }
+.stat { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--tap); padding: var(--space-4) var(--space-1) var(--space-3); color: var(--text-2); font-size: var(--text-sm); text-align: center; text-decoration: none; }
 .stat + .stat { border-left: var(--hairline-width) solid var(--line-strong); }
 .stat:active { background: var(--box-press); }
 .ring { position: relative; display: grid; place-items: center; width: 76px; height: 76px; }
@@ -45,16 +47,8 @@
 .ring b { position: relative; color: var(--text); font-family: var(--font-num); font-size: var(--text-xl); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
 .ring small { font-size: var(--text-sm); }
 
-/* The current mission: the only filled block on Home */
-.mission { padding: var(--space-5) var(--space-4) var(--space-4); border-radius: var(--box-radius); background: linear-gradient(165deg, var(--hero), var(--hero-2)); box-shadow: var(--shadow-2); color: var(--on-hero-2); }
-.mission > .stretch { display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-height: var(--tap); }
-.mission b { color: var(--on-hero); font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 750; line-height: 1.14; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
-.btn.attention-mark { width: 100%; min-height: 50px; margin-top: var(--space-4); background: var(--on-hero); color: var(--hero-button-ink); }
-.btn.attention-mark[aria-pressed="true"] { background: var(--on-hero-fill); color: var(--on-hero); }
-.mission :focus-visible { outline-color: var(--on-hero); }
-.mission:has(> .stretch:focus-visible) { outline-color: var(--focus); }
-.mission[data-empty] { background: var(--box-bg); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--text-2); }
-.mission[data-empty] b { color: var(--text); }
+/* The mission's look is Board's own; this only sizes its button. */
+.btn.attention-mark { min-height: 50px; }
 
 .attention { margin: 0; padding: 0; list-style: none; }
 .attention-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-3); border-radius: var(--box-radius); }
@@ -78,14 +72,14 @@
 .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--box-gap); margin: 0; padding: 0; list-style: none; }
 .area { display: flex; min-width: 0; }
 .area-wide { grid-column: 1 / -1; }
-.area > a { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: var(--box-pad); border-radius: var(--box-radius); background: var(--area-wash); box-shadow: 0 0 0 1px var(--area-edge), var(--shadow-1); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
-.area > a[data-state="attention"] { box-shadow: 0 0 0 2px var(--warning), var(--shadow-1); }
-.area > a[data-state="done"] { box-shadow: 0 0 0 2px var(--success), var(--shadow-1); }
-.area h3 { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); }
-.area-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-md); background: var(--area); color: var(--on-area); }
-.area-status { margin: var(--space-3) 0 var(--space-1); color: var(--area); font-size: var(--text-sm); font-weight: 700; }
-.area > a[data-state="attention"] .area-status { color: var(--warning); }
-.area > a[data-state="done"] .area-status { color: var(--success); }
+.area > .board { flex: 1; }
+/* Home's tiles wear their area: a wash, an edge and a filled icon tile. */
+.home-grid .board { background: var(--area-wash); }
+.home-grid .board:not([data-state]) { box-shadow: 0 0 0 1px var(--area-edge), var(--shadow-1); }
+.home-grid .board-title { font-size: var(--text-lg); }
+.home-grid .board-title svg { box-sizing: content-box; padding: 6px; border-radius: var(--radius-md); background: var(--area); color: var(--on-area); }
+.home-grid .board-status { margin-top: 0; color: var(--area); font-weight: 700; }
+.home-grid .board-body { gap: 0; }
 .area-big { color: var(--text); font-family: var(--font-num); font-size: var(--text-4xl); font-weight: 700; line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .area-big small { margin-left: var(--space-1); font-size: var(--text-lg); letter-spacing: 0; }
 .area-note { margin-top: var(--space-1); color: var(--text-2); font-size: var(--text-sm); }

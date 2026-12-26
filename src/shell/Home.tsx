@@ -1,7 +1,7 @@
 // The player hub: who and how today stands, the one mission, what needs attention, quick actions, then one tile per area.
 // Every box goes straight to its place. Other actions are siblings of the box's link, never inside it.
 import type { CSSProperties, ReactNode } from 'react';
-import { Button, buttonVariants } from '../components';
+import { Board, Button, buttonVariants } from '../components';
 import { BarbellIcon, BrainIcon, CaretRightIcon, CheckIcon, CrosshairIcon, HeartbeatIcon, MealIcon, MicrophoneIcon, NetworkIcon, NotePencilIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
 import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
 import { parseInput } from '../core/parse-input';
@@ -27,6 +27,20 @@ function dueWords(due: string, today: string): string {
 
 const initials = (name: string) => name.split(' ').slice(0, 2).map((word) => word[0]).join('');
 const share = (value: number, max: number) => (max > 0 ? Math.min(1, Math.max(0, value / max)) : 0);
+
+/** Goes on to a section that has no route of its own, once the lazy screen has drawn it. */
+function reveal(id: string) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  const seen = new MutationObserver(() => {
+    const section = document.getElementById(id);
+    if (!section) return;
+    seen.disconnect();
+    section.scrollIntoView({ block: 'start' });
+  });
+  seen.observe(main, { childList: true, subtree: true });
+  window.setTimeout(() => seen.disconnect(), 4000);
+}
 
 export default function Home({ onAdd }: { onAdd: () => void }) {
   const { data } = useAppData();
@@ -95,23 +109,14 @@ function Mission({ data }: { data: AppData }) {
     <section aria-labelledby="home-mission">
       <div className="head"><h2 id="home-mission">Current mission</h2></div>
       {priority ? (
-        <div className="mission box" data-done={priority.done ? '' : undefined}>
-          <a className="stretch" href={href('pulse')}>
-            <b>{priority.title}</b>
-            <span>{priority.done ? 'Today’s one thing, done' : 'Today’s one thing'}</span>
-          </a>
-          <Button className="attention-mark" icon={CheckIcon} aria-pressed={priority.done} aria-label={`${priority.done ? 'Done' : 'Mark done'}: ${priority.title}`} onClick={() => void dispatch({ type: 'priority.toggle', done: !priority.done })}>
-            {priority.done ? 'Done' : 'Mark done'}
-          </Button>
-        </div>
-      ) : (
-        <div className="mission box" data-empty="">
-          <a className="stretch" href={href('pulse')}>
-            <b>No mission yet</b>
-            <span>Pick today’s one thing</span>
-          </a>
-        </div>
-      )}
+        <Board mission href={href('pulse')} title={priority.title} status={priority.done ? 'Today’s one thing, done' : 'Today’s one thing'} state={priority.done ? 'done' : undefined}
+          actions={(
+            <Button variant={priority.done ? 'secondary' : 'primary'} className="attention-mark" icon={CheckIcon} aria-pressed={priority.done} aria-label={`${priority.done ? 'Done' : 'Mark done'}: ${priority.title}`} onClick={() => void dispatch({ type: 'priority.toggle', done: !priority.done })}>
+              {priority.done ? 'Done' : 'Mark done'}
+            </Button>
+          )}
+        />
+      ) : <Board mission href={href('pulse')} title="No mission yet" status="Pick today’s one thing" state="empty" />}
     </section>
   );
 }
@@ -166,7 +171,7 @@ function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd:
             <button type="button" className="accent-notes" aria-haspopup="dialog" onClick={onAdd}><NotePencilIcon size={28} /><span>New note</span></button>
             <a className="accent-notes" href={href('notes')}><MicrophoneIcon size={28} /><span>Voice note</span></a>
             <a className="accent-body" href={href('body', 'fuel')}><MealIcon size={28} /><span>Log meal</span></a>
-            <a className="accent-rhythm" href={href('rhythm')}><RepeatIcon size={28} /><span>Reset</span></a>
+            <a className="accent-rhythm" href={href('rhythm')} onClick={() => reveal('rhythm-reset')}><RepeatIcon size={28} /><span>Reset</span></a>
           </div>
         </section>
       </div>
@@ -179,15 +184,11 @@ function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd:
   );
 }
 
-// shortcut: tiles are shell markup until the shared Board component lands, then they become <Board>.
-function Area({ id, name, icon: Icon, wide, status, state, children }: { id: RegionId; name: string; icon: IconType; wide?: boolean; status: string; state?: 'attention' | 'done'; children: ReactNode }) {
+/** One area's board in its grid cell. */
+function Area({ id, name, wide, ...board }: { id: RegionId; name: string; icon: IconType; wide?: boolean; status: string; state?: 'attention' | 'done'; children: ReactNode }) {
   return (
-    <li className={wide ? `area area-${id} area-wide` : `area area-${id}`} data-area={id}>
-      <a href={href(id)} data-state={state}>
-        <h3><span className="area-icon"><Icon size={20} filled /></span>{name}</h3>
-        <p className="area-status">{status}</p>
-        {children}
-      </a>
+    <li className={wide ? `area area-${id} area-wide` : `area area-${id}`}>
+      <Board area={id} title={name} href={href(id)} {...board} />
     </li>
   );
 }
@@ -261,7 +262,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
         <p className="area-note">of {habits} today</p>
         <span className="ten" aria-hidden>{data.rhythm.habits.map((h, i) => <i key={h.id} data-on={i < done ? '' : undefined} />)}</span>
       </Area>
-      <Area id="focus" name="Focus" icon={CrosshairIcon} wide status={next ? `Next deadline: ${dueWords(next.due!, today)}` : 'No deadlines'} state={next && days < 0 ? 'attention' : undefined}>
+      <Area id="focus" name="Focus" icon={CrosshairIcon} wide status={next ? dueWords(next.due!, today) : 'No deadlines'} state={next && days < 0 ? 'attention' : undefined}>
         {next && <p className="area-big">{Math.abs(days)}<small>{Math.abs(days) === 1 ? 'day' : 'days'} {days < 0 ? 'over' : 'left'}</small></p>}
         {next && <p className="area-note">{next.title}</p>}
         <span className="slots">
@@ -283,7 +284,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
         <p className="area-note">{nodes} nodes connected</p>
         <span className="stack" aria-hidden>{connected.map((p) => <i key={p} className={`pillar-${p}`} style={{ flexGrow: pillars[p].length }} title={PILLAR_LABELS[p]} />)}</span>
       </Area>
-      <Area id="network" name="Network" icon={NetworkIcon} status="Closest first">
+      <Area id="network" name="Network" icon={NetworkIcon} status={`${data.people.filter((p) => p.ring === 'family').length} family`}>
         <p className="area-big">{data.people.length}</p>
         <p className="area-note">people</p>
         <span className="faces" aria-hidden>{closest.map((p) => <i key={p.id}>{initials(p.name)}</i>)}</span>

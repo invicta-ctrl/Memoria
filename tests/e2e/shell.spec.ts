@@ -40,9 +40,8 @@ for (const theme of ['dark', 'light'] as const) {
 
 test('home lists the seven regions by name, without the brain names', async ({ page }) => {
   await openApp(page);
-  const tiles = page.locator('.home-grid a');
-  await expect(tiles).toHaveCount(7);
-  await expect(tiles.locator('h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Notes', 'Mind', 'Network']);
+  await expect(page.locator('.home-grid a')).toHaveCount(7);
+  await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Notes', 'Mind', 'Network']);
   await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
 });
 
@@ -74,6 +73,16 @@ test.describe('the first screens', () => {
     await page.goto('/#/network');
     await expect.poll(threeD).toBeGreaterThan(0);
   });
+});
+
+test('every Home box goes into its place, and Reset goes on to the timer', async ({ page }) => {
+  await openApp(page);
+  // The whole tile is the target, not just its title.
+  await page.locator('.home-grid').getByText('nodes connected').click();
+  await expect(heading(page, 'Mind')).toBeVisible();
+  await page.goto('/#/');
+  await page.getByRole('link', { name: 'Reset', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mental reset' })).toBeInViewport();
 });
 
 test('navigation is linkable and the back button works', async ({ page }) => {
