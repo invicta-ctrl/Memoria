@@ -1,9 +1,10 @@
 // One event in, every affected region updated: Mind gets a node and an edge, Rhythm ticks, Body's
 // heatmap and fuel target move, and Pulse sees the activity. Pure: it returns new data.
 import { weekStart } from './dates';
+import { tickDay } from './habits';
 import { emptyMuscleSets, FUEL_TARGETS, fuelMet, hardest, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, FuelDay, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, MuscleSets, Note, Person, RegionId, WorkoutSession } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelDay, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, MuscleSets, Note, Person, RegionId, RhythmState, WorkoutSession } from './types';
 
 export const EVENT_CAP = 200;
 export const REGION_IDS: RegionId[] = ['pulse', 'mind', 'notes', 'body', 'rhythm', 'focus', 'network'];
@@ -53,17 +54,12 @@ export const personNode = (person: Person, at: string): MindNode => ({ id: `pers
 export const untickHabits = (habits: Habit[], kind: MemoryEventKind, day: DayKey): Habit[] =>
   habits.map((h) => (h.autoTick.includes(kind) ? { ...h, history: h.history.filter((d) => d !== day) } : h));
 
-/** Ticks the habits that this kind of event ticks, for a day. */
-export const tickDay = (habits: Habit[], kind: MemoryEventKind, day: DayKey): Habit[] =>
-  habits.map((h) => (h.autoTick.includes(kind) && !h.history.includes(day) ? { ...h, history: [...h.history, day].sort() } : h));
-
 /** `data` already holds what the event records. */
-function tickHabits(data: AppData, event: MemoryEvent): Habit[] {
-  const { habits } = data.rhythm;
-  if (event.kind === 'sleep.logged' && (event.hours ?? 0) < SLEEP_GATE_HOURS) return habits;
+function tickHabits(data: AppData, event: MemoryEvent): RhythmState {
+  if (event.kind === 'sleep.logged' && (event.hours ?? 0) < SLEEP_GATE_HOURS) return data.rhythm;
   // shortcut: a target lowered later does not tick by itself; the next meal or a manual tick does.
-  if (event.kind === 'meal.logged' && !fuelMet(data, event.day)) return habits;
-  return tickDay(habits, event.kind, event.day);
+  if (event.kind === 'meal.logged' && !fuelMet(data, event.day)) return data.rhythm;
+  return tickDay(data.rhythm, event.kind, event.day);
 }
 
 function updateBody(body: BodyState, event: MemoryEvent): BodyState {
@@ -142,7 +138,7 @@ export function applyMemoryEvent(data: AppData, event: MemoryEvent): AppData {
     ...data,
     priority,
     mind: addToMind(data.mind, event, data.people),
-    rhythm: { ...data.rhythm, habits: tickHabits(data, event) },
+    rhythm: tickHabits(data, event),
     body: updateBody(data.body, event),
     events: [...data.events, event].slice(-EVENT_CAP),
   };

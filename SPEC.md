@@ -29,7 +29,7 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 | `mind` | Mind | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
 | `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the week Monday to Sunday with a mark for each session, filled when done and outlined when still to do, and "rest" on an empty day; today's sessions with how many are done, the next one with Start and Change and the others as rows that open it or what was logged; "A rest day." with a way to start a workout; then kcal and protein left, opening Eat; then Your day, what was logged and what is still planned in time order, with Log food and Add a run; with no workout and no plan, one line and New workout), Train (your saved workouts, each with its time and days, a Start, an Edit and a change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
-| `rhythm` | Rhythm | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
+| `rhythm` | Rhythm | A ring of habits done today, with what is left and the best current streak | The habits planned that day, each done or not, or filled by an amount toward its target; skipped and unplanned days neither break nor add to a streak; the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer. The rules are in [docs/looks/rhythm-focus/spec-change.md](docs/looks/rhythm-focus/spec-change.md) |
 | `focus` | Focus | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
 | `network` | Network | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
 
@@ -131,7 +131,12 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `plan.slot` | `splitId`, `slot` (`weekday`, `time`) or null to take it out | Gone session, no real day or time |
 | `exercise.save`, `exercise.remove` | `exercise` (with `id` to edit); `exerciseId` | No name or muscle, a name twice; removing one that a saved, planned or logged workout uses |
 | `body.saveSnapshot` | `snapshot` (`BodySnapshot`) | Month still to come, height, weight or a slider out of range |
-| `habit.toggle` | `habitId`, `date?` | Unknown habit |
+| `habit.toggle` | `habitId`, `date?` | Unknown habit. With a target, done sets the amount to the target and undone clears it |
+| `habit.add` | `habitId`, `by`, `date?` | No target, or `by` is 0 or not a number. It adds, or takes away down to 0, so that amounts from two devices add up |
+| `habit.set` | `habitId`, `amount`, `date?` | No target, or an amount outside 0 to 100,000 |
+| `habit.skip` | `habitId`, `skipped`, `date?` | It is done that day, or not planned for it |
+| `habit.save` | `habit` (`label`, `detail?`, `icon?`, `target?`, `unit?`, `step?`, `days?`; with `id` to edit) | No name or over 60 characters, a name twice, an unknown icon, target, unit and step not all there or out of range (target to 100,000, step to the target, unit 1 to 12 characters), days empty, twice or not 0 to 6, a target on one that ticks itself |
+| `habit.archive` | `habitId`, `archived` | Unknown habit |
 | `reset.complete` | `minutes` | Outside 1 to 240 |
 | `task.add` | `projectId`, `title`, `due?`, `delegateTo?` | Fifth active Kawing task (`task_limit`) |
 | `task.complete`, `task.remove` | `taskId` | Unknown task |
@@ -150,13 +155,20 @@ A `date` is `YYYY-MM-DD`, today or earlier; it defaults to today. A `due` date m
 Read these from core instead of working them out again. Days are `DayKey` strings; `dayKey(new Date())` is today (`src/core/dates.ts`, which also has `fromDayKey`, `addDays`, `weekday`, `weekStart`, `lastDays`, `monthKey`, `isDayKey`).
 
 ```ts
-// src/core/rules.ts: Pulse and Rhythm
+// src/core/rules.ts: Pulse and Rhythm (habit values come from src/core/habits.ts)
 openLoops(data, today): { id, title, due? }[]        // id 'priority' is the priority; others are task ids
 isLowSleep(data, today): boolean                     // today's sleep under LOW_SLEEP_HOURS (6.5)
 latestSleep(data): SleepLog | undefined
-streak(history, today): number
-consistency(data, today, days): { day, done, total }[]
-habitsDoneOn(data, day): number
+consistency(data, today, days): { day, done, total }[]  // total is what was planned that day
+habitsDoneOn(data, day): number                      // of those planned
+bestStreak(data, today): number                      // the longest running streak of any habit not archived
+// src/core/habits.ts, habit-stats.ts and habit-commands.ts: Rhythm. An amount has its own record in data.rhythm.logs
+habitDay(data, habit, day, today?): { planned, done, skipped, amount?, target?, unit?, share }
+plannedOn(data, day, today?), shownOn(data, day, today?): Habit[]  // shown adds the skipped ones
+habitStart(data, habit): DayKey | undefined
+habitStreak(data, habit, today), habitBest(data, habit, today, since?): number
+fullDay(data, day, today?): boolean; fullDayStreak(data, today), fullDayBest(data, today, since?): number
+successRate(data, today, days | null, habitId?): { done, planned, percent }
 // Focus
 tasksInTrack(data, track): Task[]
 kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT

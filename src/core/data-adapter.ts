@@ -80,6 +80,7 @@ const ROWS: Record<string, string> = {
   'body.monthly': 'month:string heightCm:number weightKg:number morph:object',
   'rhythm.habits': 'id:string label:string autoTick:array history:array',
   'rhythm.resets': 'id:string at:string minutes:number',
+  'rhythm.logs': 'id:string habitId:string date:string',
   'focus.projects': 'id:string track:string name:string',
   'focus.tasks': 'id:string projectId:string title:string status:string',
   'focus.thesisMatrix': 'id:string rcaPercent:number ageDays:number specimen:number status:string',
