@@ -53,7 +53,7 @@ export function Statistics({ data, today, habitId }: { data: AppData | null; tod
       <div className="page-bar rhythm-bar">
         <a className="round" href={href('rhythm')} aria-label="Close statistics"><CloseIcon size={21} /></a>
         {/* The one h1 of a region keeps the region's name. */}
-        <h1 className="page-bar-title"><span className="visually-hidden">Rhythm</span><span aria-hidden>Statistics</span></h1>
+        <h1 className="page-bar-title"><span className="visually-hidden">Rhythm </span>Statistics</h1>
         <span className="rhythm-bar-space" />
       </div>
       {data && (

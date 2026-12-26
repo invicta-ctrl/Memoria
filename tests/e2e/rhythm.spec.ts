@@ -212,7 +212,7 @@ test('shows statistics for all habits and for one', async ({ page }) => {
   await open(page);
   await page.getByRole('link', { name: 'Statistics' }).click();
   await expect(page).toHaveURL(/#\/rhythm\/statistics$/);
-  await expect(heading(page, 'Rhythm')).toBeAttached();
+  await expect(heading(page, 'Rhythm Statistics')).toBeAttached();
   await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();
   await expect(button(page, 'Later month')).toBeDisabled();
   await button(page, 'Earlier month').click();
