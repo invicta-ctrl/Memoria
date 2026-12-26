@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test } from './support';
+import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const meter = (page: Page, name: string) => page.getByRole('meter', { name });
@@ -901,4 +901,98 @@ test('the monthly shape follows the saved data after a reset', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(height).toHaveValue(sample);
+});
+
+test('every run can be reached when runs are all there is', async ({ page }) => {
+  await wednesday(page);
+  await openApp(page, '/#/body/train');
+  await deleteSaved(page, ['body.sessions']);
+  await writeSaved(page, [1, 2, 3, 4, 5].map((n) => ({ c: 'body.sessions', p: n, v: { id: `session-${n}`, date: `2026-03-0${n}`, completedAt: `2026-03-0${n}T06:00:00.000Z`, type: 'run', title: 'Run', sets: [], run: { distanceKm: n, durationSec: 1800, heatAdjusted: false }, durationMin: 30, muscles: {}, intensity: 'moderate' } })));
+  await page.reload();
+  const runs = page.getByRole('link', { name: /^Run, \d km/ });
+  await expect(runs).toHaveCount(3);
+  await page.getByRole('button', { name: 'Show all 5 workouts' }).click();
+  await expect(runs).toHaveCount(5);
+});
+
+/** The saved sessions of one title. */
+const logged = async (page: Page, title: string) => (await readSaved(page, 'body.sessions')).map((r) => r.v as { title: string; date: string; durationMin: number }).filter((s) => s.title === title);
+
+test('Finish pressed in two tabs saves the workout once', async ({ page, context }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  await done(page).click();
+  await endAndFinish(page, 'Upper A');
+  const before = (await logged(page, 'Upper A')).length;
+  const other = await context.newPage();
+  // This tab has not heard yet that the other one finished, so its Finish is still there to press.
+  await other.addInitScript(() => window.addEventListener('storage', (event) => event.stopImmediatePropagation(), true));
+  await openApp(other, '/#/body/train/upper-a');
+  await expect(heading(other, 'Upper A is done')).toBeVisible();
+  for (const tabbed of [page, other]) {
+    await tabbed.getByRole('button', { name: 'Finish', exact: true }).click();
+    await expect(tabbed.getByRole('status').filter({ hasText: 'Upper A saved.' })).toBeVisible();
+  }
+  expect(await logged(page, 'Upper A')).toHaveLength(before + 1);
+});
+
+test('a session over midnight belongs to the day of its first set', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 2, 11, 23, 50) });
+  await openApp(page, '/#/body/train/upper-b');
+  await done(page).click();
+  await page.clock.fastForward('30:00');
+  await done(page).click();
+  await endAndFinish(page, 'Upper B');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Upper B saved.' })).toBeVisible();
+  const last = (await logged(page, 'Upper B')).at(-1)!;
+  expect(last).toMatchObject({ date: '2026-03-11', durationMin: 30 });
+});
+
+test('a double press on Copy makes one copy', async ({ page }) => {
+  await openApp(page, '/#/body/workout/workout-upper-a');
+  await page.getByRole('button', { name: 'Copy or delete' }).click();
+  await page.getByRole('button', { name: 'Copy', exact: true }).dblclick();
+  await expect(field(page, 'Workout name')).toHaveValue('Upper A copy');
+  // A second copy would be saved just after the first.
+  await page.waitForTimeout(500);
+  expect((await readSaved(page, 'body.workouts')).filter((r) => (r.v as { name: string }).name === 'Upper A copy')).toHaveLength(1);
+});
+
+test('Skip rest hands the keyboard to Done, and a rest that ends by itself takes nothing', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 2, 11, 12) });
+  await openApp(page, '/#/body/train/upper-a');
+  await done(page).click();
+  await page.getByRole('button', { name: 'Skip rest' }).press('Enter');
+  await expect(restLeft(page)).toHaveCount(0);
+  await expect(done(page)).toBeFocused();
+
+  // Taking the last of the rest away does the same.
+  await done(page).click();
+  const less = page.getByRole('button', { name: '−15 s' });
+  for (let press = 0; press < 6; press += 1) await less.press('Enter');
+  await expect(restLeft(page)).toHaveCount(0);
+  await expect(done(page)).toBeFocused();
+
+  await done(page).click();
+  const end = page.getByRole('button', { name: 'End', exact: true });
+  await end.focus();
+  await page.clock.fastForward(91_000);
+  await expect(page.getByText('Rest over. Next set.')).toBeVisible();
+  await expect(end).toBeFocused();
+});
+
+test('Start and Stop of a timed set hand the keyboard to each other', async ({ page }) => {
+  await openApp(page, '/#/body/workout/new');
+  await field(page, 'Workout name').fill('Holds');
+  await addNew(page, 'Wall sit');
+  await page.getByRole('button', { name: 'Move or remove Wall sit' }).click();
+  await page.getByRole('button', { name: 'Time it' }).click();
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await workoutRow(page, 'Holds').getByRole('link', { name: 'Start Holds' }).click();
+
+  const [start, stop] = ['Start', 'Stop'].map((name) => page.getByRole('button', { name, exact: true }));
+  await start!.press('Enter');
+  await expect(stop!).toBeFocused();
+  await stop!.press('Enter');
+  await expect(start!).toBeFocused();
 });
