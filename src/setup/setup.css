@@ -11,7 +11,7 @@
 .setup-top { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
 .setup-top .round { flex: none; color: var(--text); }
 .setup-progress { flex: 1; height: 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--fill-strong); }
-.setup-progress span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: transform var(--dur-slow) var(--ease-spring); }
+.setup-progress span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width var(--dur-slow) var(--ease-spring); }
 
 .setup-body { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); padding: var(--space-6) 0; animation: setup-enter var(--dur-enter) var(--ease-spring); }
 .setup-body h1:focus { outline: none; }
