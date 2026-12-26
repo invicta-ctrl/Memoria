@@ -2,6 +2,15 @@
 
 For the two threads redesigning Memoria phone first, from `main` at `38e9e10`. **Shell** owns navigation, tokens and Home. **Components** owns shared components and the areas. The approved [decisions](../looks/home-pulse/decisions.md) and the design floor in [SPEC.md](../../SPEC.md) still hold. "Planned" means not in the code yet.
 
+## Look
+
+Earl: "a video game dashboard but a blend of professionalism". Home is a player hub; the tools stay calm.
+
+- From games: a profile card on top, large area tiles with their own color, icon and live status, progress bars and rings, one current mission, quick press feedback and a short transition into each place.
+- From professional tools: solid warm surfaces, one type system (numbers in `--font-num`), clear spacing, real numbers, status in words.
+- Never: fantasy frames, neon, invented XP, levels or scores, copied game art, logos or characters.
+- Readable and usable one-handed at 390, in light and dark, with reduced motion honored. The [SPEC.md](../../SPEC.md) design floor still applies.
+
 ## Tokens
 
 `src/styles/theme.css` is the only place for values and raw colors. Light is `:root`, dark is `:root[data-theme="dark"]`. **Nothing is renamed or removed.** If a rename is ever needed, the old name stays as `--old: var(--new)`.
@@ -28,10 +37,19 @@ Planned additions, all aliases or plain sizes, so dark needs no second value:
 | `--gutter` | `var(--space-4)`; `var(--space-8)` from 768px |
 | `--box-bg`, `--box-radius`, `--box-pad`, `--box-gap` | `var(--surface-1)`, `var(--radius-xl)`, `var(--space-4)`, `var(--space-3)` |
 | `--box-shadow` | `0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1)` |
-| `--press-scale` | `0.98` |
 | `--text-4xl` | `2.25rem` (a board's big number) |
+| `--on-area` | `var(--surface-1)`, text on an `--area` fill |
+| `--area-wash`, `--area-edge`, `--area-track` | `color-mix(in oklab, var(--area) X, var(--surface-1))` with X = `var(--wash)`, 30%, 18%; declared on `[data-area]`, not `:root` |
+| `--box-press` | `var(--surface-2)`, a pressed box's background |
+| `--press-scale` | `0.98`; `1` under reduced motion |
+| `--enter-shift` | `8px`; `0px` under reduced motion |
+| `--dur-press`, `--dur-enter` | `var(--dur-fast)`, `var(--dur-base)` |
 
 Until Shell lands them, use the value in the right column. Reduced motion, reduced transparency and more contrast are already handled in `theme.css`; do not override them.
+
+Area colors exist in light and dark as `--accent-<region>`: pulse crimson, mind violet, notes ochre, body green, rhythm teal, focus blue, network pink. `data-area` turns one into `--area`.
+
+Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place fades in and rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Nothing loops.
 
 ## Card contract: the pressable board
 
@@ -44,6 +62,9 @@ interface BoardProps {
   area?: RegionId;         // sets data-area, so --area colors it
   icon?: IconType;
   level?: 2 | 3;           // heading level, default 3
+  status?: string;         // live status in a few words, e.g. "Low sleep"
+  state?: 'attention' | 'done' | 'empty';  // sets data-state; status says it in words too
+  mission?: boolean;       // the current mission treatment, Home only
   actions?: ReactNode;     // secondary controls, e.g. Mark done
   className?: string;      // placement only
   children?: ReactNode;    // text and graphics only: no links, buttons or fields
@@ -63,7 +84,9 @@ interface BoardProps {
 - The link itself is at least `--tap` by `--tap` (the tests measure the element, not its overlay). So is every action.
 - The link's name is the title; `aria-describedby` points at the body. An action's name says what it acts on: "Mark done: <item>".
 - Focus on the link rings the whole box (`.board:has(.board-link:focus-visible)`); each action keeps its own ring.
-- Pressing the box scales it by `--press-scale`; pressing an action does not.
+- Pressing the box scales it by `--press-scale` and shows `--box-press`; pressing an action does neither.
+- Every board has the area icon, title and status at the top, one big number or line, then its progress. `attention` edges it in `--warning`, `done` in `--success`, `empty` says what to do first. Never color alone.
+- Progress is `Meter` inside the body. Components adds `ring?: boolean` to it: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
 - A box with nowhere to go is not a board: use `.card`.
 - In areas: `<Board area="body" title="Fuel" href={href('body', 'fuel')}>…</Board>`. Do not restyle it.
 - A list row that needs both a target and an action follows the same rules. `GroupedRow` cannot do that today: a control in `trailing` of a linked row is nested inside the link.
@@ -94,14 +117,25 @@ No new breakpoints without a reason. No sideways scrolling at any size.
 
 ## Home
 
-In order, keeping what was approved:
+In order:
 
-1. Greeting and date.
-2. **Profile board:** the `is_self` person (name, groups, own facts), opening `#/network/person/<id>`. The greeting stays nameless. The repo holds only made-up data (the sample person is "Me"); real details are typed on the device and saved there, never committed, logged or screenshotted.
-3. Today in numbers: sleep, due by tomorrow, habits. Each number is a target.
-4. **Needs attention:** each item is one box or row opening its place. "Mark done" is a sibling. "Open in Pulse" and "Log" go away: the box itself goes there.
-5. Quick actions.
-6. **Area boards,** one each, all opening the area: Pulse (sleep against 6.5 h), Body (today's session, week), Rhythm (habits left), Focus (Kawing slots, next dates), Notes (newest note), Mind (node count, pillars), Network (people, closest). Core is not an area; it stays behind its button.
+1. **Profile card:** the greeting (`h1`, still nameless) and date, then a board for the `is_self` person: initials (there is no picture field), name, groups, opening `#/network/person/<id>`. Its key stats are sleep, due by tomorrow and habits, each its own sibling target. The repo holds only made-up data (the sample person is "Me"); real details stay on the device, never committed, logged or screenshotted.
+2. **Current mission:** today's priority as a `mission` board in `--hero`, `--hero-2` and `--on-hero`, the only filled block, labelled "Current mission", opening Pulse, with "Mark done" as a sibling. Done: it says so and offers undo. None today: an `empty` board that opens Pulse to pick one.
+3. **Needs attention:** each item is one box or row opening its place, with "Mark done" as a sibling. "Open in Pulse" and "Log" go away.
+4. Quick actions.
+5. **Area tiles,** one board each, all opening the area (table below). Core is not an area; it stays behind its button.
+
+## Numbers the data really has
+
+| Area | Status and number | Progress |
+|---|---|---|
+| Pulse | Low sleep, full day or not logged | Sleep hours, the 6.5 h gate marked (8 h ticks the habit) |
+| Body | Today's session or rest | Week's sessions; calories and protein against their targets |
+| Rhythm | Habits left | Done of 10; current streak per habit; 7 and 14-day consistency |
+| Focus | Days to the next deadline | Kawing slots used of 4 (a limit, not progress); thesis cylinders tested of 48 |
+| Notes, Mind, Network | Newest note, node count, people | None: counts have no target, so no bar or ring |
+
+Streaks exist only per habit (`streak()` in `core/rules.ts`); Home may show the best current one. "Muscle XP" exists (10 per weighted set, `muscleXp()`) and stays on Body. There is no player level, total XP, score or achievement anywhere in the data.
 
 ## Open, with the default used until answered
 
@@ -109,3 +143,5 @@ In order, keeping what was approved:
 |---|---|
 | Nothing can edit a person yet, so how do real profile details get in? | Home only shows the profile. Editing is a later Components task in Network |
 | Who builds `Board`? | Components, first |
+| A player level, total XP or an all-habits streak? | None. Each needs a rule Earl approves |
+| A profile picture? | Initials. A picture needs a new field in `src/core` |
