@@ -22,7 +22,7 @@ Node 22.19 or newer; CI uses the version in `.node-version`.
 |---|---|
 | `npm run dev` | Development server, without the service worker |
 | `npm run build` | Production build into `dist/` |
-| `npm run preview` | Serves `dist/` with the local Workers asset server, headers included |
+| `npm run preview` | Serves `dist/` on `127.0.0.1:8788` with the local Workers asset server, headers included |
 | `npm run typecheck` | TypeScript, strict |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Builds, then browser tests at phone, tablet and desktop sizes |

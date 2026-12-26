@@ -1,10 +1,10 @@
 # Current state
 
-As of 2026-12-26, 09:45 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+As of 2026-12-26, 09:50 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
-**Pull request 4 (`feat/quieter-brain`) is finished and waits for Earl's yes to merge.** It goes first because it edits files that the redesign needs. Tasks 2 to 5 in [PLAN.md](PLAN.md) have a session at work, so a new agent does not start them. If Earl hands one over, continue from its section below.
+**Pull request 4 (`feat/quieter-brain`) is finished and waits for Earl's yes to merge.** It goes first because it edits files that the redesign needs. Tasks 2 to 5 in [PLAN.md](PLAN.md) have a session at work, so a new agent does not start them. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask about pull request 4 and stop there.
 
 ## On `main`
 
@@ -32,9 +32,9 @@ As of 2026-12-26, 09:45 (Asia/Manila). Branches move faster than this file, so c
 ### `feat/shell-redesign`
 
 - **State:** only the contract is written, `docs/redesign/contract.md`: look, tokens, the `Board` card, who owns which file, and Home's content. No app code yet.
-- **Next:** before pictures, then the shell and Home. Home's boards need `Board` from `feat/components-rebuild`.
+- **Next:** before pictures, then the shell and Home. Home's boards wait for the `Board` commit from `feat/components-rebuild`, which this branch then merges. If that session has stopped too, ask Earl for both tasks.
 - **On the laptop:** worktree `.claude/worktrees/shell-redesign` in the main checkout, `E2E_PORT=8790`.
-- **Open:** the contract's last table lists four questions with the default in use until Earl answers.
+- **For Earl, with the default until answered:** how real profile details get in (Home only shows them), a profile picture (initials), and a player level or total score (none, because the app has no such data).
 
 ### `feat/components-rebuild`
 
@@ -44,22 +44,21 @@ As of 2026-12-26, 09:45 (Asia/Manila). Branches move faster than this file, so c
 
 ### `claude/project-thread-24vs2y` (Body)
 
-- **State:** the proposal and drawings are pushed in `docs/looks/body/`. Earl has since picked "Day as a timeline" for Today, which that copy does not say yet. No app code yet.
-- **Next:** the saved-data migration with tests on old data, then backup and restore, then edit and delete, checked against `feat/quieter-brain`, which also edits `src/core`.
+- **State:** the proposal and drawings are in `docs/looks/body/`. The data foundation is built: saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals. No pull request, so CI has not run it, and no screen has changed.
+- **Next:** the Body screens, on `Board` and the contract from the two branches above.
+- **Careful:** a build from before version 2 cannot read upgraded data. It copies that data aside and shows the sample.
 - **Related:** `feat/body-train-eat` (worktree `Memoria-body`) holds only the icons for the drawings.
 
 ## Skills used
 
-Taken from the session records on the laptop. The cloud sessions behind Body and `feat/quieter-brain` were not checked, so nothing is claimed for them.
+From the session records on the laptop. The cloud sessions behind Body and `feat/quieter-brain` were not checked.
 
-| When | Skill | How | Result |
-|---|---|---|---|
-| Phase 0, Dec 25 to 26 | `ponytail`, `impeccable`, `accessibility` | Files read by the writers of the areas, not invoked | Guidance only |
-| Phase 0 | `review`, `performance`, `ponytail-review` | Files read by the reviewers, not invoked | Findings that the writers then fixed |
-| Phase 0 | Serena (a tool, not a skill) | Called by the writers | Edits and type diagnostics |
-| Drawing Home and Pulse, Dec 26 | `impeccable`, `hallmark`, `ponytail`, `make-interfaces-feel-better`, `motion-foundations`, `liquid-glass-design`, `frontend-a11y`, `react-performance`, `gstack-design-taste` | Files read, not invoked | The approved drawings |
-| First redesign, Dec 26 | `ponytail` | File read by the writer, not invoked | Guidance only. No design audit was run |
-| Audit of `main`, Dec 26, 09:36 | `impeccable` 4.9.2, `hallmark` 2.0.0 | **Invoked** by the independent auditor | Running; no findings yet |
-| Component rebuild, Dec 26, 09:37 | `impeccable`, `hallmark` | **Invoked** only to confirm that they load | Both load |
+| Work | Invoked | Only read as guidance |
+|---|---|---|
+| Phase 0 | None | Writers: `ponytail`, `impeccable`, `accessibility`. Reviewers: `review`, `performance`, `ponytail-review` |
+| Home and Pulse drawings | None | `impeccable`, `hallmark`, `ponytail`, `make-interfaces-feel-better`, `motion-foundations`, `liquid-glass-design`, `frontend-a11y`, `react-performance`, `gstack-design-taste` |
+| First redesign | None | `ponytail` |
+| Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
+| Component rebuild | `impeccable` and `hallmark`, only to confirm that they load | |
 
-**Planned:** `impeccable` and `hallmark` on the shell and component branches (task 4).
+No finished design audit exists yet. The next ones are task 4.

@@ -30,11 +30,11 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 
 | # | Task | Status and branch | Done when | Waits for Earl |
 |---|---|---|---|---|
-| 1 | Find notes again, keep unsent words | Built, `feat/quieter-brain`, pull request 4 | Merged | Yes to merge |
+| 1 | Find notes again, keep unsent words | Built, `feat/quieter-brain`, pull request 4 | Merged. It goes first, because tasks 2, 3 and 5 touch the same files | Yes to merge |
 | 2 | Shell and Home dashboard | In progress, `feat/shell-redesign` | Home follows `docs/redesign/contract.md` on that branch, task 4 has audited it, and Earl has seen before and after at iPhone and iPad size, light and dark | Yes to merge |
-| 3 | Shared components, then the areas, in waves | In progress, `feat/components-rebuild`. `Board` comes first because Home needs it. Focus, Mind and Notes wait for task 1; Body belongs to task 5 | As task 2, for each wave | Yes to merge |
-| 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
-| 5 | Body: Today, Train, Eat, Cook | In progress, `claude/project-thread-24vs2y`. First the parts without screens: data migration, backup and restore, edit and delete, exercise list. Screens wait for `Board` and the contract | The steps in `docs/looks/body/spec-change.md` on that branch, one pull request each. Typed runs first | Accepting the rest of that specification change (only the look and the runs are settled); food targets, budget, training days, equipment, foods to avoid |
+| 3 | Shared components, then the areas, in waves | In progress, `feat/components-rebuild`. `Board` comes first because Home needs it, and the shell branch merges that commit. Focus, Mind and Notes wait for task 1; Body belongs to task 5 | As task 2, for each wave | Yes to merge |
+| 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
+| 5 | Body: Today, Train, Eat, Cook | In progress, `claude/project-thread-24vs2y`. The data foundation is built; the screens wait for `Board` and the contract | The steps in `docs/looks/body/spec-change.md` on that branch, one pull request each. Typed runs first | Accepting the rest of that specification change: only the look and the runs are settled, and the data foundation was built before that answer. Also food targets, budget, training days, equipment, foods to avoid |
 | 6 | Serve Memoria on the home network from the laptop | Not started | A phone on the same Wi-Fi opens it, and nothing outside that network can | Yes to one firewall rule and to starting at sign-in |
 | 7 | Try it on a real iPhone and iPad | After task 6 | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 
@@ -42,10 +42,9 @@ For task 6: `npm run preview` listens on this PC only, and ports 8788, 8790 and 
 
 ## Later
 
-Each needs an accepted specification first.
+Known gaps in CURRENT.md are fixed with the area they belong to, or alone when Earl asks. Everything below needs an accepted specification first.
 
 - **Reading run screenshots with AI.** It needs a server. The proposal uses Cloudflare, which is off for now.
 - **Adding and editing a person** in Network. Home's profile card needs it to show real details.
-- **The gaps** listed in CURRENT.md, taken with the area they belong to.
 - **Backend** (Phase 1 in SPEC.md): sign-in, sync, transcription and remote MCP.
 - **Brain, first slice:** a read-only search of Earl's notes that shows Earl's own words first. It is a proposal in the private `Plan/` folder.
