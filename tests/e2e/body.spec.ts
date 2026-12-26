@@ -38,7 +38,7 @@ const shape3d = async (page: Page) => {
   await expect(page.getByText('Loading the 3D view.')).toHaveCount(0, { timeout: 20_000 });
 };
 
-/** One saved workout in Train's list. */
+/** One card on Train: a saved workout or a weekly run. */
 const workoutRow = (page: Page, name: string) => page.getByRole('region', { name: 'Workouts' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test('four tabs that have links, and Train holds the workouts and the rest of the week', async ({ page }) => {
@@ -47,10 +47,12 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');
   await tab(page, 'Train').click();
   await expect(page).toHaveURL(/#\/body\/train$/);
-  for (const name of ['Upper A', 'Upper B', 'Upper C', 'Lower A', 'Lower B']) await expect(workoutRow(page, name).getByRole('link', { name: `Start ${name}` })).toBeVisible();
-  await expect(workoutRow(page, 'Upper B')).toContainText(/About \d+ min · 4 exercises · Wed/);
+  await expect(page.getByText('5 workouts', { exact: true })).toBeVisible();
+  for (const name of ['Upper A', 'Upper B', 'Upper C', 'Lower A', 'Lower B', 'Easy run', 'Tempo run', 'Interval run', 'Long run']) await expect(workoutRow(page, name).getByRole('link', { name: `Start ${name}` })).toBeVisible();
+  await expect(workoutRow(page, 'Upper B')).toContainText(/\d+ min\s*Wed/);
+  await expect(workoutRow(page, 'Easy run')).toContainText('5 km, Tue 06:00');
+  await expect(workoutRow(page, 'Easy run').getByRole('link', { name: 'Easy run', exact: true })).toHaveAttribute('href', '#/body/train/run-easy');
   const also = page.getByRole('region', { name: 'Also every week' });
-  for (const name of ['Easy run', 'Tempo run', 'Interval run', 'Long run']) await expect(also.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   await expect(also.getByRole('link', { name: /BJJ/ })).toHaveCount(3);
   await expect(also.getByRole('link', { name: /Upper|Lower/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'New workout' })).toBeVisible();
@@ -59,6 +61,56 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await expect(page).toHaveURL(/#\/body\/fuel$/);
   await page.reload();
   await expect(tab(page, 'Eat')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the filters show only the groups that are there, and a card opens its workout', async ({ page }) => {
+  await wednesday(page);
+  await openApp(page, '/#/body/train');
+  const filters = page.getByRole('group', { name: 'Show' });
+  await expect(filters.getByRole('radio')).toHaveCount(4);
+  await filters.getByRole('radio', { name: 'Lower body' }).check();
+  await expect(page.getByRole('region', { name: 'Workouts' }).getByRole('heading', { level: 3 })).toHaveText(['Lower A', 'Lower B']);
+  await filters.getByRole('radio', { name: 'Runs' }).check();
+  await expect(page.getByRole('region', { name: 'Workouts' }).getByRole('heading', { level: 3 })).toHaveText(['Easy run', 'Tempo run', 'Interval run', 'Long run']);
+  await filters.getByRole('radio', { name: 'All workouts' }).check();
+
+  // Anywhere on the card opens the workout; Start stands beside that link.
+  await workoutRow(page, 'Upper A').locator('article').click({ position: { x: 40, y: 60 } });
+  await expect(page).toHaveURL(/#\/body\/workout\/workout-upper-a\/details$/);
+  await expect(heading(page, 'Upper A')).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  const about = page.getByRole('region', { name: 'Upper A' });
+  await expect(about.locator('dl > div')).toHaveText([/Sets17/, /Minutes\d+/, /Exercises5/]);
+  await expect(about.getByRole('list', { name: 'Muscles' }).getByRole('listitem')).toHaveText(['Chest', 'Triceps', 'Biceps', 'Back']);
+  await expect(about.getByRole('list', { name: 'Exercises' }).getByRole('listitem').first()).toContainText('4 × 6, 60 kg, rest 1:30');
+  // Start is on screen before anything is scrolled.
+  await expect(page.getByRole('link', { name: 'Start Upper A' })).toBeInViewport({ ratio: 1 });
+  const figure = page.getByRole('img', { name: /^Front view\. Works chest/ });
+  await expect(figure).toBeVisible();
+  await expect.poll(() => figure.locator('img').evaluateAll((images) => images.map((img) => (img as HTMLElement).dataset.part).filter((part) => part !== 'figure').sort())).toEqual(['back', 'biceps', 'chest', 'forearms', 'shoulders', 'triceps']);
+  await page.getByRole('radio', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('img', { name: /^Back view\./ })).toBeVisible();
+  await checkAll(page);
+
+  await about.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(heading(page, 'Edit workout')).toBeVisible();
+  await page.goto('/#/body/workout/workout-gone/details');
+  await expect(page.getByText('That workout is no longer here.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Train' }).click();
+  await expect(page).toHaveURL(/#\/body\/train$/);
+});
+
+test('on a phone, Start and Done stand clear of the tab bar without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const clear = async (name: string | RegExp, role: 'link' | 'button') => {
+    const [control, bar] = [await page.getByRole(role, { name }).boundingBox(), await page.locator('.dock').boundingBox()];
+    expect(control!.y + control!.height).toBeLessThanOrEqual(bar!.y);
+  };
+  await openApp(page, '/#/body/workout/workout-upper-a/details');
+  await clear('Start Upper A', 'link');
+  await openApp(page, '/#/body/train/upper-a');
+  await expect(page.getByRole('link', { name: 'Back to Train' })).toBeVisible();
+  await clear(/^Done/, 'button');
 });
 
 const todays = (page: Page) => page.getByRole('region', { name: 'Today' });
@@ -74,10 +126,12 @@ test('Today starts the next session, then opens what was done', async ({ page })
   await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, Upper B, to do, BJJ, 6 to 8 PM, to do');
   await expect(strip(page).nth(2)).toHaveAttribute('aria-current', 'date');
   await expect(todays(page)).toContainText('0 of 2 done');
-  await expect(todays(page)).toContainText(/4 exercises · About \d+ min/);
+  await expect(page.getByText('2 sessions today', { exact: true })).toBeVisible();
+  await expect(todays(page)).toContainText(/\d+ min\s*4 exercises/);
+  await expect(todays(page).getByRole('link', { name: 'Upper B', exact: true })).toHaveAttribute('href', '#/body/workout/workout-upper-b/details');
   await expect(todays(page).getByRole('link', { name: /BJJ/ })).toHaveAttribute('href', '#/body/train/bjj-wed');
   // Food stays, below the workouts, and opens Eat.
-  const food = page.getByRole('link', { name: /kcal left · \d+ g protein left/ });
+  const food = page.getByRole('link', { name: /kcal left.*\d+ g protein left/ });
   await expect(food).toHaveAttribute('href', '#/body/fuel');
   expect((await food.boundingBox())!.y).toBeGreaterThan((await todays(page).boundingBox())!.y);
   const times = await yourDay(page).locator('time').allInnerTexts();
@@ -106,7 +160,7 @@ test('Today starts the next session, then opens what was done', async ({ page })
   await expect(page.getByRole('link', { name: 'Start BJJ, 6 to 8 PM' })).toHaveClass(/btn-primary/);
   await expect(yourDay(page).filter({ hasText: 'Upper B' })).toContainText('Done');
   await checkAll(page);
-  await todays(page).getByRole('link', { name: /Upper B.*Done · 1 lift/ }).click();
+  await todays(page).getByRole('link', { name: /Upper B.*Done, 1 lift/ }).click();
   await expect(page.getByRole('dialog', { name: 'Upper B' })).toBeVisible();
 });
 
@@ -184,7 +238,7 @@ test('a run is typed in, a likely duplicate is caught, and it can be changed and
   await sheet.getByRole('button', { name: 'Save run' }).click();
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/#\/body\/train$/);
-  const row = page.getByRole('link', { name: /Run · 5 km.*06:40/ });
+  const row = page.getByRole('link', { name: /Run, 5 km.*06:40/ });
   await expect(row).toHaveCount(1);
 
   await page.getByRole('link', { name: 'Add a run' }).click();
@@ -199,11 +253,11 @@ test('a run is typed in, a likely duplicate is caught, and it can be changed and
   await sheet.getByLabel('Distance (km)').fill('6');
   await sheet.getByRole('button', { name: 'Save changes' }).click();
   await expect(sheet).toBeHidden();
-  await page.getByRole('link', { name: /Run · 6 km/ }).click();
+  await page.getByRole('link', { name: /Run, 6 km/ }).click();
   await sheet.getByRole('button', { name: 'Delete this workout' }).click();
   await sheet.getByRole('button', { name: 'Delete for good' }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('link', { name: /Run · 6 km/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Run, 6 km/ })).toHaveCount(0);
 });
 
 test('nothing is changed for the person, and nothing waits for an answer', async ({ page }) => {
@@ -274,7 +328,7 @@ test('a workout is built from nothing, keeps its draft, and is saved, changed, c
   await expect(page.getByRole('button', { name: /^Sled push/ })).toBeFocused();
   // 3 x 10 x 4 s of work and 2 x 1:30 of rest.
   await expect(total(page)).toContainText('About 5 min');
-  await expect(total(page)).toContainText('1 exercise · 3 sets');
+  await expect(total(page)).toContainText('1 exercise, 3 sets');
   await addNew(page, 'Yoke walk');
   await expect(total(page)).toContainText('About 12 min');
   await page.getByRole('button', { name: 'More, Yoke walk sets' }).click();
@@ -313,21 +367,25 @@ test('a workout is built from nothing, keeps its draft, and is saved, changed, c
   await expect(page.getByRole('button', { name: 'Discard', exact: true })).toBeVisible();
   await expect(field(page, 'Workout name')).toHaveValue('Carry day');
   await expect(page.getByRole('button', { name: 'Sat', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /^Yoke walk/ })).toContainText('2 × 40 s · rest 2:00');
+  await expect(page.getByRole('button', { name: /^Yoke walk/ })).toContainText('2 × 40 s, rest 2:00');
 
   await page.getByRole('button', { name: 'Save workout' }).click();
   await expect(page).toHaveURL(/#\/body\/train$/);
   await expect(page.getByRole('status').filter({ hasText: 'Carry day saved.' })).toBeAttached();
-  await expect(workoutRow(page, 'Carry day')).toContainText(/About \d+ min · 2 exercises · Tue, Sat/);
+  await expect(workoutRow(page, 'Carry day')).toContainText(/\d+ min\s*Tue, Sat/);
 
-  await workoutRow(page, 'Carry day').getByRole('link', { name: 'Edit Carry day' }).click();
+  const editFromTrain = async (name: string) => {
+    await workoutRow(page, name).getByRole('link', { name, exact: true }).click();
+    await page.getByRole('link', { name: `Edit ${name}` }).click();
+  };
+  await editFromTrain('Carry day');
   await expect(heading(page, 'Edit workout')).toBeVisible();
   await expect(page.getByText('Not saved yet.')).toHaveCount(0);
   await field(page, 'Workout name').fill('Carry night');
   await page.getByRole('button', { name: 'Save workout' }).click();
   await expect(workoutRow(page, 'Carry night')).toContainText('Tue, Sat');
 
-  await workoutRow(page, 'Carry night').getByRole('link', { name: 'Edit Carry night' }).click();
+  await editFromTrain('Carry night');
   await page.getByRole('button', { name: 'Copy or delete' }).click();
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(field(page, 'Workout name')).toHaveValue('Carry night copy');
@@ -460,7 +518,7 @@ test('a whole session, set by set, to Finish', async ({ page }) => {
   await expect(done(page)).toHaveText('Done');
   await done(page).click();
   await expect(heading(page, 'Upper B is done')).toBeFocused();
-  await expect(page.getByText('2 min · 14 sets · 4 exercises')).toBeVisible();
+  await expect(page.getByText('2 min, 14 sets, 4 exercises')).toBeVisible();
   await expect(page.getByRole('meter', { name: 'This week' })).toHaveAttribute('aria-valuetext', /^[1-9]\d* of [1-9]\d*$/);
   expect((await readSaved(page, 'body.sessions')).filter((r) => (r.v as { date: string }).date === '2026-03-11')).toEqual([]);
 
@@ -483,7 +541,9 @@ test('the session and its running rest come back after a reload, and from Train 
   await page.clock.fastForward(20_000);
   await page.reload();
   await expect(restLeft(page)).toHaveText(/^1:(10|09|08|07)$/);
-  await expect(page.getByText(/^0:2\d · Exercise 1 of 4$/)).toBeVisible();
+  await expect(page.getByText(/^Time 0:2\d$/)).toBeVisible();
+  await expect(page.getByText('Exercise 1 of 4')).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Sets done' })).toHaveAttribute('aria-valuetext', '1 of 14 sets');
   await expect(sets(page).first()).toHaveAccessibleName('Set 1, 6 reps, done');
   await expect(page.getByText('The workout changed. Done sets are kept.')).toHaveCount(0);
   // What was typed for one set carries to the next.
@@ -520,7 +580,7 @@ test('sets are skipped, corrected, undone and done in another order', async ({ p
   await expect(sets(page).nth(1)).toHaveText('Set 2');
 
   await endAndFinish(page, 'Upper A');
-  await expect(page.getByText('1 set · 1 exercise')).toBeVisible();
+  await expect(page.getByText('1 set, 1 exercise')).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(heading(page, 'Upper A')).toBeFocused();
   await endAndFinish(page, 'Upper A');
@@ -628,7 +688,7 @@ test('a session that cannot be saved is kept', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: 'not on the list' })).toBeVisible();
   await page.reload();
   await expect(heading(page, 'Upper B is done')).toBeVisible();
-  await expect(page.getByText('1 set · 1 exercise')).toBeVisible();
+  await expect(page.getByText('1 set, 1 exercise')).toBeVisible();
 });
 
 for (const refused of [false, true]) {
@@ -811,7 +871,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
     await openApp(page, '/#/?core');
     await page.getByRole('dialog').getByText('System', { exact: true }).click();
-    for (const [path, name] of [['/#/body', 'today'], ['/#/body/train', 'train'], ['/#/body/workout/new', 'new-workout'], ['/#/body/workout/workout-upper-a', 'builder'], ['/#/body/train/upper-a', 'session'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
+    for (const [path, name] of [['/#/body', 'today'], ['/#/body/train', 'train'], ['/#/body/workout/new', 'new-workout'], ['/#/body/workout/workout-upper-a', 'builder'], ['/#/body/workout/workout-upper-a/details', 'detail'], ['/#/body/workout/workout-lower-a/details', 'detail-legs'], ['/#/body/train/upper-a', 'session'], ['/#/body/fuel', 'fuel'], ['/#/body/3d', '3d']] as const) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
       if (name === '3d') {

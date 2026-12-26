@@ -1,5 +1,5 @@
 // Sending a command and saying what became of it.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Command } from '../../core/commands';
 import { useAppData } from '../../core/data-context';
 
@@ -29,7 +29,7 @@ export function Outcome({ status, error }: { status: string; error: string }) {
 }
 
 /** A row of choices, one or several. The boxes and dots are real inputs, so keys and screen readers work as they should. */
-export function Choices<T extends string | number>({ label, options, picked, onPick, many, hint }: { label: string; options: { value: T; label: string }[]; picked: T[]; onPick: (next: T[]) => void; many?: boolean; hint?: string }) {
+export function Choices<T extends string | number>({ label, options, picked, onPick, many, hint }: { label: string; options: { value: T; label: ReactNode }[]; picked: T[]; onPick: (next: T[]) => void; many?: boolean; hint?: string }) {
   return (
     <fieldset className="body-choices">
       <legend>{label}</legend>

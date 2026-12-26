@@ -140,10 +140,12 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
   const noName = tried && !form.name.trim();
 
   const back = <a className="round" href={href('body', 'train')} aria-label="Back to Train"><BackIcon size={22} /></a>;
+  // Keeps the title in the middle when there is no button on the right.
+  const noButton = <span className="body-bar-space" />;
   if (id && !workout) {
     return (
       <div className="body-builder">
-        <header className="body-builder-head">{back}<h1>Edit workout</h1></header>
+        <header className="page-bar">{back}<h1 className="page-bar-title">Edit workout</h1>{noButton}</header>
         <p className="card body-rest-day">That workout is no longer here.</p>
       </div>
     );
@@ -151,10 +153,10 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
 
   return (
     <div className="body-builder">
-      <header className="body-builder-head">
+      <header className="page-bar">
         {back}
-        <h1>{id ? 'Edit workout' : 'New workout'}</h1>
-        {id && <button type="button" className="round" aria-label="Copy or delete" aria-expanded={more} onClick={() => { setMore(!more); setSure(false); }}><MoreIcon size={22} /></button>}
+        <h1 className="page-bar-title">{id ? 'Edit workout' : 'New workout'}</h1>
+        {id ? <button type="button" className="round" aria-label="Copy or delete" aria-expanded={more} onClick={() => { setMore(!more); setSure(false); }}><MoreIcon size={22} /></button> : noButton}
       </header>
       {more && (
         <div className="body-buttons body-end">
@@ -182,7 +184,7 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
       <div className="hero body-total" role="status">
         <div>
           <p className="body-total-time num">{timeLabel(form) || 'No time yet'}</p>
-          <p className="hero-note num">{count(form.items.length, 'exercise')} · {count(sets, 'set')}</p>
+          <p className="hero-note num">{count(form.items.length, 'exercise')}, {count(sets, 'set')}</p>
         </div>
         <TimerIcon size={34} />
       </div>
