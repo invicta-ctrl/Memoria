@@ -1,6 +1,6 @@
 # Proposed change to the specification: Body becomes training and food
 
-**Status: proposed on December 26, 2026. Not accepted. Only the data foundation (step 1) is built.** [SPEC.md](../../../SPEC.md) stays the accepted specification until the owner approves this. The layouts picked so far are in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
+**Status: accepted on December 26, 2026. Step 1, the data foundation, is built.** Reading screenshots still waits for a server. [SPEC.md](../../../SPEC.md) describes the app as built and takes each step as it lands. The layouts picked so far are in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
 
 ## Goal
 

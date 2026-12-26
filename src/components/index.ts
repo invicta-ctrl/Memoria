@@ -1,5 +1,6 @@
 // Shared primitives. Regions import from here and do not restyle them.
 
+export { Board, type BoardProps } from './Board';
 export { Button, type ButtonProps } from './Button';
 export { DayStrip, type StripDay } from './DayStrip';
 export { EmptyState } from './EmptyState';

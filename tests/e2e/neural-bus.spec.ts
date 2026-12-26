@@ -2,11 +2,11 @@
 import type { Page } from '@playwright/test';
 import { expect, openApp, test } from './support';
 
-/** The Mind count as the navigation shows it: the home tile, and the sidebar on wide screens. */
+/** The Mind count as Home's Mind board shows it. */
 async function mindNodes(page: Page) {
   await page.goto('/#/');
-  const link = page.getByRole('link', { name: /Mind.*\d+ nodes/ }).first();
-  return Number(/(\d+) nodes/.exec(await link.innerText())?.[1]);
+  const board = page.locator('.home-grid .board[data-area="mind"]');
+  return Number(/(\d+) nodes/.exec(await board.innerText())?.[1]);
 }
 
 /** The Mind count as the Mind screen itself shows it. */

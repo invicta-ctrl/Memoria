@@ -2,9 +2,10 @@
 
 ## Unreleased
 
+- Redesign, shell and Home: Home is a player hub with a profile card, a current mission with Mark done and Undo, needs attention, quick actions and a board for each area with its live status and numbers; every box goes straight to its place; the tab bar and sidebar wear the selected area's color; More is a grid of tiles; new tokens per `docs/redesign/contract.md`.
 - Make the repository ready for any agent to continue: `AGENTS.md` is the entry point (reading order, claiming and handing over a task, which skill for which job), `docs/PLAN.md` replaces `docs/ROADMAP.md` and holds the decisions and tasks, and `docs/CURRENT.md` gives each open branch its own section and lists the skills that were really used.
 - Add the data foundation for the Body rebuild, with no screen for it yet: saved data moves to version 2 and older data is upgraded with a copy kept; backup to a file's text and restore; rules to edit and delete logged workouts and meals; and rules to add, rename and remove exercises.
-- Propose the Body rebuild (training, runs from screenshots or typed, food and cooking) with drawings of Today, Train, Eat and Cook in `docs/looks/body/`. Not accepted or built; no app change.
+- Propose the Body rebuild (training, runs from screenshots or typed, food and cooking) with drawings of Today, Train, Eat and Cook in `docs/looks/body/`. Accepted on 2026-12-26; no app change yet.
 - Make notes easier to find again: search takes words in any order and ignores accents, puts your own words before added thoughts and derived versions and says which one matched; Mind's search looks inside notes, not only at titles; a note lists up to three related notes with what they share; Focus shows up to two notes that name the next deadline. Nothing is shown when nothing fits.
 - Keep unsent words on the device until they are saved, so a reload or a phone closing the app does not lose them. The Add sheet and Notes share one unsent note, and the sample-data reset removes it.
 - Redesign: warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.

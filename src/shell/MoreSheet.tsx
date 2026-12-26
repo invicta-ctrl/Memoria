@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { GroupedList, GroupedRow, Sheet } from '../components';
+import { Sheet } from '../components';
 import { CoreIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { REGIONS } from '../core/regions.manifest';
@@ -18,13 +18,27 @@ export default function MoreSheet({ open, onClose }: { open: boolean; onClose: (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title="More" returnTo={() => (left.current ? document.getElementById('main') : null)}>
       {/* A click on a link closes the sheet; the router does the rest. */}
       <div onClick={(event) => { if ((event.target as Element).closest('a')) leave(); }}>
-        <GroupedList>
+        <ul className="more-grid">
           {MORE.map((id) => {
             const { name, icon: Icon, badge } = REGIONS.find((r) => r.id === id)!;
-            return <GroupedRow key={id} href={href(id)} leading={<span className={`row-tile accent-${id}`}><Icon size={22} /></span>} title={name} subtitle={(data && badge(data, now)) ?? undefined} />;
+            return (
+              <li key={id}>
+                <a href={href(id)} data-area={id}>
+                  <span className="more-icon"><Icon size={24} filled /></span>
+                  <b>{name}</b>
+                  <span>{data && badge(data, now)}</span>
+                </a>
+              </li>
+            );
           })}
-          <GroupedRow onClick={() => { leave(); openCore(); }} leading={<span className="row-tile"><CoreIcon size={22} /></span>} title="Core" subtitle="Devices, vault, settings" />
-        </GroupedList>
+          <li className="more-core">
+            <button type="button" onClick={() => { leave(); openCore(); }}>
+              <span className="more-icon"><CoreIcon size={24} /></span>
+              <b>Core</b>
+              <span>Devices, vault, settings</span>
+            </button>
+          </li>
+        </ul>
       </div>
     </Sheet>
   );
