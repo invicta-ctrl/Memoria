@@ -4,15 +4,20 @@
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
-## Where it stands, 2026-12-26, 17:10 (Asia/Manila)
+## Where it stands, 2026-12-26, 17:30 (Asia/Manila)
 
 This section is newer than everything below it.
 
 - **Merged:** pull request 21, the studio look's tokens and shared pieces, at Earl's word. `main` is live with it. Pull request 22 too.
 - **Cloudflare's lock is off** at Earl's word: the live address opens Memoria's own sign-in, and an owner account already existed.
 - **Base for the regions:** `feat/player-look`: `main`, the figure, the Rhythm drawings, and `.page-bar` in `src/styles/shell.css` (a screen's own top row on a phone; Search is then in More).
-- **Wave 1, each on its own pushed branch, no pull request yet:** `feat/home-studio` (being written), `feat/body-studio` (first round done with its checks green; a second round is making it closer to the pictures), `feat/rhythm-studio` (data and screens being written). A commit that starts with "wip" was not checked.
-- **Next:** finish the three, one Haiku reviewer with side-by-side pictures, lead's fixes, pull requests. Body and Rhythm merge when `checks` is green. **Home and the profile wait for Earl's yes to pictures.**
+- **Merged too:** pull request 23, this handoff.
+- **Rhythm:** pull request 24, `feat/rhythm-fills`, on `main` alone, without Home, Body or the figure. Merge it when its checks are green and the reviewer's findings are answered. Its worktree is `Memoria-rhythmui`; `feat/rhythm-studio` is the same work on the old base and is not needed after the merge.
+- **Body:** `feat/body-studio` at c89609d, two rounds, its own checks green (373 unit, 120 of its browser tests). It needs `src/figure`, so it goes live together with the figure.
+- **Home and the profile:** `feat/home-studio` at 20fec2a, complete although its commit says "wip". Earl was sent pictures at 17:10 and asked whether they go live with today's figure. **No answer yet, so not merged.**
+- **Reviewer:** one Haiku reviewer was started on all three at 17:28. If its report is lost, start it again: diffs are in each worktree's `test-results`.
+- **When joining Home and Body to Rhythm:** first load is 94.5 of 95 kB of JavaScript with Rhythm; Home must use `plannedOn(data, today).length` from `core/habits` in place of `data.rhythm.habits.length`; update the Home, Body and look lines of SPEC.md; add their changelog lines.
+- **Next after that:** Focus from its drawings, with the parts in `src/regions/rhythm/parts/`; then Pulse and Notes; then wave 3. Sync stays where "Order of work" has it.
 - **The figure:** Earl chose the free Z-Anatomy model (CC BY-SA 4.0, credit needed), then: "smooth faceless head and smooth hands. copy the references exactly". So a smooth, skin-covered grey body in black shorts, where only the worked muscle shows real fibres. It keeps today's file names and sizes in `src/figure/still/`. The model, Blender's Python package and the first scripts are in `Memoria\worktrees\figure-tools` on the laptop, outside Git. Show Earl before it replaces anything. The running pose, the 3D body and the nerves come after.
 - **Folders:** Earl wants every Memoria folder inside `Memoria\worktrees`. `look`, `rhythm` and `sync` are there. The rest refused to move, most likely because old Git programs hold them open; try again after a restart with `git worktree move`. `Memoria-graph` and `Memoria-signin` hold unsaved changes: keep them.
 - **Lead's tools,** in `Memoria-handoff\test-results` on the laptop, outside Git: `shoot.mjs` (a screen beside its picture), `sheet.mjs`, `BRIEF.md` for writers and `FIGURE-BRIEF.md`.
