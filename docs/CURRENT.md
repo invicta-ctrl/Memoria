@@ -36,8 +36,63 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 - **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure. The set-by-set session from `main` was merged in afterwards and has not been looked at in the new colors.
 - **Checks:** typecheck, unit tests, tokens, build, budget and privacy passed on the laptop before that merge. The pull request's `checks` job says how the merged branch does.
-- **Next:** remove the brown edge around the current orange pill in light (`--current-edge`), line up Mind's search with its neighbours, give text fields an even 1 px edge; then a design audit, Earl's look at pictures, and merge.
+- **Next:** Earl's look at pictures, and merge. The three small touches are in: no brown edge on the current orange pill, Mind's search in line with its neighbours, an even edge on text fields.
 - **Left for the next change:** Home's composition, the figure, XP and the percent signs on the shape sliders, middle-dot strings, long help texts, the height and weight that Progress fills in by itself, the Treemap's colored top edge, and the PNG app icons, which still show the old mark.
+
+Each branch adds its own section, on that branch. The one here is work that no branch has taken yet.
+
+### Body's workouts in the studio look (task 11): the next step, not started
+
+**State, 2026-12-26 at 16:10 (Asia/Manila).** All three steps of [part 1](looks/run-lift/spec-change.md) work: the workout builder (pull request 19), the set-by-set session and finish screen (20), and the new Today (`feat/body-today-start`, the pull request that carries this section). They were built plain on purpose, from shared tokens and components, because the look was about to change. No branch is open for the new look of these screens, and nothing of it is written.
+
+**Exact next step**
+
+1. Wait until task 12 (`feat/design-tokens`) and task 9 (`feat/player-look`, which holds the body figure) are on `main`. Do not copy their work, edit `src/styles/theme.css` for this, or make a second figure.
+2. Start a branch `feat/workout-look` from `main` and move the screens below to the new look, one pull request, with no change to how they work. The rules and drafts stay as they are; only `Train.tsx`, `Today.tsx`, `Lift.tsx`, `Builder.tsx` and `body.css` in `src/regions/body/` should need work, plus one new detail screen.
+3. Show Earl pictures in light and dark before it goes live.
+
+**What each screen must match.** Earl's five pictures of 2026-12-26 are named here by what is on them. For how things look, they and `docs/looks/studio/direction.md` (on `feat/design-tokens` until it merges) win over the older drawings in [looks/run-lift/shots](looks/run-lift/shots/); for what a screen holds, the older drawings and part 1 win.
+
+| Screen, address | Now | Match for the look | Match for what it holds |
+|---|---|---|---|
+| Train, `#/body/train` | Plain list with Start and Edit | Light: "One Step Closer To Your Goal", with pill filters and tall cards: the figure on the left with the worked muscles lit; an orange muscle tag, the name and "30 Minutes" on the right. Dark: "Core Endurance Hold", the figure on top of the card, then the name, the time, and Details beside an orange Start | Every saved workout with its real total time and days, New workout, runs, earlier sessions |
+| Workout detail, new | Does not exist; Edit opens the builder | Light: "Full Body Details", the figure large on top and a frosted sheet below with the name, the time, Start and a second button. Dark: "Core Endurance", three large numbers split by thin lines, then the muscles, then Start | Sets, time and exercises as the three numbers. Its muscles, its exercises, Start, Edit |
+| Set by set, `#/body/train/<id>` | One exercise, set chips, steppers, rest | "Full Body Details" with a row of small muscle pictures over an orange progress line and three round buttons | [lift-dark](looks/run-lift/shots/lift-dark.png), [lift-light](looks/run-lift/shots/lift-light.png). The row of numbers 1, 2, 3 becomes the small pictures, the line is sets done, and the round buttons can be less rest, done, more rest |
+| Finish, after the last set | Ring, effort, next | "My Progress", for its thick orange arc and white cards | [finish-dark](looks/run-lift/shots/finish-dark.png), [finish-light](looks/run-lift/shots/finish-light.png) |
+| Today, `#/body` | Week strip, Start first, day in rows | "My Progress", for the week as tall pills with today in orange, and the plan cards of "One Step Closer" for the next workout | [today-dark](looks/run-lift/shots/today-dark.png), [today-light](looks/run-lift/shots/today-light.png), without the race and readiness boxes |
+| Builder, `#/body/workout/<id>` | Works | The same tokens and cards; no picture shows it | [builder-dark](looks/run-lift/shots/builder-dark.png), [builder-light](looks/run-lift/shots/builder-light.png) |
+
+**Earl's requirements, in Earl's words**
+
+> I want you to copy this on my workout app and use its design as reference *(about the Papanca app)*
+>
+> Build as drawn
+>
+> I dont need the prebuilt workout plan now, i can kust manually customize each and list which workout and how reps and sets i should do and set my rest time and it calculates my total workout time for that session.
+>
+> Use a more photorealistic anatomy natural and realistic. More formal and modern. I want it to be exactly like this. I want palantir/anduril design langiage mixed with Apple HIG.
+>
+> For the workout app and the launcher theme i want this exact look and feel of UI/UX
+>
+> Prepare for handoff to claude code, create a new session. I aant you to build exactly waht you showed me on the regions based on my requirements. Especially the screenshot i sent now
+>
+> Yes to both, also merge to main when each functionalities are finished. Make sure to use sonnet 5.6 high reasoning writer instead of opus
+>
+> New session, opus 5.6 medium and use sonnet 5.6 writers and haiku reviewrr and auditor. 3 sun agents, 1 each for region . 3 region per wave, 1 haiku reviewer each wave. *(15:52, the latest word on who writes)*
+
+**Keep to**
+
+- Only what Memoria knows: no calories burned, heart rate, blood pressure, star ratings, "AI will help" or slogans, though the pictures show them. No other designer's pictures in the app or in this repository.
+- The weights, sets and reps are what Earl wrote. Nothing changes them by itself. Automatic plans, race weeks and readiness stay parked (part 2) until Earl asks.
+- A card's lit muscles come from its exercises' own muscle groups in the saved data. A workout whose exercises name no muscle shows the plain figure.
+- JavaScript is near its limit (`npm run check:budget`), so pictures of the figure load on their own and never with the first screen.
+
+**Known to fail or be missing**
+
+- On the laptop, "the add button captures a note from any screen" (`tests/e2e`) fails at every size, with or without these changes; it passes in CI. The likely fix is `background: transparent; border: 0` on `.toast button` in `src/styles/shell.css`. The 3D tests fail there under load and pass with `--workers=2`.
+- A planned run shows its distance and start time, not how long it takes: no duration is saved with it. Only the next session on Today has Change; the others are changed from Train.
+- Nothing was tried on a real iPhone or in Safari: keeping the screen awake, the rest timer after a lock, and typing in the number fields come first. An iPhone cannot vibrate from a web page, so the end of a rest is silent there.
+- No separate design audit was run on the workout screens. The new look needs one.
 
 ## Skills used
 
@@ -62,6 +117,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Mind graph (laptop) and its refinement (cloud), 2026-12-26 | None | `ponytail`, by the laptop writers. No design audit was run |
 | Workout builder (laptop), 2026-12-26 | `ponytail` and `impeccable` (context loader, craft floor and detector, no findings), by the Sonnet 5.6 writer. No separate design audit, because the look is being replaced | |
 | Set-by-set session and finish screen (laptop), 2026-12-26 | `ponytail`, by the Sonnet 5.6 writer. No separate design audit, because the look is being replaced | |
+| Body's new Today (laptop), 2026-12-26 | `frontend-a11y`, by the Sonnet 5.6 writer. No separate design audit, because the look is being replaced | `ponytail` |
 | Fixes after Body's first browser tests (laptop), 2026-12-26 | `ponytail` and `systematic-debugging`, by the Sonnet 5.6 writer | |
 | Design audits before the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (`audit`, 13 of 20) and `hallmark` 2.0.0 (`audit`), each in its own Sonnet 5.6 run, with screens rendered in Chromium at 390 and 1440 px, light and dark. Main findings: a `.ring` class clash that drew boxes on Home, control edges under 3:1, area color as decoration, type below Apple's sizes, invented height and weight in Body's model panel, and a figure built from ellipsoids | |
 | Design tokens for the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (context, craft floor, detector) and `ponytail`, by the Sonnet 5.6 writer. No design audit of the result yet | |

@@ -107,7 +107,7 @@
 
 .focus-day:hover { background: var(--fill); }
 .focus-day[aria-current="date"] { border-color: var(--tint); font-weight: 700; }
-.focus-day[aria-pressed="true"] { border-color: var(--current-edge); background: var(--current); color: var(--on-current); }
+.focus-day[aria-pressed="true"] { border-color: transparent; font-weight: 700; background: var(--current); color: var(--on-current); }
 .focus-day:focus-visible { outline-offset: -2px; }
 .focus-day[aria-pressed="true"]:focus-visible { outline-offset: 1px; }
 .focus-marks { display: flex; flex-wrap: wrap; justify-content: center; min-height: 12px; }
