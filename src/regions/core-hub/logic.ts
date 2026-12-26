@@ -1,3 +1,6 @@
+import { dayKey, daysBetween } from '../../core/dates';
+import type { AppData } from '../../core/types';
+
 /** How long ago a timestamp was. A time ahead of the clock reads as now. */
 export function ago(iso: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
@@ -22,3 +25,15 @@ export function formatSize(sizeKb: number): string {
 
 /** The last `count` entries of a log kept oldest first, newest first. */
 export const newestFirst = <T>(log: T[], count: number): T[] => log.slice(-count).reverse();
+
+/** How old the last copy is, in whole days. */
+export function copyAge(iso: string, now: Date): string {
+  const days = Math.max(0, daysBetween(dayKey(new Date(iso)), dayKey(now)));
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** What a copy holds, so the right one is chosen before it replaces anything. */
+export const copyHolds = ({ notes, people, focus, body }: AppData): string =>
+  `${count(notes.length, 'note')}, ${count(people.length, 'person', 'people')}, ${count(focus.tasks.length, 'task')} and ${count(body.sessions.length, 'workout')}`;

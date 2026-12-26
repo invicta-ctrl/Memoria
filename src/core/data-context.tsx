@@ -13,6 +13,9 @@ interface DataValue {
   dispatch: (command: Command) => Promise<DispatchResult>;
   reset: () => Promise<void>;
   subscribe: DataAdapter['subscribe'];
+  backup: DataAdapter['backup'];
+  restore: DataAdapter['restore'];
+  space: DataAdapter['space'];
 }
 
 const DataContext = createContext<DataValue | null>(null);
@@ -49,7 +52,8 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   // Stable across data changes, so effects that subscribe do not restart on every change.
   const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  const value = useMemo<DataValue>(() => ({ data, status, failed, dispatch, reset, subscribe }), [data, status, failed, dispatch, reset, subscribe]);
+  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => adapter.restore(text), space: () => adapter.space() }), [adapter]);
+  const value = useMemo<DataValue>(() => ({ data, status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

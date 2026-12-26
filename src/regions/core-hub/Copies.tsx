@@ -1,0 +1,106 @@
+// Copies of everything: save one outside the app, bring one back, and see how safely this device keeps the data.
+import { useEffect, useRef, useState } from 'react';
+import { Button, GroupedList, GroupedRow } from '../../components';
+import { readBackup } from '../../core/data-adapter';
+import { useAppData } from '../../core/data-context';
+import { dayKey } from '../../core/dates';
+import type { Space } from '../../core/device-store';
+import { useSaveCopy } from './use-save-copy';
+import { copyAge, copyHolds, formatSize } from './logic';
+
+const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** A chosen file that was read and checked, waiting for a yes. */
+interface Chosen {
+  text: string;
+  holds: string;
+  savedAt: string | null;
+}
+
+export function Copies() {
+  const { data, backup, restore, space } = useAppData();
+  const { save, saving, said } = useSaveCopy();
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: '' });
+  /** What a restore replaced, to put back. Kept until the sheet is closed for good. */
+  const [before, setBefore] = useState<string | null>(null);
+  const [room, setRoom] = useState<Space | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    space().then((s) => live && setRoom(s), () => undefined);
+    return () => { live = false; };
+  }, [space, data]);
+
+  const choose = async (picked: File | undefined) => {
+    if (!picked) return;
+    setMessage({ text: '' });
+    const text = await picked.text().catch(() => '');
+    const read = readBackup(text);
+    if (!read.ok) return setMessage({ text: read.message, bad: true });
+    setChosen({ text, holds: copyHolds(read.data), savedAt: read.savedAt });
+  };
+
+  const put = async (text: string, done: string, keep: boolean) => {
+    setBusy(true);
+    try {
+      const old = keep ? await backup() : null;
+      const result = await restore(text);
+      if (result.ok) setBefore(old);
+      setMessage(result.ok ? { text: done } : { text: result.error.message, bad: true });
+    } catch {
+      setMessage({ text: 'That did not work, and nothing was changed. Try again.', bad: true });
+    }
+    setBusy(false);
+    setChosen(null);
+  };
+
+  const exportNotes = async () => {
+    if (!data) return;
+    setMessage({ text: '' });
+    try {
+      const [{ noteFiles }, { zip }, { saveFile }] = await Promise.all([import('../../core/export'), import('../../core/zip'), import('../../core/save-file')]);
+      const now = new Date();
+      if (await saveFile(`memoria-notes-${dayKey(now)}.zip`, zip(noteFiles(data.notes), now), 'application/zip')) setMessage({ text: 'Notes saved, one file each.' });
+    } catch {
+      setMessage({ text: 'The notes could not be saved as files. Try again.', bad: true });
+    }
+  };
+
+  const copiedAt = data?.settings.copiedAt;
+  const status = message.text ? message : said;
+
+  return (
+    <section className="core-hub-section core-hub-copies" aria-labelledby="core-hub-copies">
+      <h2 className="group-header" id="core-hub-copies">Your data</h2>
+      <GroupedList footer="Saved on this device only. Keep a copy somewhere else.">
+        <GroupedRow title="Last copy" subtitle={copiedAt ? when.format(new Date(copiedAt)) : 'None saved yet'} trailing={copiedAt ? copyAge(copiedAt, new Date()) : undefined} />
+        <GroupedRow title="Space used" subtitle={room?.kept ? 'Kept safe on this device' : 'Could be cleared if this device runs out of space'} trailing={room?.usedBytes == null ? undefined : formatSize(room.usedBytes / 1024)} />
+      </GroupedList>
+      <div className="core-hub-panel">
+        {chosen ? (
+          <>
+            <p className="core-hub-text" id="core-hub-restore-warning">
+              This copy has {chosen.holds}{chosen.savedAt ? `, saved ${when.format(new Date(chosen.savedAt))}` : ''}. It replaces everything here.
+            </p>
+            <div className="core-hub-actions" role="group" aria-labelledby="core-hub-restore-warning">
+              <Button autoFocus onClick={() => setChosen(null)} disabled={busy}>Cancel</Button>
+              <Button variant="primary" onClick={() => void put(chosen.text, 'Copy restored.', true)} disabled={busy}>Restore this copy</Button>
+            </div>
+          </>
+        ) : (
+          <div className="core-hub-actions">
+            <Button variant="primary" onClick={() => { setMessage({ text: '' }); void save(); }} disabled={saving || !data}>Save a copy</Button>
+            <Button onClick={() => file.current?.click()} disabled={!data}>Restore a copy</Button>
+            <Button onClick={() => void exportNotes()} disabled={!data}>Save notes as files</Button>
+          </div>
+        )}
+        <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Copy to restore" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
+        <p className={status.bad ? 'core-hub-error' : 'core-hub-text'} role="status">{status.text}</p>
+        {before && !chosen && <Button onClick={() => void put(before, 'What was here before is back.', false)} disabled={busy}>Undo the restore</Button>}
+      </div>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
 // keeps everything in the browser's database.
 import type { applyCommand, Command, CommandContext, CommandError } from './commands';
-import type { Aside, DeviceStore, Meta } from './device-store';
+import type { Aside, DeviceStore, Meta, Space } from './device-store';
 import { CURRENT_VERSION, migrate } from './migrate';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
@@ -34,6 +34,8 @@ export interface DataAdapter {
   backup(): Promise<string>;
   /** Replaces everything with a backup file's contents. What was there is copied aside first. */
   restore(text: string): Promise<DispatchResult>;
+  /** How much room the saved data takes, and whether the browser promised to keep it. */
+  space(): Promise<Space>;
 }
 
 /** Where everything was saved before it moved to the database. Read once, then left as it is until a later release. */
@@ -44,6 +46,8 @@ export const SCHEMA_VERSION = CURRENT_VERSION;
 
 interface Stored {
   version: number;
+  /** In a backup file: when it was made. */
+  savedAt?: string;
   data: AppData;
 }
 
@@ -112,7 +116,7 @@ export function isAppData(value: unknown): value is AppData {
   );
 }
 
-const serialize = (data: AppData): string => JSON.stringify({ version: SCHEMA_VERSION, data } satisfies Stored);
+const serialize = (data: AppData, savedAt: string): string => JSON.stringify({ version: SCHEMA_VERSION, savedAt, data } satisfies Stored);
 
 /** A saved value or a backup file, brought up to the current version. `from` is the version it was written in. */
 function parseStored(raw: string): { data: AppData; from: number } | null {
@@ -132,6 +136,14 @@ const isNewer = (raw: string): boolean => {
     return false;
   }
 };
+
+/** What a backup file holds, without restoring it, or why it cannot be. */
+export function readBackup(text: string): { ok: true; data: AppData; savedAt: string | null } | { ok: false; message: string } {
+  const parsed = parseStored(text);
+  if (!parsed) return { ok: false, message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' };
+  const { savedAt } = JSON.parse(text) as Stored;
+  return { ok: true, data: parsed.data, savedAt: typeof savedAt === 'string' && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null };
+}
 
 /** The theme saved last, read before the app renders so it does not flash. */
 export function peekTheme(storage = browserStorage()): ThemePreference {
@@ -186,6 +198,7 @@ export class DeviceAdapter implements DataAdapter {
   private unsaved: Ran[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private counter = 0;
+  private asked = false;
   private rules: typeof applyCommand | null = null;
 
   constructor({ store, seed, small = browserStorage(), now = () => new Date() }: DeviceOptions) {
@@ -222,6 +235,9 @@ export class DeviceAdapter implements DataAdapter {
       try {
         for (let tries = 0; this.saved && tries < TRIES; tries += 1) {
           if (await this.write(result.data)) {
+            // From the first change on there is something to lose.
+            if (!this.asked) void this.store.protect().catch(() => undefined);
+            this.asked = true;
             this.unsaved = [];
             this.set(result.data, state.status.state === 'recovered' ? state.status : { state: 'ok' });
             this.emit(result.events);
@@ -263,24 +279,28 @@ export class DeviceAdapter implements DataAdapter {
     return this.run(async () => {
       await this.current();
       await this.follow();
-      return serialize(this.state!.data);
+      return serialize(this.state!.data, this.now().toISOString());
     });
   }
 
   restore(text: string): Promise<DispatchResult> {
     return this.run(async (): Promise<DispatchResult> => {
-      const parsed = parseStored(text);
-      if (!parsed) return { ok: false, error: { code: 'invalid', message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' } };
+      const parsed = readBackup(text);
+      if (!parsed.ok) return { ok: false, error: { code: 'invalid', message: parsed.message } };
       await this.current();
       await this.follow();
       try {
-        await this.replace(parsed.data, this.aside('replaced', serialize(this.state!.data)));
+        await this.replace(parsed.data, this.aside('replaced', serialize(this.state!.data, this.now().toISOString())));
       } catch {
         return { ok: false, error: { code: 'unavailable', message: 'A copy of what is here now could not be kept, so nothing was changed.' } };
       }
       this.emit([]);
       return { ok: true, events: [] };
     });
+  }
+
+  space(): Promise<Space> {
+    return this.store.space();
   }
 
   private run<T>(task: () => Promise<T>): Promise<T> {
@@ -448,7 +468,7 @@ export class DeviceAdapter implements DataAdapter {
       else refused = true;
     }
     // A change that no longer fits is not dropped without a trace.
-    if (refused && mine) await this.store.setAside(this.aside('conflict', serialize(mine.data))).catch(() => undefined);
+    if (refused && mine) await this.store.setAside(this.aside('conflict', serialize(mine.data, this.now().toISOString()))).catch(() => undefined);
     return this.set(data, theirs.status);
   }
 
