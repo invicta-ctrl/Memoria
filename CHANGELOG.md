@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give Memoria its own sign-in: a page for a username and password, a recovery code, sign-out in the Core sheet and a wait after wrong tries. A small Worker checks every request before it serves a file, and one free SQLite Durable Object holds the account. Deploys no longer get preview addresses.
+- Add the first-time setup: make the account, check a prepared profile from a file (guesses marked, never in the repository or the build), pick today's one thing, save a first thought and meet the areas. The profile follows the owner to other devices.
 - Redesign, shell and Home: Home is a player hub with a profile card, a current mission with Mark done and Undo, needs attention, quick actions and a board for each area with its live status and numbers; every box goes straight to its place; the tab bar and sidebar wear the selected area's color; More is a grid of tiles; new tokens per `docs/redesign/contract.md`.
 - Make the repository ready for any agent to continue: `AGENTS.md` is the entry point (reading order, claiming and handing over a task, which skill for which job), `docs/PLAN.md` replaces `docs/ROADMAP.md` and holds the decisions and tasks, and `docs/CURRENT.md` gives each open branch its own section and lists the skills that were really used.
 - Add the data foundation for the Body rebuild, with no screen for it yet: saved data moves to version 2 and older data is upgraded with a copy kept; backup to a file's text and restore; rules to edit and delete logged workouts and meals; and rules to add, rename and remove exercises.

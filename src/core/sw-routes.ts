@@ -1,7 +1,7 @@
 // What the service worker may answer. Kept apart from sw.ts so it can be tested.
 
-/** The API and MCP are live and personal: they are never intercepted or cached. */
-export const isLiveOnly = (pathname: string): boolean => pathname === '/api' || pathname.startsWith('/api/') || pathname === '/mcp' || pathname.startsWith('/mcp/');
+/** The API, MCP, the sign-in page and Cloudflare's own pages are live: they are never intercepted or cached. */
+export const isLiveOnly = (pathname: string): boolean => /^\/(api|mcp|signin|cdn-cgi)(\/|$)/.test(pathname);
 
 /**
  * Which old caches an activating worker drops. A tab that was not reloaded still runs the last release that was

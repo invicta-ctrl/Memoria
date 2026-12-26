@@ -18,6 +18,7 @@ const Home = lazy(() => import('./shell/Home'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 const AddSheet = lazy(() => import('./shell/AddSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
+const Setup = lazy(() => import('./setup/Setup'));
 
 const loading = <p className="loading" role="status">Loading</p>;
 
@@ -41,7 +42,7 @@ function Banners() {
 
 export function App() {
   const route = useRoute();
-  const { data } = useAppData();
+  const { data, dispatch } = useAppData();
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
@@ -53,6 +54,13 @@ export function App() {
   const theme = data?.settings.theme;
   useEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
+
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!data || checked.current) return;
+    checked.current = true;
+    void import('./core/owner-check').then(({ checkOwner }) => checkOwner(data, dispatch), () => undefined);
+  }, [data, dispatch]);
 
   // Which of the two shell sheets is showing, and which have been asked for at least once.
   const [sheet, setSheet] = useState<'add' | 'more' | null>(null);
@@ -83,6 +91,12 @@ export function App() {
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }, [screen, route.region]);
+
+  if (route.setup) {
+    return (
+      <ErrorBoundary><Suspense fallback={loading}>{data ? <Setup key={route.setup} only={route.setup} data={data} /> : loading}</Suspense></ErrorBoundary>
+    );
+  }
 
   const active = route.notFound ? undefined : route.region;
   const Screen = route.region && SCREENS[route.region];

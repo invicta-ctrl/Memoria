@@ -8,7 +8,7 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4) and round two of the redesign for the shell and Home: Home as a player hub built to [the contract](redesign/contract.md), seven areas and the Core sheet, with made-up data. The areas still have their first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Nothing is deployed.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4) and round two of the redesign for the shell and Home: Home as a player hub built to [the contract](redesign/contract.md), seven areas and the Core sheet, with made-up data. The areas still have their first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Also the owner's sign-in and first-time setup (SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address, behind Cloudflare Access until Earl has made the account and says yes to taking that lock off.
 - **Checks:** the local run on 2026-12-26, with the shell and Home work and pull request 5 together, passed typecheck, check:tokens, 181 unit, 29 script and 277 browser tests, check-repo and privacy-scan, with a first load of 91.8 kB of 95 kB JavaScript (3.2 kB left) and 7.8 kB of 12 kB CSS.
 - **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The upgrade from saved data version 1 has run only on made-up data.
 - **Known gaps:**
@@ -23,7 +23,7 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
   - The Core sheet's reset deletes all data saved on this device after one confirmation.
   - A build from before saved data version 2 cannot read upgraded data: it copies that data aside and shows the sample. Close other tabs when updating.
 - **Assumed, for Earl to confirm:** the list in [SPEC.md](../SPEC.md) under "Assumptions to confirm"; a run's aim pace is the last run's pace times the heat factor, never adjusted twice; Body's month picker shows the last three saved months plus this one.
-- **Known limits:** `/api/*` and `/mcp` answer with the app page until a server exists. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
+- **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
 
@@ -48,5 +48,6 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Shell redesign, 2026-12-26 | `hallmark` for the design direction at 09:44, `impeccable` for one audit and polish pass at 09:59 | Results not reported yet |
 | Shell and Home finishing pass, 2026-12-26 | `impeccable` 4.9.2 (`polish`, with its detector) and `ponytail`, by the writer of the change | |
 | Design audit of pull request 7, 2026-12-26 | None run in full | `impeccable` and `hallmark`, loaded in audit mode by a separate Haiku auditor, which applied their criteria by hand and did not run their full workflows. No blockers; findings fixed or answered on pull request 7 |
+| Sign-in and first-time setup (cloud), 2026-12-26 | None: the skills are not in cloud sessions | AGENTS.md's "Without it" column |
 
 The baseline of `main` and the audit of the areas are still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

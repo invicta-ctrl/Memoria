@@ -6,6 +6,7 @@ import { Button, GroupedList, GroupedRow, Pill, SegmentedControl, SegmentedTabs,
 import { useAppData } from '../../core/data-context';
 import type { AppData, Device, ThemePreference, VaultItem } from '../../core/types';
 import { applyUpdate, useUpdateReady } from '../../pwa';
+import { AccountPanel } from '../../setup/AccountPanel';
 import { ago, formatSize, newestFirst } from './logic';
 import './core-hub.css';
 
@@ -183,6 +184,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
         <h2 className="group-header">Appearance</h2>
         <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
       </section>
+      <AccountPanel />
       <AppControls />
     </Sheet>
   );

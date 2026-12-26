@@ -1,12 +1,12 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend with no backend. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its only server part is the owner's sign-in and profile. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
 
 ## Scope
 
-In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, and static hosting config for Cloudflare Workers.
+In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, the owner's sign-in with a first-time setup, and hosting on Cloudflare Workers.
 
-Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcription, real devices or vault access, and deployment. Nothing in this repository deploys itself.
+Not in Phase 0: a server for the app's data, more than one account, sync, an offline outbox, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
 
 ## Slices
 
@@ -17,7 +17,7 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
 | S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
 
-Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
+Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
 
 ## Regions
 
@@ -36,6 +36,28 @@ Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CUR
 Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo; what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
 
 The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do. It holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches, plus appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+
+## Sign-in and setup
+
+One person owns a Memoria. `worker/index.ts` sees every request first (`run_worker_first`). Without a session it serves only `/signin`, the files that page names, the manifest and the icons; a page is sent to `/signin`, and anything else gets 401, so a service worker can never save the sign-in page as the app. `/api/*` and `/mcp` are answered by the Worker, never with the app page.
+
+| Route | What it does |
+|---|---|
+| `GET /api/account` | Whether there is an owner, whether this device is signed in, and the salt |
+| `POST /api/account` | Creates the owner, once. Answers with the recovery code |
+| `POST /api/session`, `DELETE /api/session` | Signs in and out |
+| `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
+| `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
+
+- **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
+- **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
+- **Session:** a random token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Lax), stored as a hash, for 30 days on each device.
+- **Wrong tries:** 5 in 15 minutes from one address, 60 an hour from everywhere; then even the right password waits. Writes from another site are refused by their `Origin`.
+- **First-time setup:** whoever opens it first becomes the owner, so a Memoria without an owner must stay behind another lock (Cloudflare Access). It closes for good once an owner exists.
+- **Setup steps** (`src/setup`): welcome, username, password, recovery code on `/signin`; then in the app at `#/setup` the name, the facts, today's one thing, a first thought, the areas, done. Each can be skipped. `#/setup/profile` opens the profile alone, from the Core sheet.
+- **Profile file:** JSON with `name`, `groups` and `facts`, a list of `{ "text": "...", "guess": true }`. A fact is a guess unless it says `false`. It never enters Git or the build. Once checked, it becomes the `is_self` person on each device; what is still a guess is stored as a derived fact.
+- **Offline:** the saved app opens without a connection, also when the session has ended meanwhile. After signing out it does not. Signing out leaves the data on the device.
+- **Older releases:** a browser that has never signed in gets a `/sw.js` that removes the old service worker and its caches, since that one would never show the sign-in.
 
 ## Contracts for region writers
 
@@ -252,12 +274,13 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 3. **Hash router.** Deep links and back work with no server rules and no dependency.
 4. **Storage.** One versioned JSON value. Unreadable or newer data is copied to `memoria:data:backup` before anything writes over it, whether it was found at load or saved by another tab. An earlier copy is never replaced; later ones go to `memoria:data:backup:2` and on. A full or blocked store keeps the app running in memory and says so. Data from an earlier version is upgraded, and the old value is copied aside first. The `DataAdapter` also writes a backup in the same format and restores one, keeping a copy of what it replaces.
 5. **Offline outbox deferred.** IndexedDB and a sync queue come in Phase 1, when there is a server to sync to.
-6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*` and `/mcp` are never intercepted. Every other navigation gets the saved page, so Phase 1 must add its sign-in and discovery routes to `isLiveOnly` in `src/core/sw-routes.ts`. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
+6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*`, `/mcp`, `/signin` and `/cdn-cgi/*` are never intercepted. Every other navigation gets the saved page, so Phase 1 must add its discovery routes to `isLiveOnly` in `src/core/sw-routes.ts`. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
 7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
 9. **shadcn/ui.** The shared controls are shadcn/ui components on Radix and vaul, with Tailwind v4. Their color names are mapped to the tokens in `theme.css`. `cn` is `clsx` without `tailwind-merge`, because overrides here are plain CSS that already wins.
 10. **Unsent words.** They are not app data, so they do not go through `DataAdapter`: `src/core/drafts.ts` keeps them under `memoria:drafts` until they are saved or the data is reset. A phone closes a web app it is not showing, and a lost thought is worse than one more key. Screens still never touch storage.
 11. **Quiet by default.** Related notes need a shared tag, person or link, and a mark on more than ten notes does not count. No filler takes their place.
+12. **Sign-in state** is not app data either: screens call `src/core/account.ts` for it, never the network.
 
 ## Assumptions to confirm
 
@@ -275,12 +298,12 @@ These were not specified and are placeholders:
 
 ## Phase 1
 
-The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, owner sign-in, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
 
 ## Verification
 
-`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Workers asset server at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes (a target under the floating tab bar is checked again scrolled to the middle), routing, offline use and updating. One test narrows the window to 320 px for the dock.
+`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Worker, signed in as a throwaway owner (`owner.setup.ts`; `account.spec.ts` has a second server with no owner), at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes (a target under the floating tab bar is checked again scrolled to the middle), routing, offline use and updating. One test narrows the window to 320 px for the dock.
 
-Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
+The privacy scan reads the current files only, not Git history.
 
 `tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list, and that the area tiles are read in the order they are seen.

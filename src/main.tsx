@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { LocalMockAdapter, peekTheme } from './core/data-adapter';
 import { DataProvider } from './core/data-context';
+import { goToSignIn, isSignedOut } from './core/signed-out';
 import { applyTheme } from './core/theme';
 import { startPwa } from './pwa';
 import './styles/theme.css';
@@ -15,7 +16,8 @@ const adapter = new LocalMockAdapter({ seed: async (now) => (await import('./cor
 applyTheme(peekTheme());
 startPwa();
 
-createRoot(document.getElementById('root') as HTMLElement).render(
+if (isSignedOut()) goToSignIn();
+else createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <DataProvider adapter={adapter}>
       <App />

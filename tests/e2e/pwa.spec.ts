@@ -29,8 +29,8 @@ test('the app reloads without a connection and never caches the API', async ({ p
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
   });
-  // The API is not built; the asset server answers with the page. It must still not be stored.
-  await page.evaluate(() => fetch('/api/probe'));
+  // An answer from the API must not be stored.
+  await page.evaluate(() => fetch('/api/account'));
 
   await context.setOffline(true);
   await page.reload();
@@ -45,7 +45,7 @@ test('the app reloads without a connection and never caches the API', async ({ p
   expect(errors).toEqual([]);
 
   const offline = await page.evaluate(async () => ({
-    api: await fetch('/api/probe').then(() => 'answered', () => 'failed'),
+    api: await fetch('/api/account').then(() => 'answered', () => 'failed'),
     cached: (await Promise.all((await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname)))).flat(),
   }));
   expect(offline.api).toBe('failed');
