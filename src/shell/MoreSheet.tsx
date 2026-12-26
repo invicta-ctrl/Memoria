@@ -1,12 +1,12 @@
 import { useRef } from 'react';
 import { Sheet } from '../components';
-import { CoreIcon } from '../components/icons';
+import { CoreIcon, SearchIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { REGIONS } from '../core/regions.manifest';
 import { href, openCore } from '../core/router';
 import { MORE } from './Nav';
 
-export default function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function MoreSheet({ open, onClose, onSearch }: { open: boolean; onClose: () => void; onSearch: () => void }) {
   const { data } = useAppData();
   const left = useRef(false);
   const now = new Date();
@@ -31,6 +31,14 @@ export default function MoreSheet({ open, onClose }: { open: boolean; onClose: (
               </li>
             );
           })}
+          {/* A screen with its own top row (.page-bar) has no search button on a phone. */}
+          <li className="more-core">
+            <button type="button" onClick={() => { left.current = true; onSearch(); }}>
+              <span className="more-icon"><SearchIcon size={24} /></span>
+              <b>Search</b>
+              <span>Notes, tasks, people, workouts</span>
+            </button>
+          </li>
           <li className="more-core">
             <button type="button" onClick={() => { leave(); openCore(); }}>
               <span className="more-icon"><CoreIcon size={24} /></span>
