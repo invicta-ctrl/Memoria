@@ -4,6 +4,8 @@ For the two threads redesigning Memoria phone first, from `main` at `38e9e10`. *
 
 ## Look
 
+For Home and the profile, Earl's later [direction](../looks/player/direction.md) wins: a dark, glowing dashboard with an avatar and floating 3D pieces.
+
 Earl: "a video game dashboard but a blend of professionalism". Home is a player hub; the tools stay calm.
 
 - From games: a profile card on top, large area tiles with their own color, icon and live status, progress bars and rings, one current mission, quick press feedback and a short transition into each place.
