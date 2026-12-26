@@ -30,8 +30,20 @@ As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. Each branch adds its own, on that branch.
+### Lessons from other second brain apps
 
+Taken over on 2026-12-26 at 13:50 (Asia/Manila) by a cloud session, at Earl's word.
+
+- **Not merged, stacked in this order**, each branch holding the ones before it:
+  1. `feat/device-storage` (12): the browser's database, and whose words each text is. Saved data version 3.
+  2. `feat/copies` (15): save and restore a copy.
+  3. `feat/fast-capture` (16): Add opens ready to type, with Undo.
+  4. `feat/search` (17): one search for everything.
+- **State:** all four hold `main` as of 13:30, with Mind's graph and the thesis change. Their checks run on each pull request.
+- **Not tried:** a real iPhone (the keyboard on Add, the share sheet, the move of saved data) and real data.
+- **Next step:** with Earl's yes, merge 12 with a merge commit once its `checks` is green on the latest commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
+- **Not started:** topics that connect notes to Mind (topic pages, other names for a topic, mentions not linked yet); and one old note a day on Home with "Add a thought", "Not today" and "Don't show again", agreed with whoever owns Home.
+- **Rules:** AI tools never get `note.undoCapture`. Words on screen stay few and plain. Open-source apps are for ideas, not code.
 
 ## Skills used
 

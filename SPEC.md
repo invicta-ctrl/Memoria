@@ -146,6 +146,7 @@ searchMind(data.mind, query): MindNode[]             // labels and tags
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
 searchNotes(notes, query): { note, origin }[]        // every word, any order; origin 'own', 'thought', 'other', 'ai' or 'derived', in that order
 searchMemories(data, query): MindNode[]              // whole notes first, then searchMind
+searchAll(data, query, now): { found, total, words, when?, close }  // src/core/search.ts: everything, best first; `close` when no result has every word
 relatedNotes(notes, note): { note, shares }[]        // up to 3 that share a tag, person or link; rare ones first
 notesAbout(notes, text): { note, shares }[]          // up to 2 whose tag or link is named in the text
 ```
@@ -267,6 +268,7 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 13. **Rules after opening.** `commands.ts` loads just after the first data, to keep the first load small. A change made before then waits for it.
 14. **Copies.** Core saves everything as one JSON file, which restores, and the notes as a zip of Markdown files with their date, tags, links and whose words each part is (`src/core/export.ts`). A phone gets the share sheet, a computer a download (`src/core/save-file.ts`). Restoring shows what the copy holds first and can be undone until the sheet is left. `settings.copiedAt` is when the last copy was saved.
 15. **Writing within the tap.** An iPhone opens its keyboard only for a focus inside the tap, so `holdKeyboard()` in `src/core/viewport.ts` focuses an unseen box first, and a sheet moves the focus to its `data-first-focus` box. The Add sheet's code loads shortly after opening.
+16. **One search.** `searchAll` runs on the device. Your own words count most, then others', then an AI's. A word that is nowhere is tried with one letter changed, a time such as "last night" (six to six) or "dec 12" narrows it, and question words are left out. `tests/unit/search.test.ts` asks 30 everyday questions, and at least 27 must be answered in the first three results.
 
 ## Assumptions to confirm
 

@@ -21,6 +21,7 @@ const Home = lazy(() => import('./shell/Home'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 const loadAdd = () => import('./shell/AddSheet');
 const AddSheet = lazy(loadAdd);
+const SearchSheet = lazy(() => import('./shell/SearchSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
 
 const loading = <p className="loading" role="status">Loading</p>;
@@ -53,6 +54,9 @@ function Banners() {
   );
 }
 
+/** The sheets of the shell. Core has its own, because its address can be linked to. */
+type Shown = 'add' | 'more' | 'search';
+
 export function App() {
   const route = useRoute();
   const { data, dispatch } = useAppData();
@@ -69,14 +73,14 @@ export function App() {
   useEffect(watchKeyboard, []);
 
   // Which of the two shell sheets is showing, and which have been asked for at least once.
-  const [sheet, setSheet] = useState<'add' | 'more' | null>(null);
-  const [mounted, setMounted] = useState<{ add?: true; more?: true }>({});
+  const [sheet, setSheet] = useState<Shown | null>(null);
+  const [mounted, setMounted] = useState<Partial<Record<Shown, true>>>({});
   const [saved, setSaved] = useState<{ id: string; text: string } | null>(null);
-  const open = (which: 'add' | 'more') => {
+  const open = (which: Shown) => {
     setMounted((m) => ({ ...m, [which]: true }));
     setSaved(null);
     setSheet(which);
-    if (which === 'add') holdKeyboard();
+    if (which !== 'more') holdKeyboard();
   };
   // Ready before the first tap on Add, and out of the way of opening the app.
   const ready = data !== null;
@@ -95,6 +99,16 @@ export function App() {
     returnToDraft('note', saved.text);
     setSheet('add');
   };
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      // Another sheet that is open keeps its place and its unsaved words.
+      if (!document.querySelector('[role="dialog"]')) open('search');
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
   // Back and links leave the sheets behind.
   useEffect(() => setSheet(null), [screen]);
   useEffect(() => {
@@ -123,7 +137,7 @@ export function App() {
     <div className="app" data-ready={data ? '' : undefined} data-area={active ?? undefined}>
       <Sidebar active={active} data={data} />
       <div className="column">
-        <TopBar />
+        <TopBar onSearch={() => open('search')} />
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />
           <ErrorBoundary key={route.region ?? 'home'}>
@@ -148,6 +162,7 @@ export function App() {
       </div>
       <Suspense fallback={null}>
         {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={(id, text) => { setSheet(null); setSaved({ id, text }); }} />}
+        {mounted.search && <SearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} />}
         {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} />}
       </Suspense>
       {coreMounted && (
