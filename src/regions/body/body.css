@@ -72,27 +72,17 @@
 .body-sheet-part { display: flex; flex-direction: column; gap: var(--space-3); }
 .body-sheet-part h3 { font-size: var(--text-md); font-weight: 700; }
 
-/* Today: three numbers, then the day down one line. */
-.body-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
-.body-totals > div { display: flex; flex-direction: column; padding: var(--space-3); }
-.body-totals dd { margin: 0; font-family: var(--font-num); font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-.body-totals dt { color: var(--text-2); font-size: var(--text-sm); }
-
-.body-day { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.body-day > li { position: relative; display: grid; grid-template-columns: 3rem minmax(0, 1fr); column-gap: var(--space-6); padding-bottom: var(--space-2); }
-.body-day > li::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(3rem + var(--space-3) - 1px); width: 2px; background: var(--line-strong); }
-.body-day > li:first-child::before { top: var(--space-4); }
-.body-day > li:last-child::before { bottom: calc(100% - var(--space-6)); }
-.body-day > li::after { content: ""; position: absolute; top: var(--space-4); left: calc(3rem + var(--space-3) - 7px); width: 14px; height: 14px; border: 2px solid var(--area); border-radius: 50%; background: var(--bg); }
-.body-day > li[data-state="next"]::after { background: var(--area); }
-.body-day time { padding-top: var(--space-3); color: var(--text-2); font-weight: 600; font-size: var(--text-sm); }
-.body-day [data-state="next"] time { color: var(--area); }
-.body-event { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
-.body-event-link, .body-event-text { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); margin: 0; color: var(--text); text-decoration: none; }
-.body-event svg { flex: none; color: var(--area); }
-.body-event span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.body-event small { color: var(--text-2); font-size: var(--text-sm); }
-.body-event .btn-primary { flex: 1; background: var(--area); color: var(--on-area); }
+/* Today: the week, then the next session. */
+.body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: 0; font-size: var(--text-sm); text-align: center; list-style: none; }
+.body-week li { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; padding: var(--space-2) 0; border-radius: var(--radius-md); }
+.body-week li[aria-current] { box-shadow: inset 0 0 0 2px var(--text); font-weight: 700; }
+.body-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); }
+.body-marks i { width: 0.75rem; height: 0.75rem; border: 2px solid var(--text); border-radius: 50%; }
+.body-marks i[data-done] { background: var(--text); }
+.body-next { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); overflow-wrap: anywhere; }
+.body-next .body-buttons > :first-child { flex: 1; }
+.body-today { display: flex; flex-direction: column; gap: var(--space-3); }
+.body-today .head { margin: 0; }
 .body-rest-day { padding: var(--space-4); color: var(--text-2); }
 .body-add { margin-top: var(--space-2); }
 .body-add > * { flex: 1; }
