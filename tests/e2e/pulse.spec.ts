@@ -162,8 +162,13 @@ test('a due run logs from its own logger', async ({ page }) => {
 test('open loops say what is due by tomorrow and link to their region', async ({ page }) => {
   await openApp(page, '/#/pulse');
   await expect(region(page, 'Open loops').locator('b').first()).toHaveText(/^(Due today|Due tomorrow|Overdue since .+)$/);
-  await region(page, 'Open loops').getByRole('link').first().click();
-  await expect(page).toHaveURL(/#\/focus$/);
+  const first = region(page, 'Open loops').getByRole('link').first();
+  // Each task row opens its own task; the priority has no task and stays a button.
+  await expect(first).toHaveAttribute('href', /^#\/focus\/task\/(?!priority$)[^/]+$/);
+  const title = await first.locator('strong').innerText();
+  await first.click();
+  await expect(page).toHaveURL(/#\/focus\/task\/[^/]+$/);
+  await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Task', { exact: true })).toHaveValue(title);
 });
 
 test('marking the priority done finishes its task, and a usual meal logs in one tap', async ({ page }) => {

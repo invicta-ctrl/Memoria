@@ -7,7 +7,7 @@ import { dueLabel, loopGroups } from './logic';
 import { Panel } from './Panel';
 
 /** A row that slides left to show Done. The circle does the same without a swipe. */
-function Loop({ title, note, onDone, onOpen }: { title: string; note: ReactNode; onDone: () => void; onOpen?: () => void }) {
+function Loop({ title, note, onDone, to, onOpen }: { title: string; note: ReactNode; onDone: () => void; to?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const start = useRef<number | null>(null);
   const swiped = useRef(false);
@@ -30,7 +30,7 @@ function Loop({ title, note, onDone, onOpen }: { title: string; note: ReactNode;
         <button type="button" className="check" aria-pressed="false" aria-label={`Mark done: ${title}`} onClick={onDone}><i><CheckIcon size={16} /></i></button>
         {onOpen
           ? <button type="button" className="pulse-loop-text" onClick={onOpen}>{text}</button>
-          : <a className="pulse-loop-text" href={href('focus')} draggable={false}>{text}</a>}
+          : <a className="pulse-loop-text" href={to} draggable={false}>{text}</a>}
       </div>
     </li>
   );
@@ -54,7 +54,7 @@ export function Loops({ data, today, loops, open, narrow }: { data: AppData; tod
                 const note = <>{project}{project && due && ' · '}{group.label === 'By tomorrow' ? <b>{due}</b> : due}</>;
                 // The only loop with no task behind it is the priority, which lives on this screen.
                 return task
-                  ? <Loop key={loop.id} title={loop.title} note={note} onDone={() => void dispatch({ type: 'task.complete', taskId: task.id })} />
+                  ? <Loop key={loop.id} title={loop.title} note={note} to={href('focus', 'task', task.id)} onDone={() => void dispatch({ type: 'task.complete', taskId: task.id })} />
                   : <Loop key={loop.id} title={loop.title} note="Today's priority" onDone={() => void dispatch({ type: 'priority.toggle', done: true })} onOpen={() => document.querySelector<HTMLElement>('.pulse-title, .pulse-priority input')?.focus()} />;
               })}
             </ul>
