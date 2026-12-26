@@ -1,5 +1,11 @@
 # Current state
 
+## Finding notes again (branch `feat/quieter-brain`)
+
+Better note search, related notes, notes beside the next deadline, and unsent words that survive a reload. No new data, dependency or service. All checks passed locally on 2026-12-26 (155 unit and 262 browser tests; first load 90.4 kB of 95 kB JavaScript). Not tried on a real iPhone.
+
+**Next:** the owner's go-ahead to merge. The brain itself still waits for an accepted specification and stage 2.
+
 ## Redesign (branch `feat/redesign`)
 
 Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.
@@ -16,7 +22,7 @@ Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md),
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. On a 390 px screen some names in the 3D view overlap. A ring with more than about a dozen people would crowd its circle. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
-  - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsent note text, added thoughts and unsaved lift sets are kept while the app is open; a reload drops them.
+  - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsaved lift sets are kept while the app is open; a reload drops them.
 - **To confirm:** the placeholders listed under "Assumptions to confirm" in [SPEC.md](../SPEC.md), and two from Body: a run's aim pace is the last run's pace times the heat factor (an already adjusted run is not adjusted twice), and the month picker shows the last three saved months plus this one. The Core sheet's reset deletes all data saved on this device after one confirmation.
 - **Deferred:** `/api/*` and `/mcp` answer with the app page until the Phase 1 Worker exists. The privacy scan does not read Git history.
 - **Known limit:** GitHub does not offer branch protection for this private repository on its current plan, so a red pull request can still be merged by hand.

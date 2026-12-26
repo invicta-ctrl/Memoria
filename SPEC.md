@@ -26,11 +26,11 @@ Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CUR
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
 | `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Top priority, a Today rail in time order, fuel with one-tap usual meals, open loops grouped by due date with swipe to Done, 14-day strips. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, search box, Open Loops, Treemap and Days lenses |
-| `notes` | Notes | ochre | New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts |
+| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses |
+| `notes` | Notes | ochre | New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts, search with own words first, related notes |
 | `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
 | `rhythm` | Rhythm | teal | Habits done today | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
-| `focus` | Focus | blue | Days left to the next deadline | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers) and Calendar (month grid and day agenda) |
+| `focus` | Focus | blue | Days left to the next deadline | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline |
 | `network` | Network | pink | Number of people | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
 
 Home (`#/`) is an overview, not a launcher of tiles: a greeting without a name, today's numbers, what needs attention, quick actions and a card for each area.
@@ -142,6 +142,11 @@ PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
 mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
+// src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
+searchNotes(notes, query): { note, origin }[]        // every word, any order; origin 'own', 'thought' or 'derived', in that order
+searchMemories(data, query): MindNode[]              // whole notes first, then searchMind
+relatedNotes(notes, note): { note, shares }[]        // up to 3 that share a tag, person or link; rare ones first
+notesAbout(notes, text): { note, shares }[]          // up to 2 whose tag or link is named in the text
 ```
 
 A `MindNode` points back to its record with `region` and `refId`.
@@ -149,6 +154,7 @@ A `MindNode` points back to its record with `region` and `refId`.
 ```ts
 parseInput(text): { tags, links, handles, tokens }   // src/core/parse-input.ts; tokens cover the text, for highlighting
 linkTarget('[[Name|alias]]'): 'Name'
+const [text, setText] = useDraft('note');            // src/core/drafts.ts: unsent words, kept on the device
 const timer = useCountdown(onDone);                  // src/core/countdown.ts: remaining, running, start(seconds), stop()
 formatClock(90): '1:30'
 hasWebGL(): boolean                                  // src/core/webgl.ts
@@ -249,6 +255,8 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
 9. **shadcn/ui.** The shared controls are shadcn/ui components on Radix and vaul, with Tailwind v4. Their color names are mapped to the tokens in `theme.css`. `cn` is `clsx` without `tailwind-merge`, because overrides here are plain CSS that already wins.
+10. **Unsent words.** They are not app data, so they do not go through `DataAdapter`: `src/core/drafts.ts` keeps them under `memoria:drafts` until they are saved or the data is reset. A phone closes a web app it is not showing, and a lost thought is worse than one more key. Screens still never touch storage.
+11. **Quiet by default.** Related notes need a shared tag, person or link, and a mark on more than ten notes does not count. No filler takes their place.
 
 ## Assumptions to confirm
 
