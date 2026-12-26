@@ -1,6 +1,6 @@
 # Handoff, 2026-12-26
 
-**Status: being written.** The plan below is complete. Two branches are still being saved, so don't branch from `feat/player-look` before this line says ready. `git log` on a branch wins over this file.
+**Status: ready.** Written 2026-12-26, 16:05 (Asia/Manila). The workouts task still adds its last notes; everything else is saved. `git log` on a branch wins over this file.
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
@@ -36,11 +36,11 @@ The main checkout, `D:\Documents\Projects\Memoria`, is far behind GitHub and ser
 
 | Branch | Holds | State | Next step |
 |---|---|---|---|
-| `feat/design-tokens` | Earl's look as tokens and shared components, on every screen | Written; pictures checked beside Earl's | Three small touches below, then Earl's yes, then merge first |
-| `feat/player-look` | The realistic body figure (stills, 3D), `src/figure/Figure.tsx`, Body's Progress on it; the game-style parts are gone | Part one written | Home and the profile, wave 1 |
-| `feat/rhythm-amounts` | Accepted rules and drawings for Rhythm and Focus | Specification only, see its section in docs/CURRENT.md there | The data step below |
-| `feat/device-sync` | Accepted rules for sync | Specification only, see its section there | After wave 1 |
-| `feat/body-today-start` | Body's new Today, on the laptop | See its section, if it was pushed | Part of Body, wave 1 |
+| `feat/design-tokens`, pull request 21 | Earl's look as tokens and shared components, on every screen | Built, `main` merged in. Pictures checked beside Earl's | The three small touches below, `checks` green, Earl's yes, merge first |
+| `feat/player-look` | All of the above, plus the realistic body figure (stills, 3D), `src/figure/Figure.tsx` and Body's Progress on it. The game-style parts are gone | Unit tests and all static checks pass; browser tests ran in parts before the last merge, not after it | Home and the profile, wave 1 |
+| `feat/rhythm-amounts` | [The rules](looks/rhythm-focus/spec-change.md), the approved drawings and [how to build them](looks/rhythm-focus/build.md), measured | No app code | Step 1 in build.md |
+| `feat/device-sync` | SPEC.md "Sync", and the briefs for [step 1](sync/step-1-data.md) and [step 2](sync/step-2-connection.md) | No app code | Its section in docs/CURRENT.md on that branch, after wave 1 |
+| `feat/body-today-start` | Body's new Today | Only on the laptop when this was written, in `Memoria-runlift` | Body, wave 1. If it is not on GitHub, look in that worktree |
 | `docs/run-and-lift`, `feat/body-train-eat`, `chore/shots*`, `chore/look-shots*`, `chore/sync-briefs` | Old or temporary | | Nothing to build from. Leave them |
 
 **Three small touches for the tokens** (lead): remove the dark brown edge around the current orange pill in light (`--current-edge`), and keep the state readable by weight or a filled icon; line up Mind's "Search Mind" with the cards above and below it; text fields get an even 1 px edge at 3:1.
@@ -48,9 +48,9 @@ The main checkout, `D:\Documents\Projects\Memoria`, is far behind GitHub and ser
 ## Order of work
 
 0. **Land the look.** Finish the touches, run the checks, show Earl pictures of the tokens on Home, Body and Rhythm, and merge `feat/design-tokens`, then `feat/player-look` with Home and the profile when wave 1 is seen. Earl has not yet seen real screens in the new look, and asked for a look at Home and the profile before they go live.
-1. **Data step, one writer, before wave 1.** What Rhythm and Focus need in `src/core`: `rhythm.logs`, the habit and task commands, the next version of saved data with its upgrade, the sample's changes, and unit tests, exactly as in [spec-change.md](looks/rhythm-focus/spec-change.md). Region writers then never touch `src/core`.
+1. **Rhythm's data, one writer, before wave 1:** step 1 in [build.md](looks/rhythm-focus/build.md). It is the only part of wave 1 that changes `src/core`. The other two writers can start on their screens meanwhile.
 2. **Wave 1: Home with the profile, Body, Rhythm.** Home and Body are what Earl's screenshot shows, and Rhythm's drawings are approved.
-3. **Sync, one writer, alone.** It changes `src/core`, the data adapter and `worker/`, so it must not run beside another change there. Rules: "Sync" in SPEC.md on `feat/device-sync`. Earl: "Fix the biggest gap, I want them to all sync and share data right now".
+3. **Sync, one writer, alone.** It changes `src/core`, the data adapter and `worker/`, so nothing else may change them at the same time. Then Focus's data (step 3 in build.md), one writer. Earl on sync: "Fix the biggest gap, I want them to all sync and share data right now". If Earl wants it before the looks, do it first: it needs nothing from the other work.
 4. **Wave 2: Focus, Pulse, Notes.**
 5. **Wave 3: Mind, Network, Core with sign-in and setup.**
 
@@ -66,7 +66,7 @@ Every writer: read AGENTS.md, [direction.md](looks/studio/direction.md) and only
 
 **Checks for each region:** `npm run typecheck`, `npm test`, `npm run check:tokens`, `npm run build`, `npm run check:budget`, `npm run check:privacy`, then its own browser tests at the three sizes. The lead runs the whole set once per pull request.
 
-**Pictures for each region:** 390 x 844 and 1440 x 900, light and dark, beside the picture named in its block. A screen is done when the layout, spacing, type sizes, colours and corners match, not when the tests pass.
+**Pictures for each region:** 390 x 844 and 1440 x 900, light and dark, beside the picture named in its block. The clock and the sample data decide what shows, so set the clock as the drawing has it. A screen is done when the layout, spacing, type sizes, colours and corners match, not when the tests pass.
 
 ### Wave 1
 
@@ -87,14 +87,14 @@ Every writer: read AGENTS.md, [direction.md](looks/studio/direction.md) and only
 **Rhythm**
 - Files: `src/regions/rhythm/**`, `tests/e2e/rhythm.spec.ts`, `tests/unit/rhythm.test.ts`.
 - Match: [the four Rhythm drawings](looks/rhythm-focus/shots). Earl: "Build it exactly like that". The Grit screenshots show the idea only; never its colours, name or art.
-- Next: every screen under "Rhythm" in [spec-change.md](looks/rhythm-focus/spec-change.md), after the data step.
+- Next: step 2 in [build.md](looks/rhythm-focus/build.md), which has every measurement.
 
 ### Wave 2
 
 **Focus**
 - Files: `src/regions/focus/**`, `tests/e2e/focus*.spec.ts`, `tests/unit/focus*.test.ts`.
 - Match: [the three Focus drawings](looks/rhythm-focus/shots).
-- Next: every screen under "Focus" in the same file. The thesis row shows from untouched sample records only: "As sample data or real? If sample yes for real no".
+- Next: step 4 in [build.md](looks/rhythm-focus/build.md), after its step 3. The thesis row shows from untouched sample records only: "As sample data or real? If sample yes for real no".
 
 **Pulse**
 - Files: `src/regions/pulse/**`, `tests/e2e/pulse.spec.ts`, `tests/unit/pulse.test.ts`.
@@ -158,4 +158,5 @@ More decisions are in "Settled by Earl" in [PLAN.md](PLAN.md).
 - The app icons in PNG still show the old colours; only `mark.svg` is new. No tool on the laptop turns it into PNG yet.
 - The prepared profile (`PROFILE_DRAFT`) was never set, and its file wasn't found. The setup works without it.
 - A full browser run takes long on the laptop. Run a few files at a time.
+- Pull request 21's `browser (account)` job failed on its first run at the setup screens; see that pull request.
 - The rest are under "Known gaps" in [CURRENT.md](CURRENT.md).

@@ -27,4 +27,4 @@ Earl on 1 to 5: "For the workout app and the launcher theme i want this exact lo
 
 ## Habit app references, for the idea only
 
-Five frames of a video about the habit app Grit: [statistics, list](rhythm-focus/refs/1-statistics-list.jpg), [statistics, month](rhythm-focus/refs/2-statistics-month.jpg), [one habit](rhythm-focus/refs/3-habit-sheet.jpg), [today, done](rhythm-focus/refs/4-today-done.jpg), [today, filling](rhythm-focus/refs/5-today-filling.jpg). Faces of other people in them are covered. They show how rows fill and how a habit opens. Our drawings above win on everything else.
+Five frames of a video about the habit app Grit, cut to the app: [today, filling](rhythm-focus/refs/grit-today-filling.jpg), [today, all done](rhythm-focus/refs/grit-today-all-done.jpg), [one habit](rhythm-focus/refs/grit-habit-sheet.jpg), [statistics, month](rhythm-focus/refs/grit-statistics-month.jpg), [statistics, week](rhythm-focus/refs/grit-statistics-week.jpg). They show how rows fill and how a habit opens. Our drawings above win on everything else.
