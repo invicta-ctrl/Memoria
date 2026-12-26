@@ -1,0 +1,188 @@
+# Handoff, 2026-12-26
+
+**Status: ready.** Written 2026-12-26, 16:10 (Asia/Manila). `git log` on a branch wins over this file.
+
+For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
+
+## Where it stands, 2026-12-26, 17:10 (Asia/Manila)
+
+This section is newer than everything below it.
+
+- **Merged:** pull request 21, the studio look's tokens and shared pieces, at Earl's word. `main` is live with it. Pull request 22 too.
+- **Cloudflare's lock is off** at Earl's word: the live address opens Memoria's own sign-in, and an owner account already existed.
+- **Base for the regions:** `feat/player-look`: `main`, the figure, the Rhythm drawings, and `.page-bar` in `src/styles/shell.css` (a screen's own top row on a phone; Search is then in More).
+- **Wave 1, each on its own pushed branch, no pull request yet:** `feat/home-studio` (being written), `feat/body-studio` (first round done with its checks green; a second round is making it closer to the pictures), `feat/rhythm-studio` (data and screens being written). A commit that starts with "wip" was not checked.
+- **Next:** finish the three, one Haiku reviewer with side-by-side pictures, lead's fixes, pull requests. Body and Rhythm merge when `checks` is green. **Home and the profile wait for Earl's yes to pictures.**
+- **The figure:** Earl chose the free Z-Anatomy model (CC BY-SA 4.0, credit needed), then: "smooth faceless head and smooth hands. copy the references exactly". So a smooth, skin-covered grey body in black shorts, where only the worked muscle shows real fibres. It keeps today's file names and sizes in `src/figure/still/`. The model, Blender's Python package and the first scripts are in `Memoria\worktrees\figure-tools` on the laptop, outside Git. Show Earl before it replaces anything. The running pose, the 3D body and the nerves come after.
+- **Folders:** Earl wants every Memoria folder inside `Memoria\worktrees`. `look`, `rhythm` and `sync` are there. The rest refused to move, most likely because old Git programs hold them open; try again after a restart with `git worktree move`. `Memoria-graph` and `Memoria-signin` hold unsaved changes: keep them.
+- **Lead's tools,** in `Memoria-handoff\test-results` on the laptop, outside Git: `shoot.mjs` (a screen beside its picture), `sheet.mjs`, `BRIEF.md` for writers and `FIGURE-BRIEF.md`.
+
+## How Earl wants it done
+
+> Prepare for handoff to claude code, create a new session. I aant you to build exactly waht you showed me on the regions based on my requirements. Especially the screenshot i sent now
+
+> New session directed to memoria folder, not in the project session in claude code. New session, opus 5.6 medium and use sonnet 5.6 writers and haiku reviewrr and auditor.
+>
+> 3 sun agents, 1 each for region . 3 region per wave, 1 haiku reviewer each wave. Start session now
+
+- **Lead:** Opus 5.6, medium. Plans, does the shared files, all Git work, builds, checks and merges. Writes no region code.
+- **Writers:** three Sonnet 5.6 a wave, one region each, each in its own worktree and branch.
+- **Reviewer and auditor:** one Haiku a wave, after the three writers. It wrote none of it. It compares every screen side by side with its picture, in light and dark, and reads the diff.
+- "The screenshot" is Earl's five pictures of the launcher and workout look, [1 to 5](looks/PICTURES.md).
+
+## Start here
+
+The main checkout, `D:\Documents\Projects\Memoria`, is far behind GitHub and serves a preview from its `dist/`. Don't build, switch or pull there. From it:
+
+1. `git fetch --prune`, then read this file with `git show origin/docs/handoff:docs/HANDOFF.md` if it is not on `main` yet.
+2. Make worktrees next to it: `git worktree add ..\Memoria-<region> -b feat/<region>-studio origin/feat/player-look`, then `npm ci` inside each. Give each its own `E2E_PORT` (8788, 8790 and 8791 are taken; use 8801, 8802 and so on).
+3. Git and npm may need `C:\Program Files\Git\cmd` and `C:\Program Files\nodejs` on the path.
+4. Never run `npm install` outside a worktree: a folder without its own `package.json` makes npm change the Windows user folder. It happened once today and was put right.
+
+**Base branch: `feat/player-look`.** Merge `main` into it first, for Body's new Today. It holds `main` up to pull request 20, the new design tokens, the shared components and the body figure. `main` still has the old warm look, so nothing new may start from `main` until those two are merged.
+
+## What is live
+
+`main` is deployed by Cloudflare on every merge. Live today: sign-in and first-time setup, storage in the browser's database, Body's Today and Train, the workout builder, the set-by-set session with rest and finish, Body's new Today (pull request 22), and every area in the old look. Sample data stays, by Earl's word.
+
+## Open branches
+
+| Branch | Holds | State | Next step |
+|---|---|---|---|
+| `feat/design-tokens`, pull request 21 | Earl's look as tokens and shared components, on every screen | Built, `main` merged in. Pictures checked beside Earl's. `checks` is green at `cb34e7c` | The three small touches below, Earl's yes, merge first |
+| `feat/player-look` | All of the above, plus the realistic body figure (stills, 3D), `src/figure/Figure.tsx` and Body's Progress on it. The game-style parts are gone | Unit tests and all static checks pass; browser tests ran in parts before the last merge, not after it | Home and the profile, wave 1 |
+| `feat/rhythm-amounts` | [The rules](looks/rhythm-focus/spec-change.md), the approved drawings and [how to build them](looks/rhythm-focus/build.md), measured | No app code | Step 1 in build.md |
+| `feat/device-sync` | SPEC.md "Sync", and the briefs for [step 1](sync/step-1-data.md) and [step 2](sync/step-2-connection.md) | No app code | Its section in docs/CURRENT.md on that branch, after wave 1 |
+| `docs/run-and-lift`, `feat/body-train-eat`, `chore/shots*`, `chore/look-shots*`, `chore/sync-briefs` | Old or temporary | | Nothing to build from. Leave them |
+
+**Three small touches for the tokens** (lead): remove the dark brown edge around the current orange pill in light (`--current-edge`), and keep the state readable by weight or a filled icon; line up Mind's "Search Mind" with the cards above and below it; text fields get an even 1 px edge at 3:1.
+
+**On the laptop:** both writers of the look were stopped at 16:12 with nothing unsaved. Their worktrees, `Memoria-tokens` and `Memoria-look`, are clean and level with GitHub, with `npm ci` done, and free to use. `Memoria-look` can hold Home and the profile.
+
+## Order of work
+
+0. **Land the look.** Finish the touches, run the checks, show Earl pictures of the tokens on Home, Body and Rhythm, and merge `feat/design-tokens`, then `feat/player-look` with Home and the profile when wave 1 is seen. Earl has not yet seen real screens in the new look, and asked for a look at Home and the profile before they go live.
+1. **Rhythm's data, one writer, before wave 1:** step 1 in [build.md](looks/rhythm-focus/build.md). It is the only part of wave 1 that changes `src/core`. The other two writers can start on their screens meanwhile.
+2. **Wave 1: Home with the profile, Body, Rhythm.** Home and Body are what Earl's screenshot shows, and Rhythm's drawings are approved.
+3. **Sync, one writer, alone.** It changes `src/core`, the data adapter and `worker/`, so nothing else may change them at the same time. Then Focus's data (step 3 in build.md), one writer. Earl on sync: "Fix the biggest gap, I want them to all sync and share data right now". If Earl wants it before the looks, do it first: it needs nothing from the other work.
+4. **Wave 2: Focus, Pulse, Notes.**
+5. **Wave 3: Mind, Network, Core with sign-in and setup.**
+
+Each region is one pull request, merged with a merge commit when `checks` is green on its last commit. Earl: "also merge to main when each functionalities are finished". Home, the profile and the figure wait for Earl's yes to pictures.
+
+## Only the lead changes these
+
+`src/core/**`, `src/components/**`, `src/styles/**`, `src/figure/**`, `src/App.tsx`, `src/main.tsx`, `src/sw.ts`, `src/shell/{TopBar,Nav,MoreSheet,AddSheet,SearchSheet}.tsx`, `worker/**`, `scripts/**`, `public/**`, `package*.json`, `.github/**`, `tests/e2e/support.ts`, `tests/unit/helpers.ts`, `SPEC.md`, `CHANGELOG.md`, `docs/**`. A writer who needs one of them says what and why in its report, and the lead makes the change.
+
+## Regions
+
+Every writer: read AGENTS.md, [direction.md](looks/studio/direction.md) and only its own block. Use `ponytail`, `impeccable` and `make-interfaces-feel-better` when the skill list has them, and say truthfully which were invoked. Few words on screen, no technical details, no invented numbers, 44 px targets, light and dark, nothing cut off at 320 px.
+
+**Checks for each region:** `npm run typecheck`, `npm test`, `npm run check:tokens`, `npm run build`, `npm run check:budget`, `npm run check:privacy`, then its own browser tests at the three sizes. The lead runs the whole set once per pull request.
+
+**Pictures for each region:** 390 x 844 and 1440 x 900, light and dark, beside the picture named in its block. The clock and the sample data decide what shows, so set the clock as the drawing has it. A screen is done when the layout, spacing, type sizes, colours and corners match, not when the tests pass.
+
+### Wave 1
+
+**Home and profile**
+- Files: `src/shell/Home.tsx`, `src/shell/home.css`, `src/me/**`, `tests/e2e/shell.spec.ts`, `tests/e2e/me.spec.ts`, `tests/unit/board.test.ts` and the profile's unit test.
+- Match: light, pictures 3, 5 and 6; dark, pictures 1 and 2.
+- Done: tokens, the figure component, the old game parts removed, a plain Home and profile that work with the new figure.
+- Next, Home from top to bottom on a phone: round portrait and name; a two-line heading, first line light, second bold; the hero card with today's workout (torso figure with its muscles lit, cut by the card's edge, about 45 percent of the width and 230 to 280 px tall; beside it a small orange tag, the title, its time, one orange Start); three large numbers split by thin lines; the mission; what is next; the seven areas as small quiet cards in two columns. A run uses the running figure. A day with nothing planned says "Rest day", with no button. On a PC the hero stands tall on the left with the whole figure and its labels.
+- Next, the profile: portrait, name, one line; the whole figure at least 420 px tall with front and back, lit by the last seven days, up to three labels with real set counts; three numbers; the thin life bar; Edit profile and More about you.
+- Also try: a long workout name, no name, no picture, an empty device.
+
+**Body**
+- Files: `src/regions/body/**`, `tests/e2e/body.spec.ts`, `tests/unit/body*.test.ts`.
+- Match: layout from the approved [workout drawings](looks/run-lift/shots) (builder, lift, finish, today; not plan, design or the two run screens, which are parked); colours, cards, figure and type from pictures 1, 2, 4 and 5. Orange replaces the drawings' green and blue.
+- Done: Train, the builder, the session and finish are live in the old look, and so is the new Today (pull request 22), and Progress has the new figure on `feat/player-look`.
+- Next: move these screens to the new look, with no change to how they work, plus one new detail screen. The table says what each must match; picture 4 and 5 are "Full Body Details" and "One Step Closer", 1 is "Core Endurance", 3 is "My Progress". Files that should need work: `Train.tsx`, `Today.tsx`, `Lift.tsx`, `Builder.tsx`, `body.css` and the new screen.
+- Lit muscles come from the exercises' own muscle groups; a workout that names none shows the plain figure. Weights, sets and reps are what Earl wrote, and nothing changes them by itself.
+- Eat stays as it is: it waits for Earl's food targets, budget and foods to avoid.
+
+| Screen, address | Now | Match for the look | Match for what it holds |
+|---|---|---|---|
+| Train, `#/body/train` | Plain list with Start and Edit | Light: "One Step Closer To Your Goal", with pill filters and tall cards: the figure on the left with the worked muscles lit; an orange muscle tag, the name and "30 Minutes" on the right. Dark: "Core Endurance Hold", the figure on top of the card, then the name, the time, and Details beside an orange Start | Every saved workout with its real total time and days, New workout, runs, earlier sessions |
+| Workout detail, new | Does not exist; Edit opens the builder | Light: "Full Body Details", the figure large on top and a frosted sheet below with the name, the time, Start and a second button. Dark: "Core Endurance", three large numbers split by thin lines, then the muscles, then Start | Sets, time and exercises as the three numbers. Its muscles, its exercises, Start, Edit |
+| Set by set, `#/body/train/<id>` | One exercise, set chips, steppers, rest | "Full Body Details" with a row of small muscle pictures over an orange progress line and three round buttons | [lift-dark](looks/run-lift/shots/lift-dark.png), [lift-light](looks/run-lift/shots/lift-light.png). The row of numbers 1, 2, 3 becomes the small pictures, the line is sets done, and the round buttons can be less rest, done, more rest |
+| Finish, after the last set | Ring, effort, next | "My Progress", for its thick orange arc and white cards | [finish-dark](looks/run-lift/shots/finish-dark.png), [finish-light](looks/run-lift/shots/finish-light.png) |
+| Today, `#/body` | Week strip, Start first, day in rows | "My Progress", for the week as tall pills with today in orange, and the plan cards of "One Step Closer" for the next workout | [today-dark](looks/run-lift/shots/today-dark.png), [today-light](looks/run-lift/shots/today-light.png), without the race and readiness boxes |
+| Builder, `#/body/workout/<id>` | Works | The same tokens and cards; no picture shows it | [builder-dark](looks/run-lift/shots/builder-dark.png), [builder-light](looks/run-lift/shots/builder-light.png) |
+
+**Rhythm**
+- Files: `src/regions/rhythm/**`, `tests/e2e/rhythm.spec.ts`, `tests/unit/rhythm.test.ts`.
+- Match: [the four Rhythm drawings](looks/rhythm-focus/shots). Earl: "Build it exactly like that". The Grit screenshots show the idea only; never its colours, name or art.
+- Next: step 2 in [build.md](looks/rhythm-focus/build.md), which has every measurement.
+
+### Wave 2
+
+**Focus**
+- Files: `src/regions/focus/**`, `tests/e2e/focus*.spec.ts`, `tests/unit/focus*.test.ts`.
+- Match: [the three Focus drawings](looks/rhythm-focus/shots).
+- Next: step 4 in [build.md](looks/rhythm-focus/build.md), after its step 3. The thesis row shows from untouched sample records only: "As sample data or real? If sample yes for real no".
+
+**Pulse**
+- Files: `src/regions/pulse/**`, `tests/e2e/pulse.spec.ts`, `tests/unit/pulse.test.ts`.
+- Match: no drawing of its own. The studio look: picture 5 for the page, the "My Progress" screen in picture 3 for its cards and the week as tall pills.
+- Next: sleep as the one large number with its bar, the mission, today's rail, usual meals. Keep every function it has.
+
+**Notes**
+- Files: `src/regions/notes/**`, `tests/e2e/notes.spec.ts`, `tests/unit/notes.test.ts`.
+- Match: the studio look, pictures 3 and 5 in light, 1 and 2 in dark.
+- Next: capture first, then the list. "New note" is too large beside the other buttons. Keep Earl's own words apart from added ones.
+
+### Wave 3
+
+**Mind**
+- Files: `src/regions/mind/**`, `tests/e2e/mind.spec.ts`, `tests/unit/mind*.test.ts`.
+- Match: the studio look for the page. Earl on the map: "the mindmap should look like mindcorpus or obsidian", and later that MindCorpus is no longer a reference; the 3D brain stays as the second view. Area colours stay here, because they tell pillars apart.
+- Next: fewer stacked rows of pills above the map, so that the map is seen first at 390 px.
+
+**Network**
+- Files: `src/regions/network/**`, `tests/e2e/network.spec.ts`, `tests/unit/network.test.ts`.
+- Match: the studio look. Ring colours stay.
+- Next: the page in the new spacing; the known gaps are in docs/CURRENT.md.
+
+**Core, sign-in and setup**
+- Files: `src/regions/core-hub/**`, `src/setup/**`, `src/session.ts`, `signin.html`, `tests/e2e/{core-hub,account,session}.spec.ts`, `tests/unit/{core-hub,copies,owner}.test.ts`.
+- Match: the studio look; frosted sheets as in pictures 4 and 5.
+- Next: the pages in the new spacing. Don't touch what the sign-in does.
+
+## Earl's requirements, in Earl's words
+
+- The look: "Use a more photorealistic anatomy natural and realistic. More formal and modern." "I want it to be exactly like this." "I want palantir/anduril design langiage mixed with Apple HIG" "Run impeccable and hallmark to fix design tokens now"
+- "For the workout app and the launcher theme i want this exact look and feel of UI/UX"
+- Workouts: "I dont need the prebuilt workout plan now, i can kust manually customize each and list which workout and how reps and sets i should do and set my rest time and it calculates my total workout time for that session."
+- Habits and tasks: "Use this as reference for the focus and rhythm region" and "Build it exactly like that"
+- Merging: "also merge to main when each functionalities are finished"
+- Writers: "Make sure to use sonnet 5.6 high reasoning writer instead of opus"
+- Sample data: "Retain the sample data for now"
+- Cloudflare's own sign-in: "Dont bother with the cloudflare sign in anywmore because we alrwady have a memoria setup + login system". Change nothing in its settings and don't raise it.
+- Spending: "Stop and prepare handoff when you reach your 150$ or daily free promotional credit usage". Also stop at 95 percent of the account's usage, with everything pushed and this file updated.
+- Everything on screen: neat and clean, few words, no technical details.
+
+More decisions are in "Settled by Earl" in [PLAN.md](PLAN.md).
+
+## Limits
+
+- The pictures are other designers' work. Match the feel, light, layout and spacing. Don't copy their images, names, slogans or exact screens, and use no photo of a real person.
+- No heart rate, blood pressure, calories burned, ratings or AI claims.
+- Text on orange is near black: white on it is only about 2.5 to 1.
+- Ask Earl first before anything paid, a new program on the PC, a public post, or a message to someone else.
+- No personal data in Git. `Plan/` never enters Git.
+
+## Waiting for Earl
+
+- A yes to pictures of the new Home and profile.
+- Making the Memoria account at the live address, soon: until then the first person who gets that far could make it.
+- Food targets, budget and foods to avoid, for Eat and Cook.
+- Trying it on a real iPhone. Nothing has been tried on one.
+
+## Known problems
+
+- The app icons in PNG still show the old colours; only `mark.svg` is new. No tool on the laptop turns it into PNG yet.
+- The prepared profile (`PROFILE_DRAFT`) was never set, and its file wasn't found. The setup works without it.
+- A full browser run takes long on the laptop. Run a few files at a time.
+- On the laptop, "the add button captures a note from any screen" (`tests/e2e`) fails at every size, with or without these changes; it passes in CI. The likely fix is `background: transparent; border: 0` on `.toast button` in `src/styles/shell.css`. The 3D tests fail there under load and pass with `--workers=2`.
+- A planned run shows its distance and start time, not how long it takes: no duration is saved with it. Only the next session on Today has Change; the others are changed from Train.
+- The rest are under "Known gaps" in [CURRENT.md](CURRENT.md).
