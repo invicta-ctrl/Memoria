@@ -1,12 +1,14 @@
 // The lock in front of Memoria. Every request comes here first (run_worker_first in wrangler.jsonc). Without a valid
 // session only the sign-in page, the files it names, the manifest and the icons are served.
 import { DurableObject } from 'cloudflare:workers';
-import { readProfile } from '../src/core/profile';
+import { parseProfileFile, readProfile } from '../src/core/profile';
 import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
 
 interface Env {
   ASSETS: Fetcher;
   OWNER: DurableObjectNamespace<OwnerObject>;
+  /** A secret: the text of a prepared profile, shown in the setup until the owner has saved one. Never in the repository. */
+  PROFILE_DRAFT?: string;
 }
 
 const SESSION = '__Host-memoria';
@@ -81,7 +83,7 @@ function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Respon
   return refuse(401, wrong);
 }
 
-async function api(request: Request, path: string, owner: DurableObjectStub<OwnerObject>, session: string | null): Promise<Response> {
+async function api(request: Request, path: string, owner: DurableObjectStub<OwnerObject>, session: string | null, draft?: string): Promise<Response> {
   const route = `${request.method} ${path}`;
   // A page on another site cannot act as the owner.
   if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
@@ -122,7 +124,10 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
     await owner.signOut(session);
     return json({}, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });
   }
-  if (route === 'GET /api/profile') return json(await owner.getProfile());
+  if (route === 'GET /api/profile') {
+    const saved = await owner.getProfile();
+    return json({ ...saved, profile: saved.profile ?? (draft ? parseProfileFile(draft) : null) });
+  }
   if (route === 'PUT /api/profile') {
     const sent = await body(request);
     const profile = sent && readProfile(sent.profile);
@@ -153,7 +158,7 @@ export default {
     const token = cookie(request, SESSION);
     const session = token && (await sha256(token));
 
-    if (path === '/api' || path.startsWith('/api/')) return api(request, path, owner, session);
+    if (path === '/api' || path.startsWith('/api/')) return api(request, path, owner, session, env.PROFILE_DRAFT);
     if (path === '/mcp' || path.startsWith('/mcp/')) return refuse(404, 'There is nothing here.');
     if (request.method !== 'GET' && request.method !== 'HEAD') return refuse(405, 'That is not allowed.');
     if (path === '/signin' || path === '/manifest.webmanifest') return env.ASSETS.fetch(request);

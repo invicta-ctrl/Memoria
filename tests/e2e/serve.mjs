@@ -4,8 +4,10 @@ import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
 const port = process.argv[2];
+// Made up, like all sample data.
+const draft = JSON.stringify({ name: 'Prepared Person', facts: [{ text: 'Likes tea' }] });
 const state = `test-results/server-${port}`;
 rmSync(state, { recursive: true, force: true });
-const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0', '--persist-to', state], { stdio: 'inherit' });
+const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0', '--persist-to', state, '--var', `PROFILE_DRAFT:${draft}`], { stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.kill(signal));
 server.on('exit', (code) => process.exit(code ?? 0));

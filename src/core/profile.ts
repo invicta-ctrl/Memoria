@@ -7,6 +7,8 @@ export interface ProfileFact {
   text: string;
   /** Prepared by a machine and not confirmed by the owner. */
   guess: boolean;
+  /** Why it needs a look. Only for the setup; it is not kept as a fact. */
+  note?: string;
 }
 
 export interface Profile {
@@ -31,11 +33,15 @@ export function readProfile(value: unknown): Profile | null {
   const profile: Profile = {
     name: line(name),
     groups: (groups as string[]).map(line).filter(Boolean),
-    facts: (facts as { text: string; guess?: unknown }[]).map((f) => ({ text: line(f.text), guess: f.guess !== false })).filter((f) => f.text),
+    facts: (facts as { text: string; guess?: unknown; note?: unknown }[]).map((f) => {
+      const guess = f.guess !== false;
+      // A settled fact needs no note.
+      return { text: line(f.text), guess, ...(guess && typeof f.note === 'string' && f.note.trim() ? { note: line(f.note) } : {}) };
+    }).filter((f) => f.text),
   };
   const fits = profile.name.length <= PROFILE_LIMITS.name && !/[[\]|]/.test(profile.name)
     && profile.groups.length <= PROFILE_LIMITS.groups && profile.groups.every((g) => g.length <= PROFILE_LIMITS.group)
-    && profile.facts.length <= PROFILE_LIMITS.facts && profile.facts.every((f) => f.text.length <= PROFILE_LIMITS.fact);
+    && profile.facts.length <= PROFILE_LIMITS.facts && profile.facts.every((f) => f.text.length <= PROFILE_LIMITS.fact && (f.note?.length ?? 0) <= PROFILE_LIMITS.fact);
   return fits ? profile : null;
 }
 

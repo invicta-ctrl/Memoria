@@ -116,6 +116,10 @@ describe('the profile', () => {
       .toEqual({ name: 'Ana B', groups: [], facts: [{ text: 'Likes tea', guess: true }, { text: 'Climbs', guess: false }] });
   });
 
+  it('keeps a note only while there is something to check', () => {
+    expect(readProfile({ facts: [{ text: 'a', note: ' why ' }, { text: 'b', guess: false, note: 'why' }] })?.facts).toEqual([{ text: 'a', guess: true, note: 'why' }, { text: 'b', guess: false }]);
+  });
+
   it('refuses what is not a profile', () => {
     for (const value of [null, [], 'x', { name: 1 }, { facts: 'x' }, { facts: ['x'] }, { groups: [1] }, { name: '[[x]]' }, { name: 'x'.repeat(81) }]) expect(readProfile(value)).toBeNull();
     for (const text of ['not json', '{}', '{"version":2,"data":{}}']) expect(parseProfileFile(text)).toBeNull();

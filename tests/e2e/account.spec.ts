@@ -72,18 +72,21 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await look(page);
   await next(page, 'I saved it');
 
-  // A prepared profile from a file, with a guess to settle.
+  // The profile prepared on the server is there already. A file can replace it, with a guess to settle.
   await expect(step(page, 'What should Memoria call you?')).toBeVisible();
+  await expect(page.getByLabel('Your name')).toHaveValue('Prepared Person');
+  await expect(page.getByText('with 1 fact to check')).toBeVisible();
   await page.getByLabel('Choose a profile file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
   await expect(page.getByText('That file is not a Memoria profile.')).toBeVisible();
-  await page.getByLabel('Choose a profile file').setInputFiles({ name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ name: 'Sample Person', groups: ['Tester'], facts: [{ text: 'Likes tea' }, { text: 'Climbs on Sundays' }, { text: 'Not true' }] })) });
+  await page.getByLabel('Choose a profile file').setInputFiles({ name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ name: 'Sample Person', groups: ['Tester'], facts: [{ text: 'Likes tea' }, { text: 'Climbs on Sundays', note: 'The day may have changed.' }, { text: 'Not true' }] })) });
   await expect(page.getByLabel('Your name')).toHaveValue('Sample Person');
   await look(page);
   await next(page, 'Continue');
   await expect(step(page, 'Is this right?')).toBeVisible();
   await page.getByRole('button', { name: 'Remove: Not true' }).click();
   await page.getByRole('button', { name: 'That’s right: Likes tea' }).click();
-  await expect(page.getByText('Guess', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Please check', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('The day may have changed.')).toBeVisible();
   await look(page);
   await next(page, 'Looks right');
 

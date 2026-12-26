@@ -104,7 +104,7 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
   if (step === 'facts') {
     const guesses = profile.facts.filter((f) => f.guess).length;
     return (
-      <Step at={at} title={profile.facts.length ? 'Is this right?' : 'Anything Memoria should know?'} lead={guesses ? 'Guesses are marked. Keep, change or remove each one. What you leave marked stays a guess.' : 'These are the facts on your profile. You can come back to them any time.'} next={only === 'all' ? 'Looks right' : 'Save'} busy={busy} error={error} onBack={back} onNext={() => { if (only === 'profile') void finish(); else void keep(false).then((ok) => { if (ok) go('today'); }); }} aside={only === 'all' ? skip : undefined}>
+      <Step at={at} title={profile.facts.length ? 'Is this right?' : 'Anything Memoria should know?'} lead={guesses ? `${guesses} ${guesses === 1 ? 'needs' : 'need'} a look and ${guesses === 1 ? 'is' : 'are'} marked. Keep, change or remove each one. What you leave marked stays a guess.` : 'These are the facts on your profile. You can come back to them any time.'} next={only === 'all' ? 'Looks right' : 'Save'} busy={busy} error={error} onBack={back} onNext={() => { if (only === 'profile') void finish(); else void keep(false).then((ok) => { if (ok) go('today'); }); }} aside={only === 'all' ? skip : undefined}>
         <Facts profile={profile} onChange={setProfile} />
       </Step>
     );
@@ -169,9 +169,10 @@ function Facts({ profile, onChange }: { profile: Profile; onChange: (profile: Pr
             {editing === i
               ? <TextArea label={`Fact ${i + 1}`} rows={3} autoFocus value={fact.text} maxLength={PROFILE_LIMITS.fact} onChange={(e) => put(i, { text: e.target.value, guess: false })} />
               : <p>{fact.text}</p>}
-            {fact.guess && <div><Pill tone="warning">Guess</Pill></div>}
+            {fact.guess && fact.note && <p className="setup-note">{fact.note}</p>}
+            {fact.guess && <div><Pill tone="warning">Please check</Pill></div>}
             <div className="setup-actions">
-              {fact.guess && <Button onClick={() => put(i, { ...fact, guess: false })} aria-label={`That’s right: ${fact.text}`}>That’s right</Button>}
+              {fact.guess && <Button onClick={() => put(i, { text: fact.text, guess: false })} aria-label={`That’s right: ${fact.text}`}>That’s right</Button>}
               {editing === i
                 ? <Button onClick={() => (fact.text.trim() ? setEditing(null) : remove(i))}>Done</Button>
                 : <Button onClick={() => setEditing(i)} aria-label={`Change: ${fact.text}`}>Change</Button>}
