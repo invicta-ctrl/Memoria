@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { href, parseHash } from '../../src/core/router';
+import { SIGN_IN_PATH, sessionState } from '../../src/core/session';
 import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
 
 describe('hash routes', () => {
@@ -32,6 +33,21 @@ describe('the service worker', () => {
       expect(get(path, 'navigate')).toBe('network');
     }
     expect(isLiveOnly('/apiary')).toBe(false);
+  });
+
+  it('lets a sign-in reach the server', () => {
+    for (const path of [SIGN_IN_PATH, '/cdn-cgi', '/cdn-cgi/access/authorized', '/cdn-cgi/access/logout']) expect(get(path, 'navigate')).toBe('network');
+    for (const path of ['/signing', '/signin/x', '/cdn-cgi-x']) expect(get(path, 'navigate')).toBe('shell');
+  });
+
+  it('reads the sign-in from an answer, and only from a clear one', () => {
+    expect(sessionState({ type: 'opaqueredirect', status: 0, ok: false })).toBe('out');
+    expect(sessionState({ type: 'basic', status: 401, ok: false })).toBe('out');
+    expect(sessionState({ type: 'basic', status: 403, ok: false })).toBe('out');
+    expect(sessionState({ type: 'basic', status: 200, ok: true })).toBe('in');
+    // A server in trouble, or an address it does not know, is no sign-out.
+    expect(sessionState({ type: 'basic', status: 503, ok: false })).toBe('unknown');
+    expect(sessionState({ type: 'basic', status: 404, ok: false })).toBe('unknown');
   });
 
   it('keeps the cache of the last release that was active, and no other', () => {

@@ -65,7 +65,7 @@ CI also refuses a missing changelog entry, broken Markdown links, secrets, perso
 3. Kawing & Co. never gets a fifth active task.
 4. Sample data is made up. No real person, note, number, weight, food target, location or screenshot enters Git, and `Plan/` stays untracked.
 5. The 3D libraries stay out of the first load.
-6. The service worker never caches `/api/*` or `/mcp`.
+6. The service worker never caches or answers for `/api/*`, `/mcp`, `/cdn-cgi/*` or `/signin`.
 7. No sideways overflow, no console errors, WCAG 2.2 AA, targets of 44 px.
 8. Nothing is deployed, and no Cloudflare resource is written, without Earl's go-ahead for that action.
 9. Never commit secrets. Add a dependency, a folder or a document only when something uses it.

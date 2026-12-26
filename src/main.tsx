@@ -6,6 +6,7 @@ import { DataProvider } from './core/data-context';
 import { goToSignIn, isSignedOut } from './core/signed-out';
 import { applyTheme } from './core/theme';
 import { startPwa } from './pwa';
+import { startSession } from './session';
 import './styles/theme.css';
 import './components/components.css';
 import './styles/shell.css';
@@ -15,6 +16,7 @@ const adapter = new LocalMockAdapter({ seed: async (now) => (await import('./cor
 
 applyTheme(peekTheme());
 startPwa();
+startSession();
 
 if (isSignedOut()) goToSignIn();
 else createRoot(document.getElementById('root') as HTMLElement).render(

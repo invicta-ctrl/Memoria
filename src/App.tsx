@@ -4,12 +4,14 @@ import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
 import { closeCore, href, useRoute } from './core/router';
+import { SIGN_IN_PATH } from './core/session';
 import { applyTheme } from './core/theme';
 import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
 import { watchKeyboard } from './core/viewport';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
+import { useSignedOut } from './session';
 import { Dock, Sidebar } from './shell/Nav';
 import { TopBar } from './shell/TopBar';
 
@@ -25,6 +27,7 @@ const loading = <p className="loading" role="status">Loading</p>;
 function Banners() {
   const { status, failed } = useAppData();
   const update = useUpdateReady();
+  const signedOut = useSignedOut();
   const message = failed
     ? 'Your data could not be loaded. Reload to try again.'
     : status.state === 'recovered'
@@ -36,6 +39,13 @@ function Banners() {
     <>
       {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}</div>}
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
+      {signedOut && (
+        <div className="banner" role="status">
+          <p>Sign in to get updates.</p>
+          {/* Leaving without a connection would end on an error page with no way back in an installed app. */}
+          <a className={buttonVariants({ variant: 'secondary' })} href={SIGN_IN_PATH} onClick={(event) => { if (!navigator.onLine) event.preventDefault(); }}>Sign in</a>
+        </div>
+      )}
     </>
   );
 }
