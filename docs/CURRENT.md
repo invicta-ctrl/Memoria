@@ -1,5 +1,15 @@
 # Current state
 
+## Components rebuild (branch `feat/components-rebuild`, paused 2026-12-26)
+
+Paused for the 5-hour usage limit. `src/components/Board.tsx` is built and pushed (`67c00d7`), to the contract in `docs/redesign/contract.md` on `feat/shell-redesign`. No screen uses it yet; e2e, axe and Safari were not run on it, and `Meter` has no `ring`.
+
+**Next:**
+
+1. Finish the shared pieces in `src/components`: a `Meter` ring, a `GroupedList` row with a target and a separate action, a whole-row press for `Switch`, and press feedback in `components.css`, `ui/button.ts` and `ui/segment.ts`.
+2. Then Pulse (not the Fuel panel), Rhythm, Network and the Core sheet. Body and the Fuel panel belong to another branch.
+3. Focus, Mind and Notes only after `feat/quieter-brain` merges or its owner agrees.
+
 ## Redesign (branch `feat/redesign`)
 
 Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.
