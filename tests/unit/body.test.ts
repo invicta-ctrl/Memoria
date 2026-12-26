@@ -1,12 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { plannedMuscles, previousSession } from '../../src/core/rules';
 import type { SplitSession, WorkoutSession } from '../../src/core/types';
-import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, influence, plannedLine, sameRun, shapeDraft, targetPace, timeline, typed, weekOptions, weekStrip } from '../../src/regions/body/logic';
+import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, influence, plannedLine, sameRun, shapeDraft, targetPace, timeline, typed, weekOptions, weekStrip, groupOf, worked } from '../../src/regions/body/logic';
 import { apply, run, seed, TODAY } from './helpers';
 
 const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
 const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', date: '2026-03-02', completedAt: '2026-03-02T09:00:00.000Z', type: 'lift', title: 'Upper', sets: [], durationMin: 60, muscles: {}, intensity: 'moderate', ...more });
 const bench = (reps: number, loadKg: number) => ({ exerciseId: 'bench', reps, loadKg });
+
+describe('what a workout works', () => {
+  it('lights only the muscles its exercises name, the most worked strongest', () => {
+    const data = seed();
+    const { muscles, primary, lit } = worked(data, [{ exerciseId: 'bench', sets: 4 }]);
+    expect(muscles).toEqual(['chest', 'shoulders', 'triceps']);
+    expect(primary).toEqual(['chest']);
+    expect(lit).toEqual({ chest: 1, shoulders: 0.5, triceps: 0.5 });
+    expect(worked(data, [{ exerciseId: 'gone', sets: 3 }])).toMatchObject({ muscles: [], lit: {} });
+  });
+
+  it('files it under the half that has twice the other, or under both', () => {
+    expect(groupOf({ chest: 4, quads: 2 })).toBe('Upper body');
+    expect(groupOf({ back: 3, quads: 4, glutes: 2 })).toBe('Lower body');
+    expect(groupOf({ back: 3, quads: 4 })).toBe('Full body');
+    expect(groupOf({ core: 3 })).toBe('Core');
+    expect(groupOf({})).toBeNull();
+  });
+});
 
 describe('recall and the builder', () => {
   it('reads a blank field as no number, never as zero', () => {
@@ -21,8 +40,8 @@ describe('recall and the builder', () => {
     expect(newItem('a', 'bench', [])).toEqual({ id: 'a', exerciseId: 'bench', sets: 3, reps: 10 });
     expect(newItem('a', 'bench', [bench(8, 40), bench(6, 45)])).toEqual({ id: 'a', exerciseId: 'bench', sets: 2, reps: 6, loadKg: 45 });
     expect(newItem('a', 'plank', [{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 3 }])).toEqual({ id: 'a', exerciseId: 'plank', sets: 1, seconds: 5 });
-    expect(itemLine({ id: 'a', exerciseId: 'row', sets: 3, reps: 10, loadKg: 45 }, 90)).toBe('3 × 10 · 45 kg · rest 1:30');
-    expect(itemLine({ id: 'a', exerciseId: 'plank', sets: 2, seconds: 45, restSec: 60 }, 90)).toBe('2 × 45 s · rest 1:00');
+    expect(itemLine({ id: 'a', exerciseId: 'row', sets: 3, reps: 10, loadKg: 45 }, 90)).toBe('3 × 10, 45 kg, rest 1:30');
+    expect(itemLine({ id: 'a', exerciseId: 'plank', sets: 2, seconds: 45, restSec: 60 }, 90)).toBe('2 × 45 s, rest 1:00');
   });
 
   it('reads back a builder draft, and nothing that is not one', () => {
@@ -122,8 +141,8 @@ describe('Today', () => {
   it('says what a session still to do holds', () => {
     const data = seed();
     const line = (id: string) => plannedLine(data, data.body.split.find((s) => s.id === id)!);
-    expect(line('upper-b')).toMatch(/^4 exercises · About \d+ min$/);
-    expect(line('run-easy')).toBe('5 km easy · 06:00');
+    expect(line('upper-b')).toMatch(/^4 exercises, about \d+ min$/);
+    expect(line('run-easy')).toBe('5 km easy, 06:00');
     expect(line('bjj-wed')).toBe('Mat class');
   });
 });

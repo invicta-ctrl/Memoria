@@ -182,7 +182,7 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
       <div className="hero body-total" role="status">
         <div>
           <p className="body-total-time num">{timeLabel(form) || 'No time yet'}</p>
-          <p className="hero-note num">{count(form.items.length, 'exercise')} · {count(sets, 'set')}</p>
+          <p className="hero-note num">{count(form.items.length, 'exercise')}, {count(sets, 'set')}</p>
         </div>
         <TimerIcon size={34} />
       </div>
