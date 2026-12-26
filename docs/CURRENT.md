@@ -18,6 +18,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 - **Known gaps:**
   - A task finished from Home can be undone there until Home is left; the habit tick and Mind memory it made stay. Undoing the current mission leaves its linked Focus task finished.
   - `Board` has no hover look of its own (Home adds one to its area boards).
+  - Two tabs editing the same workout: the later save wins.
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. A ring with more than about a dozen people would crowd, and names in the 3D view are small at 320 px. Its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind node titles can be cut mid-word (a 60-character limit in `src/core`), and its lens tabs scroll 6 px sideways at 320 px.
@@ -144,5 +145,6 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Fixes after Body's first browser tests (laptop), 2026-12-26 | `ponytail` and `systematic-debugging`, by the Sonnet 5.6 writer | |
 | Design audits before the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (`audit`, 13 of 20) and `hallmark` 2.0.0 (`audit`), each in its own Sonnet 5.6 run, with screens rendered in Chromium at 390 and 1440 px, light and dark. Main findings: a `.ring` class clash that drew boxes on Home, control edges under 3:1, area color as decoration, type below Apple's sizes, invented height and weight in Body's model panel, and a figure built from ellipsoids | |
 | Design tokens for the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (context, craft floor, detector) and `ponytail`, by the Sonnet 5.6 writer. No design audit of the result yet | |
+| Fixes after the review of Body's workout screens (laptop) | `ponytail`, by the Sonnet 5.6 writer; each test was written first and seen to fail. No separate design audit | |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.
