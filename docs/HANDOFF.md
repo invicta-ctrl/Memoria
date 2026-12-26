@@ -1,6 +1,6 @@
 # Handoff, 2026-12-26
 
-**Status: ready.** Written 2026-12-26, 16:05 (Asia/Manila). The workouts task still adds its last notes; everything else is saved. `git log` on a branch wins over this file.
+**Status: ready.** Written 2026-12-26, 16:10 (Asia/Manila). `git log` on a branch wins over this file.
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
@@ -40,7 +40,7 @@ The main checkout, `D:\Documents\Projects\Memoria`, is far behind GitHub and ser
 | `feat/player-look` | All of the above, plus the realistic body figure (stills, 3D), `src/figure/Figure.tsx` and Body's Progress on it. The game-style parts are gone | Unit tests and all static checks pass; browser tests ran in parts before the last merge, not after it | Home and the profile, wave 1 |
 | `feat/rhythm-amounts` | [The rules](looks/rhythm-focus/spec-change.md), the approved drawings and [how to build them](looks/rhythm-focus/build.md), measured | No app code | Step 1 in build.md |
 | `feat/device-sync` | SPEC.md "Sync", and the briefs for [step 1](sync/step-1-data.md) and [step 2](sync/step-2-connection.md) | No app code | Its section in docs/CURRENT.md on that branch, after wave 1 |
-| `feat/body-today-start` | Body's new Today | Only on the laptop when this was written, in `Memoria-runlift` | Body, wave 1. If it is not on GitHub, look in that worktree |
+| `feat/body-today-start`, pull request 22 | Body's new Today, in the old look; how the workout screens take the new one | Built. Its pull request carries the checks | Merge when green, then merge `main` into `feat/player-look` |
 | `docs/run-and-lift`, `feat/body-train-eat`, `chore/shots*`, `chore/look-shots*`, `chore/sync-briefs` | Old or temporary | | Nothing to build from. Leave them |
 
 **Three small touches for the tokens** (lead): remove the dark brown edge around the current orange pill in light (`--current-edge`), and keep the state readable by weight or a filled icon; line up Mind's "Search Mind" with the cards above and below it; text fields get an even 1 px edge at 3:1.
@@ -81,8 +81,19 @@ Every writer: read AGENTS.md, [direction.md](looks/studio/direction.md) and only
 **Body**
 - Files: `src/regions/body/**`, `tests/e2e/body.spec.ts`, `tests/unit/body*.test.ts`.
 - Match: layout from the approved [workout drawings](looks/run-lift/shots) (builder, lift, finish, today; not plan, design or the two run screens, which are parked); colours, cards, figure and type from pictures 1, 2, 4 and 5. Orange replaces the drawings' green and blue.
-- Done: Today, Train, the builder, the session and finish are live in the old look; Progress has the new figure on `feat/player-look`.
-- Next: the new Today (`feat/body-today-start`, step 3 in [spec-change.md](looks/run-lift/spec-change.md)); then builder, session and finish in the new look, with the figure showing the muscles of the exercise, as in pictures 4 and 5. Eat stays as it is: it waits for Earl's food targets, budget and foods to avoid.
+- Done: Train, the builder, the session and finish are live in the old look, the new Today is in pull request 22, and Progress has the new figure on `feat/player-look`.
+- Next: move these screens to the new look, with no change to how they work, plus one new detail screen. The table says what each must match; picture 4 and 5 are "Full Body Details" and "One Step Closer", 1 is "Core Endurance", 3 is "My Progress". Files that should need work: `Train.tsx`, `Today.tsx`, `Lift.tsx`, `Builder.tsx`, `body.css` and the new screen.
+- Lit muscles come from the exercises' own muscle groups; a workout that names none shows the plain figure. Weights, sets and reps are what Earl wrote, and nothing changes them by itself.
+- Eat stays as it is: it waits for Earl's food targets, budget and foods to avoid.
+
+| Screen, address | Now | Match for the look | Match for what it holds |
+|---|---|---|---|
+| Train, `#/body/train` | Plain list with Start and Edit | Light: "One Step Closer To Your Goal", with pill filters and tall cards: the figure on the left with the worked muscles lit; an orange muscle tag, the name and "30 Minutes" on the right. Dark: "Core Endurance Hold", the figure on top of the card, then the name, the time, and Details beside an orange Start | Every saved workout with its real total time and days, New workout, runs, earlier sessions |
+| Workout detail, new | Does not exist; Edit opens the builder | Light: "Full Body Details", the figure large on top and a frosted sheet below with the name, the time, Start and a second button. Dark: "Core Endurance", three large numbers split by thin lines, then the muscles, then Start | Sets, time and exercises as the three numbers. Its muscles, its exercises, Start, Edit |
+| Set by set, `#/body/train/<id>` | One exercise, set chips, steppers, rest | "Full Body Details" with a row of small muscle pictures over an orange progress line and three round buttons | [lift-dark](looks/run-lift/shots/lift-dark.png), [lift-light](looks/run-lift/shots/lift-light.png). The row of numbers 1, 2, 3 becomes the small pictures, the line is sets done, and the round buttons can be less rest, done, more rest |
+| Finish, after the last set | Ring, effort, next | "My Progress", for its thick orange arc and white cards | [finish-dark](looks/run-lift/shots/finish-dark.png), [finish-light](looks/run-lift/shots/finish-light.png) |
+| Today, `#/body` | Week strip, Start first, day in rows | "My Progress", for the week as tall pills with today in orange, and the plan cards of "One Step Closer" for the next workout | [today-dark](looks/run-lift/shots/today-dark.png), [today-light](looks/run-lift/shots/today-light.png), without the race and readiness boxes |
+| Builder, `#/body/workout/<id>` | Works | The same tokens and cards; no picture shows it | [builder-dark](looks/run-lift/shots/builder-dark.png), [builder-light](looks/run-lift/shots/builder-light.png) |
 
 **Rhythm**
 - Files: `src/regions/rhythm/**`, `tests/e2e/rhythm.spec.ts`, `tests/unit/rhythm.test.ts`.
@@ -158,5 +169,6 @@ More decisions are in "Settled by Earl" in [PLAN.md](PLAN.md).
 - The app icons in PNG still show the old colours; only `mark.svg` is new. No tool on the laptop turns it into PNG yet.
 - The prepared profile (`PROFILE_DRAFT`) was never set, and its file wasn't found. The setup works without it.
 - A full browser run takes long on the laptop. Run a few files at a time.
-- Pull request 21's `browser (account)` job failed on its first run at the setup screens; see that pull request.
+- On the laptop, "the add button captures a note from any screen" (`tests/e2e`) fails at every size, with or without these changes; it passes in CI. The likely fix is `background: transparent; border: 0` on `.toast button` in `src/styles/shell.css`. The 3D tests fail there under load and pass with `--workers=2`.
+- A planned run shows its distance and start time, not how long it takes: no duration is saved with it. Only the next session on Today has Change; the others are changed from Train.
 - The rest are under "Known gaps" in [CURRENT.md](CURRENT.md).
