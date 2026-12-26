@@ -7,7 +7,7 @@ Built to [the contract](redesign/contract.md), with `Board` taken from `feat/com
 - **Done:** tokens, Home, dock, sidebar, More sheet, top bar title.
 - **Left:** Impeccable audit and polish pass (not run: usage limit); Meter `ring` in `Board` tiles once Components builds it; "Voice note" needs `#/notes/voice` in Notes; the "Voice note", "Log sleep" and "New task" shortcuts in `src/shell/AddSheet.tsx` open an area, not the control (untouched because `feat/quieter-brain` edits that file); update `SPEC.md`; try on a real iPhone.
 - **Checks:** typecheck, check:tokens, unit (143), build, budget, check-repo and privacy-scan passed. Full e2e on the Board build: 246 passed, 3 failed on one new test clicking covered text, 1 (update) not run; rerun of shell and update specs after the test fix exited 0.
-- **Pictures:** test-results/shell-redesign/before and after (ignored by git). Contact sheets not made or reviewed: usage limit.
+- **Pictures:** test-results/shell-redesign/before (current main) and after (ignored by git). The after set was taken before the Board swap; retaking it failed once and was not retried. Contact sheets not made: usage limit.
 - **Next command:** `E2E_PORT=8790 npm run test:e2e`
 
 ## Redesign (branch `feat/redesign`)
