@@ -237,7 +237,7 @@ function Areas({ data, today }: { data: AppData; today: string }) {
     <ul className="home-grid">
       <Area id="pulse" name="Pulse" icon={HeartbeatIcon} wide status={!sleep ? 'No sleep yet' : low ? 'Low sleep' : 'Full day'} state={low ? 'attention' : undefined}>
         <p className="area-big">{sleep ? <>{sleep.hours} <small>h slept</small></> : <small>Log last night</small>}</p>
-        <p className="area-note">Under {LOW_SLEEP_HOURS} h, only essentials show.</p>
+        <p className="area-note">{low ? `Under the ${LOW_SLEEP_HOURS} h gate, only essentials show.` : sleep ? `Meets the ${LOW_SLEEP_HOURS} h gate.` : `Under ${LOW_SLEEP_HOURS} h, only essentials show.`}</p>
         <span className="gate" aria-hidden><b style={{ width: `${gate}%` }} /><u /></span>
       </Area>
       <Area id="body" name="Body" icon={BarbellIcon} status={toLog ? `${toLog} to log` : logged.length ? 'Logged today' : 'Rest day'} state={!toLog && logged.length ? 'done' : undefined}>
@@ -270,6 +270,15 @@ function Areas({ data, today }: { data: AppData; today: string }) {
         </span>
         <Meter label="Thesis cylinders tested" value={tested} max={cylinders.length} />
       </Area>
+      <Area id="network" name="Network" icon={NetworkIcon} status={`${data.people.filter((p) => p.ring === 'family').length} family`}>
+        <p className="area-big">{data.people.length}</p>
+        <p className="area-note">people</p>
+        <span className="faces" aria-hidden>{closest.map((p) => <i key={p.id}>{initials(p.name)}</i>)}</span>
+      </Area>
+      <Area id="mind" name="Mind" icon={BrainIcon} status={`${connected.length} ${connected.length === 1 ? 'pillar' : 'pillars'}`}>
+        <p className="area-big">{nodes} <small>nodes</small></p>
+        {connected[0] && <p className="area-note">Largest pillar: {PILLAR_LABELS[connected[0]]}</p>}
+      </Area>
       <Area id="notes" name="Notes" icon={NotePencilIcon} wide status={`${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}`}>
         {note ? (
           <>
@@ -277,15 +286,6 @@ function Areas({ data, today }: { data: AppData; today: string }) {
             <p className="area-note">Newest, {shortDate.format(new Date(note.createdAt))}</p>
           </>
         ) : <p className="area-note">No notes yet. Add the first one.</p>}
-      </Area>
-      <Area id="mind" name="Mind" icon={BrainIcon} status={`${connected.length} ${connected.length === 1 ? 'pillar' : 'pillars'}`}>
-        <p className="area-big">{nodes} <small>nodes</small></p>
-        {connected[0] && <p className="area-note">Largest pillar: {PILLAR_LABELS[connected[0]]}</p>}
-      </Area>
-      <Area id="network" name="Network" icon={NetworkIcon} status={`${data.people.filter((p) => p.ring === 'family').length} family`}>
-        <p className="area-big">{data.people.length}</p>
-        <p className="area-note">people</p>
-        <span className="faces" aria-hidden>{closest.map((p) => <i key={p.id}>{initials(p.name)}</i>)}</span>
       </Area>
     </ul>
   );

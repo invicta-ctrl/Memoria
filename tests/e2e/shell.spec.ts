@@ -41,8 +41,17 @@ for (const theme of ['dark', 'light'] as const) {
 test('home lists the seven regions by name, without the brain names', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('.home-grid a')).toHaveCount(7);
-  await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Notes', 'Mind', 'Network']);
+  await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Network', 'Mind', 'Notes']);
   await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
+});
+
+test('the area tiles are read in the order they are seen', async ({ page }) => {
+  await openApp(page);
+  const seen = await page.locator('.home-grid > li').evaluateAll((tiles) => tiles.map((tile) => {
+    const { top, left } = tile.getBoundingClientRect();
+    return { top: Math.round(top), left: Math.round(left) };
+  }));
+  expect(seen).toEqual([...seen].sort((a, b) => a.top - b.top || a.left - b.left));
 });
 
 test('the dock is for narrow screens and the sidebar for wide ones', async ({ page }) => {

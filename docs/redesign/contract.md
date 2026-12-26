@@ -19,7 +19,7 @@ Earl: "a video game dashboard but a blend of professionalism". Home is a player 
 |---|---|
 | Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--side`, `--fill`, `--fill-strong`, `--scrim` |
 | Text, lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--line-strong`, `--border` |
-| Accent, status | `--accent`, `--on-accent`, `--tint`, `--hero`, `--hero-2`, `--on-hero`, `--focus`, `--success`, `--warning`, `--danger` |
+| Accent, status | `--accent`, `--on-accent`, `--tint`, `--hero`, `--hero-2`, `--on-hero`, `--on-hero-2`, `--on-hero-fill`, `--hero-button-ink`, `--focus`, `--success`, `--warning`, `--danger` |
 | Area color | `--accent-<region>`, `--area` (set by `data-area`), `--wash`, `--tile` |
 | Data | `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
 | Radius | `--radius-sm`, `-md`, `-lg`, `-xl`, `-sheet`, `-pill` |
