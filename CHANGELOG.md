@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the whole app the studio look: cool off-white in light and near black with a warm glow in dark, one orange for the main action, the current choice and a working muscle, white or see-through cards without area color, round tab buttons, tall day pills, Apple's text sizes with 17 px body text, and no bounce. Control edges now show at 3:1, and Home's stray square outlines are gone.
 - Body's Today starts with the week as a strip and today's sessions, with Start first. Food and protein left and Your day follow, in place of the three totals and the timeline.
 - Do a lift set by set: one exercise at a time with last time's sets, weight and reps, a rest timer that survives a reload or a locked phone, and a finish screen with the week and weeks in a row. It replaces the lift form; runs and BJJ keep theirs. A workout put on a weekday that has passed no longer shows as open that week.
 - Write your own workouts set by set: exercises with sets, reps or seconds, weight and rest, the days of the week, and how long it all takes while you write it. Train lists them with Start and Edit, and a workout with no day can be started any day. Memoria no longer changes a weight, set or rep by itself: the first-use questions, Changed for you, Waiting for your tap, the question after a break, What I've learned and the recovery bars are off the screens for now. Saved data moves to version 5, and the lift days of a weekly plan become saved workouts.

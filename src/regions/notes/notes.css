@@ -1,7 +1,7 @@
 .notes-screen { max-width: 48rem; }
 /* How many are kept, then the capture buttons at the bottom of the hero, nearest the thumb. */
 .notes-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); }
-.notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 72px; border-radius: var(--radius-xl); font-size: var(--text-2xl); }
+.notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 72px; font-size: var(--text-2xl); }
 .notes-hero .btn-secondary { flex: 1; }
 
 .notes-saved { display: flex; align-items: center; gap: var(--space-3); color: var(--success); font-weight: 600; }
@@ -23,9 +23,9 @@
 .notes-muted { color: var(--text-2); font-size: var(--text-sm); }
 .notes-problem { color: var(--danger); }
 .notes-timer { font-family: var(--font-num); font-size: var(--text-4xl); font-weight: 600; }
-.notes-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 2px solid var(--area-edge); border-radius: var(--radius-lg); background: var(--surface-1); font-weight: 600; text-align: center; }
+.notes-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-1); font-weight: 600; text-align: center; }
 /* The words and the clock say it is recording; the color only adds to them. */
-.notes-state[data-phase='recording'] { border-color: var(--area); background: var(--area-wash); }
+.notes-state[data-phase='recording'] { border-color: var(--tint); background: var(--accent-soft); }
 .notes-record { min-height: calc(var(--tap) + var(--space-5)); }
 
 .notes-found { display: flex; flex-direction: column; gap: var(--space-2); }
