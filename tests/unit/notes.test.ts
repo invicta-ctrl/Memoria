@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allTags, micFailure, timeline } from '../../src/regions/notes/logic';
+import { allTags, micFailure, noteMarks, timeline } from '../../src/regions/notes/logic';
 import { apply, run, seed } from './helpers';
 
 const captured = () => apply(seed(), { type: 'note.capture', text: 'Buy rice #errand', source: 'text' });
@@ -27,6 +27,19 @@ describe('notes timeline', () => {
     const result = run(seed(), { type: 'note.capture', text: 'spoken words', source: 'voice', durationSec: 4 });
     expect(result.ok && result.data.notes[0]).toMatchObject({ source: 'voice', durationSec: 4 });
     expect(result.ok && result.data.notes[0]?.derived).toBeUndefined();
+  });
+});
+
+describe('note marks', () => {
+  it('opens a profile only for a known person, by handle or by linked name', () => {
+    const data = apply(seed(), { type: 'note.capture', text: 'Ask @ELI and @zed about [[ana example]] and [[Price sheet]] #bjj', source: 'text' });
+    expect(noteMarks(data.notes[0]!, data.people)).toEqual([
+      { label: '#bjj' },
+      { label: '@eli (Eli Fixture)', href: '#/network/person/eli' },
+      { label: '@zed' },
+      { label: 'ana example', href: '#/network/person/ana' },
+      { label: 'Price sheet' },
+    ]);
   });
 });
 

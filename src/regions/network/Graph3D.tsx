@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, Color, Line, LineBasicMaterial, LineDa
 import SpriteText from 'three-spritetext';
 import { ringToken } from '../../core/rules';
 import { readToken, tokenRgb } from '../../core/theme';
-import { isFriction, radiusOf, type Graph, type GraphLink, type GraphNode } from './model';
+import { cameraFor, dotSize, isFriction, LABEL_SIZE, labelDrop, type Graph, type GraphLink, type GraphNode } from './model';
 
 const color = (token: `--${string}`) => {
   const { r, g, b } = tokenRgb(token);
@@ -15,11 +15,11 @@ const color = (token: `--${string}`) => {
 
 function drawNode(object: object) {
   const node = object as GraphNode;
-  const size = node.ring === 'self' ? 12 : 8;
+  const size = dotSize(node.ring);
   const sphere = new Mesh(new SphereGeometry(size, 16, 12), new MeshBasicMaterial({ color: color(ringToken(node.ring)) }));
-  const text = new SpriteText(node.short, 13, readToken('--text'));
+  const text = new SpriteText(node.short, LABEL_SIZE, readToken('--text'));
   text.fontFace = readToken('--font');
-  text.position.set(0, -(size + 10), 0);
+  text.position.set(0, (node.above ? 1 : -1) * labelDrop(node.ring), 0);
   sphere.add(text);
   return sphere;
 }
@@ -87,11 +87,30 @@ export default function Graph3D({ graph, label, onSelect, onFail }: { graph: Gra
     };
   }, [ready, onFail]);
 
-  // Far enough to hold the outer ring in the narrower direction, tilted a little to show depth.
+  // The library draws every frame for as long as it lives, so it is paused while nobody can see it. The
+  // observer reports once on starting, which also pauses a map that opens below the fold.
+  useEffect(() => {
+    const element = host.current;
+    const fg = methods.current;
+    if (!ready || !element || !fg) return;
+    let onScreen = true;
+    const update = () => (onScreen && !document.hidden ? fg.resumeAnimation() : fg.pauseAnimation());
+    const observer = new IntersectionObserver((entries) => {
+      onScreen = entries.at(-1)!.isIntersecting;
+      update();
+    });
+    observer.observe(element);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [ready]);
+
   useEffect(() => {
     if (!size) return;
-    const distance = (radiusOf(7) + 35) / Math.tan((25 * Math.PI) / 180) / Math.min(1, size.width / size.height);
-    methods.current?.cameraPosition({ x: 0, y: -distance * 0.42, z: distance * 0.91 }, { x: 0, y: 0, z: -40 });
+    const { position, target } = cameraFor(size.width / size.height);
+    methods.current?.cameraPosition(position, target);
   }, [size]);
 
   return (

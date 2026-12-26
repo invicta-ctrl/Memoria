@@ -55,7 +55,7 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
                     <span className="focus-marks">
                       {ORDER.filter((kind) => items.some((item) => item.kind === kind)).map((kind) => {
                         const Icon = KINDS[kind].icon;
-                        return <Icon key={kind} className={`focus-kind-${kind}`} size={10} />;
+                        return <Icon key={kind} className={`focus-kind-${kind}`} size={12} />;
                       })}
                     </span>
                   </button>
@@ -77,13 +77,16 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
           {agenda.length ? agenda.map((item) => {
             const { label, icon: Icon } = KINDS[item.kind];
             const task = item.kind === 'deadline' ? data.focus.tasks.find((t) => t.id === item.id) : undefined;
+            // Only today's unlogged session opens its logger: the logger saves as today.
+            const splitId = data.body.split.find((s) => item.date === today && item.id === `${s.id}:${today}`)?.id;
+            const state = task?.status === 'done' ? 'finished' : task && item.date < today ? 'overdue' : '';
             return (
               <GroupedRow
                 key={item.id}
                 leading={<Icon className={`focus-kind-${item.kind}`} size={20} />}
                 title={<span className="focus-clamp">{item.title}</span>}
-                subtitle={task?.status === 'done' ? `${label}, finished` : label}
-                {...(task ? { onClick: () => onEdit(task) } : { href: item.kind === 'note' ? href('notes', item.id) : href('body') })}
+                subtitle={state ? <span className={state === 'overdue' ? 'focus-overdue' : undefined}>{`${label}, ${state}`}</span> : label}
+                {...(task ? { onClick: () => onEdit(task) } : { href: item.kind === 'note' ? href('notes', item.id) : splitId ? href('body', 'train', splitId) : href('body') })}
               />
             );
           }) : <GroupedRow title={<span className="focus-none">Nothing on this day</span>} />}

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
 
 const REGIONS = [
@@ -279,3 +280,70 @@ test('a sheet takes the focus and gives it back', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(pill).toBeFocused();
 });
+
+test('Home links a due run and a task to their own screens, and a finished task can be undone', async ({ page }) => {
+  // A Saturday noon: the interval run is set and unlogged, and sample tasks are due.
+  await page.clock.setFixedTime(new Date(2026, 2, 14, 12));
+  await openApp(page);
+  const attention = page.getByRole('region', { name: 'Needs attention' });
+  await expect(attention.getByRole('link', { name: 'Log Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
+  await expect(page.locator('.quick').getByRole('link', { name: 'Voice note' })).toHaveAttribute('href', '#/notes/voice');
+
+  const check = attention.getByRole('button', { name: /^Mark done: / }).first();
+  const title = (await check.getAttribute('aria-label'))!.replace('Mark done: ', '');
+  await expect(attention.getByRole('link', { name: title })).toHaveAttribute('href', /^#\/focus\/task\/[^/]+$/);
+  await check.click();
+  await expect(attention.getByRole('status')).toHaveText(`Finished: ${title}`);
+  await expect(attention.getByRole('button', { name: `Mark done: ${title}`, exact: true })).toHaveCount(0);
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+
+  await attention.getByRole('button', { name: `Undo: ${title}`, exact: true }).click();
+  await expect(attention.getByRole('button', { name: `Mark done: ${title}`, exact: true })).toBeVisible();
+  await expect(attention.getByRole('status')).toBeEmpty();
+  await expect(attention.getByRole('heading', { name: 'Needs attention' })).toBeFocused();
+});
+
+// The closing Add sheet hands the focus to the page after the form has taken it, so the form must end up with it.
+const SHORTCUTS = [
+  { name: 'Voice note', area: 'notes', url: /#\/notes\/voice$/, field: (page: Page) => page.getByRole('button', { name: 'Start recording' }) },
+  { name: 'Log sleep', area: 'pulse', url: /#\/pulse\/sleep$/, field: (page: Page) => page.getByLabel('Hours slept last night') },
+  { name: 'New task', area: 'focus', url: /#\/focus\/new$/, field: (page: Page) => page.getByRole('dialog', { name: 'New task' }).getByLabel('Project') },
+];
+
+for (const { name, area, url, field } of SHORTCUTS) {
+  test(`the Add sheet's ${name} lands on its control, from another screen and from its own`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const spy = window as unknown as { micAsks: number };
+      spy.micAsks = 0;
+      navigator.mediaDevices.getUserMedia = async () => {
+        spy.micAsks += 1;
+        throw new DOMException('no', 'NotAllowedError');
+      };
+    });
+    await openApp(page, '/#/body');
+    for (const from of ['body', area]) {
+      await page.evaluate((hash) => { location.hash = hash; }, `#/${from}`);
+      await expect(page.locator('main h1')).toHaveText(new RegExp(`^${from}$`, 'i'));
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Add' }).getByRole('link', { name }).click();
+      await expect(page).toHaveURL(url);
+      await expect(page.getByRole('dialog', { name: 'Add' })).toBeHidden();
+      await expect(field(page)).toBeFocused();
+      // Still there once every sheet has finished moving.
+      await page.waitForTimeout(700);
+      await expect(field(page)).toBeFocused();
+
+      if (area === 'pulse') await page.getByRole('region', { name: 'Sleep' }).getByRole('button', { name: 'Cancel' }).click();
+      else await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(new RegExp(`#/${area}$`));
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`#/${from}$`));
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(field(page)).toHaveCount(0);
+    }
+    expect(await page.evaluate(() => (window as unknown as { micAsks: number }).micAsks)).toBe(0);
+  });
+}
+

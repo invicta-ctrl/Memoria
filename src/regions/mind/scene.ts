@@ -45,9 +45,11 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
   let clock = 0;
   let request = 0;
   let disposed = false;
+  let onScreen = true;
+  const visible = () => onScreen && !document.hidden;
 
   const draw = () => {
-    if (disposed) return;
+    if (disposed || !visible()) return;
     group.rotation.y = yaw + sway;
     renderer.render(scene, camera);
   };
@@ -95,9 +97,28 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
   };
   const run = () => {
     // React can still call a view in the commit that disposed it; a new frame then would loop for good.
-    if (disposed) return;
+    if (disposed || !visible()) return;
     request ||= requestAnimationFrame(tick);
   };
+
+  // Nothing is drawn while nobody can see the field. The observer also reports once on starting.
+  const show = () => {
+    if (!visible()) {
+      cancelAnimationFrame(request);
+      request = 0;
+      return;
+    }
+    // Forgets the last tick, so the sway carries on from where it stopped.
+    clock = 0;
+    draw();
+    if (morphing || swaying) run();
+  };
+  const watch = new IntersectionObserver((entries) => {
+    onScreen = entries.at(-1)!.isIntersecting;
+    show();
+  });
+  watch.observe(host);
+  document.addEventListener('visibilitychange', show);
 
   const paint = () => {
     if (!frame || !mesh) return;
@@ -181,6 +202,8 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
       disposed = true;
       cancelAnimationFrame(request);
       resize.disconnect();
+      watch.disconnect();
+      document.removeEventListener('visibilitychange', show);
       canvas.removeEventListener('webglcontextlost', onLost);
       mesh?.dispose();
       for (const owned of [dustGeometry, edgeGeometry, sphere, dustMaterial, edgeMaterial, nodeMaterial]) owned.dispose();

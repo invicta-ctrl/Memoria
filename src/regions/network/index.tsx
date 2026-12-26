@@ -1,7 +1,7 @@
 // Network: the people around you, drawn as rings with you in the middle, and listed for searching.
 import { LockIcon, SearchNoneIcon } from '../../components/icons';
-import { useCallback, useMemo, useState } from 'react';
-import { EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
 import { RING_LABELS, ringToken } from '../../core/rules';
@@ -36,6 +36,12 @@ export default function NetworkRegion({ path }: RegionProps) {
     setPicked(null);
     if (linked) navigate(href('network'), { replace: true });
   };
+  const mapHeading = useRef<HTMLHeadingElement>(null);
+  const showMap = () => {
+    mapHeading.current?.focus({ preventScroll: true });
+    // Asked for here: a scripted 'smooth' ignores the reduced-motion rule in the styles.
+    mapHeading.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
 
   const found = data ? data.people.filter((p) => ids.has(p.id) && matches(p, query)) : [];
   const flat = !can3d || view === 'flat';
@@ -45,29 +51,18 @@ export default function NetworkRegion({ path }: RegionProps) {
     <div className="screen" data-area="network">
       <ScreenHeader title="Network" />
       {data && (
-        <section className="hero" aria-label="Your people">
+        <section className="hero network-hero" aria-label="Your people">
           <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
           <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
+          <div className="hero-actions"><Button onClick={showMap}>Show map</Button></div>
         </section>
       )}
       {data && graph && (
         <div className="network-grid">
-          <div className="network-column">
-            <div className="network-controls">
-              {can3d && <SegmentedControl label="View" options={[{ value: '3d', label: '3D' }, { value: 'flat', label: 'Flat' }]} value={view} onChange={setView} />}
-              <SegmentedControl label="Show" options={[{ value: 'all', label: 'Everyone' }, { value: 'blood', label: 'Bloodlines' }]} value={filter} onChange={setFilter} />
-            </div>
-            {!can3d && <p className="network-note" role="status">3D is not available here, so this is the flat view.</p>}
-            <div className="network-stage">
-              <GraphView flat={flat} graph={graph} label={label} onSelect={setPicked} onFail={fail} />
-            </div>
-            <ul className="network-legend" aria-label="Rings, nearest first. Dashed links are friction.">
-              {RINGS.map((ring) => <li key={ring}>{swatch(ring)}{RING_LABELS[ring]}</li>)}
-            </ul>
-          </div>
-
+          {/* Search and list come first, so finding a person on a phone needs no scrolling past the map. */}
           <div className="network-column">
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <SegmentedControl label="Show" options={[{ value: 'all', label: 'Everyone' }, { value: 'blood', label: 'Bloodlines' }]} value={filter} onChange={setFilter} />
             <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
             {found.length === 0 && <EmptyState icon={SearchNoneIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
@@ -78,13 +73,25 @@ export default function NetworkRegion({ path }: RegionProps) {
                     leading={swatch(ring)}
                     title={person.name}
                     subtitle={[person.handle && `@${person.handle}`, ...person.groups].filter(Boolean).join(' · ') || undefined}
-                    trailing={person.private ? <><LockIcon size={16} /><span className="visually-hidden">Private</span></> : undefined}
+                    trailing={person.private ? <span className="network-private"><LockIcon size={16} />Private</span> : undefined}
                     onClick={() => setPicked(person.id)}
                   />
                 ))}
               </GroupedList>
             ))}
           </div>
+
+          <section className="network-column network-map" aria-labelledby="network-map-heading">
+            <div className="head"><h2 id="network-map-heading" ref={mapHeading} tabIndex={-1}>Map</h2></div>
+            {can3d && <SegmentedControl label="View" options={[{ value: '3d', label: '3D' }, { value: 'flat', label: 'Flat' }]} value={view} onChange={setView} />}
+            {!can3d && <p className="network-note" role="status">3D is not available here, so this is the flat view.</p>}
+            <div className="network-stage">
+              <GraphView flat={flat} graph={graph} label={label} onSelect={setPicked} onFail={fail} />
+            </div>
+            <ul className="network-legend" aria-label="Rings, nearest first. Dashed links are friction.">
+              {RINGS.map((ring) => <li key={ring}>{swatch(ring)}{RING_LABELS[ring]}</li>)}
+            </ul>
+          </section>
           <Profile data={data} person={data.people.find((p) => p.id === shown)} open={current !== undefined} onClose={close} onSelect={setPicked} />
         </div>
       )}

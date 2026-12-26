@@ -25,3 +25,9 @@ export function strip(data: AppData, today: DayKey, count: number): { days: Stri
 }
 
 export const resetsOn = (resets: ResetSession[], day: DayKey): number => resets.filter((r) => dayKey(new Date(r.at)) === day).length;
+
+export const resetsText = (count: number): string => (count === 0 ? 'No resets yet today.' : `${count} ${count === 1 ? 'reset' : 'resets'} today.`);
+
+/** The habit with the longest running streak, the first on the list in a tie. Nothing while none has one. */
+export const bestStreak = <T extends { days: number }>(habits: T[]): T | undefined =>
+  habits.reduce<T | undefined>((top, h) => (h.days > (top?.days ?? 0) ? h : top), undefined);

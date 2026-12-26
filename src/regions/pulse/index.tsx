@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DayStrip, ScreenHeader, SegmentedControl } from '../../components';
+import { Board, DayStrip, ScreenHeader, SegmentedControl } from '../../components';
+import { RepeatIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
-import { isLowSleep, openLoops } from '../../core/rules';
+import { habitsDoneOn, isLowSleep, openLoops } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import { fromDayKey } from '../../core/dates';
@@ -9,7 +10,6 @@ import { useToday } from '../../core/use-today';
 import { Fuel } from './Fuel';
 import { essentialLoops, shortDay, strips } from './logic';
 import { Loops } from './Loops';
-import { Panel } from './Panel';
 import { PriorityPanel } from './PriorityPanel';
 import { Rail } from './Rail';
 import { SleepPanel } from './SleepPanel';
@@ -29,7 +29,7 @@ export default function PulseRegion() {
   const today = useToday();
 
   return (
-    <div className="screen pulse">
+    <div className="screen pulse" data-area="pulse">
       <ScreenHeader title="Pulse" subtitle={longDate.format(fromDayKey(today))} />
       {data && <Cockpit data={data} today={today} view={view} onView={setView} />}
     </div>
@@ -50,6 +50,7 @@ function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; 
   const all = openLoops(data, today);
   const loops = narrow ? essentialLoops(data, today) : all;
   const history = narrow ? [] : strips(data, today);
+  const habitsLeft = data.rhythm.habits.length - habitsDoneOn(data, today);
 
   return (
     <>
@@ -62,22 +63,24 @@ function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; 
           </SleepPanel>
           <PriorityPanel data={data} today={today} />
           {!narrow && (
-            <Panel header="Last 14 days" className="pulse-trend">
-              <div className="card pulse-trend-card">
-                {history.map((strip, i) => (
-                  <div key={strip.label} data-area={STRIP_AREAS[i]}>
-                    <p className="pulse-split pulse-caption">
-                      <strong>{strip.label}</strong> <span className="pulse-quiet num">{strip.summary}</span>
-                    </p>
-                    <DayStrip label={`${strip.label}, last 14 days`} days={strip.days} />
-                  </div>
-                ))}
-                <p className="pulse-split pulse-caption pulse-quiet num" aria-hidden>
-                  <span>{shortDay(history[0]!.days[0]!.day)}</span> <span>Today</span>
-                </p>
-                <a className="pulse-link" href={href('rhythm')}>Open Rhythm</a>
-              </div>
-            </Panel>
+            <section className="pulse-trend" aria-label="Last 14 days">
+              <Board area="rhythm" icon={RepeatIcon} level={2} title="Last 14 days" href={href('rhythm')}
+                status={habitsLeft ? `${habitsLeft} ${habitsLeft === 1 ? 'habit' : 'habits'} left today` : 'All habits done today'}>
+                <div className="pulse-stack">
+                  {history.map((strip, i) => (
+                    <div key={strip.label} data-area={STRIP_AREAS[i]}>
+                      <p className="pulse-split pulse-caption">
+                        <strong>{strip.label}</strong> <span className="pulse-quiet num">{strip.summary}</span>
+                      </p>
+                      <DayStrip label={`${strip.label}, last 14 days`} days={strip.days} />
+                    </div>
+                  ))}
+                  <p className="pulse-split pulse-caption pulse-quiet num" aria-hidden>
+                    <span>{shortDay(history[0]!.days[0]!.day)}</span> <span>Today</span>
+                  </p>
+                </div>
+              </Board>
+            </section>
           )}
         </div>
         <div className="pulse-column">

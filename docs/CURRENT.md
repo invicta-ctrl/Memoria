@@ -1,22 +1,23 @@
 # Current state
 
-As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+As of 2026-12-26, 12:17 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
-**Body's data foundation (pull request 5) is on `main`, and the [Body specification change](looks/body/spec-change.md) is accepted. The Body screens come next**, built by the Body session on `Board` and the shell contract; it is paused until the usage limit resets. Tasks 3 to 5 in [PLAN.md](PLAN.md) belong to sessions that are working or paused, so a new agent does not start them, and tasks 6 and 7 wait for Earl. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask what to do and stop there.
+**The Body screens come next** ([specification change](looks/body/spec-change.md), accepted), built by the Body session on `Board` and the shell contract; it is paused until the usage limit resets. Hosting on Cloudflare is being set up in another session, and task 7 in [PLAN.md](PLAN.md) waits for its live address. Tasks 4 and 5 belong to sessions that are working or paused, so a new agent does not start them. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4) and round two of the redesign for the shell and Home: Home as a player hub built to [the contract](redesign/contract.md), seven areas and the Core sheet, with made-up data. The areas still have their first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Nothing is deployed.
-- **Checks:** the local run on 2026-12-26, with the shell and Home work and pull request 5 together, passed typecheck, check:tokens, 181 unit, 29 script and 277 browser tests, check-repo and privacy-scan, with a first load of 91.8 kB of 95 kB JavaScript (3.2 kB left) and 7.8 kB of 12 kB CSS.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md), all with made-up data. Body still has its first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. It is not live: the Cloudflare setup is under way.
+- **Checks:** the local run of the areas work on 2026-12-26 passed typecheck, check:tokens, 196 unit and 29 script tests, check-repo and privacy-scan, with a first load of 91.9 kB of 95 kB JavaScript (3.1 kB left) and 8.0 kB of 12 kB CSS. Its pull request gives the browser results.
 - **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The upgrade from saved data version 1 has run only on made-up data.
 - **Known gaps:**
-  - On Home, "Voice note" opens Notes, and in the Add sheet "Voice note", "Log sleep" and "New task" open an area, not the control. The areas must support those links first, so they come with the areas pull request, as does the shared `Meter` `ring` for the round meters on Home's boards.
-  - A task completed from Home cannot be undone there. Undoing the current mission leaves its linked Focus task finished.
+  - A task finished from Home can be undone there until Home is left; the habit tick and Mind memory it made stay. Undoing the current mission leaves its linked Focus task finished.
   - `Board` has no hover look of its own (Home adds one to its area boards).
   - The 3D Body figure is a placeholder built in code; no model files.
-  - Network cannot add or edit a person. At 390 px some names in the 3D view overlap, and a ring with more than about a dozen people would crowd. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
+  - Network cannot add or edit a person. A ring with more than about a dozen people would crowd, and names in the 3D view are small at 320 px. Its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
+  - Mind node titles can be cut mid-word (a 60-character limit in `src/core`), and its lens tabs scroll 6 px sideways at 320 px.
+  - Sample data saved before the areas work still calls the sleep habit's eight hours a gate.
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no screen yet for editing or deleting a logged workout or meal (the commands exist), and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsaved lift sets are kept while the app is open; a reload drops them.
   - Every captured note lands in Mind's `mind` pillar, whatever its tags (`note.captured` in `src/core/commands.ts`).
@@ -27,11 +28,7 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-### `feat/components-rebuild`
-
-- **State:** paused on 2026-12-26 for the 5-hour usage limit. `src/components/Board.tsx` is built with unit tests, and no screen uses it yet. Browser, accessibility and Safari checks were not run on it.
-- **Next:** the rest of the shared pieces, then Pulse, Rhythm, Network and the Core sheet, then Focus, Mind and Notes. The branch's own section has the list.
-- **On the laptop:** worktree `Memoria-components`, `E2E_PORT=8791`.
+No branch has a section here. The Body session adds its own on its next branch.
 
 ## Skills used
 
@@ -45,8 +42,10 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
 | Body drawings and data foundation (cloud), 2026-12-26 | `claude-api`, for the model prices in the proposal | None |
 | Component rebuild | `impeccable` and `hallmark`, only to confirm that they load | |
+| Shared pieces and areas, and their integration, 2026-12-26 | None | `ponytail` |
+| Design audit of the areas, 2026-12-26 | By a separate Haiku auditor: `impeccable`'s context loader and detector, and `hallmark`'s sloplint, without rendering | It reviewed the code and screens by hand and ran the full workflow of neither. No blockers; findings fixed or answered on the areas pull request |
 | Shell redesign, 2026-12-26 | `hallmark` for the design direction at 09:44, `impeccable` for one audit and polish pass at 09:59 | Results not reported yet |
 | Shell and Home finishing pass, 2026-12-26 | `impeccable` 4.9.2 (`polish`, with its detector) and `ponytail`, by the writer of the change | |
 | Design audit of pull request 7, 2026-12-26 | None run in full | `impeccable` and `hallmark`, loaded in audit mode by a separate Haiku auditor, which applied their criteria by hand and did not run their full workflows. No blockers; findings fixed or answered on pull request 7 |
 
-The baseline of `main` and the audit of the areas are still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.
+The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

@@ -1,12 +1,12 @@
-// Focus's hero: how long until the next deadline, and the two things to do about it.
+// Focus's hero (how long until the next deadline, and the two things to do about it), then what follows it.
 import { useState } from 'react';
 import { Button, GroupedList, GroupedRow } from '../../components';
-import { CheckIcon, PencilIcon } from '../../components/icons';
+import { CheckIcon, FlagIcon, PencilIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import { notesAbout } from '../../core/recall';
 import { href } from '../../core/router';
 import type { AppData, DayKey, Task } from '../../core/types';
-import { dueLabel, nextDue, shortDay } from './logic';
+import { byDue, dueLabel, nextDue, shortDay } from './logic';
 
 export function NextDue({ data, today, onEdit }: { data: AppData; today: DayKey; onEdit: (task: Task) => void }) {
   const { dispatch } = useAppData();
@@ -21,8 +21,8 @@ export function NextDue({ data, today, onEdit }: { data: AppData; today: DayKey;
   };
 
   return (
-    <section className="hero focus-hero" aria-label="Next due">
-      <p className="hero-label">{late ? 'Overdue' : 'Next due'}</p>
+    <section className="hero focus-hero" aria-label="Next due" data-late={late ? '' : undefined}>
+      <p className="hero-label"><FlagIcon size={20} />{late ? 'Overdue' : 'Next due'}</p>
       {next ? (
         <>
           <p className="hero-number">{next.days === 0 ? 'Today' : <>{count}<small>{count === 1 ? ' day' : ' days'}{late ? ' late' : ' left'}</small></>}</p>
@@ -36,11 +36,30 @@ export function NextDue({ data, today, onEdit }: { data: AppData; today: DayKey;
       ) : (
         <>
           <p className="hero-number">0<small> deadlines</small></p>
-          <p className="hero-note">No active task has a due date.</p>
+          <p className="hero-note">No active task has a due date. Give a task one and it counts down here.</p>
         </>
       )}
       <p className="visually-hidden" role="status">{message}</p>
     </section>
+  );
+}
+
+/** The deadlines that follow the hero's, each opening its task. */
+export function AfterThat({ data, today, onEdit }: { data: AppData; today: DayKey; onEdit: (task: Task) => void }) {
+  const later = byDue(data.focus.tasks.filter((t) => t.status === 'active' && t.due)).slice(1, 4);
+  if (!later.length) return null;
+  return (
+    <GroupedList header="After that">
+      {later.map((task) => (
+        <GroupedRow
+          key={task.id}
+          onClick={() => onEdit(task)}
+          title={<span className="focus-clamp">{task.title}</span>}
+          subtitle={<span className={task.due! < today ? 'num focus-overdue' : 'num'}>{[data.focus.projects.find((p) => p.id === task.projectId)?.name, dueLabel(task.due!, today)].filter(Boolean).join(' · ')}</span>}
+          trailing={<PencilIcon size={18} />}
+        />
+      ))}
+    </GroupedList>
   );
 }
 
