@@ -4,14 +4,17 @@ As of 2026-12-26, 10:05 (Asia/Manila). Branches move faster than this file, so c
 
 ## Next step
 
-**Pull request 5 (Body's data foundation) is built and waits for Earl's yes to merge.** It must first take in `main`. Tasks 2 to 5 in [PLAN.md](PLAN.md) belong to sessions that are working or paused, so a new agent does not start them, and tasks 6 and 7 wait for Earl. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask about pull request 5 and stop there.
+**Pull request 5 (Body's data foundation) is built and waits for Earl's yes to merge.** It must first take in `main`. Tasks 3 to 5 in [PLAN.md](PLAN.md) belong to sessions that are working or paused, so a new agent does not start them, and tasks 6 and 7 wait for Earl. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask about pull request 5 and stop there.
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3) and better note search with unsent words kept (pull request 4): Home, seven areas and the Core sheet, with made-up data. Nothing is deployed.
-- **Checks:** CI passed on pull request 4 on 2026-12-26. Its local run had 155 unit and 262 browser tests, and a first load of 90.4 kB of 95 kB JavaScript, so 4.6 kB is left.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4) and round two of the redesign for the shell and Home: Home as a player hub built to [the contract](redesign/contract.md), seven areas and the Core sheet, with made-up data. The areas still have their first-redesign look. Nothing is deployed.
+- **Checks:** the local run of the shell and Home work on 2026-12-26 passed typecheck, check:tokens, 157 unit, 29 script and 271 browser tests, check-repo and privacy-scan, with a first load of 90.4 kB of 95 kB JavaScript (4.6 kB left) and 7.8 kB of 12 kB CSS.
 - **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader.
 - **Known gaps:**
+  - On Home, "Voice note" opens Notes, and in the Add sheet "Voice note", "Log sleep" and "New task" open an area, not the control. The areas must support those links first, so they come with the areas pull request, as does the shared `Meter` `ring` for the round meters on Home's boards.
+  - A task completed from Home cannot be undone there. Undoing the current mission leaves its linked Focus task finished.
+  - `Board` has no hover look of its own (Home adds one to its area boards).
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. At 390 px some names in the 3D view overlap, and a ring with more than about a dozen people would crowd. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
@@ -22,18 +25,6 @@ As of 2026-12-26, 10:05 (Asia/Manila). Branches move faster than this file, so c
 - **Known limits:** `/api/*` and `/mcp` answer with the app page until a server exists. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
-
-### `feat/shell-redesign`
-
-- **State:** built to [the contract](redesign/contract.md), with `Board` taken from `feat/components-rebuild` (67c00d7). `main` is merged in, up to e296c83 (pull requests 4 and 6). No pull request; not merged into `main` or deployed.
-- **Done:** tokens, Home, dock, sidebar, More sheet, top bar title.
-- **Left:** Impeccable audit and polish pass (not run: usage limit; the skills table below records a start at 09:59 with no results); Meter `ring` in `Board` tiles once Components builds it; "Voice note" needs `#/notes/voice` in Notes; the "Voice note", "Log sleep" and "New task" shortcuts in `src/shell/AddSheet.tsx` open an area, not the control; update `SPEC.md`; try on a real iPhone.
-- **Checks before `main` was merged in:** typecheck, check:tokens, unit (143), build, budget, check-repo and privacy-scan passed. Full e2e on the Board build: 246 passed, 3 failed on one new test clicking covered text, 1 (update) not run; the rerun of the shell and update specs after the test fix exited 0.
-- **Checks after the merge:** on 2026-12-26, typecheck, check:tokens, unit (157), build, budget (first load 90.4 kB of 95 kB JavaScript, 7.8 kB of 12 kB CSS), script tests (29), check-repo and privacy-scan passed. Browser tests not run since the merge.
-- **Pictures:** `test-results/shell-redesign/before` (`main` before pull request 4) and `after` (ignored by git). The after set was taken before the `Board` swap; retaking it failed once and was not retried. No contact sheets.
-- **Next:** `E2E_PORT=8790 npm run test:e2e`, then the audit and the pull request.
-- **On the laptop:** worktree `.claude/worktrees/shell-redesign` in the main checkout, `E2E_PORT=8790`.
-- **For Earl, with the default until answered:** how real profile details get in (Home only shows them), a profile picture (initials), and a player level or total score (none, because the app has no such data).
 
 ### `feat/components-rebuild`
 
@@ -60,5 +51,6 @@ From the session records on the laptop. The cloud sessions behind Body and the n
 | Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
 | Component rebuild | `impeccable` and `hallmark`, only to confirm that they load | |
 | Shell redesign, 2026-12-26 | `hallmark` for the design direction at 09:44, `impeccable` for one audit and polish pass at 09:59 | Results not reported yet |
+| Shell and Home finishing pass, 2026-12-26 | `impeccable` 4.9.2 (`polish`, with its detector) and `ponytail`, by the writer of the change | |
 
-No finished design audit exists yet. The next ones are task 4.
+No finished design audit exists yet. The next ones are task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

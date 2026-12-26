@@ -28,12 +28,11 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 
 ## Tasks now
 
-Numbers are not reused. Task 1, finding notes again, is merged.
+Numbers are not reused. Task 1, finding notes again, and task 2, the shell and Home dashboard, are merged.
 
 | # | Task | Status and branch | Done when | Waits for Earl |
 |---|---|---|---|---|
-| 2 | Shell and Home dashboard | In progress, `feat/shell-redesign` | Home follows `docs/redesign/contract.md` on that branch, task 4 has audited it, and Earl has seen before and after at iPhone and iPad size, light and dark | Yes to merge |
-| 3 | Shared components, then the areas, in waves | Paused for usage, still that session's, `feat/components-rebuild`. `Board` comes first because Home needs it, and the shell branch merges that commit. Body belongs to task 5 | As task 2, for each wave | Yes to merge |
+| 3 | Shared components, then the areas, in waves | Paused for usage, still that session's, `feat/components-rebuild`. `Board` came first and Home uses it. Body belongs to task 5 | For each wave: it follows `docs/redesign/contract.md`, task 4 has audited it, and Earl has seen before and after at iPhone and iPad size, light and dark | Yes to merge |
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
 | 5 | Body: Today, Train, Eat, Cook | In progress, `claude/project-thread-24vs2y`. The data foundation is built, pull request 5; the screens wait for `Board` and the contract | The steps in `docs/looks/body/spec-change.md` on that branch, one pull request each. Typed runs first | Yes to merge. Accepting the rest of that specification change: only the look and the runs are settled, and the data foundation was built before that answer. Also food targets, budget, training days, equipment, foods to avoid |
 | 6 | Serve Memoria on the home network from the laptop | Not started | A phone on the same Wi-Fi opens it, and nothing outside that network can | Yes to one firewall rule and to starting at sign-in |

@@ -33,7 +33,7 @@ Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CUR
 | `focus` | Focus | blue | Days left to the next deadline | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline |
 | `network` | Network | pink | Number of people | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
 
-Home (`#/`) is an overview, not a launcher of tiles: a greeting without a name, today's numbers, what needs attention, quick actions and a card for each area.
+Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo (undoing leaves a linked Focus task finished); what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. There are no levels or scores. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
 
 The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do. It holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches, plus appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
@@ -195,6 +195,7 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 | `TextField`, `TextArea`, `SelectField` | `label`, `hint`, `error`, and the control's attributes |
 | `Switch` | `label`, `description`, `checked`, `onCheckedChange`, `disabled` |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, children. It takes the focus on opening and gives it back on closing |
+| `Board` | `href`, `title`, `area`, `icon`, `level`, `status`, `state` (`attention`, `done`, `empty`), `mission`, `actions`, children. A box that is one way into one place; other controls sit beside its link |
 | `ScreenHeader` | `title`, `subtitle`, `actions` |
 | `EmptyState` | `icon`, `title`, `description`, `action` |
 | `Meter` | `label`, `value`, `max`, `unit`. An amount against a target |
@@ -210,13 +211,13 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 | Text and lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--border` |
 | Accent and status | `--accent`, `--on-accent`, `--tint`, `--tint-soft`, `--on-tint`, `--hero`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
 | Data | `--accent-<region>` (as `--area` under `data-area`), `--wash`, `--tile`, `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
-| Type and space | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-3xl`, `--text-hero`, `--leading`, `--space-1` to `-6`, `-8`, `-10` |
-| Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset` |
-| Motion | `--ease-spring`, `--dur-fast`, `--dur-base`, `--dur-slow` |
+| Type and space | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-4xl`, `--text-hero`, `--leading`, `--space-1` to `-6`, `-8`, `-10`, `--gutter` |
+| Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset`, `--safe-<side>`, the pressable box (`--box-bg`, `--box-press`, `--box-radius`, `--box-pad`, `--box-gap`, `--box-shadow`), and under `data-area` `--area-wash`, `--area-edge`, `--area-track` with `--on-area` |
+| Motion | `--ease-spring`, `--ease-bounce`, `--dur-fast`, `--dur-base`, `--dur-slow`, `--dur-press`, `--dur-enter`, `--press-scale`, `--enter-shift`. A new place settles in; nothing loops |
 
 Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. A screen sets `data-area="<region>"` to color its hero, meters and strips. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
 
-Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. From 768 px: a sidebar.
+Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. From 768 px: a sidebar. The tab bar and sidebar mark the selected area in its color, and More is a grid of tiles.
 
 ### Design floor
 
@@ -282,4 +283,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list.
