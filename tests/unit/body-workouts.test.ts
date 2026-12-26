@@ -51,6 +51,28 @@ describe('saving a finished session', () => {
     expect(again.ok && again.data).toBe(first.data);
     expect(apply(first.data, { ...finished, key: '1773200000001' }).body.sessions).toHaveLength(first.data.body.sessions.length + 1);
   });
+
+  const press = (reps: number) => ({ exerciseId: 'press', reps, loadKg: 41 });
+  const sent = (data: AppData, more: Partial<Extract<Command, { type: 'workout.complete' }>>) => apply(data, { ...(finished as Extract<Command, { type: 'workout.complete' }>), ...more });
+  const kept = (data: AppData) => data.body.sessions.at(-1)!;
+
+  it('brings the saved one up to what is sent with more in it', () => {
+    const first = sent(seed(), {});
+    const data = sent(first, { sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(data.body.sessions).toHaveLength(first.body.sessions.length);
+    expect(kept(data)).toMatchObject({ id: kept(first).id, completedAt: kept(first).completedAt, sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(kept(data).muscles.shoulders).toBe(2 * kept(first).muscles.shoulders!);
+    // Mind and the week still hold it once.
+    expect(data.events.filter((e) => e.refId === kept(first).id)).toHaveLength(1);
+  });
+
+  it('never shrinks the saved one for a tab that knows of fewer sets', () => {
+    const squat = { exerciseId: 'squat', reps: 6, loadKg: 80 };
+    const full = sent(seed(), { sets: [press(4), press(5)], durationMin: 60, effort: 8 });
+    expect(sent(full, { sets: [press(4)], durationMin: 50, effort: 3 })).toBe(full);
+    // What only the older one has is added to it.
+    expect(kept(sent(full, { sets: [squat] }))).toMatchObject({ sets: [press(4), press(5), squat], durationMin: 60, effort: 8 });
+  });
 });
 
 describe('saving a workout', () => {
