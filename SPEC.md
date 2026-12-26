@@ -264,6 +264,7 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 
 12. **Whose words.** Each piece of a note's text is a block that says who wrote it: `me`, `ai` or `other`. Your own words are never changed by a command, and `tests/unit/own-words.test.ts` checks every command for it. Notes saved before this count as yours, and their transcripts as a machine's.
 13. **Rules after opening.** `commands.ts` loads just after the first data, to keep the first load small. A change made before then waits for it.
+14. **Copies.** Core saves everything as one JSON file, which restores, and the notes as a zip of Markdown files with their date, tags, links and whose words each part is (`src/core/export.ts`). A phone gets the share sheet, a computer a download (`src/core/save-file.ts`). Restoring shows what the copy holds first and can be undone until the sheet is left. `settings.copiedAt` is when the last copy was saved.
 
 ## Assumptions to confirm
 

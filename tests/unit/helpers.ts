@@ -75,6 +75,13 @@ export class MemoryStore implements DeviceStore {
     this.room();
     this.asides.push(aside);
   }
+  protectedOnce = 0;
+  async protect() {
+    this.protectedOnce += 1;
+  }
+  async space() {
+    return { usedBytes: 2_400_000, kept: this.protectedOnce > 0 };
+  }
   watch(listener: () => void) {
     this.listeners.push(listener);
   }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Save and restore a copy from Core, save the notes as Markdown files, see when the last copy was made, and save a copy before a reset. The browser is asked to keep the data.
 - Save in the browser's database, one row for each record, so far more fits and two open tabs keep both changes. What was saved before moves in by itself and the old copy stays.
 - Mark every piece of a note as yours, an AI's or someone else's (saved data version 3). Backups from before still restore.
 - Load the rules for changing things just after opening, which makes the first load about 4 kB smaller, and show long note lists 60 at a time.

@@ -14,6 +14,8 @@ export interface Settings {
   heatIndexC: number;
   restSeconds: number;
   proteinTargetG: number;
+  /** When a copy was last saved outside the app. */
+  copiedAt?: IsoDateTime;
 }
 
 /* Pulse */

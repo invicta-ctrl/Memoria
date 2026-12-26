@@ -65,12 +65,13 @@ const between = (n: number, min: number, max: number) => Number.isFinite(n) && n
 const optional = <K extends string, V>(key: K, value: V | undefined) => (value ? ({ [key]: value } as Record<K, V>) : ({} as Partial<Record<K, V>>));
 const badDue = 'The due date must be written as YYYY-MM-DD.';
 
-const SETTING_OK: { [K in keyof Settings]: (value: Settings[K]) => boolean } = {
+const SETTING_OK: { [K in keyof Required<Settings>]: (value: Required<Settings>[K]) => boolean } = {
   theme: (v) => v === 'dark' || v === 'light' || v === 'system',
   heatAdjust: (v) => typeof v === 'boolean',
   heatIndexC: (v) => between(v, 0, 70),
   restSeconds: (v) => Number.isInteger(v) && between(v, 5, 3600),
   proteinTargetG: (v) => between(v, 0, 500),
+  copiedAt: (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)),
 };
 const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);
 
