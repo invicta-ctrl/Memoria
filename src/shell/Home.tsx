@@ -55,7 +55,7 @@ function Player({ me, data, today }: { me?: Person; data: AppData; today: string
   const habits = data.rhythm.habits.length;
   const done = habitsDoneOn(data, today);
   return (
-    <section className="player" aria-label="Your day">
+    <div className="player">
       {me && (
         <a className="player-who" href={href('network', 'person', me.id)}>
           <span className="avatar" aria-hidden>{initials(me.name)}</span>
@@ -63,14 +63,14 @@ function Player({ me, data, today }: { me?: Person; data: AppData; today: string
           <CaretRightIcon size={18} />
         </a>
       )}
-      <div className="stats">
+      <section className="stats" aria-label="Today in numbers">
         <Stat area="pulse" to={href('pulse')} ring={share(sleep?.hours ?? 0, SLEEP_GATE_HOURS)} label={sleep ? 'sleep last night' : 'sleep logged'}>
           {sleep ? <>{sleep.hours}<small>h</small></> : <small>none</small>}
         </Stat>
         <Stat area="focus" to={href('focus')} label="due by tomorrow">{due}</Stat>
         <Stat area="rhythm" to={href('rhythm')} ring={share(done, habits)} label="habits done">{done}<small>/{habits}</small></Stat>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
 
