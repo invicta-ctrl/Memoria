@@ -5,7 +5,8 @@ import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutNo
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, WorkoutSession } from './types';
+import { cleanItem, plannedFrom, routineProblem } from './workouts';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -20,7 +21,11 @@ export type Command =
   | { type: 'plan.unmark'; markId: string }
   /** Moves a session of the weekly split for good, or takes it out when `slot` is null. */
   | { type: 'plan.slot'; splitId: string; slot: { weekday: number; time: string } | null }
-  | { type: 'workout.complete'; splitId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
+  /** A saved workout: a new one without an id. It writes the weekly split, one row for each weekday (0 is Sunday). */
+  | { type: 'routine.save'; workout: Omit<Workout, 'id'> & { id?: string }; weekdays: number[] }
+  /** Takes the saved workout and its days away. Logged sessions stay. */
+  | { type: 'routine.delete'; workoutId: string }
+  | { type: 'workout.complete'; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
@@ -92,6 +97,7 @@ const slotOk = ({ weekday: day, time }: { weekday: number; time: string }) => Nu
 /** Why a workout cannot be saved, or null when it can. */
 function workoutProblem(data: AppData, { title, sets, run, durationMin, effort }: { title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number }): string | null {
   if (!title.trim()) return 'Name the workout.';
+  if (sets.some((s) => s.seconds !== undefined && !between(s.seconds, 1, 3600))) return 'A set by time lasts from 1 to 3600 seconds.';
   if (sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return 'Each set needs reps of at least 1 and a load of 0 kg or more.';
   if (!between(durationMin, 0, 1440)) return 'The duration is not valid.';
   if (effort !== undefined && !(Number.isInteger(effort) && between(effort, 1, 10))) return 'Effort goes from 1 to 10.';
@@ -203,12 +209,47 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       // The changes to its old days no longer point anywhere.
       return done({ ...data, body: { ...data.body, split, plan: data.body.plan.filter((m) => !(m.kind === 'change' && m.splitId === splitId)) } }, [], splitId);
     }
+    case 'routine.save': {
+      const { weekdays } = command;
+      const { id: given, restSec, items } = command.workout;
+      const { body } = data;
+      if (given && !body.workouts.some((w) => w.id === given)) return fail('not_found', 'That workout no longer exists.');
+      const problem = routineProblem(body.exercises, command.workout, weekdays);
+      if (problem) return fail('invalid', problem);
+      const id = given ?? ctx.newId('workout');
+      const workout: Workout = { id, name: command.workout.name.trim(), restSec, items: items.map((item) => cleanItem(item, restSec)) };
+      const exercises = plannedFrom(workout);
+      const own = body.split.filter((s) => s.workoutId === id);
+      // A row that stays keeps its id and time, so history and moved days still point at it.
+      const stays = weekdays.flatMap((day) => own.find((s) => s.weekday === day) ?? []);
+      const time = (stays[0] ?? own[0])?.time ?? '17:00';
+      const added = weekdays.filter((day) => !stays.some((s) => s.weekday === day)).map((weekday): SplitSession => ({ id: ctx.newId('split'), weekday, time, type: 'lift', title: workout.name, exercises, intensity: 'moderate', workoutId: id }));
+      const gone = new Set(own.filter((s) => !stays.includes(s)).map((s) => s.id));
+      const split = [...body.split.filter((s) => !gone.has(s.id)).map((s) => (s.workoutId === id ? { ...s, title: workout.name, exercises } : s)), ...added];
+      const workouts = given ? body.workouts.map((w) => (w.id === id ? workout : w)) : [...body.workouts, workout];
+      const plan = body.plan.filter((m) => !(m.kind === 'change' && gone.has(m.splitId)));
+      return done({ ...data, body: { ...body, workouts, split, plan } }, [], id);
+    }
+    case 'routine.delete': {
+      const { body } = data;
+      if (!body.workouts.some((w) => w.id === command.workoutId)) return fail('not_found', 'That workout no longer exists.');
+      const gone = new Set(body.split.filter((s) => s.workoutId === command.workoutId).map((s) => s.id));
+      return done({
+        ...data,
+        body: {
+          ...body,
+          workouts: body.workouts.filter((w) => w.id !== command.workoutId),
+          split: body.split.filter((s) => !gone.has(s.id)),
+          plan: body.plan.filter((m) => !(m.kind === 'change' && gone.has(m.splitId))),
+        },
+      });
+    }
     case 'workout.complete': {
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
       const id = ctx.newId('session');
       const date = command.date ?? today;
-      const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
+      const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('workoutId', command.workoutId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };
       const events = [event({ kind: 'workout.completed', region: 'body', refId: id, title: session.title, pillar: 'body', muscles: session.muscles, intensity: session.intensity, day: date })];
       return done({ ...data, body: { ...data.body, sessions: [...data.body.sessions, session] } }, events, id);
@@ -249,7 +290,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     case 'exercise.remove': {
       if (!data.body.exercises.some((e) => e.id === command.exerciseId)) return fail('not_found', 'That exercise no longer exists.');
       const uses = (list: { exerciseId: string }[]) => list.some((item) => item.exerciseId === command.exerciseId);
-      if (data.body.sessions.some((s) => uses(s.sets)) || data.body.split.some((s) => uses(s.exercises))) return fail('invalid', 'A planned or logged workout uses that exercise, so it stays on the list.');
+      if (data.body.sessions.some((s) => uses(s.sets)) || data.body.split.some((s) => uses(s.exercises)) || data.body.workouts.some((w) => uses(w.items))) return fail('invalid', 'A saved, planned or logged workout uses that exercise, so it stays on the list.');
       return done({ ...data, body: { ...data.body, exercises: data.body.exercises.filter((e) => e.id !== command.exerciseId) } });
     }
     case 'meal.log': {

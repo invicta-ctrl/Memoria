@@ -1,6 +1,7 @@
 // Brings saved data from an earlier schema up to the current one. The result still goes through isAppData.
 import { hardest, sessionLoad } from './rules';
 import type { AppData, FuelDay, Note, WorkoutSession } from './types';
+import { linkWorkouts } from './workouts';
 
 /** Version 1 did not keep what a session added, or which day targets were chosen by hand. */
 function toVersion2(data: AppData): AppData {
@@ -36,8 +37,11 @@ function toVersion3(data: AppData): AppData {
 /** Version 4 keeps what the person decided about the training plan. */
 const toVersion4 = (data: AppData): AppData => ({ ...data, body: { ...data.body, plan: [] } });
 
+/** Version 5 keeps saved workouts. The lift days already in the weekly plan become them. */
+const toVersion5 = (data: AppData): AppData => ({ ...data, body: { ...data.body, ...linkWorkouts(data.body.split, data.settings.restSeconds) } });
+
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

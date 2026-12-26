@@ -1,8 +1,10 @@
-// Body's own pure rules: the lift draft, previous-session recall, run pace and the week scrubber.
+// Body's own pure rules: the lift draft, previous-session recall, the builder's lines and drafts, run pace and the week scrubber.
 import { fromDayKey, weekStart } from '../../core/dates';
 import { splitFor } from '../../core/rules';
-import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutSession } from '../../core/types';
-import { weekPlan, type LiftPlan, type WeekSession } from './plan';
+import { formatClock } from '../../core/countdown';
+import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
+import { LIMITS } from '../../core/workouts';
+import { weekPlan, type WeekSession } from './plan';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', core: 'Core', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
 
@@ -11,24 +13,20 @@ export const shortDate = (day: DayKey): string => fromDayKey(day).toLocaleDateSt
 
 export interface DraftSet {
   exerciseId: string;
+  /** Which exercise of the session, since one may be in it twice. */
+  item: number;
   reps: string;
+  /** Only for a set by time. */
+  seconds?: string;
   loadKg: string;
   done: boolean;
 }
 
-/**
- * One row per planned set, filled with last time's numbers where there are any. A load or a number of sets that the
- * plan changed wins over them.
- */
-export function draftFor(session: SplitSession, previous?: WorkoutSession, plans: LiftPlan[] = []): DraftSet[] {
-  return session.exercises.flatMap((planned) => {
-    const plan = plans.find((p) => p.exerciseId === planned.exerciseId);
-    const last = previous?.sets.filter((s) => s.exerciseId === planned.exerciseId) ?? [];
-    return Array.from({ length: plan?.sets ?? planned.sets }, (_, i) => {
-      const from = last[i] ?? last.at(-1);
-      return { exerciseId: planned.exerciseId, reps: String(plan?.change ? planned.reps : (from?.reps ?? planned.reps)), loadKg: String(plan?.change ? plan.loadKg : (from?.loadKg ?? planned.loadKg ?? 0)), done: false };
-    });
-  });
+/** One row per planned set, with exactly what was written. */
+export function draftFor(session: SplitSession): DraftSet[] {
+  return session.exercises.flatMap((planned, item) =>
+    Array.from({ length: planned.sets }, () => ({ exerciseId: planned.exerciseId, item, reps: String(planned.reps), ...(planned.seconds === undefined ? {} : { seconds: String(planned.seconds) }), loadKg: String(planned.loadKg ?? 0), done: false })),
+  );
 }
 
 /** A typed number, or NaN for a blank, which Number() would read as 0. */
@@ -36,19 +34,72 @@ export const typed = (text: string): number => (text.trim() ? Number(text) : Num
 
 /** The sets marked done. null when one of them has a number that cannot be saved. */
 export function doneSets(draft: DraftSet[]): SetLog[] | null {
-  const sets = draft.filter((s) => s.done).map((s) => ({ exerciseId: s.exerciseId, reps: typed(s.reps), loadKg: typed(s.loadKg) }));
-  return sets.every((s) => Number.isInteger(s.reps) && s.reps >= 1 && s.reps <= 1000 && s.loadKg >= 0 && s.loadKg <= 1000) ? sets : null;
+  const sets = draft.filter((s) => s.done).map((s) => ({ exerciseId: s.exerciseId, reps: typed(s.reps), loadKg: typed(s.loadKg), ...(s.seconds === undefined ? {} : { seconds: typed(s.seconds) }) }));
+  return sets.every((s) => Number.isInteger(s.reps) && s.reps >= 1 && s.reps <= 1000 && s.loadKg >= 0 && s.loadKg <= 1000 && (s.seconds === undefined || (s.seconds >= 1 && s.seconds <= 3600))) ? sets : null;
 }
+
+/** The newest session that did an exercise, before a day when one is given. */
+export function lastSession(data: AppData, exerciseId: string, before?: DayKey): WorkoutSession | undefined {
+  return data.body.sessions
+    .filter((s) => (!before || s.date < before) && s.sets.some((set) => set.exerciseId === exerciseId))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.completedAt.localeCompare(a.completedAt))[0];
+}
+
+const amount = (set: { reps?: number; seconds?: number }) => (set.seconds === undefined ? String(set.reps) : `${set.seconds} s`);
 
 /** "6 x 60 kg, 6 x 60 kg" folded to "2 x 6 at 60 kg". Empty when the exercise was not done. */
 export function recall(previous: WorkoutSession | undefined, exerciseId: string): string {
-  const groups: { count: number; reps: number; loadKg: number }[] = [];
+  const groups: { count: number; what: string; loadKg: number }[] = [];
   for (const set of previous?.sets.filter((s) => s.exerciseId === exerciseId) ?? []) {
     const last = groups.at(-1);
-    if (last && last.reps === set.reps && last.loadKg === set.loadKg) last.count += 1;
-    else groups.push({ count: 1, reps: set.reps, loadKg: set.loadKg });
+    if (last && last.what === amount(set) && last.loadKg === set.loadKg) last.count += 1;
+    else groups.push({ count: 1, what: amount(set), loadKg: set.loadKg });
   }
-  return groups.map((g) => `${g.count} × ${g.reps}${g.loadKg ? ` at ${g.loadKg} kg` : ''}`).join(', ');
+  return groups.map((g) => `${g.count} × ${g.what}${g.loadKg ? ` at ${g.loadKg} kg` : ''}`).join(', ');
+}
+
+/** "Last time 20 kg: 10, 10, 10". Empty when there are no sets. */
+export function lastLine(sets: SetLog[]): string {
+  const [first] = sets;
+  if (!first) return '';
+  if (sets.some((s) => s.loadKg !== first.loadKg)) return `Last time: ${sets.map((s) => `${s.loadKg} kg × ${amount(s)}`).join(', ')}`;
+  return `Last time${first.loadKg ? ` ${first.loadKg} kg` : ''}: ${sets.map(amount).join(', ')}`;
+}
+
+/** A closed exercise of the builder: "3 × 10 · 45 kg · rest 1:30". */
+export const itemLine = (item: WorkoutItem, restSec: number): string =>
+  [`${item.sets} × ${amount(item)}`, item.loadKg === undefined ? '' : `${item.loadKg} kg`, `rest ${formatClock(item.restSec ?? restSec)}`].filter(Boolean).join(' · ');
+
+/** An exercise as it is added: 3 × 10 with no weight, or the numbers of the last logged sets. */
+export function newItem(id: string, exerciseId: string, last: SetLog[]): WorkoutItem {
+  const set = last.at(-1);
+  const within = (key: 'sets' | 'reps' | 'seconds', n: number) => Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Math.round(n)));
+  return {
+    id,
+    exerciseId,
+    sets: set ? within('sets', last.length) : 3,
+    ...(set?.seconds === undefined ? { reps: set ? within('reps', set.reps) : 10 } : { seconds: within('seconds', set.seconds) }),
+    ...(set?.loadKg ? { loadKg: set.loadKg } : {}),
+  };
+}
+
+/** What the builder holds before it is saved, and what its draft keeps. */
+export interface WorkoutForm {
+  name: string;
+  restSec: number;
+  items: WorkoutItem[];
+  weekdays: number[];
+}
+
+/** A kept draft. null when there is none, or it is not one. Its numbers are checked on saving. */
+export function parseForm(text: string): WorkoutForm | null {
+  try {
+    const form = JSON.parse(text) as WorkoutForm;
+    const shaped = typeof form.name === 'string' && typeof form.restSec === 'number' && Array.isArray(form.weekdays) && form.weekdays.every((d) => typeof d === 'number') && Array.isArray(form.items);
+    return shaped && form.items.every((i) => typeof i?.id === 'string' && typeof i.exerciseId === 'string' && typeof i.sets === 'number') ? form : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Seconds per km as "6:30 /km". */

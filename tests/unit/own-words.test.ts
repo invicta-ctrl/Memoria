@@ -17,6 +17,8 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'plan.mark': { type: 'plan.mark', mark: { id: 'undo:note-1', kind: 'undo', date: '2026-03-11' } },
   'plan.unmark': { type: 'plan.unmark', markId: 'note-1' },
   'plan.slot': { type: 'plan.slot', splitId: 'upper-a', slot: null },
+  'routine.save': { type: 'routine.save', workout: { name: 'x', restSec: 90, items: [{ id: 'i', exerciseId: 'bench', sets: 3, reps: 10 }] }, weekdays: [1] },
+  'routine.delete': { type: 'routine.delete', workoutId: 'note-1' },
   'workout.complete': { type: 'workout.complete', sessionType: 'run', title: 'Run', sets: [], durationMin: 30 },
   'workout.edit': { type: 'workout.edit', sessionId: 'note-1', title: 'x', sets: [], durationMin: 1 },
   'workout.remove': { type: 'workout.remove', sessionId: 'note-1' },

@@ -55,6 +55,9 @@ import checkCircle from '@phosphor-icons/core/assets/regular/check-circle.svg?ra
 import checkCircleFill from '@phosphor-icons/core/assets/fill/check-circle-fill.svg?raw';
 import meal from '@phosphor-icons/core/assets/regular/fork-knife.svg?raw';
 import moon from '@phosphor-icons/core/assets/regular/moon.svg?raw';
+import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
+import caretDown from '@phosphor-icons/core/assets/regular/caret-down.svg?raw';
+import timer from '@phosphor-icons/core/assets/regular/timer.svg?raw';
 
 export interface IconProps {
   size?: number;
@@ -116,3 +119,6 @@ export const CircleIcon = icon(circle);
 export const CheckCircleIcon = icon(checkCircle, checkCircleFill);
 export const MealIcon = icon(meal);
 export const MoonIcon = icon(moon);
+export const MinusIcon = icon(minus);
+export const CaretDownIcon = icon(caretDown);
+export const TimerIcon = icon(timer);
