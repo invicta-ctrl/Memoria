@@ -34,6 +34,18 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
+### `feat/live-figure`: the moving 3D figure
+
+Two writers share the branch and the worktree `worktrees/figure3d` on the laptop: one makes the model and its motion (`scripts/figure/`, `src/figure/live.glb`), one the view in the app. Nothing merges before Earl has seen it.
+
+- **Built, the view:** `src/figure/live.ts`, `LiveFigure.tsx` and `motions.ts`, on the workout detail screen. The still picture shows first and the 3D body takes its place. The camera fits what each clip does; arm work is cropped at the thighs. three.js and the model load only there, and the model is not precached.
+- **Built, the model:** `stand`, `squat` and `curl`. The other motions, and the bench, bar and cable, are not made.
+- **Relied on in `live.glb`:** meshes `body` and `shorts`; clips named by motion; local x of `grip.L` and `grip.R` along the handle; fibres in the green of the occlusion texture.
+- **Checks:** typecheck, unit tests, tokens, build and budget pass (first load 94.7 of 95 kB); `figure.spec.ts` and `body.spec.ts` at three sizes. The full browser suite has not run.
+- **Not verified:** no real phone or Safari; offline reload of the model; how lying motions are framed; no separate design audit. On a phone under 740 px tall the figure is small, because Start stays above the tab bar.
+- **Skills, the view:** `impeccable` invoked (context, craft floor, detector; no `PRODUCT.md`, so the accepted studio direction was kept) and `ponytail`.
+- **Next:** Earl judges the recordings of the motion.
+
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 
 - **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure. The set-by-set session from `main` was merged in afterwards and has not been looked at in the new colors.

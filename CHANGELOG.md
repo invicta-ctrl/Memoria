@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A workout's detail screen shows its figure in 3D, doing the chosen exercise with the worked muscles lit: choose another exercise, turn it by dragging or by button, or pause it. Squat and curl move so far, and the other exercises stand. Reduced motion holds it still until Play. Without WebGL, or when the browser asks to save data, the still picture stays.
 - Home and the profile have the studio look: today's workout with its muscles lit and one Start, three large numbers, and a profile figure lit by the last seven days of training.
 - Body's workouts take the studio look: tall figure cards on Train and Today, a new workout detail screen, set by set with muscle pictures, a smoked panel and a sets-done line, and an orange arc on the finish screen. Memoria has its own anatomy figure.
 - Rhythm is now rows that fill: a habit can have an amount, days of the week and skips, and can be added, edited and archived, with a sheet for each habit and a statistics screen. Saved data moves to version 6, and no history changes. On a phone its own buttons take the top row, and Search is also in More.
