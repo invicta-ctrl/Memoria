@@ -1,20 +1,23 @@
-// The Train tab: the week, the next lift with last time's numbers, runs, earlier workouts and the plan itself.
+// The Train tab: the saved workouts, what is still open, runs, earlier workouts and the rest of the week's plan.
 import { useState } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill } from '../../components';
-import { CheckIcon, PlusIcon, RunIcon } from '../../components/icons';
+import { PlusIcon, RunIcon } from '../../components/icons';
 import { weekday } from '../../core/dates';
+import { splitFor } from '../../core/rules';
 import { href } from '../../core/router';
-import type { AppData, DayKey } from '../../core/types';
+import type { AppData, DayKey, Workout } from '../../core/types';
+import { timeLabel } from '../../core/workouts';
+import { WEEK_ORDER } from './Builder';
 import { ChangeSheet, slotKey } from './ChangeSheet';
 import { detail, formatTime, outcome, shortDate } from './logic';
-import { changeMark, DAY_NAMES, dayName, freeDay, liftPlan, runPlan, weekDays, weekPlan, weekSummary, type SessionState, type WeekSession } from './plan';
+import { changeMark, DAY_NAMES, dayName, freeDay, weekPlan, type WeekSession } from './plan';
 import { Outcome, useSend } from './send';
 import { ICONS } from './Today';
 
-// Monday first, as the weekly snapshots are.
-const ORDER = [1, 2, 3, 4, 5, 6, 0];
-const WORDS: Record<SessionState | 'rest', string> = { done: 'done', moved: 'moved', skipped: 'let go', open: 'open', today: 'today', planned: 'planned', rest: 'rest' };
 const EARLIER = 6;
+
+/** How this week's session of a workout or of the plan stands, when it is not simply still to come. */
+const mark = (s?: WeekSession) => (s?.state === 'done' ? <Pill tone="success">Done</Pill> : s?.state === 'moved' ? <Pill>{dayName(s.on!)}</Pill> : s?.state === 'skipped' ? <Pill>Let go</Pill> : null);
 
 export function Train({ data, today }: { data: AppData; today: DayKey }) {
   const { send, status, error } = useSend();
@@ -22,29 +25,48 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
   const [all, setAll] = useState(false);
   const plan = weekPlan(data, today);
   const missed = plan.filter((s) => s.state === 'open');
-  const next = [...plan].filter((s) => s.on !== null && s.on >= today && s.state !== 'done').sort((a, b) => a.on!.localeCompare(b.on!) || a.split.time.localeCompare(b.split.time))[0];
-  const names = new Map(data.body.exercises.map((e) => [e.id, e.name]));
   const newest = [...data.body.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.completedAt.localeCompare(a.completedAt));
   const runs = newest.filter((s) => s.run).slice(0, all ? undefined : 3);
   const others = newest.filter((s) => !s.run);
   const change = (session: WeekSession) => setChanging({ session, open: true });
-  const run = next && runPlan(data, next.split, today);
+  // The rows of the split that no saved workout speaks for: runs and BJJ.
+  const also = data.body.split
+    .filter((s) => !data.body.workouts.some((w) => w.id === s.workoutId))
+    .sort((a, b) => WEEK_ORDER.indexOf(a.weekday) - WEEK_ORDER.indexOf(b.weekday) || a.time.localeCompare(b.time));
+
+  const row = (workout: Workout) => {
+    const rows = data.body.split.filter((s) => s.workoutId === workout.id);
+    const days = WEEK_ORDER.filter((day) => rows.some((s) => s.weekday === day)).map((day) => DAY_NAMES[day]!.slice(0, 3));
+    const week = plan.filter((s) => s.split.workoutId === workout.id);
+    const left = week.filter((s) => s.state !== 'done');
+    // The next one still ahead, or else what was missed.
+    const own = left.find((s) => (s.on ?? s.date) >= today) ?? left[0];
+    // Logged against today's row, or the next one, so that the week counts it.
+    const start = splitFor(data, today).find((s) => s.workoutId === workout.id)?.id ?? own?.split.id ?? rows[0]?.id ?? workout.id;
+    const n = workout.items.length;
+    return (
+      <li className="row-item body-workout" key={workout.id}>
+        <div className="body-workout-text">
+          <h3>{workout.name}</h3>
+          <p className="row-subtitle num">{[timeLabel(workout), `${n} ${n === 1 ? 'exercise' : 'exercises'}`, days.join(', ')].filter(Boolean).join(' · ')}</p>
+        </div>
+        {mark(own ?? week[0])}
+        <div className="body-workout-actions">
+          <a className={buttonVariants({ variant: 'primary' })} href={href('body', 'train', start)} aria-label={`Start ${workout.name}`}>Start</a>
+          <a className={buttonVariants()} href={href('body', 'workout', workout.id)} aria-label={`Edit ${workout.name}`}>Edit</a>
+          {own && <Button variant="plain" onClick={() => change(own)} aria-label={`Change ${workout.name}`}>Change</Button>}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="body-grid">
       <div className="body-column">
-        <section className="body-panel" aria-labelledby="body-week">
-          <h2 className="visually-hidden" id="body-week">This week</h2>
-          <ol className="body-days">
-            {weekDays(data, today).map(({ day, state }) => (
-              <li key={day} data-state={state}>
-                <span aria-hidden>{dayName(day).slice(0, 3)}</span>
-                <i aria-hidden>{state === 'done' ? <CheckIcon size={18} /> : state === 'moved' ? '→' : state === 'skipped' || state === 'rest' ? '–' : Number(day.slice(8))}</i>
-                <small><span className="visually-hidden">{dayName(day)}: </span>{WORDS[state]}</small>
-              </li>
-            ))}
-          </ol>
-          <p className="body-note num">{weekSummary(plan)}</p>
+        <section className="body-column body-tight" aria-labelledby="body-workouts">
+          <h2 className="body-heading" id="body-workouts">Workouts</h2>
+          {data.body.workouts.length ? <ul className="group-list">{data.body.workouts.map(row)}</ul> : <p className="card body-rest-day">No workouts yet.</p>}
+          <a className={buttonVariants({ variant: 'primary', block: true })} href={href('body', 'workout', 'new')}><PlusIcon size={18} />New workout</a>
         </section>
 
         {missed.length > 0 && (
@@ -61,37 +83,6 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
               );
             })}
           </GroupedList>
-        )}
-
-        {next ? (
-          <section className="hero" aria-labelledby="body-next">
-            <h2 className="hero-label" id="body-next">{next.split.title} · {next.on === today ? 'today' : dayName(next.on!)} {next.split.time}</h2>
-            {next.split.type === 'lift' ? (
-              <ul className="body-lifts">
-                {next.split.exercises.map((e) => {
-                  const lift = liftPlan(data, next.split, e, today);
-                  const loads = new Set(lift.last.map((s) => s.loadKg));
-                  return (
-                    <li key={e.exerciseId}>
-                      <span><b>{names.get(e.exerciseId) ?? e.exerciseId}</b><small className="num">{lift.sets} × {lift.low === lift.top ? lift.top : `${lift.low} to ${lift.top}`}{lift.last.length ? ` · last ${loads.size === 1 && lift.last[0]!.loadKg ? `${lift.last[0]!.loadKg} kg × ` : ''}${lift.last.map((s) => (loads.size === 1 ? s.reps : `${s.loadKg} kg × ${s.reps}`)).join(', ')}` : ''}</small></span>
-                      <b className="num">{lift.loadKg ? `${lift.loadKg} kg` : lift.last.length ? 'body' : 'pick'}</b>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="hero-title">{run ? `${run.distanceKm} km, ${run.kind}` : detail(next.split)}</p>}
-            {run?.reason && <p className="hero-note">{run.reason}.</p>}
-            <div className="hero-actions">
-              <a className={buttonVariants({ variant: 'primary' })} href={href('body', 'train', next.split.id)}>Start session</a>
-              <Button onClick={() => change(next)} aria-label={`Change ${next.split.title}`}>Change</Button>
-            </div>
-          </section>
-        ) : (
-          <section className="hero" aria-labelledby="body-next">
-            <h2 className="hero-title" id="body-next">{data.body.split.length ? 'Nothing left this week' : 'Your first week starts on Today'}</h2>
-            <p className="hero-note">{data.body.split.length ? 'Every session is done, moved on or let go.' : 'Three quick questions, or just add a run.'}</p>
-            {!data.body.split.length && <div className="hero-actions"><a className={buttonVariants({ variant: 'primary' })} href={href('body')}>Set up my week</a></div>}
-          </section>
         )}
         <Outcome status={status} error={error} />
 
@@ -111,27 +102,18 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
         </GroupedList>
         {!all && newest.length > runs.length + EARLIER && <Button onClick={() => setAll(true)}>Show all {newest.length} workouts</Button>}
 
-        {data.body.split.length > 0 && (
-          <section className="body-column body-tight" aria-labelledby="body-plan">
-            <h2 className="body-heading" id="body-plan">The weekly plan</h2>
-            {ORDER.map((day) => {
-              const sessions = data.body.split.filter((s) => s.weekday === day).sort((a, b) => a.time.localeCompare(b.time));
-              if (!sessions.length) return null;
+        {also.length > 0 && (
+          <GroupedList header="Also every week">
+            {also.map((s) => {
+              const own = plan.find((p) => p.split.id === s.id);
+              const Icon = ICONS[s.type];
               return (
-                <GroupedList key={day} header={day === weekday(today) ? `${DAY_NAMES[day]}, today` : DAY_NAMES[day]}>
-                  {sessions.map((s) => {
-                    const own = plan.find((p) => p.split.id === s.id);
-                    const Icon = ICONS[s.type];
-                    return (
-                      <GroupedRow key={s.id} href={href('body', 'train', s.id)} leading={<Icon size={22} />} title={s.title} subtitle={<span className="num">{s.time}, {detail(s)}</span>}
-                        trailing={own?.state === 'done' ? <Pill tone="success">Done</Pill> : own?.state === 'moved' ? <Pill>{dayName(own.on!)}</Pill> : own?.state === 'skipped' ? <Pill>Let go</Pill> : undefined}
-                        action={own && own.state !== 'done' ? <Button variant="plain" aria-label={`Change ${s.title}`} onClick={() => change(own)}>Change</Button> : undefined} />
-                    );
-                  })}
-                </GroupedList>
+                <GroupedRow key={s.id} href={href('body', 'train', s.id)} leading={<Icon size={22} />} title={s.title} subtitle={<span className="num">{s.weekday === weekday(today) ? 'Today' : DAY_NAMES[s.weekday]} {s.time}, {detail(s)}</span>}
+                  trailing={mark(own) ?? undefined}
+                  action={own && own.state !== 'done' ? <Button variant="plain" aria-label={`Change ${s.title}`} onClick={() => change(own)}>Change</Button> : undefined} />
               );
             })}
-          </section>
+          </GroupedList>
         )}
       </div>
       {changing && <ChangeSheet key={slotKey(changing.session)} data={data} today={today} session={changing.session} open={changing.open} onClose={() => setChanging({ ...changing, open: false })} />}

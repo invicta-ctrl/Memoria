@@ -41,10 +41,13 @@ Taken over on 2026-12-26 at 14:00 (Asia/Manila) by a cloud session, at Earl's wo
 
 ### `feat/workout-builder`: your own workouts, set by set
 
-Claimed on 2026-12-26 at 14:20 (Asia/Manila) by a cloud session. Earl's words and the plan are in [looks/run-lift](looks/run-lift/spec-change.md), part 1. It builds on `feat/body-today-train` and merges after it.
+Claimed on 2026-12-26 at 14:20 (Asia/Manila) by a cloud session. Earl's words and the plan are in [looks/run-lift](looks/run-lift/spec-change.md), part 1. Part 2, automatic planning, is parked. It builds on `feat/body-today-train` and merges after it.
 
-- **State:** being written.
-- **Next step:** step 1, the builder with its total time.
+- **Where:** the laptop worktree `Memoria-runlift`. Code is written there by Sonnet 5.6 at high effort through `claude -p`, as Earl asked. Test ports from 8800.
+- **State:** saved workouts, their commands, the upgrade to version 5, the total time and the builder screen are written; Train and the tests are not finished. Commits marked wip have not passed the checks.
+- **Next step:** finish step 1 from its brief (part 1 of the change), run every check, then open its pull request.
+- **Then:** step 2, the set-by-set session and the finish screen; step 3, the new Today. One pull request each, merged when `checks` is green, as Earl asked.
+- **Stop:** at $150 of Earl's credit, or when the day's free credit is used up. Push, finish this section and report.
 
 ## Skills used
 

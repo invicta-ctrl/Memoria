@@ -1,5 +1,6 @@
 // First use: three answers become a first plan. The weights are the person's to pick, so none are set here.
-import type { Equipment, Exercise, LastTrained, MuscleGroup, PlannedExercise, SplitSession } from '../../core/types';
+// Parked with part 2 of docs/looks/run-lift/spec-change.md: no screen asks the questions for now.
+import type { Equipment, Exercise, MuscleGroup, PlannedExercise, SplitSession } from '../../core/types';
 
 type Move = 'squat' | 'push' | 'pull' | 'hinge' | 'core';
 interface Option extends Exercise {
@@ -29,7 +30,6 @@ const OPTIONS: Option[] = [
 const MOVES: Move[] = ['squat', 'push', 'pull', 'hinge', 'core'];
 /** Days with rest between them where the week allows it. 1 is Monday. */
 const DAYS: Record<number, number[]> = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6] };
-export const DAY_CHOICES = Object.keys(DAYS).map(Number);
 
 export function buildPlan(daysPerWeek: number, equipment: Equipment[]): { split: SplitSession[]; exercises: Exercise[] } {
   const lifting = equipment.some((e) => e !== 'mat' && e !== 'road');
@@ -51,6 +51,3 @@ export function buildPlan(daysPerWeek: number, equipment: Equipment[]): { split:
   });
   return { split, exercises: split.some((s) => s.type === 'lift') ? exercises : [] };
 }
-
-export const LAST_LABELS: Record<LastTrained, string> = { week: 'This week', weeks: '2 to 4 weeks ago', months: '1 to 6 months', longer: 'Longer' };
-export const EQUIPMENT_LABELS: Record<Equipment, string> = { gym: 'Full gym', dumbbells: 'Dumbbells', bar: 'Pull-up bar', none: 'No equipment', mat: 'BJJ mat', road: 'Road or track' };

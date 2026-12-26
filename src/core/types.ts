@@ -53,8 +53,34 @@ export type RunKind = 'easy' | 'tempo' | 'intervals' | 'long';
 export interface PlannedExercise {
   exerciseId: string;
   sets: number;
+  /** 1 for a set by time. */
   reps: number;
   loadKg?: number;
+  /** A set by time. */
+  seconds?: number;
+  /** When it differs from the workout's rest. */
+  restSec?: number;
+}
+
+/** One exercise of a saved workout. Exactly one of `reps` and `seconds` is set. */
+export interface WorkoutItem {
+  id: string;
+  exerciseId: string;
+  sets: number;
+  reps?: number;
+  seconds?: number;
+  loadKg?: number;
+  /** Only when it differs from the workout's. */
+  restSec?: number;
+}
+
+/** A workout written once and done any number of times. Its days are the rows of the split that point to it. */
+export interface Workout {
+  id: string;
+  name: string;
+  /** Rest between sets, for every exercise that has none of its own. */
+  restSec: number;
+  items: WorkoutItem[];
 }
 
 export interface SplitSession {
@@ -67,12 +93,16 @@ export interface SplitSession {
   exercises: PlannedExercise[];
   run?: { kind: RunKind; distanceKm: number };
   intensity: DayIntensity;
+  /** The saved workout this row was written from. */
+  workoutId?: string;
 }
 
 export interface SetLog {
   exerciseId: string;
+  /** 1 for a set by time. */
   reps: number;
   loadKg: number;
+  seconds?: number;
   rpe?: number;
 }
 
@@ -89,6 +119,7 @@ export interface WorkoutSession {
   date: DayKey;
   completedAt: IsoDateTime;
   splitId?: string;
+  workoutId?: string;
   type: SessionType;
   title: string;
   sets: SetLog[];
@@ -183,6 +214,7 @@ export type PlanMark = { id: string; date: DayKey } & (
 export interface BodyState {
   exercises: Exercise[];
   split: SplitSession[];
+  workouts: Workout[];
   plan: PlanMark[];
   sessions: WorkoutSession[];
   usuals: MealUsual[];

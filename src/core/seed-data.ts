@@ -6,6 +6,7 @@ import { lead, thoughts } from './notes';
 import { parseInput } from './parse-input';
 import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
+import { linkWorkouts } from './workouts';
 import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from './types';
 
 const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
@@ -354,7 +355,8 @@ export function createSeed(now: Date): AppData {
     sleep,
     body: {
       exercises: EXERCISES,
-      split: SPLIT,
+      // The lift days are saved workouts too.
+      ...linkWorkouts(SPLIT, 90),
       plan: [],
       sessions,
       usuals: USUALS,
