@@ -71,7 +71,7 @@ Saved data moves up one version: `rhythm.logs` starts empty, and the ten sample 
 - **The week and the month:** a day is full when everything due that day was finished by then. Days ahead with something due have a thin ring.
 - **Statistics:** finished, finished on time, days in a row with something finished, overdue now; tasks finished for each project and day of the week; and each month of the year.
 - **Stays:** at most four active Kawing tasks, shown as four places; delegation; the Projects and Calendar tabs; next deadlines; notes that name the next deadline.
-- **The thesis** row in the drawing waits for Earl: it is set aside in the whole app for now ([PLAN.md](../../PLAN.md)).
+- **RCA Thesis** shows only from the sample records that nobody changed, and fills by tasks finished, not by cylinders. Earl, 2026-12-26: "If sample yes for real no". A thesis task that was added, renamed, moved or handed over stays hidden and saved, and nowhere else in the app shows the thesis ([PLAN.md](../../PLAN.md)).
 
 | Command | Fields | Refused when |
 |---|---|---|

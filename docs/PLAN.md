@@ -26,6 +26,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
 | 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
 | 2026-12-26 | The thesis stays out of the app for now. What is saved is kept |
+| 2026-12-26 | One exception: Focus shows the RCA Thesis row from the made-up sample records only. "If sample yes for real no": a thesis record Earl made or changed stays hidden and saved, and the rest of the app keeps hiding the thesis |
 | 2026-12-26 | Everything on screen is neat and clean, in few words, with no technical details |
 | 2026-12-26 | MindCorpus is not a reference for anything in Memoria. Look at better apps and open-source alternatives instead, and mind their licenses |
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
@@ -51,7 +52,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 10 | Own sign-in and first-time setup | Built and merged (pull request 11). In order: set `PROFILE_DRAFT` on the Worker, Earl does the setup, delete `PROFILE_DRAFT`. Until the account exists, whoever opens the live address first could make it, so the setup should not wait long. Earl decided on 2026-12-26 not to spend more on Cloudflare's own sign-in: leave its settings as they are | Earl has made the account on the live address | Making the account |
 | 11 | Body: your own workouts | Steps 1 and 2 are merged: the workout builder with its total time, and the set-by-set session with the finish screen. Next is the new Today. They take Earl's new look once its tokens and body figure are on `main` | Part 1 of the [change](looks/run-lift/spec-change.md), one pull request for each step | Nothing |
 | 12 | Design tokens and shared components for the studio look | In progress, `feat/design-tokens` (cloud) | Every token follows the direction, contrast is computed for light and dark, findings of the `impeccable` and `hallmark` audits are fixed or answered, and every area still passes its checks | A look at pictures before it goes live |
-| 13 | Rhythm and Focus as rows that fill | In progress, `feat/rhythm-amounts`: Rhythm first, then Focus on its own branch. The screens wait for the studio tokens (`feat/design-tokens`) | [The change](looks/rhythm-focus/spec-change.md), one pull request for each area, compared with the drawings in light and dark | Whether the thesis shows in Focus |
+| 13 | Rhythm and Focus as rows that fill | In progress, `feat/rhythm-amounts`: Rhythm first, then Focus on its own branch. The screens wait for the studio tokens (`feat/design-tokens`) | [The change](looks/rhythm-focus/spec-change.md), one pull request for each area, compared with the drawings in light and dark | Nothing |
 
 ## Later
 
