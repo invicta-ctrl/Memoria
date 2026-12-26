@@ -44,6 +44,8 @@ test('home lists the seven regions by name, without the brain names', async ({ p
   await expect(page.locator('.home-grid a')).toHaveCount(7);
   await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Network', 'Mind', 'Notes']);
   await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
+  // A class that Tailwind also knows ("ring") once drew a square around each of today's numbers.
+  await expect(page.locator('.stat-ring').first()).toHaveCSS('box-shadow', 'none');
 });
 
 test('the area tiles are read in the order they are seen', async ({ page }) => {

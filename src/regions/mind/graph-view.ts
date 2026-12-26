@@ -121,7 +121,7 @@ function readColors() {
     text: readToken('--text'),
     soft: readToken('--text-2'),
     line: readToken('--line-strong'),
-    back: readToken('--box-bg'),
+    back: readToken('--surface-1'),
     font: readToken('--font'),
   };
 }

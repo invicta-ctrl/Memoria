@@ -40,7 +40,7 @@ p.network-canvas { display: grid; place-items: center; }
 .network-profile { display: flex; flex-direction: column; gap: var(--space-3); overflow-wrap: anywhere; }
 .network-profile:focus-visible { outline-offset: -2px; }
 .network-profile-top { display: flex; align-items: center; gap: var(--space-3); }
-.network-profile-initials { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-lg); background: var(--area); color: var(--surface-1); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 750; }
+.network-profile-initials { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-lg); background: var(--fill); color: var(--text); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 600; }
 .network-profile-who { min-width: 0; }
 .network-profile-handle { color: var(--text-2); font-size: var(--text-sm); }
 .network-profile-friction { color: var(--danger); font-weight: 600; }

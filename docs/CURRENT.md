@@ -32,7 +32,12 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. Each branch adds its own, on that branch.
+### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
+
+- **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure.
+- **Skills:** invoked `impeccable` 4.9.2 (context, craft floor, detector) and `ponytail`, by the writer. The two audits it worked from were run separately. No design audit of the result yet.
+- **Left for the next change:** Home's composition, the figure, XP and the percent signs on the shape sliders, middle-dot strings, long help texts. Also open: Progress fills in a height and weight nobody typed and saves them; the Treemap's colored top edge; PNG app icons still show the old mark.
+- **Next:** review, commit, pull request, design audit and Earl's look.
 
 ## Skills used
 

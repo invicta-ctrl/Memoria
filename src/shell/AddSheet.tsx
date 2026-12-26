@@ -4,14 +4,13 @@ import { BarbellIcon, CrosshairIcon, MealIcon, MicrophoneIcon, MoonIcon, type Ic
 import { useAppData } from '../core/data-context';
 import { useDraft } from '../core/drafts';
 import { href } from '../core/router';
-import type { RegionId } from '../core/types';
 
-const SHORTCUTS: [string, IconType, RegionId, string][] = [
-  ['Voice note', MicrophoneIcon, 'notes', href('notes', 'voice')],
-  ['Log a meal', MealIcon, 'body', href('body', 'fuel')],
-  ['Log a workout', BarbellIcon, 'body', href('body')],
-  ['Log sleep', MoonIcon, 'pulse', href('pulse', 'sleep')],
-  ['New task', CrosshairIcon, 'focus', href('focus', 'new')],
+const SHORTCUTS: [string, IconType, string][] = [
+  ['Voice note', MicrophoneIcon, href('notes', 'voice')],
+  ['Log a meal', MealIcon, href('body', 'fuel')],
+  ['Log a workout', BarbellIcon, href('body')],
+  ['Log sleep', MoonIcon, href('pulse', 'sleep')],
+  ['New task', CrosshairIcon, href('focus', 'new')],
 ];
 
 export default function AddSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (id: string, text: string) => void }) {
@@ -37,7 +36,7 @@ export default function AddSheet({ open, onClose, onSaved }: { open: boolean; on
       </form>
       <div onClick={(event) => { if ((event.target as Element).closest('a')) { left.current = true; onClose(); } }}>
         <GroupedList>
-          {SHORTCUTS.map(([title, Icon, area, to]) => <GroupedRow key={title} href={to} leading={<span className={`row-tile accent-${area}`}><Icon size={22} /></span>} title={title} />)}
+          {SHORTCUTS.map(([title, Icon, to]) => <GroupedRow key={title} href={to} leading={<span className="row-tile"><Icon size={22} /></span>} title={title} />)}
         </GroupedList>
       </div>
     </Sheet>
