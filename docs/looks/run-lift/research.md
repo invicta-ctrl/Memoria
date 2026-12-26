@@ -1,6 +1,6 @@
 # Run and lift: what was studied, and which advice holds up
 
-Studied on 2026-12-26 for the [proposed change](spec-change.md). Earl asked for Body to work like Papanca, a run-and-lift coaching app, and to use its training advice. This page keeps what was found and how far to trust it. Rules in Memoria are written in our own words. Nothing of Papanca's artwork, name, wording or paid plans is used.
+Studied on 2026-12-26 for the [proposed change](spec-change.md). Earl asked for Body to work like Papanca, a run-and-lift coaching app, and to use its training advice. This page keeps what was found and how far to trust it. The planning rules it checks are parked: Earl then chose to write each workout by hand. Rules in Memoria are written in our own words. Nothing of Papanca's artwork, name, wording or paid plans is used.
 
 ## What was read
 
@@ -36,7 +36,7 @@ Mostly easy running is common advice. In trained people, keeping most of it easy
 
 ## Topics on its Instagram covers
 
-Covers only, so these are subjects to look into, not rules. The advice inside each post is still to come from Earl's screenshots.
+Covers only, so these are subjects to look into, not rules. The inside slides are not needed while planning is parked.
 
 | Cover, in short | What Memoria does with the topic now | Inside slides |
 |---|---|---|
