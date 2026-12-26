@@ -149,7 +149,7 @@ test('search takes words in any order and says when they are not the person’s 
   const box = page.getByRole('searchbox', { name: 'Search notes' });
   const rows = page.locator('a.row[href^="#/notes/"]');
   const hero = page.getByRole('region', { name: 'Capture' });
-  await expect(hero).toContainText('9 notes');
+  await expect(hero).toContainText('10 notes');
   await expect(hero).toContainText('Newest');
   await box.fill('diagram column');
   await expect(rows).toHaveCount(1);
@@ -286,7 +286,7 @@ test('a discarded recording saves nothing, keeps the typed words and lets the mi
   await expect(dialog.getByLabel('Your recording')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Save voice note' })).toHaveCount(0);
   expect(await released()).toBe(true);
-  await expect(hero).toContainText('9 notes');
+  await expect(hero).toContainText('10 notes');
 
   await record();
   await expect(words).toHaveValue('Buy more sand');
