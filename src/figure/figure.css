@@ -5,3 +5,16 @@
 
 .figure-labels { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--text); font-size: var(--text-sm); }
 .figure-labels line { stroke: var(--text-3); stroke-width: 1; }
+
+/* The live figure fills its place. The 3D body and the still picture are framed in the same part of it: above what
+   covers the bottom (--covered) and the row under the figure (LiveFigure.tsx, motions.ts, live.ts). */
+.live { position: absolute; inset: 0; --row: 0px; }
+.live[data-under] { --row: 3.25rem; }
+.live-picture, .live-canvas { position: absolute; inset: 0; }
+.live-safe { position: absolute; top: 0; right: 0; left: 0; height: calc(100% - var(--covered, 0px) - var(--row)); container-type: size; }
+.live-safe img { position: absolute; --s: min(100cqh / var(--rows), 100cqw / var(--cols)); top: calc(50cqh - var(--mid) * var(--s)); left: calc(50cqw - 380 * var(--s)); width: calc(760 * var(--s)); max-width: none; height: calc(1640 * var(--s)); }
+.live:not([data-live]) .live-canvas { visibility: hidden; }
+/* An upright swipe scrolls the page; a sideways one turns the figure. */
+.live-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.live-controls { position: absolute; top: var(--space-1); left: var(--live-edge, 0px); display: flex; flex-direction: column; gap: var(--space-2); }
+.live-under { position: absolute; right: 0; bottom: var(--covered, 0px); left: 0; height: var(--row); }

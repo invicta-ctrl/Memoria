@@ -186,16 +186,17 @@
 .body-detail { display: flex; flex-direction: column; width: 100%; max-width: var(--column-max); margin: 0 auto; }
 .body-detail > .page-bar { position: relative; z-index: 1; }
 .body-detail > .page-bar .round { color: var(--text); }
-.body-detail > .body-stage { height: clamp(22rem, 65svh, 44rem); }
-/* As wide as the shoulders need to fill the screen: head at the top, the waist under the sheet. */
-.body-detail > .body-stage .figure img { height: calc(120cqw * 1640 / 760); }
-/* For the legs the whole figure down to the shins stands above the sheet. */
-.body-detail > .body-stage[data-legs] .figure img { height: calc((65svh - 9rem) * 1.25); object-fit: contain; }
+.body-detail > .body-stage { --covered: 9rem; height: clamp(22rem, 65svh, 44rem); }
 /* A small, quiet switch. */
 .body-detail > .body-stage > .segmented { position: absolute; top: var(--space-1); right: 0; flex-direction: column; gap: 0; padding: 0; background: var(--glass); box-shadow: var(--box-shadow); }
 .body-detail > .body-stage > .segmented .segment { flex: none; font-size: var(--text-xs); }
 .body-detail > .body-stage > .segmented .segment[data-state="checked"] { background: var(--fill-strong); color: var(--text); }
 .body-detail > .body-frost { margin-top: -9rem; gap: var(--space-3); padding-top: var(--space-2); }
+/* The workout's exercises in a row over the foot of the figure; the chosen one is the current choice. */
+.body-choose { display: flex; gap: var(--space-2); height: 100%; padding: var(--space-1) var(--live-edge, 0px); overflow-x: auto; scrollbar-width: none; }
+.body-choose button { flex: none; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--card); box-shadow: var(--box-shadow); color: var(--text); font-size: var(--text-sm); cursor: pointer; }
+.body-choose button[aria-pressed="true"] { background: var(--current); color: var(--on-current); font-weight: 700; }
+.body-choose button:active { transform: scale(var(--press-scale)); }
 .body-grabber { align-self: center; width: 2.25rem; height: 5px; border-radius: var(--radius-pill); background: var(--fill-strong); }
 .body-about-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .body-about-head .body-title { align-self: center; min-width: 0; }
@@ -217,6 +218,7 @@
 /* A phone's sheets reach both edges of the screen. */
 @media (max-width: 767.98px) {
   .body-detail > :is(.body-stage, .body-frost), .body-lift > :is(.body-stage, .body-frost) { margin-inline: calc(-1 * var(--space-4)); }
+  .body-detail > .body-stage { --live-edge: var(--space-4); }
   .body-detail > .body-stage > .segmented { right: var(--space-4); }
   .body-detail > .body-frost { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
 }
@@ -224,8 +226,7 @@
 @media (min-width: 1100px) {
   .body-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); gap: var(--space-4) var(--space-6); align-items: start; max-width: 64rem; }
   .body-detail > .page-bar { grid-column: 1 / -1; }
-  .body-detail > .body-stage { position: sticky; top: var(--header-height); height: 44rem; max-height: calc(100svh - var(--header-height) - var(--space-10)); }
-  .body-detail > .body-stage .figure img { height: 100%; object-fit: contain; }
+  .body-detail > .body-stage { --covered: 0px; position: sticky; top: var(--header-height); height: 44rem; max-height: calc(100svh - var(--header-height) - var(--space-10)); }
   .body-detail > .body-frost { margin-top: 0; }
 }
 
