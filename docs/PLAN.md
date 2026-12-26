@@ -41,8 +41,8 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 |---|---|---|---|---|
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
 | 5 | Body: Eat, Cook | Not started. The data foundation is merged. Today and Train are on `feat/body-today-train`, not merged | Steps 3 and 4 in [spec-change.md](looks/body/spec-change.md), one pull request each | Food targets, budget, training days, equipment, foods to avoid |
-| 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
+| 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
 
 ## Later
