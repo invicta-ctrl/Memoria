@@ -267,6 +267,7 @@ test('the calendar tab shows a month and what is on the chosen day', async ({ pa
   await expect(page).toHaveURL(/#\/body$/);
   await page.goBack();
   // Only today's session that is not logged yet opens its logger.
+  await page.locator('[data-day="2026-03-11"]').click();
   await button(page, 'Go to Upper B').click();
   await expect(page).toHaveURL(/#\/body\/train\/upper-b$/);
   await page.goBack();
