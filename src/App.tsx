@@ -1,5 +1,5 @@
 import { PlusIcon } from './components/icons';
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
@@ -18,6 +18,7 @@ import { TopBar } from './shell/TopBar';
 
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
 const Home = lazy(() => import('./shell/Home'));
+const Me = lazy(() => import('./me/Me'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 const loadAdd = () => import('./shell/AddSheet');
 const AddSheet = lazy(loadAdd);
@@ -64,13 +65,14 @@ export function App() {
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
-  const screen = `${route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
+  const screen = `${route.me ? 'me' : route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
   const previous = useRef(screen);
   const [coreMounted, setCoreMounted] = useState(route.core);
   if (route.core && !coreMounted) setCoreMounted(true);
 
   const theme = data?.settings.theme;
-  useEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
+  // Before the paint, so a screen is never seen in the other theme's colors.
+  useLayoutEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
 
   const checked = useRef(false);
@@ -127,7 +129,7 @@ export function App() {
 
   useEffect(() => {
     const region = REGIONS.find((r) => r.id === route.region);
-    document.title = region ? `${region.name} · Memoria` : 'Memoria';
+    document.title = region ? `${region.name} · Memoria` : route.me ? 'Profile · Memoria' : 'Memoria';
     if (previous.current === screen) return;
     previous.current = screen;
     // A tab or a list that stays on screen keeps the focus and the scroll position.
@@ -136,7 +138,7 @@ export function App() {
     // Moving to another screen starts at its top, and screen readers follow.
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [screen, route.region]);
+  }, [screen, route.region, route.me]);
 
   if (route.setup) {
     return (
@@ -144,7 +146,7 @@ export function App() {
     );
   }
 
-  const active = route.notFound ? undefined : route.region;
+  const active = route.notFound || route.me ? undefined : route.region;
   const Screen = route.region && SCREENS[route.region];
 
   return (
@@ -154,14 +156,14 @@ export function App() {
         <TopBar onSearch={() => open('search')} />
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />
-          <ErrorBoundary key={route.region ?? 'home'}>
+          <ErrorBoundary key={route.me ? 'me' : route.region ?? 'home'}>
             <Suspense fallback={loading}>
               {route.notFound ? (
                 <div className="screen">
                   <ScreenHeader title="Page not found" />
                   <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : <Home onAdd={() => open('add')} />}
+              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Home onSearch={() => open('search')} />}
             </Suspense>
           </ErrorBoundary>
         </main>
@@ -177,7 +179,7 @@ export function App() {
       <Suspense fallback={null}>
         {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={(id, text) => { setSheet(null); setSaved({ id, text }); }} />}
         {mounted.search && <SearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} />}
-        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} />}
+        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} onSearch={() => open('search')} />}
       </Suspense>
       {coreMounted && (
         <ErrorBoundary>

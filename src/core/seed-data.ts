@@ -7,7 +7,7 @@ import { parseInput } from './parse-input';
 import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
 import { linkWorkouts } from './workouts';
-import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from './types';
+import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, HabitLog, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from './types';
 
 const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
 
@@ -57,18 +57,36 @@ const USUALS: MealUsual[] = [
   { id: 'usual-oats', name: 'Oats with yogurt', kcal: 380, proteinG: 22 },
 ];
 
-const HABITS: [string, string, string, Habit['autoTick']][] = [
-  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough for the full 8 hours', ['sleep.logged']],
-  ['habit-train', 'Train', 'Lift, run or roll', ['workout.completed']],
-  ['habit-fuel', 'Fuel to target', 'Log what you eat', ['meal.logged']],
-  ['habit-capture', 'Capture one note', 'Before the thought goes', ['note.captured', 'note.thought_added']],
-  ['habit-deepwork', 'One deep work block', 'Finish something that matters', ['task.completed']],
-  ['habit-reset', 'Mental reset', 'A few quiet minutes', ['reset.completed']],
-  ['habit-study', 'CELE review', 'One problem set', []],
-  ['habit-water', 'Drink 3 liters', 'More on hot days', []],
-  ['habit-read', 'Read 20 minutes', 'Something not for school', []],
-  ['habit-plan', 'Plan tomorrow', 'Name the one priority', []],
+const HABITS: [string, string, string, Habit['autoTick'], Partial<Habit>][] = [
+  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough for the full 8 hours', ['sleep.logged'], { icon: 'moon' }],
+  ['habit-train', 'Train', 'Lift, run or roll', ['workout.completed'], { icon: 'barbell' }],
+  ['habit-water', 'Drink water', 'More on hot days', [], { icon: 'drop', target: 3, unit: 'L', step: 0.25 }],
+  ['habit-read', 'Read', 'Something not for school', [], { icon: 'book', target: 20, unit: 'min', step: 5 }],
+  ['habit-study', 'CELE review', 'One problem set', [], { icon: 'study', target: 5, unit: 'problems', step: 1, days: [1, 2, 3, 4, 5, 6] }],
+  ['habit-capture', 'Capture one note', 'Before the thought goes', ['note.captured', 'note.thought_added'], { icon: 'note' }],
+  ['habit-fuel', 'Fuel to target', 'Log what you eat', ['meal.logged'], { icon: 'fork-knife' }],
+  ['habit-deepwork', 'One deep work block', 'Finish something that matters', ['task.completed'], { icon: 'focus', days: [1, 2, 3, 4, 5] }],
+  ['habit-reset', 'Mental reset', 'A few quiet minutes', ['reset.completed'], { icon: 'wind' }],
+  ['habit-plan', 'Plan tomorrow', 'Name the one priority', [], { icon: 'list' }],
 ];
+
+/** Made-up amounts and skips, as days before today. An amount under the target, or a skip, leaves that day not done. */
+const HABIT_LOGS: [string, number, number | 'skip'][] = [
+  ['habit-water', 0, 1.75],
+  ['habit-read', 0, 5],
+  ['habit-study', 0, 4],
+  ['habit-water', 3, 'skip'],
+  ['habit-read', 3, 10],
+  ['habit-water', 9, 2],
+  ['habit-study', 12, 3],
+];
+
+function buildHabitLogs(today: DayKey): HabitLog[] {
+  return HABIT_LOGS.map(([habitId, ago, value]) => {
+    const date = addDays(today, -ago);
+    return { id: `${habitId}:${date}`, habitId, date, ...(value === 'skip' ? { skipped: true } : { amount: value }) };
+  });
+}
 
 const PROJECTS: Project[] = [
   { id: 'steeldes', track: 'academic', name: 'STEELDES', description: 'Steel design course' },
@@ -230,15 +248,17 @@ function buildFuel(today: DayKey, sessions: WorkoutSession[], now: Date): { fuel
   return { fuelDays, meals };
 }
 
-function buildHabits(today: DayKey, sessions: WorkoutSession[], notes: Note[], sleep: SleepLog[]): Habit[] {
-  return HABITS.map(([id, label, detail, autoTick], i) => ({
+function buildHabits(today: DayKey, sessions: WorkoutSession[], notes: Note[], sleep: SleepLog[], logs: HabitLog[]): Habit[] {
+  const open = new Set(logs.map((l) => l.id));
+  return HABITS.map(([id, label, detail, autoTick, more], i) => ({
     id,
     label,
     detail,
     autoTick,
+    ...more,
     history: lastDays(today, 21).filter((day, d) => {
       // Today starts open, so that ticking and auto-ticking are visible.
-      if (day === today) return id === 'habit-water';
+      if (day === today || open.has(`${id}:${day}`) || (more.days && !more.days.includes(weekday(day)))) return false;
       if (id === 'habit-train') return sessions.some((s) => s.date === day);
       if (id === 'habit-capture') return notes.some((n) => n.date === day);
       if (id === 'habit-sleep') return sleep.some((s) => s.date === day && s.hours >= SLEEP_GATE_HOURS);
@@ -265,6 +285,7 @@ function buildMatrix(): MatrixCell[] {
 export function createSeed(now: Date): AppData {
   const today = dayKey(now);
   const createdAt = now.toISOString();
+  const logs = buildHabitLogs(today);
   const projects = PROJECTS.map((p) => ({ ...p }));
 
   const tasks: Task[] = TASKS.map(([id, projectId, title, due, status, delegateTo], i) => ({
@@ -364,7 +385,7 @@ export function createSeed(now: Date): AppData {
       weekly: buildWeekly(today, sessions),
       monthly: [-3, -2, -1].map((offset, i) => ({ month: monthKey(today, offset), heightCm: 170, weightKg: 70 - i * 0.6, morph: { bodyFat: 0.46 - i * 0.04, shoulders: 0.48 + i * 0.04, waist: 0.5 - i * 0.03, muscle: 0.44 + i * 0.05 } })),
     },
-    rhythm: { habits: buildHabits(today, sessions, notes, sleep), resets: [{ id: 'reset-1', at: at(addDays(today, -1), 15), minutes: 5 }] },
+    rhythm: { habits: buildHabits(today, sessions, notes, sleep, logs), logs, resets: [{ id: 'reset-1', at: at(addDays(today, -1), 15), minutes: 5 }] },
     focus: {
       projects,
       tasks,

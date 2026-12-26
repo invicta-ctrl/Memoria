@@ -21,29 +21,29 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 
 ## Regions
 
-`src/core/regions.manifest.ts` is the only registry. Screens show the action name only, with no biological subtitle. Each region has its own color and one hero: its key number or action, the biggest thing on the screen.
+`src/core/regions.manifest.ts` is the only registry. Screens show the action name only, with no biological subtitle. Each region has one hero: its key number or action, the biggest thing on the screen.
 
-| Id | Name | Color | Hero | What it holds |
-|---|---|---|---|---|
-| `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
-| `notes` | Notes | ochre | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
-| `body` | Body | green | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (food and session totals, then the day in time order with Start and Change; with no workout and no plan, one line and New workout), Train (your saved workouts, each with its time and days, a Start, an Edit and a change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
-| `rhythm` | Rhythm | teal | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
-| `focus` | Focus | blue | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
-| `network` | Network | pink | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
+| Id | Name | Hero | What it holds |
+|---|---|---|---|
+| `pulse` | Pulse | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
+| `mind` | Mind | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
+| `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
+| `body` | Body | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the week as tall pills, today in orange, with a tick for done, a ring for still to do and "rest" on an empty day; today's sessions with how many are done, the next one with Start and Change and the others as rows that open it or what was logged; "A rest day." with a way to start a workout; then kcal and protein left, opening Eat; then Your day, what was logged and what is still planned in time order, with Log food and Add a run; with no workout and no plan, one line and New workout), Train (pill filters by the groups the workouts really have, then a card for each saved workout and weekly run with its worked muscles, time, days, Start and Change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), a workout's detail at `#/body/workout/<id>/details` (figure front or back, sets, minutes, exercises, muscles, the exercise list, Start and Edit), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
+| `rhythm` | Rhythm | How many of today's habits are left, the week, and a row for each habit that fills with its progress | A sheet for each habit (amount, skip, undo, last 7 days, sleep form), new, edit and archive, mental reset timer. `#/rhythm/statistics` and `#/rhythm/statistics/<habit id>` show the month, four numbers, the week and the year |
+| `focus` | Focus | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
+| `network` | Network | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
 
-**A lift, set by set.** The tabs are hidden. In order: the workout, the elapsed time and End; a row of the exercises to jump between; one exercise with last time's sets; its sets (done, current, to come, skipped); weight and reps or seconds, typed or stepped; one button, Done with that exercise's rest; the rest with the time left, Skip rest and 15 seconds more or less; and what is next, openable in any order.
+**A lift, set by set.** The tabs are hidden. In order: Back, the workout's name and End; the figure with the current exercise's muscles lit; a smoked panel with one muscle picture for each exercise to jump between, a line of sets done with the elapsed time, the rest with 15 seconds less, Skip rest and 15 more, the exercise with last time's sets, its sets, weight and reps or seconds, typed or stepped, Done with that exercise's rest, and Skip this set; then what is next, openable in any order.
 
 - The numbers start as written. What is typed for one set carries to the later sets of that exercise that are not done. The saved workout is never changed from here.
 - A done set can be opened, corrected or undone, and any set skipped. A set by time has a Start that counts down, and can also just be marked done. No rest follows the last set of all, and nothing starts the next set by itself.
 - Everything is a draft on the device, counted from the time of day, so a reload, another tab or a locked phone loses nothing. If the workout was edited meanwhile, done sets stay and the rest is as now written.
 - One session is open at a time. Train and Today show "Continue <name>"; starting another asks first. End offers Finish (when a set is done), Discard and Keep going.
 - The screen is kept awake while the session shows, where the browser allows it.
-- After the last set, or Finish from End: minutes, sets and exercises, how hard it was (Easy 3, Good 5, Hard 8, Too much 10; optional), this week as done of planned (when workouts have days), weeks in a row (from 1) and the next planned session. Nothing is saved before Finish there, and it saves once: the sets marked done, with the minutes from start to finish (at least 1; left open over 4 hours, to the last done set).
+- After the last set, or Finish from End: minutes, sets and exercises, how hard it was (Easy 3, Good 5, Hard 8, Too much 10; optional), this week as done of planned (when workouts have days), weeks in a row (from 1) and the next planned session. Nothing is saved before Finish there, and it saves once, even when Finish is pressed in two tabs or the app closes while saving (a session sent again with more in it changes the saved one, as an edit does, and never takes a set from it): the sets marked done, on the day of the first of them, with the minutes from start to finish (at least 1; left open over 4 hours, to the last done set).
 - Weeks in a row: Monday to Sunday. A week counts when every session planned in it but at most one was done, and at least one was. This week counts as soon as it does and does not end the run before it is over. A past week is judged by today's split, for the rows that existed then.
 
-Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo; what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. A task row opens that task, Log opens that session's logger, and a task finished here can be taken back with Undo until Home is left; the habit tick and Mind memory it made stay. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
+Home (`#/`) is a dashboard, and every box on it goes straight to its place. In order: your portrait and name (the way into the profile) with Search and Core; a two-line greeting; today's workout with the figure, its time and Start (the next one not done, otherwise "Done for today" or "Rest day"); day streak, tasks due soon and this week's workouts; the current mission, with Mark done and Undo; what comes next, with Log and Mark done beside each row; and one small card for each area with its name and one line. From 1100 px the workout card stands tall on the left with the whole figure and its set counts. A task row opens that task, and a task finished here can be taken back with Undo until Home is left; the habit tick and Mind memory it made stay. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The profile (`#/me`) shows the picture, name and line; the figure lit by the last seven days, front or back; day streak, all workouts and notes; the life bar; Edit profile and More about you.
 
 The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do and the agent read and write switches, then appearance, the Update button when a new version is waiting and the sample-data reset in its own danger zone. After them come device heartbeats, vault, inbox and drive metadata, telemetry and the agent audit log. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
@@ -147,7 +147,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
 | `routine.save` | `workout` (`name`, `restSec`, `items`; with `id` to edit), `weekdays` | No name or exercise, unknown exercise, both or neither of reps and seconds, a number out of range (sets 1 to 20, reps 1 to 1000, seconds 5 to 3600, rest 0 to 900, load 0 to 1000), a day twice or not 0 to 6, a gone workout. It writes one row of the weekly split for each weekday; a row that stays keeps its id and time |
 | `routine.delete` | `workoutId` | Gone workout. Its rows of the split go, logged sessions stay |
-| `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `workoutId?`, `run?`, `date?` | Unknown exercise, reps, seconds or load out of range, run without a positive distance and time |
+| `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `workoutId?`, `run?`, `date?`, `key?` (one finished session: sent again, it is saved once; what differs changes the saved one as `workout.edit` does, the one with more sets winning, and no set of either is lost) | Unknown exercise, reps, seconds or load out of range, run without a positive distance and time |
 | `meal.log`, `meal.remove` | `name`, `kcal`, `proteinG`, `usualId?`, `date?`; `mealId` | No name, values out of range |
 | `fuel.setIntensity` | `intensity`, `date?` | |
 | `plan.start` | `setup`, `split`, `exercises` | A plan exists already, or the new one is not complete |
@@ -156,7 +156,12 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `plan.slot` | `splitId`, `slot` (`weekday`, `time`) or null to take it out | Gone session, no real day or time |
 | `exercise.save`, `exercise.remove` | `exercise` (with `id` to edit); `exerciseId` | No name or muscle, a name twice; removing one that a saved, planned or logged workout uses |
 | `body.saveSnapshot` | `snapshot` (`BodySnapshot`) | Month still to come, height, weight or a slider out of range |
-| `habit.toggle` | `habitId`, `date?` | Unknown habit |
+| `habit.toggle` | `habitId`, `date?` | Unknown habit. With a target, done sets the amount to the target and undone clears it |
+| `habit.add` | `habitId`, `by`, `date?` | No target, or `by` is 0 or not a number. It adds, or takes away down to 0, so that amounts from two devices add up |
+| `habit.set` | `habitId`, `amount`, `date?` | No target, or an amount outside 0 to 100,000 |
+| `habit.skip` | `habitId`, `skipped`, `date?` | It is done that day, or not planned for it |
+| `habit.save` | `habit` (`label`, `detail?`, `icon?`, `target?`, `unit?`, `step?`, `days?`; with `id` to edit) | No name or over 60 characters, a name twice, an unknown icon, target, unit and step not all there or out of range (target to 100,000, step to the target, unit 1 to 12 characters), days empty, twice or not 0 to 6, a target on one that ticks itself |
+| `habit.archive` | `habitId`, `archived` | Unknown habit |
 | `reset.complete` | `minutes` | Outside 1 to 240 |
 | `task.add` | `projectId`, `title`, `due?`, `delegateTo?` | Fifth active Kawing task (`task_limit`) |
 | `task.complete`, `task.remove` | `taskId` | Unknown task |
@@ -175,13 +180,20 @@ A `date` is `YYYY-MM-DD`, today or earlier; it defaults to today. A `due` date m
 Read these from core instead of working them out again. Days are `DayKey` strings; `dayKey(new Date())` is today (`src/core/dates.ts`, which also has `fromDayKey`, `addDays`, `weekday`, `weekStart`, `lastDays`, `monthKey`, `isDayKey`).
 
 ```ts
-// src/core/rules.ts: Pulse and Rhythm
+// src/core/rules.ts: Pulse and Rhythm (habit values come from src/core/habits.ts)
 openLoops(data, today): { id, title, due? }[]        // id 'priority' is the priority; others are task ids
 isLowSleep(data, today): boolean                     // today's sleep under LOW_SLEEP_HOURS (6.5)
 latestSleep(data): SleepLog | undefined
-streak(history, today): number
-consistency(data, today, days): { day, done, total }[]
-habitsDoneOn(data, day): number
+consistency(data, today, days): { day, done, total }[]  // total is what was planned that day
+habitsDoneOn(data, day): number                      // of those planned
+bestStreak(data, today): number                      // the longest running streak of any habit not archived
+// src/core/habits.ts, habit-stats.ts and habit-commands.ts: Rhythm. An amount has its own record in data.rhythm.logs
+habitDay(data, habit, day, today?): { planned, done, skipped, amount?, target?, unit?, share }
+plannedOn(data, day, today?), shownOn(data, day, today?): Habit[]  // shown adds the skipped ones
+habitStart(data, habit): DayKey | undefined
+habitStreak(data, habit, today), habitBest(data, habit, today, since?): number
+fullDay(data, day, today?): boolean; fullDayStreak(data, today), fullDayBest(data, today, since?): number
+successRate(data, today, days | null, habitId?): { done, planned, percent }
 // Focus
 tasksInTrack(data, track): Task[]
 kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT
@@ -268,7 +280,7 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 | `ScreenHeader` | `title`, `subtitle`, `actions` |
 | `EmptyState` | `icon`, `title`, `description`, `action` |
 | `Meter` | `label`, `value`, `max`, `unit`, `ring`. An amount against a target, as a bar or a ring, with thousands separators |
-| `DayStrip` | `label`, `days` (`day`, `share` 0 to 1, `text`). The 7 and 14-day strips |
+| `DayStrip` | `label`, `days` (`day`, `share` 0 to 1, `text`). The 7 and 14-day strips, a tall pill for each day with today's in orange |
 
 ### Tokens and classes
 
@@ -276,21 +288,21 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 
 | Kind | Tokens |
 |---|---|
-| Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--side`, `--fill`, `--fill-strong`, `--scrim`, `--glass` and `--glass-sheet` with `--blur` |
+| Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--card` with `--card-line`, `--fill`, `--fill-strong`, `--scrim`, `--glow`, `--glass` and `--glass-sheet` with `--blur` |
 | Text and lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--border` |
-| Accent and status | `--accent`, `--on-accent`, `--tint`, `--tint-soft`, `--on-tint`, `--hero`, `--hero-2`, `--on-hero`, `--on-hero-2`, `--on-hero-fill`, `--hero-button-ink`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
-| Data | `--accent-<region>` (as `--area` under `data-area`), `--wash`, `--tile`, `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
-| Type and space | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-4xl`, `--text-hero`, `--leading`, `--space-1` to `-6`, `-8`, `-10`, `--gutter` |
-| Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset`, `--safe-<side>`, the pressable box (`--box-bg`, `--box-press`, `--box-radius`, `--box-pad`, `--box-gap`, `--box-shadow`), and under `data-area` `--area-wash`, `--area-edge`, `--area-track` with `--on-area` |
-| Motion | `--ease-spring`, `--ease-bounce`, `--dur-fast`, `--dur-base`, `--dur-slow`, `--dur-press`, `--dur-enter`, `--press-scale`, `--enter-shift`. A new place settles in; nothing loops |
+| Accent and status | `--accent`, `--accent-2`, `--accent-fill`, `--accent-soft`, `--on-accent`, `--tint`, `--current`, `--on-current`, `--current-edge`, `--secondary`, `--focus`, `--success`, `--warning`, `--danger`, `--on-danger` |
+| Data | `--heat-0` to `-4`, `--pillar-<pillar>`, `--ring-<ring>`, `--accent-<region>` (calendar and pillars only) |
+| Type and space | `--font`, `--font-display`, `--font-num`, `--text-xs` to `--text-4xl` with `--text-title`, `--text-hero`, `--leading`, `--space-1` to `-6`, `-8`, `-10`, `--title-soft` |
+| Shape and layout | `--radius-sm` to `-xl`, `--radius-sheet`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--tab`, `--control-main`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset`, `--safe-<side>`, and the card (`--box-bg`, `--box-press`, `--box-radius`, `--box-pad`, `--box-gap`, `--box-shadow`) |
+| Motion | `--ease-spring` (the one curve), `--dur-fast`, `--dur-base`, `--dur-slow`, `--dur-press`, `--dur-enter`, `--press-scale`, `--enter-shift`. A new place settles in; nothing loops |
 
-Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. A screen sets `data-area="<region>"` to color its hero, meters, strips and primary buttons; sheets keep the accent. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
+Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. `data-area` names a screen's or a board's region and colors nothing. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
 
-Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. The Add sheet saves a note or goes straight to voice capture, the meal log, the workouts, the sleep form or a new task. From 768 px: a sidebar. The tab bar and sidebar mark the selected area in its color, and More is a grid of tiles.
+Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar of round buttons with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. The Add sheet saves a note or goes straight to voice capture, the meal log, the workouts, the sleep form or a new task. From 768 px: a sidebar. The tab bar fills the current place orange and keeps the names for screen readers; the sidebar shows it as a raised pill with an orange icon; More is a grid of tiles.
 
 ### Design floor
 
-- Warm paper in light and warm dark in dark, following the device unless the person picks one. One persimmon accent and one color per area. Glass only on the top bar, tab bar, sheets and add button.
+- The studio look ([direction](docs/looks/studio/direction.md)): cool off-white in light, near black with a warm glow from one corner in dark, following the device unless the person picks one. Neutral greys, and one orange for the main action, the current choice and a working muscle. Area colors only where they tell things apart (the calendar, Mind pillars, Network rings). Glass only on the bars, sheets, add button and the smoked sheet over a figure. Body text is 17 px; numbers use tabular figures; one motion curve, no bounce.
 - Targets at least 44 by 44 px, visible focus, reduced motion honored (canvas and 3D motion too), never `transition: all`, no `100vw`, no horizontal overflow. Text never fades in. Rows, buttons and segments answer a press.
 - No cards inside cards, no emoji as icons, no decorative status dots, no purple-to-blue gradients.
 

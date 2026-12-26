@@ -1,5 +1,5 @@
 // Product rules and the values derived from stored data. Regions read these instead of re-deriving.
-import { addDays, dayKey, lastDays, weekday, weekStart } from './dates';
+import { addDays, dayKey, weekday, weekStart } from './dates';
 import { noteTitle } from './notes';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
@@ -9,8 +9,7 @@ import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, Mi
 export const KAWING_ACTIVE_LIMIT = 4;
 /** Below this the UI narrows to essentials. */
 export const LOW_SLEEP_HOURS = 6.5;
-/** The sleep habit is met from this many hours. */
-export const SLEEP_GATE_HOURS = 8;
+export { bestStreak, consistency, habitsDoneOn, SLEEP_GATE_HOURS } from './habits';
 export const FUEL_TARGETS: Record<DayIntensity, FuelTarget> = { rest: 1500, moderate: 1750, heavy: 2000 };
 /** A muscle with fewer weighted sets than this in a week is neglected. */
 export const NEGLECTED_SETS = 4;
@@ -48,7 +47,20 @@ export function sessionLoad(session: Pick<WorkoutSession, 'type' | 'sets' | 'run
   return { muscles, intensity: heavy ? 'heavy' : (planned ?? 'moderate') };
 }
 
-/** 0 (nothing) to 4 (most), for the --heat-* ramp. */
+/** What a day's planned sessions work, each muscle as a share of the most worked one. */
+export function plannedMuscles(data: AppData, day: DayKey): Partial<MuscleSets> {
+  const total: Partial<MuscleSets> = {};
+  for (const session of splitFor(data, day)) {
+    const sets = session.exercises.flatMap(({ exerciseId, sets: count }) => Array.from({ length: count }, () => ({ exerciseId, reps: 0, loadKg: 0 })));
+    const worked = session.type === 'lift' ? muscleSets(sets, data.body.exercises) : CARDIO_MUSCLES[session.type];
+    for (const muscle of MUSCLE_GROUPS) if (worked[muscle]) total[muscle] = (total[muscle] ?? 0) + worked[muscle];
+  }
+  const most = Math.max(...Object.values(total));
+  for (const muscle of MUSCLE_GROUPS) if (total[muscle]) total[muscle] /= most;
+  return total;
+}
+
+/** 0 (nothing) to 4 (most), for the heat levels. */
 export const heatLevel = (sets: number): 0 | 1 | 2 | 3 | 4 => (sets <= 0 ? 0 : sets < NEGLECTED_SETS ? 1 : sets < 9 ? 2 : sets < 15 ? 3 : 4);
 
 export function weekSets(data: AppData, day: DayKey): MuscleSets {
@@ -57,13 +69,6 @@ export function weekSets(data: AppData, day: DayKey): MuscleSets {
 }
 
 export const neglectedMuscles = (sets: MuscleSets): MuscleGroup[] => MUSCLE_GROUPS.filter((m) => sets[m] < NEGLECTED_SETS);
-
-/** Muscle XP: ten points for every weighted set ever recorded in a weekly snapshot. */
-export function muscleXp(data: AppData): MuscleSets {
-  const xp = emptyMuscleSets();
-  for (const week of data.body.weekly) for (const muscle of MUSCLE_GROUPS) xp[muscle] += Math.round(week.sets[muscle] * 10);
-  return xp;
-}
 
 /** The most recent earlier session of the same split day or saved workout, for previous-session recall. */
 export function previousSession(data: AppData, splitId: string, before?: DayKey, workoutId?: string) {
@@ -94,26 +99,6 @@ export const isLowSleep = (data: AppData, today: DayKey): boolean => (data.sleep
 
 /** Pampanga Heat Adjust: a run is 1% slower for each degree of heat index above 27 C, to at most 15%. */
 export const heatPaceFactor = ({ heatAdjust, heatIndexC }: Settings): number => (heatAdjust ? 1 + Math.min(15, Math.max(0, heatIndexC - 27)) / 100 : 1);
-
-/** Consecutive done days ending today, or yesterday when today is still open. */
-export function streak(history: DayKey[], today: DayKey): number {
-  const done = new Set(history);
-  let day = done.has(today) ? today : addDays(today, -1);
-  let count = 0;
-  while (done.has(day)) {
-    count += 1;
-    day = addDays(day, -1);
-  }
-  return count;
-}
-
-/** Share of habits done on each of the last `days` days, oldest first. */
-export function consistency(data: AppData, today: DayKey, days: number): { day: DayKey; done: number; total: number }[] {
-  const habits = data.rhythm.habits;
-  return lastDays(today, days).map((day) => ({ day, done: habits.filter((h) => h.history.includes(day)).length, total: habits.length }));
-}
-
-export const habitsDoneOn = (data: AppData, day: DayKey): number => data.rhythm.habits.filter((h) => h.history.includes(day)).length;
 
 export function tasksInTrack(data: AppData, track: 'academic' | 'kawing' | 'astral'): Task[] {
   const ids = new Set(data.focus.projects.filter((p) => p.track === track).map((p) => p.id));
@@ -238,3 +223,4 @@ export function searchMind(mind: MindState, query: string): MindNode[] {
   const tagged = new Set(mind.edges.filter((e) => tags.has(e.target)).map((e) => e.source));
   return mind.nodes.filter((n) => n.kind !== 'hub' && (matches(n) || tagged.has(n.id)));
 }
+

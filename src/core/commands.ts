@@ -1,18 +1,23 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
 import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
-import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
+import { changeHabits, type HabitCommand } from './habit-commands';
+import { tickDay } from './habits';
+import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
+import { meProblem } from './me';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, Me, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
   | { type: 'priority.toggle'; done: boolean }
   | { type: 'sleep.log'; hours: number; quality: SleepLog['quality']; date?: DayKey }
   | { type: 'settings.update'; patch: Partial<Settings> }
+  /** Replaces the whole profile card, so a detail that is left out is gone. */
+  | { type: 'me.save'; me: Me }
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
@@ -25,7 +30,8 @@ export type Command =
   | { type: 'routine.save'; workout: Omit<Workout, 'id'> & { id?: string }; weekdays: number[] }
   /** Takes the saved workout and its days away. Logged sessions stay. */
   | { type: 'routine.delete'; workoutId: string }
-  | { type: 'workout.complete'; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
+  /** `key` names one finished session: sent again, it is saved once, and what it adds goes into the saved one. */
+  | { type: 'workout.complete'; key?: string; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
@@ -35,7 +41,7 @@ export type Command =
   | { type: 'meal.remove'; mealId: string }
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
-  | { type: 'habit.toggle'; habitId: string; date?: DayKey }
+  | HabitCommand
   | { type: 'reset.complete'; minutes: number }
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
   | { type: 'task.complete'; taskId: string }
@@ -80,7 +86,7 @@ const badDue = 'The due date must be written as YYYY-MM-DD.';
 /** How long a note just saved can be taken back. */
 export const UNDO_MS = 120_000;
 
-const SETTING_OK: { [K in keyof Required<Settings>]: (value: Required<Settings>[K]) => boolean } = {
+const SETTING_OK: { [K in Exclude<keyof Settings, 'me'>]-?: (value: Required<Settings>[K]) => boolean } = {
   theme: (v) => v === 'dark' || v === 'light' || v === 'system',
   heatAdjust: (v) => typeof v === 'boolean',
   heatIndexC: (v) => between(v, 0, 70),
@@ -108,6 +114,36 @@ function workoutProblem(data: AppData, { title, sets, run, durationMin, effort }
 
 const mealOk = ({ name, kcal, proteinG }: { name: string; kcal: number; proteinG: number }) => Boolean(name.trim()) && between(kcal, 0, 10000) && between(proteinG, 0, 500);
 const badMeal = 'A meal needs a name, calories and protein.';
+
+/**
+ * A finished session sent again changes the saved one as an edit does, and nothing saved is dropped. Whichever has
+ * more sets is taken as the newer: it wins where they differ, and every set the other alone has is kept.
+ */
+function sentAgain(data: AppData, saved: WorkoutSession, sent: Extract<Command, { type: 'workout.complete' }>, ctx: CommandContext): CommandResult {
+  const mine = { ...sent, title: sent.title.trim(), date: sent.date ?? saved.date, note: sent.note?.trim() || undefined };
+  const [newer, older] = mine.sets.length < saved.sets.length ? [saved, mine] : [mine, saved];
+  // shortcut: a set is known by its exercise and its place among that exercise's sets; sets need ids to tell apart two tabs that each did their own.
+  const unmatched = new Map<string, number>();
+  for (const { exerciseId } of newer.sets) unmatched.set(exerciseId, (unmatched.get(exerciseId) ?? 0) + 1);
+  const extra = older.sets.filter(({ exerciseId }) => {
+    const left = unmatched.get(exerciseId) ?? 0;
+    unmatched.set(exerciseId, left - 1);
+    return left <= 0;
+  });
+  const to = {
+    title: newer.title,
+    date: newer.date,
+    sets: [...newer.sets, ...extra],
+    durationMin: Math.max(saved.durationMin, mine.durationMin),
+    effort: newer.effort ?? older.effort,
+    note: newer.note ?? older.note,
+    run: newer.run ?? older.run,
+  };
+  const text = (s: typeof to) => JSON.stringify([s.title, s.date, s.durationMin, s.effort, s.note, s.run, s.sets.map((x) => [x.exerciseId, x.reps, x.loadKg, x.seconds])]);
+  const { title, date, sets, durationMin, effort, note, run } = saved;
+  if (text(to) === text({ title, date, sets, durationMin, effort, note, run })) return done(data, [], saved.id);
+  return applyCommand(data, { type: 'workout.edit', sessionId: saved.id, ...to }, ctx);
+}
 
 export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
   const at = ctx.now.toISOString();
@@ -245,9 +281,12 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       });
     }
     case 'workout.complete': {
+      const kept = command.key ? `session-once-${command.key}` : undefined;
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
-      const id = ctx.newId('session');
+      const saved = data.body.sessions.find((s) => s.id === kept);
+      if (saved) return sentAgain(data, saved, command, ctx);
+      const id = kept ?? ctx.newId('session');
       const date = command.date ?? today;
       const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('workoutId', command.workoutId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };
@@ -310,14 +349,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const events = data.events.map((e) => (e.kind === 'meal.logged' && e.refId === meal.id ? { ...e, title: meal.name, day: meal.date } : e));
       const next = { ...data, events, body: { ...data.body, meals: data.body.meals.map((m) => (m.id === meal.id ? meal : m)) } };
       // The tick follows only when the edit changes whether a day's target is met.
-      let { habits } = next.rhythm;
+      let { rhythm } = next;
       for (const day of new Set([before.date, meal.date])) {
         const was = fuelMet(data, day);
         const is = fuelMet(next, day);
-        if (was && !is) habits = untickHabits(habits, 'meal.logged', day);
-        if (!was && is) habits = tickDay(habits, 'meal.logged', day);
+        if (was && !is) rhythm = { ...rhythm, habits: untickHabits(rhythm.habits, 'meal.logged', day) };
+        if (!was && is) rhythm = tickDay(rhythm, 'meal.logged', day);
       }
-      return done({ ...next, rhythm: { ...next.rhythm, habits } }, [], meal.id);
+      return done({ ...next, rhythm }, [], meal.id);
     }
     case 'meal.remove': {
       const meal = data.body.meals.find((m) => m.id === command.mealId);
@@ -341,11 +380,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
       return done({ ...data, body: { ...data.body, monthly } });
     }
-    case 'habit.toggle': {
-      if (!data.rhythm.habits.some((h) => h.id === command.habitId)) return fail('not_found', 'That habit does not exist.');
-      const date = command.date ?? today;
-      const habits = data.rhythm.habits.map((h) => (h.id !== command.habitId ? h : { ...h, history: h.history.includes(date) ? h.history.filter((d) => d !== date) : [...h.history, date].sort() }));
-      return done({ ...data, rhythm: { ...data.rhythm, habits } });
+    case 'habit.toggle':
+    case 'habit.add':
+    case 'habit.set':
+    case 'habit.skip':
+    case 'habit.save':
+    case 'habit.archive': {
+      const result = changeHabits(data, command, today, ctx.newId);
+      return 'message' in result ? fail(result.code, result.message) : done(result.data, [], result.id);
     }
     case 'reset.complete': {
       if (!between(command.minutes, 1, 240)) return fail('invalid', 'A reset lasts from 1 to 240 minutes.');
@@ -392,6 +434,11 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (next.priority?.taskId !== command.taskId) return done(next);
       const { taskId: _, ...priority } = next.priority;
       return done({ ...next, priority });
+    }
+
+    case 'me.save': {
+      const problem = meProblem(command.me, dayKey(ctx.now));
+      return problem ? fail('invalid', problem) : done({ ...data, settings: { ...data.settings, me: command.me } });
     }
 
     case 'matrix.update': {

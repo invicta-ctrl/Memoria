@@ -1,0 +1,60 @@
+/* The profile: who, the figure, three numbers, the life bar. From 1100 px the figure stands beside the rest. */
+.me { gap: var(--space-5); max-width: var(--column-max); }
+.me h2 { font-size: var(--text-lg); }
+.me-bar-top { margin-top: var(--space-2); }
+.me-bar-top .round { width: 48px; height: 48px; color: var(--text); }
+.me-bar-top .page-bar-title { font-size: var(--text-lg); }
+.me-balance { flex: none; width: 48px; }
+
+.me-who { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.me-who > div { min-width: 0; }
+.me-photo.portrait { width: 72px; height: 72px; font-size: var(--text-2xl); }
+.me-who h1 { font-family: var(--font-display); overflow-wrap: anywhere; }
+.me-who p { color: var(--text-2); overflow-wrap: anywhere; }
+
+.me-week { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; }
+.me-week h2 { align-self: flex-start; padding: 0 var(--space-1); color: var(--text-2); font-size: var(--text-md); font-weight: 650; }
+/* A little into the page's padding, so that 420 px of figure and its labels still fit at 320 px. */
+.me-figure { width: calc(100% + var(--space-4)); height: clamp(420px, 52svh, 34rem); }
+.me-figure .figure { width: auto; height: 100%; margin-inline: auto; }
+/* The warm light behind the figure, in dark only. */
+:root[data-theme="dark"] .me-figure { background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 20%, transparent), transparent); }
+.me-week .segmented { align-self: center; min-width: 12rem; }
+
+.me-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+/* The life bar */
+.me-life { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text-2); }
+.me-life h2 { color: var(--text); }
+.me-life .btn { align-self: flex-start; margin-top: var(--space-1); }
+.me-life-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.me-life-top p { color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.me-bar { position: relative; height: 6px; margin-block: var(--space-2); border-radius: var(--radius-pill); background: var(--fill-strong); }
+.me-bar i { position: relative; display: block; width: calc(var(--share) * 100%); min-width: 14px; height: 100%; border-radius: inherit; background: var(--accent-fill); }
+.me-bar i::after { content: ""; position: absolute; top: 50%; right: -7px; width: 14px; height: 14px; border: 3px solid var(--accent); border-radius: 50%; background: var(--switch-thumb); transform: translateY(-50%); }
+.me-life-ends { display: flex; justify-content: space-between; color: var(--text); font-size: var(--text-sm); font-weight: 650; }
+
+.me-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4) var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-spring); }
+.me-more > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.me-more span span, .me-more svg { color: var(--text-3); font-size: var(--text-sm); }
+.me-more:active { background: var(--box-press); transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
+@media (hover: hover) { .me-more:hover { background: var(--box-press); } }
+
+.me-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.me-form-photo { display: flex; align-items: center; gap: var(--space-4); }
+.me-form-photo > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.me-form-photo .portrait { width: 88px; height: 88px; font-size: var(--text-3xl); }
+.me-pick { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--fill); font-weight: 650; cursor: pointer; }
+.me-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.me-pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@media (min-width: 1100px) {
+  .me { display: grid; grid-template-columns: 28rem minmax(0, 30rem); grid-template-rows: auto auto 1fr; grid-template-areas: "bar bar" "week who" "week side"; justify-content: center; align-items: start; gap: var(--space-5) var(--space-8); max-width: var(--content-max); }
+  .me-bar-top { grid-area: bar; margin-top: 0; gap: var(--space-4); }
+  .me-bar-top .page-bar-title { flex: none; }
+  .me-balance { display: none; }
+  .me-who { grid-area: who; }
+  .me-week { position: sticky; top: calc(var(--header-height) + var(--space-2)); grid-area: week; }
+  .me-side { grid-area: side; }
+  .me-figure { height: clamp(420px, calc(100svh - var(--header-height) - 15rem), 46rem); }
+}

@@ -15,7 +15,7 @@ function Item({ to, current, icon: Icon, name, badge, area }: { to: string; curr
   return (
     <li>
       <a className="nav-link" data-area={area} href={to} aria-current={current ? 'page' : undefined}>
-        <span className={area && `nav-icon accent-${area}`}><Icon size={24} filled={current} /></span>
+        <span><Icon size={24} filled={current} /></span>
         <span className="nav-name">{name}</span>
         {badge && <span className="nav-badge num">{badge}</span>}
       </a>

@@ -1,32 +1,10 @@
-// The figure on screen: the 3D rig where WebGL works, the flat front and back drawing where it does not.
+// The monthly shape on screen: the 3D figure where WebGL works, the still picture where it does not.
 import { useEffect, useRef, useState } from 'react';
 import { SegmentedControl } from '../../components';
 import { useThemeName } from '../../core/theme';
 import { hasWebGL } from '../../core/webgl';
-import { morphPart, PARTS, REFERENCE_HEIGHT_CM } from './figure';
+import { Figure } from '../../figure/Figure';
 import type { Rig, RigState } from './rig';
-
-function Flat({ levels, morph, heightCm, label }: RigState & { label: string }) {
-  const stretch = heightCm / REFERENCE_HEIGHT_CM;
-  return (
-    <div className="body-flat">
-      {(['Front', 'Back'] as const).map((side) => {
-        const facing = side === 'Front' ? 1 : -1;
-        return (
-          <figure key={side}>
-            <svg viewBox="-42 -200 84 204" role="img" aria-label={`${side} view. ${label}`}>
-              {[...PARTS].sort((a, b) => facing * (a.z - b.z)).map((part, i) => {
-                const shape = morphPart(part, morph);
-                return <ellipse key={i} className={part.muscle ? `body-heat-${levels[part.muscle]}` : 'body-neutral'} cx={facing * shape.x * 100} cy={-part.y * stretch * 100} rx={shape.rx * 100} ry={part.ry * stretch * 100} />;
-              })}
-            </svg>
-            <figcaption>{side}</figcaption>
-          </figure>
-        );
-      })}
-    </div>
-  );
-}
 
 export function BodyView({ label, ...state }: RigState & { label: string }) {
   // Subscribing renders again on a theme change, and the effect below then re-reads the token colors.
@@ -36,17 +14,28 @@ export function BodyView({ label, ...state }: RigState & { label: string }) {
   const drag = useRef<{ x: number; angle: number } | null>(null);
   const angle = useRef(0);
   const [flat, setFlat] = useState(() => !hasWebGL());
+  // Nothing of the 3D is asked for until its place comes on screen.
+  const [seen, setSeen] = useState(false);
   const [ready, setReady] = useState(false);
   const [side, setSide] = useState('front');
 
   useEffect(() => {
-    if (flat) return;
+    if (flat || seen || !host.current) return;
+    const watch = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setSeen(true); });
+    watch.observe(host.current);
+    return () => watch.disconnect();
+  }, [flat, seen]);
+
+  useEffect(() => {
+    if (flat || !seen) return;
     let live = true;
     import('./rig')
-      .then(({ createRig }) => {
+      .then(async ({ createRig }) => {
         if (!live || !host.current) return;
-        rig.current = createRig(host.current, () => setFlat(true));
-        rig.current.turn(angle.current);
+        const made = await createRig(host.current, () => setFlat(true));
+        if (!live) return made.dispose();
+        rig.current = made;
+        made.turn(angle.current);
         setReady(true);
       })
       .catch(() => live && setFlat(true));
@@ -56,7 +45,7 @@ export function BodyView({ label, ...state }: RigState & { label: string }) {
       rig.current = null;
       setReady(false);
     };
-  }, [flat]);
+  }, [flat, seen]);
 
   useEffect(() => {
     if (ready) rig.current?.update(state);
@@ -70,8 +59,8 @@ export function BodyView({ label, ...state }: RigState & { label: string }) {
   if (flat) {
     return (
       <div className="body-view">
-        <p className="body-note">3D is not available here, so this is the flat view.</p>
-        <Flat {...state} label={label} />
+        <p className="body-note">3D is not available here, so this is a still picture.</p>
+        <Figure view="front" alt="Still figure." />
       </div>
     );
   }
@@ -94,7 +83,7 @@ export function BodyView({ label, ...state }: RigState & { label: string }) {
       />
       {!ready && <p className="body-note">Loading the 3D view.</p>}
       <SegmentedControl
-        label="Facing"
+        label="Turn"
         options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]}
         value={side}
         onChange={(next) => {

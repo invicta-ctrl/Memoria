@@ -3,11 +3,11 @@
 
 /* Words, not a number, so a size down from the other heroes. */
 .core-hub-hero { flex: none; }
-.core-hub-hero .hero-number { font-size: 2.5rem; line-height: 1.1; }
+.core-hub-hero .hero-number { font-size: var(--text-4xl); line-height: 1.1; }
 
 .core-hub-section { min-width: 0; }
 .core-hub-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.core-hub-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
+.core-hub-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
 .core-hub-text { color: var(--text-2); font-size: var(--text-sm); }
 .core-hub-error { color: var(--danger); font-size: var(--text-sm); }
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
@@ -15,10 +15,10 @@
 
 /* Status.tsx: the sheet body spaces its own children, so the wrapper spaces these, a step wider to set the lists apart. */
 .core-hub-status { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.core-hub-status .core-hub-value { color: var(--text); font-family: var(--font-num); font-size: var(--text-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.core-hub-status .core-hub-value { color: var(--text); font-family: var(--font-num); font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* AppControls.tsx: a waiting update is edged in the accent; the reset sits alone, well clear, under its own heading. */
-.core-hub-app .core-hub-update { box-shadow: inset 0 0 0 2px var(--accent); }
+.core-hub-app .core-hub-update { box-shadow: inset 0 0 0 2px var(--tint); }
 .core-hub-app .core-hub-danger { margin-block: var(--space-6) var(--space-4); border: var(--hairline-width) solid var(--danger); }
 .core-hub-app .group-header + .core-hub-danger { margin-top: 0; }
 .core-hub-app .core-hub-danger h3, .core-hub-app .core-hub-reset { color: var(--danger); }

@@ -93,6 +93,19 @@ export const readSaved = (page: Page, ...lists: string[]) =>
     };
   }), lists);
 
+/** The pictures of the still figures on screen have all arrived and have a size. */
+export async function checkFigures(page: Page, count: number) {
+  const figures = page.locator('main .figure');
+  await expect(figures).toHaveCount(count);
+  for (const figure of await figures.all()) {
+    await figure.scrollIntoViewIfNeeded();
+    const box = (await figure.boundingBox())!;
+    expect(Math.min(box.width / 100, box.height / 200)).toBeGreaterThan(1);
+    await expect(figure.locator('img[data-part="figure"]')).toHaveCount(1);
+    await expect.poll(() => figure.locator('img').evaluateAll((images) => images.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalHeight > 300))).toBe(true);
+  }
+}
+
 /** Writes rows as another tab would. Reload to see them. */
 export const writeSaved = (page: Page, rows: SavedRow[]) =>
   page.evaluate((added) => new Promise<void>((resolve, reject) => {

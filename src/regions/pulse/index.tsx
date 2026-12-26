@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Board, DayStrip, ScreenHeader, SegmentedControl } from '../../components';
 import { RepeatIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
+import { plannedOn } from '../../core/habits';
 import { habitsDoneOn, isLowSleep, openLoops } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
@@ -50,7 +51,7 @@ function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; 
   const all = openLoops(data, today);
   const loops = narrow ? essentialLoops(data, today) : all;
   const history = narrow ? [] : strips(data, today);
-  const habitsLeft = data.rhythm.habits.length - habitsDoneOn(data, today);
+  const habitsLeft = plannedOn(data, today).length - habitsDoneOn(data, today);
 
   return (
     <>

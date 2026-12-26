@@ -18,7 +18,7 @@ export function applyTheme(preference: ThemePreference): () => void {
   const apply = () => {
     const theme = preference === 'system' ? (media.matches ? 'light' : 'dark') : preference;
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', readToken('--bg'));
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', readToken('--bg'));
   };
   apply();
   if (preference !== 'system') return () => undefined;

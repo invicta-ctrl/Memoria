@@ -1,25 +1,19 @@
-// The 3D Body tab: a week's muscle heatmap, neglected muscles and XP, and the monthly shape sliders.
+// The Progress tab: a week's muscles on the figure, the neglected ones, and the monthly shape sliders with the 3D figure.
 import { useState } from 'react';
 import { Button, GroupedList, GroupedRow, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { monthKey, weekStart } from '../../core/dates';
-import { heatLevel, muscleXp, NEGLECTED_SETS, neglectedMuscles, weekSets } from '../../core/rules';
-import { MUSCLE_GROUPS, type AppData, type BodyMorph, type BodySnapshot, type DayKey, type MuscleGroup } from '../../core/types';
+import { heatLevel, NEGLECTED_SETS, neglectedMuscles, weekSets } from '../../core/rules';
+import { MUSCLE_GROUPS, type AppData, type BodyMorph, type DayKey } from '../../core/types';
+import { Figure } from '../../figure/Figure';
+import type { View } from '../../figure/layers';
 import { BodyView } from './BodyView';
-import { MUSCLE_LABELS, shortDate, typed, weekOptions } from './logic';
+import { MUSCLE_LABELS, REFERENCE_HEIGHT_CM, shapeDraft, shortDate, typed, weekOptions, type ShapeDraft } from './logic';
 
 const SLIDERS: [keyof BodyMorph, string][] = [['bodyFat', 'Body fat'], ['shoulders', 'Shoulders'], ['waist', 'Waist'], ['muscle', 'Muscle']];
-const NEUTRAL: BodyMorph = { bodyFat: 0.5, shoulders: 0.5, waist: 0.5, muscle: 0.5 };
+/** How strongly each heat level shows on the figure. body.css gives the swatches the same. */
+const OPACITY = [0, 0.35, 0.55, 0.8, 1];
 const monthName = (month: string, style: 'short' | 'long' = 'long') => new Date(`${month}-15T12:00`).toLocaleDateString('en-US', { month: style, ...(style === 'long' ? { year: 'numeric' as const } : {}) });
-
-interface Draft {
-  month: string;
-  heightCm: string;
-  weightKg: string;
-  morph: BodyMorph;
-}
-
-const draftOf = (month: string, snapshot?: BodySnapshot): Draft => ({ month, heightCm: String(snapshot?.heightCm ?? 170), weightKg: String(snapshot?.weightKg ?? 70), morph: snapshot?.morph ?? NEUTRAL });
 
 export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   const { dispatch } = useAppData();
@@ -27,7 +21,6 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   const [picked, setPicked] = useState<DayKey | null>(null);
   const week = picked && weeks.includes(picked) ? picked : weekStart(today);
   const sets = weekSets(data, week);
-  const xp = muscleXp(data);
   const neglected = neglectedMuscles(sets);
   const isThisWeek = week === weekStart(today);
   const weekName = `Week of ${shortDate(week)}`;
@@ -36,17 +29,18 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   const thisMonth = monthKey(today);
   // The last three saved months and this one.
   const months = [...new Set([...monthly.slice(-3).map((m) => m.month), thisMonth])];
-  const at = (month: string) => draftOf(month, monthly.find((m) => m.month === month) ?? monthly.filter((m) => m.month < month).at(-1));
+  const at = (month: string) => shapeDraft(month, monthly.find((m) => m.month === month) ?? monthly.filter((m) => m.month < month).at(-1));
   const [month, setMonth] = useState(() => monthly.at(-1)?.month ?? thisMonth);
   // Edits count only while what they started from is still what is saved, so a reset drops them.
-  const [edited, setEdited] = useState<{ from: string; draft: Draft } | null>(null);
+  const [edited, setEdited] = useState<{ from: string; draft: ShapeDraft } | null>(null);
+  const [view, setView] = useState<View>('front');
   const saved = at(month);
   const from = JSON.stringify(saved);
   const draft = edited?.from === from ? edited.draft : saved;
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
-  const edit = (next: Draft) => {
+  const edit = (next: ShapeDraft) => {
     setStatus('');
     setError('');
     setEdited({ from, draft: next });
@@ -70,17 +64,17 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
     setEdited(null);
   };
 
-  const levels = Object.fromEntries(MUSCLE_GROUPS.map((m) => [m, heatLevel(sets[m])])) as Record<MuscleGroup, number>;
+  const lit = Object.fromEntries(MUSCLE_GROUPS.map((m) => [m, OPACITY[heatLevel(sets[m])]!]));
   const worked = MUSCLE_GROUPS.length - neglected.length;
   const height = typed(draft.heightCm);
+  const summary = `${weekName}: ${worked} of ${MUSCLE_GROUPS.length} muscles at ${NEGLECTED_SETS} sets or more. Sets are in the muscle list.`;
 
   return (
     <div className="body-grid">
       <div className="body-column">
-        <BodyView levels={levels} morph={draft.morph} heightCm={height >= 50 && height <= 272 ? height : 170} label={`${weekName}: ${worked} of ${MUSCLE_GROUPS.length} muscles at ${NEGLECTED_SETS} sets or more. Figures are in the muscle list.`} />
-        <p className="group-footer">A segmented placeholder figure. No anatomy model files are included yet.</p>
-
-        <div className="body-panel">
+        <section className="body-panel" aria-label="Muscles this week">
+          <div className="body-still"><Figure view={view} lit={lit} alt={`${view === 'front' ? 'Front' : 'Back'} view. ${summary}`} /></div>
+          <SegmentedControl label="Side" options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={view} onChange={setView} />
           <label className="body-slider">
             <span className="body-line"><span>Week</span><span className="num">{weekName}{isThisWeek ? ' (so far)' : ''}</span></span>
             <input type="range" min={0} max={weeks.length - 1} step={1} value={weeks.indexOf(week)} aria-valuetext={weekName} onChange={(e) => setPicked(weeks[Number(e.target.value)] ?? null)} />
@@ -90,16 +84,18 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
               <li key={text}><span className={`body-swatch body-fill-${level}`} aria-hidden />{text}</li>
             ))}
           </ol>
-        </div>
+        </section>
 
         <section className="body-panel" aria-labelledby="body-morph">
           <h2 className="body-heading" id="body-morph">Monthly shape</h2>
           <SegmentedControl label="Month" options={months.map((m) => ({ value: m, label: monthName(m, 'short') }))} value={draft.month} onChange={pick} />
-          {!monthly.some((m) => m.month === draft.month) && <p className="body-note">Nothing saved for this month yet. These start from the month before.</p>}
+          {!monthly.some((m) => m.month === draft.month) && monthly.some((m) => m.month < draft.month) && <p className="body-note">Nothing saved for this month yet. These start from the month before.</p>}
+          <BodyView morph={draft.morph} heightCm={height >= 50 && height <= 272 ? height : REFERENCE_HEIGHT_CM} label={`Monthly shape, ${monthName(draft.month)}.`} />
           {SLIDERS.map(([key, label]) => (
             <label className="body-slider" key={key}>
-              <span className="body-line"><span>{label}</span><span className="num">{Math.round(draft.morph[key] * 100)}%</span></span>
-              <input type="range" min={0} max={1} step={0.01} value={draft.morph[key]} aria-label={label} aria-valuetext={`${Math.round(draft.morph[key] * 100)}%`} onChange={(e) => edit({ ...draft, morph: { ...draft.morph, [key]: Number(e.target.value) } })} />
+              <span>{label}</span>
+              <input type="range" min={0} max={1} step={0.01} value={draft.morph[key]} aria-label={label} aria-valuetext={`${Math.round(draft.morph[key] * 100)} of 100`} onChange={(e) => edit({ ...draft, morph: { ...draft.morph, [key]: Number(e.target.value) } })} />
+              <span className="body-ends" aria-hidden><span>Less</span><span>More</span></span>
             </label>
           ))}
           <div className="body-pair">
@@ -116,13 +112,12 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
         <GroupedList header="Neglected muscles" footer={`Under ${NEGLECTED_SETS} weighted sets in the week of ${shortDate(week)}.${isThisWeek ? ' The week is still open.' : ''}`}>
           <GroupedRow title={neglected.length ? neglected.map((m) => MUSCLE_LABELS[m]).join(', ') : 'None. Every muscle got its sets.'} />
         </GroupedList>
-        <GroupedList header="Muscles" footer="A secondary muscle counts half a set. XP is ten points for each set on record.">
+        <GroupedList header="Muscles" footer="A secondary muscle counts half a set.">
           {MUSCLE_GROUPS.map((muscle) => (
             <GroupedRow
               key={muscle}
-              leading={<span className={`body-swatch body-fill-${levels[muscle]}`} aria-hidden />}
+              leading={<span className={`body-swatch body-fill-${heatLevel(sets[muscle])}`} aria-hidden />}
               title={MUSCLE_LABELS[muscle]}
-              subtitle={<span className="num">{xp[muscle]} XP</span>}
               trailing={<span className="num">{sets[muscle]} {sets[muscle] === 1 ? 'set' : 'sets'}</span>}
             />
           ))}

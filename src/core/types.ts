@@ -1,4 +1,5 @@
 // Domain types for every region. Everything here is plain JSON so the Phase 1 API can carry it unchanged.
+import type { HABIT_ICONS } from './habit-commands';
 
 export type RegionId = 'pulse' | 'mind' | 'notes' | 'body' | 'rhythm' | 'focus' | 'network';
 /** Local calendar day, YYYY-MM-DD. */
@@ -7,8 +8,22 @@ export type IsoDateTime = string;
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 
+/** The owner's own profile card. It is typed in by hand and nothing here is guessed. */
+export interface Me {
+  nickname?: string;
+  /** One short line under the name. */
+  line?: string;
+  /** A small JPEG as a data: address. */
+  photo?: string;
+  birthday?: DayKey;
+  /** In years, for the life bar. LIFE_EXPECTANCY until it is changed. */
+  expectedAge?: number;
+}
+
 export interface Settings {
   theme: ThemePreference;
+  /** Missing until something on the profile is filled in. */
+  me?: Me;
   /** Pampanga Heat Adjust for runs. */
   heatAdjust: boolean;
   heatIndexC: number;
@@ -230,6 +245,8 @@ export interface BodyState {
 
 /* Rhythm */
 
+export type HabitIcon = (typeof HABIT_ICONS)[number];
+
 export interface Habit {
   id: string;
   label: string;
@@ -238,6 +255,26 @@ export interface Habit {
   autoTick: MemoryEventKind[];
   /** Days on which it was done. */
   history: DayKey[];
+  icon?: HabitIcon;
+  /** An amount to reach each day, with its unit and the size of one step. All three or none. */
+  target?: number;
+  unit?: string;
+  step?: number;
+  /** Weekdays it is planned on, 0 is Sunday. Absent means every day. */
+  days?: number[];
+  /** Days before this one are not counted. */
+  startedOn?: DayKey;
+  /** Days from this one on are not counted. */
+  archivedOn?: DayKey;
+}
+
+/** One habit on one day that has an amount or was skipped. The id is `<habit>:<day>`. */
+export interface HabitLog {
+  id: string;
+  habitId: string;
+  date: DayKey;
+  amount?: number;
+  skipped?: boolean;
 }
 
 export interface ResetSession {
@@ -249,6 +286,7 @@ export interface ResetSession {
 export interface RhythmState {
   habits: Habit[];
   resets: ResetSession[];
+  logs: HabitLog[];
 }
 
 /* Focus */

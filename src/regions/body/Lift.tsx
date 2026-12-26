@@ -1,15 +1,18 @@
 // A lift, set by set with rest, then the finish screen. Everything but what is being announced is in the draft.
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { Button, buttonVariants, GroupedList, GroupedRow, Meter, Sheet } from '../../components';
-import { CheckIcon } from '../../components/icons';
+import { Button, buttonVariants, GroupedList, GroupedRow, Sheet } from '../../components';
+import { BackIcon, CheckIcon, PlayIcon } from '../../components/icons';
 import { formatClock, secondsLeft } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { addDays, dayKey, daysBetween } from '../../core/dates';
 import { readDraft, useDraft, writeDraft } from '../../core/drafts';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
-import { anyDone, badSet, doneLogs, finish, goTo, isLeft, lastDoneAt, markDone, minutes, nextPlace, openLift, parseLift, refresh, restsAfter, SESSION_DRAFT, shiftRest, skipSet, typeSet, undoSet, written, type Lift, type LiftItem } from './session';
-import { amount, detail, lastLine, lastSession } from './logic';
+import { Figure } from '../../figure/Figure';
+import { bestView } from '../../figure/layers';
+import { MuscleThumb, spotOf } from './Card';
+import { anyDone, badSet, doneLogs, doneTimes, finish, goTo, isLeft, markDone, minutes, nextPlace, openLift, parseLift, refresh, restsAfter, SESSION_DRAFT, shiftRest, skipSet, typeSet, undoSet, written, type Lift, type LiftItem } from './session';
+import { amount, detail, lastLine, lastSession, MUSCLE_LABELS, SPOT, worked } from './logic';
 import { dayName, nextPlanned, weekPlan, weeksInARow } from './plan';
 import { Choices } from './send';
 import { Stepper } from './Stepper';
@@ -134,6 +137,7 @@ export function LiftScreen({ data, today, startId, onDone }: { data: AppData; to
 function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edited: boolean; onEnd: () => void }) {
   const now = useNow();
   const heading = useTop();
+  const main = useRef<HTMLButtonElement>(null);
   useAwake();
   // The end of a rest or of a timed set is shown and said. A set marked done is only said: the row of sets shows it.
   const [said, setSaid] = useState('');
@@ -147,6 +151,10 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
   const next = nextPlace(lift);
   const others = lift.items.map((_, k) => (lift.item + k) % lift.items.length).filter((i) => i !== lift.item && lift.items[i]!.sets.some(isLeft));
   const place = `${lift.item}:${lift.set}`;
+  // The figure shows only what the exercise on screen works.
+  const { muscles, primary, lit } = worked(data, [{ exerciseId: item.exerciseId, sets: 1 }]);
+  const all = lift.items.flatMap((i) => i.sets);
+  const sofar = all.filter((s) => s.at !== undefined).length;
 
   useEffect(() => setError(''), [place]);
   useEffect(() => {
@@ -176,31 +184,69 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
     change(markDone(lift, Date.now()), `${name}, set ${lift.set + 1} done.`);
   };
   const open = (i: number, s?: number) => change(goTo(lift, i, s));
+  // A press that ends the rest takes its own button away, so the keyboard goes on to the main one.
+  const rested = (to: Lift) => {
+    change(to);
+    if (to.rest === undefined) main.current?.focus();
+  };
 
   return (
     <div className="body-lift">
-      <header className="body-lift-head">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>{lift.title}</h1>
-          <p className="body-note num">{formatClock(secondsLeft(now, lift.startedAt))} · Exercise {lift.item + 1} of {lift.items.length}</p>
-        </div>
-        <Button onClick={onEnd}>End</Button>
+      {/* Back leaves the session open: Train and Today then say Continue. */}
+      <header className="page-bar">
+        <a className="round" href={href('body', 'train')} aria-label="Back to Train"><BackIcon size={22} /></a>
+        <h1 ref={heading} tabIndex={-1} className="page-bar-title">{lift.title}</h1>
+        <span className="page-bar-end"><Button onClick={onEnd}>End</Button></span>
       </header>
       <p className="body-note" role="status">{edited ? 'The workout changed. Done sets are kept.' : ''}</p>
 
-      <nav className="body-strip" aria-label="Exercises">
+      <div className="body-stage" data-legs={(SPOT[primary[0] ?? 'chest'] > 0.45) || undefined} style={spotOf(primary)}>
+        <Figure view={bestView(primary)} lit={lit} alt={muscles.length ? `Body figure. ${name} works ${muscles.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(', ')}.` : 'Body figure.'} />
+      </div>
+
+      <section className="body-frost body-deck" aria-label="This exercise">
+      <nav className="body-thumbs" aria-label="Exercises">
         {lift.items.map((other, i) => {
           const over = !other.sets.some(isLeft);
           return (
-            <button key={other.key} type="button" className="body-chip num" aria-current={i === lift.item ? 'step' : undefined} aria-label={`${i + 1}, ${nameOf(data, other.exerciseId)}${over ? ', no sets left' : ''}`} onClick={() => open(i)}>
-              {i + 1}{over && <CheckIcon size={16} />}
+            <button key={other.key} type="button" aria-current={i === lift.item ? 'step' : undefined} aria-label={`${i + 1}, ${nameOf(data, other.exerciseId)}${over ? ', no sets left' : ''}`} onClick={() => open(i)}>
+              <MuscleThumb exercise={data.body.exercises.find((e) => e.id === other.exerciseId)} />
+              {over && <CheckIcon size={16} className="body-over" />}
             </button>
           );
         })}
       </nav>
 
-      <div>
-        <h2 className="body-heading">{name}</h2>
+      <div className="body-progress">
+        <div role="progressbar" aria-label="Sets done" aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={sofar} aria-valuetext={`${sofar} of ${all.length} sets`}>
+          <i style={{ width: `${(sofar / all.length) * 100}%` }} />
+        </div>
+        <p className="num">
+          <span><span className="visually-hidden">Time </span>{formatClock(secondsLeft(now, lift.startedAt))}</span>
+          <span aria-hidden>{sofar} of {all.length} sets</span>
+        </p>
+      </div>
+
+      <section className="body-resting" aria-label="Rest">
+        {lift.rest !== undefined && (
+          <>
+            <p className="body-count num" role="timer" aria-label="Rest left">{formatClock(secondsLeft(lift.rest, now))}</p>
+            <div className="body-transport">
+              <button type="button" aria-label="−15 s" onClick={() => rested(shiftRest(lift, -15, Date.now()))}>−15</button>
+              <button type="button" className="body-go" aria-label="Skip rest" onClick={() => rested({ ...lift, rest: undefined })}><PlayIcon size={24} filled /></button>
+              <button type="button" aria-label="+15 s" onClick={() => change(shiftRest(lift, 15, Date.now()))}>+15</button>
+            </div>
+          </>
+        )}
+        <p className="body-note" role="status">{said}</p>
+        <p className="visually-hidden" role="status">{heard}</p>
+      </section>
+
+      <div className="body-exercise">
+        <div>
+          <h2 className="body-title">{name}</h2>
+          <p className="body-note num">Exercise {lift.item + 1} of {lift.items.length}</p>
+        </div>
         {last && <p className="body-note num">{last}</p>}
       </div>
 
@@ -219,36 +265,22 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
 
       <Numbers key={`${item.key}:${lift.set}`} item={item} index={lift.set} onChange={(patch) => change(typeSet(lift, patch))} />
 
-      {timed && set.at === undefined && (lift.work === undefined
-        ? <Button block onClick={() => change({ ...lift, rest: undefined, work: Date.now() + set.seconds! * 1000 })} disabled={badSet(set)}>Start</Button>
-        : (
-          <>
-            <p className="body-count num" role="timer" aria-label="Set time left">{formatClock(secondsLeft(lift.work, now))}</p>
-            <Button block onClick={() => change({ ...lift, work: undefined })}>Stop</Button>
-          </>
-        ))}
+      {timed && set.at === undefined && (
+        <>
+          {lift.work !== undefined && <p className="body-count num" role="timer" aria-label="Set time left">{formatClock(secondsLeft(lift.work, now))}</p>}
+          {/* One button for Start and Stop, so that the keyboard stays on it. */}
+          <Button block disabled={lift.work === undefined && badSet(set)} onClick={() => change(lift.work === undefined ? { ...lift, rest: undefined, work: Date.now() + set.seconds! * 1000 } : { ...lift, work: undefined })}>{lift.work === undefined ? 'Start' : 'Stop'}</Button>
+        </>
+      )}
 
+      {/* During a rest, Skip rest is the one orange. */}
       {set.at === undefined
-        ? <Button variant="primary" block className="body-main" onClick={done}>{restsAfter(lift) ? `Done, rest ${formatClock(item.restSec)}` : 'Done'}</Button>
-        : <Button variant="primary" block className="body-main" onClick={() => (next ? open(next.item, next.set) : change(finish(lift, Date.now())))}>{next ? 'Next set' : 'Finish'}</Button>}
+        ? <Button ref={main} variant={lift.rest === undefined ? 'primary' : 'secondary'} block className="body-main" onClick={done}>{restsAfter(lift) ? `Done, rest ${formatClock(item.restSec)}` : 'Done'}</Button>
+        : <Button ref={main} variant="primary" block className="body-main" onClick={() => (next ? open(next.item, next.set) : change(finish(lift, Date.now())))}>{next ? 'Next set' : 'Finish'}</Button>}
       {set.at === undefined
         ? <Button variant="plain" onClick={() => change(skipSet(lift, Date.now()))}>Skip this set</Button>
         : <Button variant="plain" onClick={() => change(undoSet(lift))}>Undo this set</Button>}
       <p className="body-error" role="alert">{error || (badSet(set) && set.at !== undefined ? 'Check the numbers of this set.' : '')}</p>
-
-      <section className="body-resting" aria-label="Rest">
-        {lift.rest !== undefined && (
-          <>
-            <p className="body-count num" role="timer" aria-label="Rest left">{formatClock(secondsLeft(lift.rest, now))}</p>
-            <div className="body-rest-buttons">
-              <Button onClick={() => change(shiftRest(lift, -15, Date.now()))}>−15 s</Button>
-              <Button onClick={() => change({ ...lift, rest: undefined })}>Skip rest</Button>
-              <Button onClick={() => change(shiftRest(lift, 15, Date.now()))}>+15 s</Button>
-            </div>
-          </>
-        )}
-        <p className="body-note" role="status">{said}</p>
-        <p className="visually-hidden" role="status">{heard}</p>
       </section>
 
       {others.length > 0 && (
@@ -257,7 +289,7 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
             const other = lift.items[i]!;
             const left = other.sets.filter(isLeft);
             const first = left[0]!;
-            return <GroupedRow key={other.key} title={nameOf(data, other.exerciseId)} subtitle={<span className="num">{[`${left.length} × ${amount(first)}`, first.loadKg ? `${first.loadKg} kg` : ''].filter(Boolean).join(' · ')}</span>} onClick={() => open(i)} />;
+            return <GroupedRow key={other.key} title={nameOf(data, other.exerciseId)} subtitle={<span className="num">{[`${left.length} × ${amount(first)}`, first.loadKg ? `${first.loadKg} kg` : ''].filter(Boolean).join(', ')}</span>} onClick={() => open(i)} />;
           })}
         </GroupedList>
       )}
@@ -279,6 +311,29 @@ function Numbers({ item, index, onChange }: { item: LiftItem; index: number; onC
   );
 }
 
+/** The week so far as half a ring: the thick orange of what is done, and a thin line with a knob where it ends. */
+function Arc({ value, max }: { value: number; max: number }) {
+  const share = Math.min(1, value / max);
+  const half = (r: number) => `M ${100 - r} 100 A ${r} ${r} 0 0 1 ${100 + r} 100`;
+  const angle = Math.PI * (1 - share);
+  return (
+    <div className="card body-arc" role="meter" aria-label="This week" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value} of ${max}`}>
+      <svg viewBox="0 0 200 110" aria-hidden>
+        <linearGradient id="body-amber" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0">
+          <stop offset="0" style={{ stopColor: 'var(--accent-2)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--accent)' }} />
+        </linearGradient>
+        <path className="body-arc-track" d={half(92)} strokeWidth={3} />
+        <path className="body-arc-track" d={half(70)} strokeWidth={24} />
+        {share > 0 && <path className="body-arc-fill" d={half(92)} strokeWidth={3} pathLength={100} strokeDasharray={`${share * 100} 100`} />}
+        {share > 0 && <path className="body-arc-fill" d={half(70)} strokeWidth={24} pathLength={100} strokeDasharray={`${share * 100} 100`} />}
+        <circle cx={100 + 92 * Math.cos(angle)} cy={100 - 92 * Math.sin(angle)} r={6} />
+      </svg>
+      <p aria-hidden><b className="num">{value} of {max}</b> this week</p>
+    </div>
+  );
+}
+
 function Finish({ data, today, lift, onDone }: { data: AppData; today: DayKey; lift: Lift; onDone: (message: string) => void }) {
   const { dispatch } = useAppData();
   const heading = useTop();
@@ -287,9 +342,10 @@ function Finish({ data, today, lift, onDone }: { data: AppData; today: DayKey; l
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const sets = doneLogs(lift);
-  const last = lastDoneAt(lift) ?? lift.endedAt!;
-  const durationMin = minutes(lift.startedAt, lift.endedAt!, last);
-  const date = dayKey(new Date(last));
+  const times = doneTimes(lift);
+  const durationMin = minutes(lift.startedAt, lift.endedAt!, times.length ? Math.max(...times) : lift.endedAt!);
+  // The day of the first set, so that a session over midnight stays on the day it was planned for.
+  const date = dayKey(new Date(times.length ? Math.min(...times) : lift.endedAt!));
   const inPlan = data.body.split.some((s) => s.id === lift.splitId);
   const exercises = new Set(sets.map((s) => s.exerciseId)).size;
 
@@ -305,7 +361,7 @@ function Finish({ data, today, lift, onDone }: { data: AppData; today: DayKey; l
     busy.current = true;
     setSaving(true);
     setError('');
-    const result = await dispatch({ type: 'workout.complete', ...(inPlan ? { splitId: lift.splitId } : {}), ...(lift.workoutId ? { workoutId: lift.workoutId } : {}), sessionType: 'lift', title: lift.title, sets, durationMin, ...(lift.effort ? { effort: lift.effort } : {}), date });
+    const result = await dispatch({ type: 'workout.complete', key: String(lift.startedAt), ...(inPlan ? { splitId: lift.splitId } : {}), ...(lift.workoutId ? { workoutId: lift.workoutId } : {}), sessionType: 'lift', title: lift.title, sets, durationMin, ...(lift.effort ? { effort: lift.effort } : {}), date });
     if (result.ok) {
       onDone(`${lift.title} saved.`);
       return discard();
@@ -319,9 +375,9 @@ function Finish({ data, today, lift, onDone }: { data: AppData; today: DayKey; l
     <div className="body-lift body-finish">
       <div>
         <h1 ref={heading} tabIndex={-1}>{lift.title} is done</h1>
-        <p className="body-note num">{durationMin} min · {counted(sets.length, 'set')} · {counted(exercises, 'exercise')}</p>
+        <p className="body-note num">{durationMin} min, {counted(sets.length, 'set')}, {counted(exercises, 'exercise')}</p>
       </div>
-      {week.length > 0 && <Meter ring label="This week" value={week.filter((s) => s.state === 'done').length} max={week.length} />}
+      {week.length > 0 && <Arc value={week.filter((s) => s.state === 'done').length} max={week.length} />}
       {run > 0 && <p className="card body-rest-day">{counted(run, 'week')} in a row</p>}
       <div className="body-panel">
         <Choices label="How hard was it?" options={EFFORTS} picked={lift.effort ? [lift.effort] : []} onPick={([effort]) => save({ ...lift, effort })} />
