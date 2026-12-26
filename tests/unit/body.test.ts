@@ -6,7 +6,7 @@ import { doneSets, doneThisWeek, draftFor, formatPace, recall, targetPace, typed
 import { apply, seed, TODAY } from './helpers';
 
 const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
-const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', date: '2026-03-02', completedAt: '2026-03-02T09:00:00.000Z', type: 'lift', title: 'Upper', sets: [], durationMin: 60, ...more });
+const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', date: '2026-03-02', completedAt: '2026-03-02T09:00:00.000Z', type: 'lift', title: 'Upper', sets: [], durationMin: 60, muscles: {}, intensity: 'moderate', ...more });
 const bench = (reps: number, loadKg: number) => ({ exerciseId: 'bench', reps, loadKg });
 
 describe('lift draft and recall', () => {

@@ -25,6 +25,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Body's Today screen is "Day as a timeline" |
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
 | 2026-12-26 | No Cloudflare for now. The laptop serves Memoria on the home network while it is on |
+| 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
 
 ## Tasks now
 
@@ -34,7 +35,7 @@ Numbers are not reused. Task 1, finding notes again, and task 2, the shell and H
 |---|---|---|---|---|
 | 3 | Shared components, then the areas, in waves | Paused for usage, still that session's, `feat/components-rebuild`. `Board` came first and Home uses it. Body belongs to task 5 | For each wave: it follows `docs/redesign/contract.md`, task 4 has audited it, and Earl has seen before and after at iPhone and iPad size, light and dark | Yes to merge |
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
-| 5 | Body: Today, Train, Eat, Cook | In progress, `claude/project-thread-24vs2y`. The data foundation is built, pull request 5; the screens wait for `Board` and the contract | The steps in `docs/looks/body/spec-change.md` on that branch, one pull request each. Typed runs first | Yes to merge. Accepting the rest of that specification change: only the look and the runs are settled, and the data foundation was built before that answer. Also food targets, budget, training days, equipment, foods to avoid |
+| 5 | Body: Today, Train, Eat, Cook | In progress, the Body session, paused. The data foundation is merged (pull request 5) and the screens come next, on `Board` and the contract | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Yes to merge. Food targets, budget, training days, equipment, foods to avoid |
 | 6 | Serve Memoria on the home network from the laptop | Not started | A phone on the same Wi-Fi opens it, and nothing outside that network can | Yes to one firewall rule and to starting at sign-in |
 | 7 | Try it on a real iPhone and iPad | After task 6 | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 
