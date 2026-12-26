@@ -4,6 +4,19 @@
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Where it stands, 2026-12-26, 17:10 (Asia/Manila)
+
+This section is newer than everything below it.
+
+- **Merged:** pull request 21, the studio look's tokens and shared pieces, at Earl's word. `main` is live with it. Pull request 22 too.
+- **Cloudflare's lock is off** at Earl's word: the live address opens Memoria's own sign-in, and an owner account already existed.
+- **Base for the regions:** `feat/player-look`: `main`, the figure, the Rhythm drawings, and `.page-bar` in `src/styles/shell.css` (a screen's own top row on a phone; Search is then in More).
+- **Wave 1, each on its own pushed branch, no pull request yet:** `feat/home-studio` (being written), `feat/body-studio` (first round done with its checks green; a second round is making it closer to the pictures), `feat/rhythm-studio` (data and screens being written). A commit that starts with "wip" was not checked.
+- **Next:** finish the three, one Haiku reviewer with side-by-side pictures, lead's fixes, pull requests. Body and Rhythm merge when `checks` is green. **Home and the profile wait for Earl's yes to pictures.**
+- **The figure:** Earl chose the free Z-Anatomy model (CC BY-SA 4.0, credit needed), then: "smooth faceless head and smooth hands. copy the references exactly". So a smooth, skin-covered grey body in black shorts, where only the worked muscle shows real fibres. It keeps today's file names and sizes in `src/figure/still/`. The model, Blender's Python package and the first scripts are in `Memoria\worktrees\figure-tools` on the laptop, outside Git. Show Earl before it replaces anything. The running pose, the 3D body and the nerves come after.
+- **Folders:** Earl wants every Memoria folder inside `Memoria\worktrees`. `look`, `rhythm` and `sync` are there. The rest refused to move, most likely because old Git programs hold them open; try again after a restart with `git worktree move`. `Memoria-graph` and `Memoria-signin` hold unsaved changes: keep them.
+- **Lead's tools,** in `Memoria-handoff\test-results` on the laptop, outside Git: `shoot.mjs` (a screen beside its picture), `sheet.mjs`, `BRIEF.md` for writers and `FIGURE-BRIEF.md`.
+
 ## How Earl wants it done
 
 > Prepare for handoff to claude code, create a new session. I aant you to build exactly waht you showed me on the regions based on my requirements. Especially the screenshot i sent now
@@ -26,24 +39,25 @@ The main checkout, `D:\Documents\Projects\Memoria`, is far behind GitHub and ser
 3. Git and npm may need `C:\Program Files\Git\cmd` and `C:\Program Files\nodejs` on the path.
 4. Never run `npm install` outside a worktree: a folder without its own `package.json` makes npm change the Windows user folder. It happened once today and was put right.
 
-**Base branch: `feat/player-look`.** It holds `main`, the new design tokens, the shared components and the body figure. `main` still has the old warm look, so nothing new may start from `main` until those two are merged.
+**Base branch: `feat/player-look`.** Merge `main` into it first, for Body's new Today. It holds `main` up to pull request 20, the new design tokens, the shared components and the body figure. `main` still has the old warm look, so nothing new may start from `main` until those two are merged.
 
 ## What is live
 
-`main` is deployed by Cloudflare on every merge. Live today: sign-in and first-time setup, storage in the browser's database, Body's Today and Train, the workout builder, the set-by-set session with rest and finish, and every area in the old look. Sample data stays, by Earl's word.
+`main` is deployed by Cloudflare on every merge. Live today: sign-in and first-time setup, storage in the browser's database, Body's Today and Train, the workout builder, the set-by-set session with rest and finish, Body's new Today (pull request 22), and every area in the old look. Sample data stays, by Earl's word.
 
 ## Open branches
 
 | Branch | Holds | State | Next step |
 |---|---|---|---|
-| `feat/design-tokens`, pull request 21 | Earl's look as tokens and shared components, on every screen | Built, `main` merged in. Pictures checked beside Earl's | The three small touches below, `checks` green, Earl's yes, merge first |
+| `feat/design-tokens`, pull request 21 | Earl's look as tokens and shared components, on every screen | Built, `main` merged in. Pictures checked beside Earl's. `checks` is green at `cb34e7c` | The three small touches below, Earl's yes, merge first |
 | `feat/player-look` | All of the above, plus the realistic body figure (stills, 3D), `src/figure/Figure.tsx` and Body's Progress on it. The game-style parts are gone | Unit tests and all static checks pass; browser tests ran in parts before the last merge, not after it | Home and the profile, wave 1 |
 | `feat/rhythm-amounts` | [The rules](looks/rhythm-focus/spec-change.md), the approved drawings and [how to build them](looks/rhythm-focus/build.md), measured | No app code | Step 1 in build.md |
 | `feat/device-sync` | SPEC.md "Sync", and the briefs for [step 1](sync/step-1-data.md) and [step 2](sync/step-2-connection.md) | No app code | Its section in docs/CURRENT.md on that branch, after wave 1 |
-| `feat/body-today-start`, pull request 22 | Body's new Today, in the old look; how the workout screens take the new one | Built. Its pull request carries the checks | Merge when green, then merge `main` into `feat/player-look` |
 | `docs/run-and-lift`, `feat/body-train-eat`, `chore/shots*`, `chore/look-shots*`, `chore/sync-briefs` | Old or temporary | | Nothing to build from. Leave them |
 
 **Three small touches for the tokens** (lead): remove the dark brown edge around the current orange pill in light (`--current-edge`), and keep the state readable by weight or a filled icon; line up Mind's "Search Mind" with the cards above and below it; text fields get an even 1 px edge at 3:1.
+
+**On the laptop:** both writers of the look were stopped at 16:12 with nothing unsaved. Their worktrees, `Memoria-tokens` and `Memoria-look`, are clean and level with GitHub, with `npm ci` done, and free to use. `Memoria-look` can hold Home and the profile.
 
 ## Order of work
 
@@ -81,7 +95,7 @@ Every writer: read AGENTS.md, [direction.md](looks/studio/direction.md) and only
 **Body**
 - Files: `src/regions/body/**`, `tests/e2e/body.spec.ts`, `tests/unit/body*.test.ts`.
 - Match: layout from the approved [workout drawings](looks/run-lift/shots) (builder, lift, finish, today; not plan, design or the two run screens, which are parked); colours, cards, figure and type from pictures 1, 2, 4 and 5. Orange replaces the drawings' green and blue.
-- Done: Train, the builder, the session and finish are live in the old look, the new Today is in pull request 22, and Progress has the new figure on `feat/player-look`.
+- Done: Train, the builder, the session and finish are live in the old look, and so is the new Today (pull request 22), and Progress has the new figure on `feat/player-look`.
 - Next: move these screens to the new look, with no change to how they work, plus one new detail screen. The table says what each must match; picture 4 and 5 are "Full Body Details" and "One Step Closer", 1 is "Core Endurance", 3 is "My Progress". Files that should need work: `Train.tsx`, `Today.tsx`, `Lift.tsx`, `Builder.tsx`, `body.css` and the new screen.
 - Lit muscles come from the exercises' own muscle groups; a workout that names none shows the plain figure. Weights, sets and reps are what Earl wrote, and nothing changes them by itself.
 - Eat stays as it is: it waits for Earl's food targets, budget and foods to avoid.
