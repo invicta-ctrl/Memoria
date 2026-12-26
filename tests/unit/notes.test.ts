@@ -1,27 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { allTags, filterNotes, micFailure, timeline } from '../../src/regions/notes/logic';
+import { allTags, micFailure, timeline } from '../../src/regions/notes/logic';
 import { apply, run, seed } from './helpers';
 
 const captured = () => apply(seed(), { type: 'note.capture', text: 'Buy rice #errand', source: 'text' });
 
-describe('notes filtering', () => {
+describe('note tags', () => {
   it('lists each tag once, the most used first', () => {
     const tags = allTags(seed().notes);
     expect(new Set(tags).size).toBe(tags.length);
     expect(tags[0]).toBe('cele');
-  });
-
-  it('matches words and tag together, ignoring case', () => {
-    const { notes } = captured();
-    expect(filterNotes(notes, 'BUY RICE', 'errand')).toHaveLength(1);
-    expect(filterNotes(notes, 'buy rice', 'cele')).toHaveLength(0);
-    expect(filterNotes(notes, '  ', '')).toEqual(notes);
-  });
-
-  it('searches derived versions and added thoughts', () => {
-    const { notes } = seed();
-    expect(filterNotes(notes, 'finally understood', '')).toHaveLength(1);
-    expect(filterNotes(notes, 'pre-soak', '')).toHaveLength(1);
   });
 });
 

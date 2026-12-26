@@ -82,6 +82,13 @@ test('search finds by title and tag, stays in view and opens the record', async 
   await expect(heading(page, 'Notes')).toBeVisible();
 });
 
+test('search finds a note by words that are not in its title, once', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  await page.getByRole('searchbox', { name: 'Search Mind' }).fill('aggregate hours');
+  await expect(page.getByRole('heading', { name: '1 match', exact: true })).toBeVisible();
+  await expect(page.locator('a.row[href="#/notes/note-5"]')).toHaveCount(1);
+});
+
 test('the lenses are linkable and fit', async ({ page }) => {
   await openApp(page, '/#/mind');
   await page.getByRole('tab', { name: 'Open Loops' }).click();

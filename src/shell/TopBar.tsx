@@ -32,7 +32,7 @@ export function TopBar() {
           <g fill="currentColor"><circle cx="136" cy="348" r="30" /><circle cx="176" cy="168" r="30" /><circle cx="336" cy="168" r="30" /><circle cx="376" cy="348" r="30" /><circle cx="256" cy="280" r="42" /></g>
         </svg>
       </a>
-      <p className="topbar-title" aria-hidden>{title}</p>
+      {title && <p className="topbar-title" aria-hidden>{title}</p>}
       <button type="button" className="round core-button" aria-label="Core" aria-haspopup="dialog" onClick={openCore}>
         <CoreIcon size={22} />
       </button>

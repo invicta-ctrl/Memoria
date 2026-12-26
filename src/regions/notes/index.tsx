@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
+import { useDraft } from '../../core/drafts';
+import { searchNotes } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href } from '../../core/router';
 import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
-import { allTags, filterNotes, formatWhen } from './logic';
+import { allTags, formatWhen, FOUND_IN } from './logic';
 import { Highlighted } from './parts';
-import { useDraft } from './use-draft';
 import './notes.css';
 
 export default function NotesRegion({ path }: RegionProps) {
@@ -35,7 +36,7 @@ export default function NotesRegion({ path }: RegionProps) {
   const tags = allTags(data?.notes ?? []);
   // A tag that no longer exists, as after a reset, stops filtering.
   const activeTag = tags.includes(tag) ? tag : '';
-  const shown = filterNotes(data?.notes ?? [], query, activeTag);
+  const shown = searchNotes(data?.notes ?? [], query).filter(({ note: n }) => !activeTag || n.tags.includes(activeTag));
 
   const capture = (
     <>
@@ -76,17 +77,17 @@ export default function NotesRegion({ path }: RegionProps) {
           <p role="status" className="visually-hidden">{query || activeTag ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
           {shown.length ? (
             <GroupedList header={<span className="num">{shown.length === 1 ? '1 note' : `${shown.length} notes`}</span>}>
-              {shown.map((n) => (
+              {shown.map(({ note: n, origin }) => (
                 <GroupedRow
                   key={n.id}
                   href={href('notes', n.id)}
                   title={<span className="notes-clamp"><Highlighted text={n.own} /></span>}
-                  subtitle={<span className="num">{[formatWhen(n.createdAt), n.source === 'voice' && `Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`, n.thoughts.length > 0 && `${n.thoughts.length} added`].filter(Boolean).join(' · ')}</span>}
+                  subtitle={<span className="num">{[formatWhen(n.createdAt), FOUND_IN[origin], n.source === 'voice' && `Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`, n.thoughts.length > 0 && `${n.thoughts.length} added`].filter(Boolean).join(' · ')}</span>}
                 />
               ))}
             </GroupedList>
           ) : data.notes.length ? (
-            <EmptyState title="No matching notes" action={<Button onClick={() => { setQuery(''); setTag(''); }}>Clear filters</Button>} />
+            <EmptyState title="No matching notes" description="Every word has to be in the note. Try fewer words." action={<Button onClick={() => { setQuery(''); setTag(''); }}>Clear filters</Button>} />
           ) : (
             <EmptyState icon={NotePencilIcon} title="No notes yet" description="Write or record the first one." />
           )}
