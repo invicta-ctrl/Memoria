@@ -32,7 +32,9 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. Each branch adds its own, on that branch.
+### `feat/device-sync`: one set of data on every device
+
+Task 12, by a cloud session with a Sonnet 5.6 writer on the laptop (`D:\Documents\Projects\Memoria-sync`, `E2E_PORT` 8820). Built: the specification only (SPEC.md, "Sync"). Next: the server's rules and the data layer with unit tests, then the connection, the line in Core and the browser tests.
 
 ## Skills used
 

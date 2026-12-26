@@ -1,12 +1,12 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend. Its only server part is the owner's sign-in and profile. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its server part is the owner's sign-in and profile, and the shared copy that keeps the owner's devices the same ("Sync"). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds the rest of a Cloudflare backend under the same screens.
 
 ## Scope
 
 In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, the owner's sign-in with a first-time setup, and hosting on Cloudflare Workers.
 
-Not in Phase 0: a server for the app's data, more than one account, sync, an offline outbox, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
+Not in Phase 0: more than one account, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
 
 ## Slices
 
@@ -59,6 +59,31 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 - **Profile** (`src/core/profile.ts`): nickname, picture (a square JPEG of 384 px as a `data:` address), birth date, groups and facts `{ "text": "...", "guess": true }`. A fact is a guess unless it says `false`. A prepared one comes from the Worker secret `PROFILE_DRAFT` until the owner has saved a profile; it never enters Git or the build. Once checked, it becomes the `is_self` person on each device, with `picture` and `birthDate`; what is still a guess is stored as a derived fact.
 - **Offline:** the saved app opens without a connection, also when the session has ended meanwhile. After signing out it does not. Signing out leaves the data on the device.
 - **Older releases:** a browser that has never signed in gets a `/sw.js` that removes the old service worker and its caches, since that one would never show the sign-in.
+
+## Sync
+
+Earl's word of 2026-12-26: "I want them to all sync and share data right now". Every signed-in device keeps a whole copy, works offline, and trades changes with one shared copy on the server.
+
+- **Where:** the `OwnerObject` that already holds the account gets a table of rows, the same rows as the browser's database: list, position, value. Not D1, which has the same free limits (100,000 rows written and 5 million read a day, 5 GB): the object needs no new Cloudflare resource, takes changes strictly one at a time, and can tell the other devices at once over a WebSocket that sleeps for free. The rules are in `worker/sync.ts`, unit tested without Cloudflare.
+- **One order.** Every changed row gets the next number. A device sends its changes together with the number it has seen. If another device was first, nothing is taken: the device gets what it missed, runs its own unsent commands again on top, and sends the result. So totals, ticks and limits are worked out on everything, and the server never merges.
+- **Waiting changes** are the commands themselves, kept with the data in the same save. Each has a number per device, and the server remembers the last one it took, so an answer that got lost never doubles an entry. A command's shape may only grow, because an old one may wait on a device through an update.
+- **Clashes:**
+  - Changes to different records, or to different fields of a task or the settings, all stay. Notes and thoughts only ever add up.
+  - The same field changed in two places: the later change wins.
+  - A deletion wins over a change made elsewhere, and does not come back. A thought added to a note that was taken back becomes a note of its own.
+  - A fifth active Kawing task is kept as parked. An exercise that a waiting workout needs is put back.
+  - A change that loses is copied aside on its device, never dropped without a trace.
+- **First time on a device:** its data is copied aside first. An empty server takes everything. Otherwise the device takes the shared copy and adds what is its own: entries made by a person, and what was changed in the sample data, found by comparing with the sample that device started from. So nothing is lost or doubled, sample rows appear once, and joining never deletes anything from the shared copy.
+- **Reset and restore** change this device only and turn its sync off, which the screen says. Turning it on again joins as for the first time. No device can empty the shared copy.
+- **Versions:** the shared copy has the version of the saved data. An older app neither reads nor writes a newer one: it keeps saving on the device and asks for the update. The first updated device upgrades the shared copy.
+- **Stays on the device:** people and what Mind knows of them (`isLocal` in `src/core/shared.ts`, checked by the server too), unsent words, and the choice to sync. The owner's own profile already follows through its own route. There are no body photos in the app.
+- **When:** just after a change, on opening, on return, on reconnecting, and when the server says that another device saved. Without that connection, every 30 seconds while the app is open.
+- **Limits:** the object stops taking changes for the day before the free limit is reached, because past it the sign-in would stop too. One record may be up to 1.5 MB.
+
+| Route | What it does |
+|---|---|
+| `POST /api/sync` | Takes a device's changes if it has seen everything, and answers with what it missed, in pages |
+| `GET /api/sync/live` | A WebSocket that only says that something changed. Checks the session and the `Origin` |
 
 ## Contracts for region writers
 
@@ -288,7 +313,7 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 2. **Kawing limit in core.** Adding, or reactivating, a fifth active task is refused by `applyCommand`, so no screen can bypass it.
 3. **Hash router.** Deep links and back work with no server rules and no dependency.
 4. **Storage.** The browser's database (IndexedDB), one row for each record, so saving a note writes that note and not everything. `src/core/device-store.ts` is the database, `src/core/rows.ts` turns data into rows and back, and `DeviceAdapter` sits on both. Every save checks in the same transaction that no other tab saved first; if one did, the command runs again on top of it. Data that cannot be read, is upgraded, is replaced by a backup or no longer fits is copied aside in the database first. A full or refused database keeps the app running in memory and says so, and data from a later version is left alone. The old `memoria:data` value moves in once, is read back and compared, and stays where it was for now. Only the theme is kept in small storage, for the first paint. Backups keep one versioned JSON format, and older ones are upgraded when restored.
-5. **Offline outbox deferred.** A sync queue comes in Phase 1, when there is a server to sync to.
+5. **Commands wait, not rows.** What a device has not sent yet is kept as commands and run again on what others saved, as two tabs already did. See "Sync".
 6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*`, `/mcp`, `/cdn-cgi/*` and `/signin` are never intercepted, so a sign-in always reaches the server. Every other navigation gets the saved page, so Phase 1 must add any other live route to `isLiveOnly` in `src/core/sw-routes.ts`. On opening, on return and on reconnecting, `src/session.ts` sends an uncached `HEAD /api/session` without following redirects: a redirect, 401 or 403 means signed out and shows one "Sign in" link to `/signin`; an unclear answer changes nothing, and saved data stays usable. When Memoria's own sign-in has ended, opening the app goes to `/signin` instead. The Worker answers signed-out requests for files, `/sw.js` included, with 401 and never with the sign-in page, which would otherwise be saved as the app. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
 7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
@@ -318,7 +343,7 @@ These were not specified and are placeholders:
 
 ## Phase 1
 
-The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, linking, remote MCP, push reminders and the link to the PC's vault. Each needs its own accepted specification.
 
 ## Verification
 

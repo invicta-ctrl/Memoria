@@ -33,6 +33,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
 | 2026-12-26 | Body takes the look of the [run and lift drawings](looks/run-lift/spec-change.md) ("Build as drawn"), with the timeline lower on Today. Workouts are written by hand, with a total time: "I dont need the prebuilt workout plan now". Automatic plans are parked |
 | 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
+| 2026-12-26 | Devices share their data: "Fix the biggest gap, I want them to all sync and share data right now". People stay on each device for now, after Earl's own system design. Rules: SPEC.md, "Sync" |
 | 2026-12-26 | The profile looks like a character's profile in a game, with a photo, nickname and a bar for the share of life lived. The dashboard gets a full-body avatar and floating 3D pieces. Neat, few words, no technical details, and no thesis there for now. Pictures and rules: [direction.md](looks/player/direction.md) |
 
 ## Tasks now
@@ -48,6 +49,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
 | 10 | Own sign-in and first-time setup | Built and merged (pull request 11). In order: set `PROFILE_DRAFT` on the Worker, check that the live address still asks for Cloudflare's sign-in, Earl does the setup, delete `PROFILE_DRAFT`, then ask about Cloudflare's lock. Without an account and without the lock, anyone could become the owner | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
 | 11 | Body: your own workouts | Step 1, the workout builder with its total time, is merged. Next, in order: the set-by-set session with the finish screen, then the new Today. They take Earl's new look once its tokens and body figure are on `main` | Part 1 of the [change](looks/run-lift/spec-change.md), one pull request for each step | Nothing |
+| 12 | Sync between the iPhone, iPad and PC | In progress, `feat/device-sync` | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
 
 ## Later
 
@@ -55,5 +57,5 @@ Known gaps in CURRENT.md are fixed with the area they belong to, or alone when E
 
 - **Reading run screenshots with AI.** It needs server code, which no accepted specification covers yet. The proposal uses Cloudflare.
 - **Adding and editing a person** in Network. Home's profile card needs it to show real details.
-- **Backend** (Phase 1 in SPEC.md): sync, transcription and remote MCP.
+- **Backend** (Phase 1 in SPEC.md): transcription and remote MCP.
 - **Brain, first slice:** a read-only search of Earl's notes that shows Earl's own words first. It is a proposal in the private `Plan/` folder.
