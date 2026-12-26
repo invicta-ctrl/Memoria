@@ -1,6 +1,6 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
 // keeps everything in the browser's database.
-import { applyCommand, type Command, type CommandContext, type CommandError } from './commands';
+import type { applyCommand, Command, CommandContext, CommandError } from './commands';
 import type { Aside, DeviceStore, Meta } from './device-store';
 import { CURRENT_VERSION, migrate } from './migrate';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
@@ -167,6 +167,9 @@ interface Saved {
 }
 
 const isFull = (error: unknown) => (error as { name?: string } | null)?.name === 'QuotaExceededError';
+/** Half of what opening the app would load is the rules for changing things, so they load just after it. */
+const loadRules = () => import('./commands').then((m) => m.applyCommand);
+
 /** Two tabs saving at once settle in a try or two. */
 const TRIES = 8;
 
@@ -183,6 +186,7 @@ export class DeviceAdapter implements DataAdapter {
   private unsaved: Ran[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private counter = 0;
+  private rules: typeof applyCommand | null = null;
 
   constructor({ store, seed, small = browserStorage(), now = () => new Date() }: DeviceOptions) {
     this.store = store;
@@ -193,12 +197,22 @@ export class DeviceAdapter implements DataAdapter {
   }
 
   load(): Promise<AdapterState> {
-    return this.run(() => this.current());
+    return this.run(async () => {
+      const state = await this.current();
+      // Not waited for. A change that comes first waits for them itself.
+      void this.ready().catch(() => undefined);
+      return state;
+    });
   }
 
   dispatch(command: Command): Promise<DispatchResult> {
     return this.run(async (): Promise<DispatchResult> => {
       let state = await this.current();
+      try {
+        await this.ready();
+      } catch {
+        return { ok: false, error: { code: 'unavailable', message: 'That could not be saved. Check the connection and try again.' } };
+      }
       const ran: Ran = { command, now: this.now(), ids: [] };
       const first = this.apply(state.data, ran);
       if (!first.ok) return first;
@@ -277,6 +291,10 @@ export class DeviceAdapter implements DataAdapter {
 
   private answer = (result: { events: MemoryEvent[]; id?: string }): DispatchResult => ({ ok: true, events: result.events, ...(result.id ? { id: result.id } : {}) });
 
+  private async ready(): Promise<void> {
+    this.rules ??= await loadRules();
+  }
+
   /** The ids a command was given the first time are given again, so links to its records keep working. */
   private apply(data: AppData, ran: Ran) {
     let used = 0;
@@ -284,7 +302,8 @@ export class DeviceAdapter implements DataAdapter {
       used += 1;
       return (ran.ids[used - 1] ??= this.newId(prefix));
     };
-    return applyCommand(data, ran.command, { now: ran.now, newId });
+    // Nothing runs before ready().
+    return this.rules!(data, ran.command, { now: ran.now, newId });
   }
 
   private newId(prefix: string): string {

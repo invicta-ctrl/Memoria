@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Save in the browser's database, one row for each record, so far more fits and two open tabs keep both changes. What was saved before moves in by itself and the old copy stays.
+- Mark every piece of a note as yours, an AI's or someone else's (saved data version 3). Backups from before still restore.
+- Load the rules for changing things just after opening, which makes the first load about 4 kB smaller, and show long note lists 60 at a time.
 - Keep sign-in and updates working in the installed app: the offline page no longer answers for sign-in addresses, one quiet link shows when the sign-in has ended, and the app's manifest is asked for with the sign-in.
 - CI drives each screen size, and the update test, in its own job. The one job that ran them all reached its 15-minute limit.
 - Connect Home and the Add sheet to the areas: Voice note, Log sleep and New task land on their control, a due session's Log opens its logger, a task row opens its task, and a task finished on Home can be undone. The manifest is fetched with cookies, so the app can still be installed behind a sign-in.
