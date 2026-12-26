@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { chooseLabels, clampCamera, createGraph, toScreen, zoomAt, type GraphFrame } from '../../src/regions/mind/graph-view';
+import { clampCamera, createGraph, placeLabels, short, toScreen, zoomAt, type GraphFrame } from '../../src/regions/mind/graph-view';
 
 const layout = vi.hoisted(() => ({ steps: 2 }));
 
@@ -151,12 +151,22 @@ test('the graph cannot be pushed off the view', () => {
   expect(seen.y).toBeLessThanOrEqual(300);
 });
 
-test('overlapping labels drop the less linked one', () => {
-  const box = { y: 0, width: 50, height: 15 };
-  const chosen = chooseLabels([
+test('a label goes below its dot, else above it, and is left out when both are covered', () => {
+  const box = { y: 10, above: -20, width: 50, height: 15 };
+  const labels = [
     { id: 'few', rank: 1, x: 20, ...box },
     { id: 'many', rank: 5, x: 0, ...box },
+    { id: 'none', rank: 0, x: 30, ...box },
     { id: 'apart', rank: 0, x: 200, ...box },
-  ]);
-  expect([...chosen].sort()).toEqual(['apart', 'many']);
+    { id: 'crowded', rank: 9, x: 400, ...box },
+  ];
+  const dots = [{ id: 'other', x: 425, y: 15, r: 6 }, { id: 'apart', x: 225, y: 9, r: 6 }];
+  expect(Object.fromEntries(placeLabels(labels, dots))).toEqual({ many: 10, few: -20, apart: 10, crowded: -20 });
+});
+
+test('a long label is cut at the end of a word', () => {
+  expect(short('Leg day')).toBe('Leg day');
+  expect(short('Ask the lab, before the next pour')).toBe('Ask the lab, before…');
+  expect(short('Ask the laboratory, before')).toBe('Ask the laboratory…');
+  expect(short('Anunaunangsilanganangbayan')).toBe('Anunaunangsilanganan…');
 });

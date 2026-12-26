@@ -25,14 +25,18 @@ export interface GraphView {
 /** The graph point at the middle of the view, and pixels per graph unit. */
 export interface Camera { x: number; y: number; k: number }
 export interface Size { width: number; height: number }
-export interface Label { id: string; rank: number; x: number; y: number; width: number; height: number }
+export interface Dot extends Point { id: string; r: number }
+/** `y` is the label's place below its dot, and `above` its place over it. */
+export interface Label { id: string; rank: number; x: number; y: number; above: number; width: number; height: number }
 
 const MOVE_MS = 220;
 const SLOP = 8; // a press that travels further is not a selection
 const HIT = 12; // px, so the target is at least 24 px across at any zoom
 const PAD = 32;
-const MAX_FIT = 1.5;
+const MAX_FIT = 2;
 const TOP_LABELS = 8;
+const LABEL = 20;
+const LINE = 15; // a label's height, px
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -84,19 +88,32 @@ export function clampCamera(camera: Camera, size: Size, points: Iterable<Point>)
   return best && least ? { x: camera.x + best.x / camera.k, y: camera.y + best.y / camera.k, k: camera.k } : camera;
 }
 
-/** The labels to draw: highest rank first, and none over one already taken. */
-export function chooseLabels(labels: Label[]): Set<string> {
-  const taken: Label[] = [];
-  for (const label of [...labels].sort((a, b) => b.rank - a.rank)) {
-    const hits = taken.some((t) => label.x < t.x + t.width && t.x < label.x + label.width && label.y < t.y + t.height && t.y < label.y + label.height);
-    if (!hits) taken.push(label);
+/** Where each label goes, highest rank first: below its dot, else above it, else nowhere. None covers a label already taken or another dot. */
+export function placeLabels(labels: Label[], dots: Dot[]): Map<string, number> {
+  const taken: (Point & { width: number; height: number })[] = [];
+  const out = new Map<string, number>();
+  for (const { id, x, y, above, width, height } of [...labels].sort((a, b) => b.rank - a.rank)) {
+    const free = (top: number) =>
+      !taken.some((t) => x < t.x + t.width && t.x < x + width && top < t.y + t.height && t.y < top + height) &&
+      !dots.some((d) => d.id !== id && Math.hypot(d.x - clamp(d.x, x, x + width), d.y - clamp(d.y, top, top + height)) < d.r);
+    const top = [y, above].find(free);
+    if (top === undefined) continue;
+    taken.push({ x, y: top, width, height });
+    out.set(id, top);
   }
-  return new Set(taken.map((t) => t.id));
+  return out;
 }
 
 // Never more than the layout's own size times the zoom, so dots keep apart; slower past 1 so they do not balloon.
 const radius = (links: number, k: number) => Math.max(2, nodeRadius(links) * Math.min(k, Math.sqrt(k)));
-const short = (label: string) => (label.length > 32 ? `${label.slice(0, 31)}…` : label);
+
+/** About 20 characters, cut at the end of a word where one is near. The selected node's row has the whole title. */
+export function short(label: string): string {
+  if (label.length <= LABEL) return label;
+  const cut = label.slice(0, LABEL);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > LABEL / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
+}
 
 function readColors() {
   return {
@@ -248,18 +265,23 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       if (alpha < 0.05) continue;
       const text = short(node.label);
       const wide = context.measureText(text).width;
-      wanted.push({ id: node.id, rank: tier * 1e6 + count, x: p.x - wide / 2, y: p.y + radius(count, camera.k) + 4, width: wide, height: 15, text, alpha, forced: tier > 0, cx: p.x });
+      const r = radius(count, camera.k);
+      wanted.push({ id: node.id, rank: tier * 1e6 + count, x: p.x - wide / 2, y: p.y + r + 4, above: p.y - r - 4 - LINE, width: wide, height: LINE, text, alpha, forced: tier > 0, cx: p.x });
     }
-    const chosen = chooseLabels(wanted);
+    const chosen = placeLabels(wanted, nodes.flatMap((n) => {
+      const p = at.get(n.id);
+      return p ? [{ id: n.id, ...p, r: radius(links.get(n.id) ?? 0, camera.k) }] : [];
+    }));
     context.lineWidth = 3;
     context.lineJoin = 'round';
     context.strokeStyle = colors.back;
     for (const label of wanted) {
-      if (!chosen.has(label.id)) continue;
+      const top = chosen.get(label.id);
+      if (top === undefined) continue;
       context.globalAlpha = label.alpha;
       context.fillStyle = label.forced ? colors.text : colors.soft;
-      context.strokeText(label.text, label.cx, label.y);
-      context.fillText(label.text, label.cx, label.y);
+      context.strokeText(label.text, label.cx, top);
+      context.fillText(label.text, label.cx, top);
     }
     context.globalAlpha = 1;
   };
@@ -456,7 +478,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       if (wanted !== key) {
         key = wanted;
         for (const [id, p] of sim?.points ?? []) known.set(id, { ...p });
-        sim = createSim(next.nodes, next.edges, known.size ? new Map(known) : undefined);
+        sim = createSim(next.nodes, next.edges, known.size ? new Map(known) : undefined, host.clientWidth / host.clientHeight || 1);
         dragged = null;
         if (press) press.node = null;
         links = linkCounts(next.edges);

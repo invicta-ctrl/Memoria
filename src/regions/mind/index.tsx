@@ -73,7 +73,7 @@ export default function MindRegion({ path }: RegionProps) {
         value={lensOf(path)}
         onChange={(next) => navigate(next === 'field' ? href('mind') : href('mind', next))}
         tabs={[
-          { value: 'field', label: 'Graph', content: (
+          { value: 'field', label: 'Map', content: (
             <div className="mind-stack">
               <SegmentedControl
                 label="View"

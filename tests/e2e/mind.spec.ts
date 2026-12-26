@@ -52,7 +52,7 @@ test('shows the node count, draws the graph and lists every node', async ({ page
   await expect(heading(page, 'Mind')).toBeVisible();
   const total = Number(/^(\d+) nodes/.exec(await page.locator('.mind-total').innerText())![1]);
   expect(total).toBeGreaterThan(7);
-  await expect(page.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
   await expect(map(page)).toHaveAttribute('aria-label', new RegExp(`${total} nodes`));
   await expect(map(page)).toHaveAttribute('role', 'img');
   await expect(map(page).locator('canvas')).toHaveCount(1);
@@ -75,7 +75,7 @@ test('Graph is the default view, Brain has its own address and Back goes between
   await expect(page).toHaveURL(/#\/mind\/brain$/);
   await expect(brain(page).locator('canvas')).toHaveCount(1);
   await expect(map(page)).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Graph' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
   await checkScreen(page);
 
   await page.goBack();
@@ -180,7 +180,8 @@ test('a pillar shows one count on its chip and in All nodes', async ({ page }) =
   await openApp(page, '/#/mind');
   const chips = page.getByRole('group', { name: 'Show in the graph' }).getByRole('button').filter({ hasNotText: 'Tags' }).locator('.num');
   const all = await page.locator('.mind-all summary .mind-count').allInnerTexts();
-  expect(await chips.allInnerTexts()).toEqual(all.map((text) => /^\d+/.exec(text)![0]));
+  // A pillar with no nodes has no chip.
+  expect(await chips.allInnerTexts()).toEqual(all.map((text) => /^\d+/.exec(text)![0]).filter((count) => count !== '0'));
 });
 
 test('pressing a node shows its row, and pressing empty space clears it', async ({ page }) => {
@@ -191,6 +192,15 @@ test('pressing a node shows its row, and pressing empty space clears it', async 
   await checkScreen(page);
   await map(page).click({ position: await emptySpot(page) });
   await expect(picked(page)).toHaveCount(0);
+});
+
+test('on a wide window the map is wider than the lists, and the page does not move sideways', async ({ page }) => {
+  await openStill(page);
+  const width = async (selector: string) => (await page.locator(selector).first().boundingBox())!.width;
+  const [stage, list] = [await width('.mind-graph-stage'), await width('.mind-all')];
+  if (page.viewportSize()!.width >= 1100) expect(stage).toBeGreaterThan(list * 1.2);
+  else expect(stage).toBeCloseTo(list, 0);
+  await checkNoOverflow(page);
 });
 
 test('a search clears the selection, so its matches are the ones lit', async ({ page }) => {
@@ -230,7 +240,7 @@ test('a chip hides its nodes, and a region hub shows only while something links 
   expect(before.some((id) => id.startsWith('tag:'))).toBe(true);
   await chip(page, 'Tags').click();
   await expect.poll(async () => (await ids(page)).some((id) => id.startsWith('tag:'))).toBe(false);
-  for (const name of ['Academic', 'Kawing & Co\\.', 'Astral', 'Body', 'Mind', 'People']) await chip(page, name).click();
+  for (const pillar of await page.getByRole('group', { name: 'Show in the graph' }).getByRole('button').filter({ hasNotText: 'Tags' }).all()) await pillar.click();
   await expect.poll(() => ids(page)).toEqual([]);
   await checkScreen(page);
 });

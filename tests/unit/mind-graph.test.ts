@@ -68,6 +68,29 @@ describe('the graph layout', () => {
     expect(createSim([], []).tick()).toBe(false);
   });
 
+  it('settles to the shape of the map, with groups that share no link close but apart', () => {
+    const chain = (name: string, size: number) => Array.from({ length: size }, (_, i) => edge(`${name}0`, `${name}${i + 1}`));
+    const edges = [...chain('a', 12), ...chain('b', 12), ...chain('c', 3)];
+    const nodes = [...new Set(edges.flatMap((e) => [e.source, e.target]))].map(node);
+    const box = (sim: Sim, start = '') => {
+      const at = [...sim.points].filter(([id]) => id.startsWith(start)).map(([, p]) => p);
+      const [left, right, top, bottom] = [Math.min(...at.map((p) => p.x)), Math.max(...at.map((p) => p.x)), Math.min(...at.map((p) => p.y)), Math.max(...at.map((p) => p.y))];
+      return { left, right, top, bottom, width: right - left, height: bottom - top };
+    };
+    for (const shape of [0.6, 2]) {
+      const sim = createSim(nodes, edges, undefined, shape);
+      sim.settle();
+      const all = box(sim);
+      expect(all.width > all.height).toBe(shape > 1);
+      const groups = ['a', 'b', 'c'].map((start) => box(sim, start));
+      for (const a of groups) {
+        const gaps = groups.filter((b) => b !== a).map((b) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom));
+        expect(Math.min(...gaps)).toBeGreaterThan(10);
+        expect(Math.min(...gaps)).toBeLessThan(60);
+      }
+    }
+  });
+
   it('holds a pinned node where it is dragged, brings its neighbour along, and lets go', () => {
     const sim = settled([node('a'), node('b')], [edge('a', 'b')]);
     sim.pin('a', { x: 300, y: 0 });

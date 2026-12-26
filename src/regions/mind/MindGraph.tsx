@@ -175,7 +175,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
         </div>
       )}
       <div className="mind-graph-chips" role="group" aria-label="Show in the graph">
-        {PILLARS.map((pillar) => chip(pillar, PILLAR_LABELS[pillar], groups[pillar].length, `var(${pillarToken(pillar)})`))}
+        {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => chip(pillar, PILLAR_LABELS[pillar], groups[pillar].length, `var(${pillarToken(pillar)})`))}
         {chip('tags', 'Tags', mind.nodes.filter((n) => n.kind === 'tag').length, 'var(--text-3)')}
       </div>
     </>

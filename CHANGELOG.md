@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refine Mind's graph: labels are short and keep off the dots, groups with no link between them sit close together and settle to the shape of the screen, the map is wider on a desktop, and a pillar with no nodes has no chip.
 - Add a linked-notes graph to Mind as its default view: dots in their pillar color, larger with more links, that pan, zoom and open full screen; pressing one shows its record and can leave only its links; chips hide a pillar or the tags; a search fits its matches. The 3D brainfield stays as the second view, Brain, at `#/mind/brain`, and its library loads only there. The Field tab is now Map.
 - CI drives each screen size, and the update test, in its own job. The one job that ran them all reached its 15-minute limit.
 - Connect Home and the Add sheet to the areas: Voice note, Log sleep and New task land on their control, a due session's Log opens its logger, a task row opens its task, and a task finished on Home can be undone. The manifest is fetched with cookies, so the app can still be installed behind a sign-in.

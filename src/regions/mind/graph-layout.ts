@@ -42,6 +42,7 @@ export function neighbours(edges: MindEdge[], id: string, depth: 1 | 2 = 1): Set
 
 const LINK = 36; // resting length of a link
 const CHARGE = 80; // how hard every pair pushes apart
+const ROOM = 22; // space kept around a group that no link joins to the others
 const GRAVITY = 0.06; // pull of linked nodes to the centre
 const GAP = 2; // least space between two dots
 const COOL = 0.96; // heat kept after each tick
@@ -49,7 +50,8 @@ const REST = 0.005; // heat at which the sim stops: about 130 ticks from the sta
 const SHOWN = 0.05; // hotter ticks run unseen, so what is left to watch is under a second
 const WAKE = 0.2; // heat after a drag
 
-export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<string, Point>): Sim {
+/** `shape` is the map's width over its height: the graph settles wider or taller to suit it. */
+export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<string, Point>, shape = 1): Sim {
   const count = nodes.length;
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   const links = edges.flatMap((e) => {
@@ -63,6 +65,18 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
     degree[b]! += 1;
   }
   const loose = degree.filter((d) => d === 0).length;
+  // Nodes that links join, directly or not, share a group.
+  const group = nodes.map((_, i) => i);
+  const groupOf = (i: number): number => {
+    while (group[i] !== i) i = group[i] = group[group[i]!]!;
+    return i;
+  };
+  for (const [a, b] of links) group[groupOf(a)] = groupOf(b);
+  nodes.forEach((_, i) => (group[i] = groupOf(i)));
+  const members = [...new Set(group)].map((g) => group.flatMap((of, i) => (of === g ? [i] : []))).filter((of) => of.length > 1);
+  // The pull to the centre is weaker along the longer side.
+  const stretch = Math.min(2.5, Math.max(0.4, shape));
+  const wide = Math.sqrt(stretch);
   const radius = Float64Array.from(degree, nodeRadius);
   const x = new Float64Array(count);
   const y = new Float64Array(count);
@@ -72,10 +86,12 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
   const pinned = new Uint8Array(count);
   const placed = new Uint8Array(count);
 
+  /** How far out a dot is, on an oval of the map's shape. */
+  const out = (i: number) => Math.hypot(x[i]! / wide, y[i]! * wide);
   /** The ring the unlinked nodes rest on: outside every linked node, and long enough to hold them. */
   const ringRadius = () => {
     let far = 0;
-    for (let i = 0; i < count; i += 1) if (degree[i] && placed[i]) far = Math.max(far, Math.hypot(x[i]!, y[i]!));
+    for (let i = 0; i < count; i += 1) if (degree[i] && placed[i]) far = Math.max(far, out(i));
     return Math.max(far + 45, (loose * 20) / (2 * Math.PI));
   };
   const put = (i: number, cx: number, cy: number, distance: number) => {
@@ -108,7 +124,12 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
   const spread = 18 * Math.sqrt(count) + 20;
   for (let i = 0; i < count; i += 1) if (!placed[i] && degree[i]) put(i, 0, 0, spread * Math.sqrt(hash(nodes[i]!.id, 2)));
   const start = ringRadius();
-  for (let i = 0; i < count; i += 1) if (!placed[i]) put(i, 0, 0, start);
+  for (let i = 0; i < count; i += 1) {
+    if (placed[i]) continue;
+    put(i, 0, 0, start);
+    x[i]! *= wide;
+    y[i]! /= wide;
+  }
 
   // Known nodes hold still while new ones find room, until something is dragged.
   let frozen = kept > 0;
@@ -146,10 +167,56 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
     return overlapped;
   };
 
+  /** Moves groups whose boxes meet apart, along the side with more room for it. True while any still meet. */
+  const separate = () => {
+    const boxes = members.map((of) => {
+      const xs = of.map((i) => x[i]!);
+      const ys = of.map((i) => y[i]!);
+      return { of, held: of.some(fixed), left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    });
+    let met = false;
+    const shift = (box: (typeof boxes)[number], dx: number, dy: number) => {
+      for (const i of box.of) {
+        x[i]! += dx;
+        y[i]! += dy;
+      }
+      box.left += dx;
+      box.right += dx;
+      box.top += dy;
+      box.bottom += dy;
+    };
+    boxes.forEach((a, n) => {
+      for (const b of boxes.slice(n + 1)) {
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left) + ROOM;
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + ROOM;
+        if (ox <= 0.5 || oy <= 0.5 || (a.held && b.held)) continue;
+        met = true;
+        const share = a.held ? 0 : b.held ? 1 : b.of.length / (a.of.length + b.of.length);
+        // Side by side or stacked, whichever leaves the two together larger once fitted to the map.
+        const across = [a.right - a.left, b.right - b.left] as const;
+        const down = [a.bottom - a.top, b.bottom - b.top] as const;
+        const beside = Math.max((across[0] + across[1] + ROOM) / stretch, ...down);
+        const stacked = Math.max(Math.max(...across) / stretch, down[0] + down[1] + ROOM);
+        if (beside < stacked) {
+          const by = ox / 2 * (a.left + a.right <= b.left + b.right ? 1 : -1);
+          shift(a, -by * share, 0);
+          shift(b, by * (1 - share), 0);
+        } else {
+          const by = oy / 2 * (a.top + a.bottom <= b.top + b.bottom ? 1 : -1);
+          shift(a, 0, -by * share);
+          shift(b, 0, by * (1 - share));
+        }
+      }
+    });
+    return met;
+  };
+
   const step = () => {
     heat *= COOL;
     for (let i = 0; i < count; i += 1) {
       for (let j = i + 1; j < count; j += 1) {
+        // Groups keep apart as whole boxes, below: pushing dot by dot leaves them far from each other.
+        if (group[i] !== group[j]) continue;
         const dx = x[j]! - x[i]!;
         const dy = y[j]! - y[i]!;
         const d2 = dx * dx + dy * dy;
@@ -175,10 +242,10 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
     const ring = loose ? ringRadius() : 0;
     for (let i = 0; i < count; i += 1) {
       if (degree[i]) {
-        vx[i]! -= x[i]! * GRAVITY * heat;
-        vy[i]! -= y[i]! * GRAVITY * heat;
+        vx[i]! -= ((x[i]! * GRAVITY) / wide) * heat;
+        vy[i]! -= y[i]! * GRAVITY * wide * heat;
       } else {
-        const d = Math.hypot(x[i]!, y[i]!) || 1;
+        const d = out(i) || 1;
         const pull = (((ring - d) / d) * 0.5) * heat;
         vx[i]! += x[i]! * pull;
         vy[i]! += y[i]! * pull;
@@ -190,6 +257,7 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
         y[i]! += vy[i]! *= 0.6;
       }
     }
+    separate();
     collide();
     if (heat < REST) {
       heat = 0;
