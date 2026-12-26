@@ -56,7 +56,7 @@ const USUALS: MealUsual[] = [
 ];
 
 const HABITS: [string, string, string, Habit['autoTick']][] = [
-  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough to make the gate', ['sleep.logged']],
+  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough for the full 8 hours', ['sleep.logged']],
   ['habit-train', 'Train', 'Lift, run or roll', ['workout.completed']],
   ['habit-fuel', 'Fuel to target', 'Log what you eat', ['meal.logged']],
   ['habit-capture', 'Capture one note', 'Before the thought goes', ['note.captured', 'note.thought_added']],
