@@ -10,6 +10,9 @@ export type Vec = [number, number, number];
 
 export const lensOf = (path: string[]): Lens => (['loops', 'treemap', 'days'] as const).find((l) => l === path[0]) ?? 'field';
 
+/** #/mind/brain asks for the 3D brain in place of the graph. Its lens is still the field. */
+export const isBrain = (path: string[]): boolean => path[0] === 'brain';
+
 export interface Capability {
   webgl: boolean;
   /** The browser says WebGL would be slow here (software rendering). */
