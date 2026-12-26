@@ -1,6 +1,7 @@
 // The Notes rules that need no screen: filtering, the timeline, and why a microphone failed.
 import type { Origin } from '../../core/recall';
-import type { IsoDateTime, Note } from '../../core/types';
+import { href } from '../../core/router';
+import type { IsoDateTime, Note, Person } from '../../core/types';
 
 /** Every tag in use, the most used first. */
 export function allTags(notes: Note[]): string[] {
@@ -24,6 +25,19 @@ export const timeline = (note: Note): TimelineEntry[] => [
   { id: note.id, at: note.createdAt, kind: 'captured', text: note.own },
   ...note.thoughts.map((t) => ({ id: t.id, at: t.at, kind: 'thought' as const, text: t.text })),
 ];
+
+/** A note's tags, people and links. Only a person has a screen of their own, so only they get an `href`. */
+export function noteMarks(note: Note, people: Person[]): { label: string; href?: string }[] {
+  const open = (person: Person | undefined) => (person ? href('network', 'person', person.id) : undefined);
+  return [
+    ...note.tags.map((tag) => ({ label: `#${tag}`, href: undefined })),
+    ...note.handles.map((handle) => {
+      const person = people.find((p) => p.handle?.toLowerCase() === handle);
+      return { label: person ? `@${handle} (${person.name})` : `@${handle}`, href: open(person) };
+    }),
+    ...note.links.map((link) => ({ label: link, href: open(people.find((p) => p.name.toLowerCase() === link.toLowerCase())) })),
+  ];
+}
 
 const WHEN = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 export const formatWhen = (at: IsoDateTime): string => WHEN.format(new Date(at));

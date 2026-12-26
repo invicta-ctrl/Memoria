@@ -1,5 +1,5 @@
 // The two capture sheets: typed text, and a recording with the words typed by hand.
-import { MicrophoneIcon, StopIcon } from '../../components/icons';
+import { MicrophoneIcon, StopIcon, TrashIcon } from '../../components/icons';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
@@ -49,24 +49,44 @@ export function TextCapture({ draft, onDraft, onSaved }: FormProps) {
   return (
     <form className="notes-form" onSubmit={submit}>
       <TextArea ref={box} label="Note" hint={HINT} error={error} value={draft} onChange={(e) => onDraft(e.target.value)} />
-      <Found text={draft} people={data?.people ?? []} />
+      {/* Save stays right under the box; what the parser finds grows below it and never pushes it away. */}
       <Button type="submit" variant="primary" block disabled={busy}>Save note</Button>
+      <Found text={draft} people={data?.people ?? []} />
     </form>
   );
 }
 
 interface VoiceProps {
+  /** False while the sheet is on its way out. */
+  open: boolean;
   words: string;
   onWords: (text: string) => void;
   onSaved: () => void;
   onWriteInstead: () => void;
 }
 
-export function VoiceCapture({ words, onWords, onSaved, onWriteInstead }: VoiceProps) {
+export function VoiceCapture({ open, words, onWords, onSaved, onWriteInstead }: VoiceProps) {
   const { data } = useAppData();
   const { save, error, busy } = useCapture(words, onWords, onSaved);
-  const { state, elapsed, start, stop } = useRecorder();
+  const { state, elapsed, start, stop, discard } = useRecorder();
   const { phase } = state;
+  const record = useRef<HTMLButtonElement>(null);
+  // The content outlives the sheet's exit, so the microphone is let go here, including one granted during it.
+  useEffect(() => {
+    if (!open && (phase === 'recording' || phase === 'requesting')) discard();
+  }, [open, phase, discard]);
+  // Focus only: the microphone is asked for on a press. A frame later, as in TextCapture.
+  useEffect(() => {
+    const back = () => record.current?.focus();
+    const frame = requestAnimationFrame(back);
+    // A closing sheet (Add) hands the focus to <main> after the button took it, so take it back once.
+    const main = document.getElementById('main');
+    main?.addEventListener('focus', back, { once: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      main?.removeEventListener('focus', back);
+    };
+  }, []);
 
   const status = phase === 'unsupported' ? 'This browser cannot record audio. Nothing was recorded.'
     : phase === 'denied' || phase === 'failed' ? state.message
@@ -81,14 +101,23 @@ export function VoiceCapture({ words, onWords, onSaved, onWriteInstead }: VoiceP
   };
 
   return (
-    <div className="notes-form">
+    <div className="notes-form" data-area="notes">
       <p className="notes-muted">Nothing is transcribed. After recording, type what you said. The note keeps your words and the length; the audio is not saved, and closing discards it. Typed words are kept for your next recording.</p>
-      <p role="status" className={phase === 'denied' || phase === 'failed' || phase === 'unsupported' ? 'notes-problem' : undefined}>{status}</p>
-      {phase === 'recording' && <p className="notes-timer num" role="timer" aria-label="Recorded time">{formatClock(elapsed)}</p>}
+      <div className="notes-state" data-phase={phase}>
+        <p role="status" className={phase === 'denied' || phase === 'failed' || phase === 'unsupported' ? 'notes-problem' : undefined}>{status}</p>
+        {phase === 'recording' && <p className="notes-timer num" role="timer" aria-label="Recorded time">{formatClock(elapsed)}</p>}
+        {state.phase === 'recorded' && <p className="notes-muted num">Length {formatClock(state.durationSec)}</p>}
+      </div>
+      {/* Above Stop, so a second tap on Start lands on Stop, which loses nothing. */}
+      {phase === 'recording' && (
+        <Button variant="destructive" icon={TrashIcon} onClick={() => { discard(); record.current?.focus(); }}>Discard recording</Button>
+      )}
       {/* One button throughout, so keyboard focus stays on it as the state changes. */}
       {phase !== 'unsupported' && (
         <Button
-          variant={phase === 'recording' ? 'destructive' : phase === 'recorded' ? 'secondary' : 'primary'}
+          ref={record}
+          className="notes-record"
+          variant={phase === 'recorded' ? 'secondary' : 'primary'}
           icon={phase === 'recording' ? StopIcon : MicrophoneIcon}
           aria-disabled={phase === 'requesting'}
           onClick={() => { if (phase === 'recording') stop(); else if (phase !== 'requesting') void start(); }}
@@ -100,10 +129,9 @@ export function VoiceCapture({ words, onWords, onSaved, onWriteInstead }: VoiceP
       {state.phase === 'recorded' && (
         <form className="notes-form" onSubmit={submit}>
           <audio controls src={state.url} aria-label="Your recording" />
-          <p className="notes-muted num">Length {formatClock(state.durationSec)}</p>
           <TextArea label="What you said" hint={HINT} error={error} value={words} onChange={(e) => onWords(e.target.value)} />
-          <Found text={words} people={data?.people ?? []} />
           <Button type="submit" variant="primary" block disabled={busy}>Save voice note</Button>
+          <Found text={words} people={data?.people ?? []} />
         </form>
       )}
       {(phase === 'unsupported' || phase === 'denied' || phase === 'failed') && <Button onClick={onWriteInstead} block>Write a text note instead</Button>}

@@ -20,9 +20,22 @@ const fakeMicrophone = () => {
     tone.connect(out);
     tone.start();
     await audio.resume();
+    (window as unknown as { micStream: MediaStream }).micStream = out.stream;
     return out.stream;
   };
 };
+
+/** Counts requests for the microphone, and refuses each one. */
+const countingMicrophone = () => {
+  const spy = window as unknown as { micAsks: number };
+  spy.micAsks = 0;
+  navigator.mediaDevices.getUserMedia = async () => {
+    spy.micAsks += 1;
+    throw new DOMException('no', 'NotAllowedError');
+  };
+};
+const micAsks = (page: Page) => page.evaluate(() => (window as unknown as { micAsks: number }).micAsks);
+const go = (page: Page, hash: string) => page.evaluate((to) => { location.hash = to; }, hash);
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -88,9 +101,14 @@ test('derived is shown only for samples, and added thoughts append to the timeli
   await expect(heading(page, 'Notes')).toBeVisible();
   const entries = page.locator('.notes-entry');
   await expect(entries).toHaveCount(1);
+  await expect(entries.first()).toContainText('na-gets ko na');
   await page.getByText('Derived', { exact: true }).click();
   await expect(entries.first()).toContainText('I finally understood');
   await expect(entries.first()).toContainText('did not transcribe');
+  // A machine-made version is labelled as such and never passes for the person's words.
+  await expect(page.getByRole('region', { name: 'Derived version' })).toContainText('not your words');
+  await expect(page.getByRole('region', { name: 'Captured words' })).toHaveCount(0);
+  await check(page);
   await page.getByText('Own words', { exact: true }).click();
   const original = await entries.first().innerText();
 
@@ -99,6 +117,7 @@ test('derived is shown only for samples, and added thoughts append to the timeli
   await page.getByRole('button', { name: 'Add thought' }).click();
   await expect(entries).toHaveCount(2);
   await expect(entries.nth(1)).toContainText('Do two more problems');
+  await expect(page.getByRole('heading', { name: 'Added thoughts' })).toBeVisible();
   await expect(box).toHaveValue('');
   expect(await entries.first().innerText()).toBe(original);
   await check(page);
@@ -129,6 +148,9 @@ test('search takes words in any order and says when they are not the person’s 
   await openApp(page, '/#/notes');
   const box = page.getByRole('searchbox', { name: 'Search notes' });
   const rows = page.locator('a.row[href^="#/notes/"]');
+  const hero = page.getByRole('region', { name: 'Capture' });
+  await expect(hero).toContainText('9 notes');
+  await expect(hero).toContainText('Newest');
   await box.fill('diagram column');
   await expect(rows).toHaveCount(1);
   await expect(rows).not.toContainText('derived');
@@ -153,6 +175,119 @@ test('a note shows what it shares with others, and nothing when it shares nothin
   await page.getByRole('link', { name: /one screen for open loops/ }).click();
   await expect(page.locator('.notes-entry')).toHaveCount(1);
   await expect(related).toHaveCount(0);
+});
+
+test('a person named in a note opens their profile, and other marks are plain', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  const marks = page.getByRole('list', { name: 'Tags, people and links' });
+  await page.getByRole('link', { name: /Price sheet/ }).click();
+  await expect(marks).toContainText('#kawing');
+  await expect(marks).toContainText('Price sheet');
+  await expect(marks.getByRole('link')).toHaveCount(0);
+  await page.getByRole('link', { name: 'All notes' }).click();
+
+  await page.getByRole('link', { name: /tempo kahapon/ }).click();
+  const words = page.getByRole('region', { name: 'Captured words' }).locator('.notes-text');
+  // Never wider than a comfortable line, and no sideways scrolling on the narrowest phone.
+  expect((await words.boundingBox())!.width).toBeLessThanOrEqual(672);
+  await check(page);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: size.height });
+  await checkNoOverflow(page);
+  await page.setViewportSize(size);
+  await marks.getByRole('link', { name: '@eli (Eli Fixture)' }).click();
+  await expect(page).toHaveURL(/#\/network\/person\/eli$/);
+  await expect(sheet(page, 'Eli Fixture')).toBeVisible();
+});
+
+test('the voice link opens capture ready to record, without asking for the microphone', async ({ page }) => {
+  await page.addInitScript(countingMicrophone);
+  await openApp(page, '/#/notes/voice');
+  const dialog = sheet(page, 'Voice note');
+  const record = dialog.getByRole('button', { name: 'Start recording' });
+  await expect(record).toBeFocused();
+  await expect(dialog.getByRole('status').first()).toHaveText('Ready to record.');
+  await expect(page.getByRole('heading', { name: 'Note not found' })).toHaveCount(0);
+  await settle(page);
+  await check(page);
+  expect(await micAsks(page)).toBe(0);
+
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('status').first()).toContainText('denied. Nothing was recorded');
+  expect(await micAsks(page)).toBe(1);
+  await dialog.getByRole('button', { name: 'Write a text note instead' }).click();
+  await expect(sheet(page, 'New note')).toBeVisible();
+  await expect(page).toHaveURL(/#\/notes$/);
+});
+
+test('the voice link works with the app already open, and closing it leaves the notes list', async ({ page }) => {
+  await page.addInitScript(countingMicrophone);
+  await openApp(page, '/#/pulse');
+  const dialog = sheet(page, 'Voice note');
+  const record = dialog.getByRole('button', { name: 'Start recording' });
+  // From another screen, then from the notes list itself.
+  for (const from of ['#/pulse', '#/notes']) {
+    await go(page, from);
+    await expect(heading(page, from === '#/pulse' ? 'Pulse' : 'Notes')).toBeVisible();
+    await go(page, '#/notes/voice');
+    await expect(record).toBeFocused();
+    if (from === '#/pulse') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/#\/notes$/);
+  }
+  // The voice entry was replaced, so Back does not reopen it.
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/notes$/);
+  await expect(dialog).toBeHidden();
+  expect(await micAsks(page)).toBe(0);
+});
+
+test('a discarded recording saves nothing, keeps the typed words and lets the microphone go', async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await openApp(page, '/#/notes/voice');
+  const dialog = sheet(page, 'Voice note');
+  const start = dialog.getByRole('button', { name: 'Start recording' });
+  const discard = dialog.getByRole('button', { name: 'Discard recording' });
+  const words = dialog.getByRole('textbox', { name: 'What you said' });
+  const hero = page.locator('.notes-hero');
+  const released = () => page.evaluate(() => (window as unknown as { micStream: MediaStream }).micStream.getTracks().every((t) => t.readyState === 'ended'));
+  const record = async () => {
+    await start.click();
+    await expect(dialog.getByRole('timer')).toHaveText('0:01');
+    await dialog.getByRole('button', { name: 'Stop recording' }).click();
+  };
+
+  await record();
+  await words.fill('Buy more sand');
+  await dialog.getByRole('button', { name: 'Record again' }).click();
+  await settle(page);
+  await check(page);
+  await discard.click();
+  await expect(dialog.getByRole('status').first()).toHaveText('Ready to record.');
+  await expect(start).toBeFocused();
+  await expect(dialog.getByLabel('Your recording')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Save voice note' })).toHaveCount(0);
+  expect(await released()).toBe(true);
+  await expect(hero).toContainText('9 notes');
+
+  await record();
+  await expect(words).toHaveValue('Buy more sand');
+  await dialog.getByRole('button', { name: 'Save voice note' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/notes$/);
+  await expect(page.getByText('Note added.')).toBeVisible();
+  await expect(hero).toContainText('10 notes');
+  await expect(page.getByRole('link', { name: /Buy more sand/ })).toContainText(/Voice 0:0\d/);
+
+  // Closing the sheet while it is still recording lets the microphone go too.
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await start.click();
+  await expect(dialog.getByRole('timer')).toHaveText('0:01');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect.poll(released).toBe(true);
+  await expect(hero).toContainText('10 notes');
 });
 
 test('a note that does not exist says so under the region heading', async ({ page }) => {

@@ -9,6 +9,13 @@ export type RecorderState =
 
 const supported = () => typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 const release = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
+/** Stops without keeping anything and lets the microphone go. */
+function drop(recorder: MediaRecorder | null) {
+  if (!recorder) return;
+  recorder.onstop = null;
+  if (recorder.state !== 'inactive') recorder.stop();
+  release(recorder.stream);
+}
 
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>(() => ({ phase: supported() ? 'idle' : 'unsupported' }));
@@ -21,10 +28,7 @@ export function useRecorder() {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      const current = recorder.current;
-      if (!current) return;
-      if (current.state !== 'inactive') current.stop();
-      release(current.stream);
+      drop(recorder.current);
     };
   }, []);
 
@@ -67,5 +71,11 @@ export function useRecorder() {
 
   const stop = useCallback(() => { if (recorder.current?.state === 'recording') recorder.current.stop(); }, []);
 
-  return { state, elapsed, start, stop };
+  const discard = useCallback(() => {
+    drop(recorder.current);
+    recorder.current = null;
+    setState({ phase: 'idle' });
+  }, []);
+
+  return { state, elapsed, start, stop, discard };
 }

@@ -1,12 +1,12 @@
 import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
 import { searchNotes } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
-import { href } from '../../core/router';
+import { href, navigate } from '../../core/router';
 import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
 import { allTags, formatWhen, FOUND_IN } from './logic';
@@ -22,21 +22,37 @@ export default function NotesRegion({ path }: RegionProps) {
   const [tag, setTag] = useState('');
   const [saved, setSaved] = useState(false);
 
+  // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
+  const asked = path[0] === 'voice';
+  const id = asked ? undefined : path[0];
+  const mode = sheet ?? (asked ? 'voice' : null);
+  // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
+  const [kind, setKind] = useState(mode);
+  if (mode && mode !== kind) setKind(mode);
+  // Replaced, so Back does not return to voice capture.
+  const leave = () => {
+    if (asked) navigate(href('notes'), { replace: true });
+  };
+  useEffect(() => {
+    if (asked) setSaved(false);
+  }, [asked]);
+
   const open = (mode: 'text' | 'voice') => {
     setSaved(false);
     setSheet(mode);
   };
   const onSaved = () => {
+    leave();
     setSheet(null);
     setSaved(true);
   };
 
-  const [id] = path;
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
   const tags = allTags(data?.notes ?? []);
   // A tag that no longer exists, as after a reset, stops filtering.
   const activeTag = tags.includes(tag) ? tag : '';
   const shown = searchNotes(data?.notes ?? [], query).filter(({ note: n }) => !activeTag || n.tags.includes(activeTag));
+  const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
 
   const capture = (
     <>
@@ -51,7 +67,13 @@ export default function NotesRegion({ path }: RegionProps) {
       <ScreenHeader title="Notes" actions={id ? capture : undefined} />
       {!id && (
         <section className="hero notes-hero" aria-label="Capture">
-          <p className="hero-label">Capture a thought</p>
+          <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
+          {data && (
+            <div className="notes-count">
+              <p className="hero-number">{data.notes.length} <small>{data.notes.length === 1 ? 'note' : 'notes'}</small></p>
+              {newest && <p className="hero-note num">Newest <time dateTime={newest}>{formatWhen(newest)}</time></p>}
+            </div>
+          )}
           <div className="hero-actions">{capture}</div>
         </section>
       )}
@@ -82,7 +104,16 @@ export default function NotesRegion({ path }: RegionProps) {
                   key={n.id}
                   href={href('notes', n.id)}
                   title={<span className="notes-clamp"><Highlighted text={n.own} /></span>}
-                  subtitle={<span className="num">{[formatWhen(n.createdAt), FOUND_IN[origin], n.source === 'voice' && `Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`, n.thoughts.length > 0 && `${n.thoughts.length} added`].filter(Boolean).join(' · ')}</span>}
+                  subtitle={
+                    <>
+                      {FOUND_IN[origin] && <span className="notes-origin">{FOUND_IN[origin]}</span>}
+                      <span className="num">
+                        <time dateTime={n.createdAt}>{formatWhen(n.createdAt)}</time>
+                        {n.source === 'voice' && ` · Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`}
+                        {n.thoughts.length > 0 && ` · ${n.thoughts.length} added`}
+                      </span>
+                    </>
+                  }
                 />
               ))}
             </GroupedList>
@@ -94,9 +125,9 @@ export default function NotesRegion({ path }: RegionProps) {
         </>
       )}
 
-      <Sheet open={sheet !== null} onOpenChange={(next) => { if (!next) setSheet(null); }} title={sheet === 'voice' ? 'Voice note' : 'New note'}>
-        {sheet === 'voice'
-          ? <VoiceCapture words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => setSheet('text')} />
+      <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) { leave(); setSheet(null); } }} title={kind === 'voice' ? 'Voice note' : 'New note'}>
+        {kind === 'voice'
+          ? <VoiceCapture open={mode !== null} words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => { leave(); setSheet('text'); }} />
           : <TextCapture draft={draft} onDraft={setDraft} onSaved={onSaved} />}
       </Sheet>
     </div>
