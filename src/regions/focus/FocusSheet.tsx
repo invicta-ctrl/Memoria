@@ -1,6 +1,8 @@
-// Focus's sheets: the shared Sheet, the state that opens them and the spacing inside.
-import { useState, type ReactNode } from 'react';
+// Focus's sheets: the shared Sheet, the state that opens them, the addresses that ask for one and the spacing inside.
+import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components';
+import { href, navigate } from '../../core/router';
+import type { Task } from '../../core/types';
 
 export interface SheetState<T> {
   value: T;
@@ -16,10 +18,42 @@ export function useSheet<T>() {
   return { sheet, show, close };
 }
 
-export function FocusSheet({ open, onClose, title, description, children }: { open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode }) {
+const isAsking = (path: string[]) => path[0] === 'new' || path[0] === 'task';
+
+/** What the address asks for: 'new' for #/focus/new, the task for #/focus/task/<id>, else (a removed id too) nothing. */
+export function askedFor(path: string[], tasks: Task[]): Task | 'new' | undefined {
+  if (path[0] === 'new') return 'new';
+  return path[0] === 'task' ? tasks.find((t) => t.id === path[1]) : undefined;
+}
+
+/** The task sheet: a task edits, null adds an academic one, 'new' adds to any project. The address opens it too. */
+export function useRoutedSheet(path: string[], tasks: Task[] | undefined) {
+  const { sheet, show, close } = useSheet<Task | 'new' | null>();
+  const address = path.join('/');
+  const loaded = tasks !== undefined;
+  // Only a new address opens or closes it: a change to the tasks must not reopen it.
+  useEffect(() => {
+    const asked = tasks && askedFor(path, tasks);
+    if (asked === undefined) close();
+    else show(asked);
+  }, [address, loaded]);
+  const done = () => {
+    close();
+    // Replaced, so back does not reopen it.
+    if (isAsking(path)) navigate(href('focus'), { replace: true });
+  };
+  return { sheet, show, close: done, asked: isAsking(path) };
+}
+
+// The timeout runs after the sheet has set up its focus trap, which then also wins the focus back from a closing sheet.
+const focusFirstField = (body: HTMLElement | null) => {
+  if (body) setTimeout(() => body.querySelector<HTMLElement>('input, select, textarea')?.focus());
+};
+
+export function FocusSheet({ open, onClose, title, description, focusField, children }: { open: boolean; onClose: () => void; title: string; description?: string; focusField?: boolean; children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={title} description={description}>
-      <div className="focus-sheet">{children}</div>
+      <div className="focus-sheet" ref={focusField ? focusFirstField : undefined}>{children}</div>
     </Sheet>
   );
 }

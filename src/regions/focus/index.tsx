@@ -6,8 +6,8 @@ import { href, navigate } from '../../core/router';
 import type { DayKey, Task } from '../../core/types';
 import { useToday } from '../../core/use-today';
 import { Calendar } from './Calendar';
-import { FocusSheet, useSheet } from './FocusSheet';
-import { FromNotes, NextDue } from './NextDue';
+import { FocusSheet, useRoutedSheet } from './FocusSheet';
+import { AfterThat, FromNotes, NextDue } from './NextDue';
 import { Projects } from './Projects';
 import { AddTask, EditTask } from './TaskForms';
 import './focus.css';
@@ -19,16 +19,25 @@ export default function FocusRegion({ path }: RegionProps) {
   const today = useToday();
   // null follows today, past midnight too.
   const [picked, setPicked] = useState<DayKey | null>(null);
-  // A task to edit, or null for a new academic one.
-  const { sheet, show, close } = useSheet<Task | null>();
+  // A task to edit, null for a new academic one, or 'new' for one in any project. #/focus/new and #/focus/task/<id> open it too.
+  const { sheet, show, close, asked } = useRoutedSheet(path, data?.focus.tasks);
   const tab: Tab = path[0] === 'calendar' ? 'calendar' : 'projects';
   const edit = (task: Task) => show(task);
+  const editing = typeof sheet?.value === 'object' ? sheet.value : null;
+  const anyProject = sheet?.value === 'new';
 
   return (
     <div className="screen" data-area="focus">
       <ScreenHeader title="Focus" />
-      {data && <NextDue data={data} today={today} onEdit={edit} />}
-      {data && <FromNotes data={data} today={today} />}
+      {data && (
+        <div className="focus-top">
+          <NextDue data={data} today={today} onEdit={edit} />
+          <div className="focus-column">
+            <AfterThat data={data} today={today} onEdit={edit} />
+            <FromNotes data={data} today={today} />
+          </div>
+        </div>
+      )}
       {data && (
         <SegmentedTabs
           label="Focus view"
@@ -42,10 +51,10 @@ export default function FocusRegion({ path }: RegionProps) {
         />
       )}
       {data && sheet && (
-        <FocusSheet key={sheet.key} open={sheet.open} onClose={close} title={sheet.value ? 'Edit task' : 'New academic task'}>
-          {sheet.value
-            ? <EditTask task={sheet.value} onDone={close} />
-            : <AddTask projects={data.focus.projects.filter((p) => p.track === 'academic')} onAdded={close} />}
+        <FocusSheet key={sheet.key} open={sheet.open} onClose={close} title={editing ? 'Edit task' : anyProject ? 'New task' : 'New academic task'} focusField={asked}>
+          {editing
+            ? <EditTask task={editing} onDone={close} />
+            : <AddTask projects={data.focus.projects.filter((p) => anyProject || p.track === 'academic')} onAdded={close} />}
         </FocusSheet>
       )}
     </div>

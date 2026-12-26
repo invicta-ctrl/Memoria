@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Redesign Focus: the next deadline and what follows it lead the screen, each project is one card that says its state in words, a task row opens its task, and `#/focus/new` and `#/focus/task/<id>` open the task sheet.
 - Redesign Network: search and the list come first on a phone, with Show map to reach the map; 3D names keep off each other; the map draws only while it can be seen; a profile opens on a compact card with derived facts marked apart.
 - Redesign the Core sheet: what can be acted on comes first and the sample lists follow, a low battery says so, and the reset sits in its own danger zone.
 - Shared pieces for the area redesign: a `Meter` can be a ring, a list row can carry its own action beside its link, a switch row toggles wherever it is pressed, rows, buttons and segments answer a press, and a board is described by its status.

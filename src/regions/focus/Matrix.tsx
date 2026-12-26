@@ -84,7 +84,7 @@ export function Matrix({ cells }: { cells: MatrixCell[] }) {
                   const { tested, total, detail } = cylinderSummary(at(mix, age));
                   return (
                     <td key={age}>
-                      <button type="button" className="focus-cell" aria-haspopup="dialog" onClick={() => show({ rcaPercent: mix, ageDays: age })}>
+                      <button type="button" className="focus-cell" data-done={tested === total ? '' : undefined} aria-haspopup="dialog" onClick={() => show({ rcaPercent: mix, ageDays: age })}>
                         <span className="visually-hidden">{mix}% RCA at {age} days: </span>
                         <span className="focus-cell-count">{tested}/{total}<span className="visually-hidden"> tested, </span></span>
                         <span className="focus-cell-detail">{detail}</span>

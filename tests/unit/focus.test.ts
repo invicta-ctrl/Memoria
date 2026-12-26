@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cylinderSummary, dayInMonth, dueLabel, itemsByDay, monthGrid, nextDue, parseStrength } from '../../src/regions/focus/logic';
+import { cylinderSummary, dayInMonth, dueLabel, itemsByDay, monthGrid, nextDue, parseStrength, projectState } from '../../src/regions/focus/logic';
 import { calendarItems, kawingActiveCount } from '../../src/core/rules';
 import { apply, run, seed, TODAY } from './helpers';
 
@@ -11,6 +11,16 @@ describe('next due', () => {
     expect(nextDue([{ ...first!, due: '2026-03-09' }], TODAY)).toMatchObject({ days: -2 });
     expect(nextDue([{ ...first!, status: 'parked' }], TODAY)).toBeUndefined();
   });
+});
+
+it('words a project by its active tasks, flagging an overdue one', () => {
+  const [task] = seed().focus.tasks.filter((t) => t.status === 'active');
+  const later = { ...task!, due: '2026-03-20' };
+  expect(projectState([later, { ...task!, due: TODAY }], TODAY)).toEqual({ text: '2 active · Due today', late: false });
+  expect(projectState([{ ...task!, due: '2026-03-09' }], TODAY)).toMatchObject({ text: expect.stringContaining('Overdue since'), late: true });
+  const { due: _, ...undated } = task!;
+  expect(projectState([undated], TODAY)).toEqual({ text: '1 active · No due date', late: false });
+  expect(projectState([{ ...task!, status: 'parked' }], TODAY)).toEqual({ text: 'No active tasks', late: false });
 });
 
 describe('month grid', () => {
