@@ -1,7 +1,7 @@
 """Loads the sculpted figure into Blender with its armature, shorts and materials."""
 import bpy, json, math, numpy as np
 from mathutils import Matrix, Vector
-exec(open('scene.py').read())
+exec(open(HERE+'scene.py').read())
 GROUPS=['chest','back','shoulders','biceps','triceps','forearms','core','glutes','quads','hamstrings','calves']
 def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def make(name,C,F):

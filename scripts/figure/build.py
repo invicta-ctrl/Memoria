@@ -1,4 +1,4 @@
-exec(open('body.py').read())
+exec(open(HERE+'body.py').read())
 from mathutils.kdtree import KDTree
 bpy.ops.wm.read_factory_settings(use_empty=True)
 VG=json.load(open(D+'mesh_metadata/basemesh_vertex_groups.json'))

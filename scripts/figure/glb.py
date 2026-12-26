@@ -1,6 +1,6 @@
 """One light 3D body for the browser: same sculpt, muscle groups as a vertex attribute, monthly shape as morph targets."""
 import os
-exec(open('fig.py').read())
+exec(open(HERE+'fig.py').read())
 import gzip
 D=os.environ['ANNY_DATA'].rstrip('/')+'/'  # the package's data/mpfb2 folder
 from mathutils.kdtree import KDTree

@@ -1,4 +1,4 @@
-exec(open('fig.py').read())
+exec(open(HERE+'fig.py').read())
 import sys; tone=sys.argv[1]; reset(); b,s,R,M=load(); cloth(s); run(R)
 skin_mat(b,M,{'quads':1,'calves':.8,'hamstrings':.8,'glutes':.6}); setup(760,980,32)
 D=tone=='dark'; world(.05 if D else .42)

@@ -1,4 +1,4 @@
-exec(open('fig.py').read())
+exec(open(HERE+'fig.py').read())
 import sys,os,time
 tone,view=sys.argv[1:3]; reset(); b,s,R,M=load(); cloth(s); stand(R,33); [fingers(R,x,20) for x in 'LR']
 studio(tone=='dark'); setup(760,1640,32); bpy.context.scene.cycles.seed=3
