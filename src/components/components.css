@@ -20,9 +20,9 @@
   padding: 0;
   list-style: none;
   overflow: hidden;
-  border-radius: var(--radius-xl);
-  background: var(--surface-1);
-  box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1);
+  border-radius: var(--box-radius);
+  background: var(--box-bg);
+  box-shadow: var(--box-shadow);
 }
 
 .row-item { position: relative; }
@@ -45,7 +45,7 @@
 }
 
 button.row { white-space: normal; }
-.row-press { cursor: pointer; transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring); }
+.row-press { cursor: pointer; transition: scale var(--dur-base) var(--ease-spring), background-color var(--dur-base) var(--ease-spring); }
 .row-press:hover { background: var(--fill); }
 .row-press:active:not(:disabled) { background: var(--fill-strong); scale: var(--press-scale); transition-duration: var(--dur-press); }
 .row-press:focus-visible { outline-offset: -2px; }
@@ -105,8 +105,8 @@ button.row { white-space: normal; }
 .sheet-grabber { flex: none; width: 36px; height: 5px; margin: var(--space-2) auto 0; border-radius: var(--radius-pill); background: var(--fill-strong); }
 .sheet-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
 /* A long unbroken title wraps instead of pushing Close off the sheet, and its first line is level with Close. */
-.sheet-header > div { min-width: 0; padding-top: calc((var(--tap) - var(--text-xl) * 1.2) / 2); overflow-wrap: anywhere; }
-.sheet-title { margin: 0; font-size: var(--text-xl); line-height: 1.2; }
+.sheet-header > div { min-width: 0; padding-top: calc((var(--tap) - var(--text-title) * 1.2) / 2); overflow-wrap: anywhere; }
+.sheet-title { margin: 0; font-size: var(--text-title); line-height: 1.2; }
 .sheet-description { margin: 0; color: var(--text-2); font-size: var(--text-sm); }
 .sheet-close { flex: none; padding: 0; }
 
@@ -116,11 +116,8 @@ button.row { white-space: normal; }
   gap: var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
+  padding: 1px var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
 }
-
-/* A list inside a sheet needs a different surface than the sheet. */
-.sheet .group-list { background: var(--surface-1); }
 
 /* Screen header and empty state */
 .screen-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
@@ -133,9 +130,9 @@ button.row { white-space: normal; }
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-6) var(--space-5);
-  border-radius: var(--radius-xl);
-  background: var(--surface-1);
-  box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1);
+  border-radius: var(--box-radius);
+  background: var(--box-bg);
+  box-shadow: var(--box-shadow);
   color: var(--text-3);
 }
 
@@ -149,47 +146,44 @@ button.row { white-space: normal; }
 .meter-value { color: var(--text-3); }
 .meter-track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--fill); }
 /* Scaled, not resized. The end's horizontal radius is divided by the scale, so it still draws round; the track rounds the start. */
-.meter-fill { height: 100%; transform-origin: left; border-radius: 0 calc(var(--space-1) / var(--meter-scale)) calc(var(--space-1) / var(--meter-scale)) 0 / 0 var(--space-1) var(--space-1) 0; background: var(--area, var(--accent)); transition: transform var(--dur-slow) var(--ease-spring), border-radius var(--dur-slow) var(--ease-spring); }
+.meter-fill { height: 100%; transform-origin: left; border-radius: 0 calc(var(--space-1) / var(--meter-scale)) calc(var(--space-1) / var(--meter-scale)) 0 / 0 var(--space-1) var(--space-1) 0; background: var(--text); transition: transform var(--dur-slow) var(--ease-spring), border-radius var(--dur-slow) var(--ease-spring); }
 .meter-ring { align-items: center; text-align: center; }
 .meter-ring .meter-track { position: relative; display: grid; place-content: center; width: 7rem; height: 7rem; padding: var(--space-3); overflow: visible; border-radius: 50%; background: none; overflow-wrap: anywhere; line-height: 1.15; }
 /* The mask cuts the middle out; only its alpha counts, so any solid token will do. */
-.meter-ring .meter-track::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--area, var(--accent)) var(--meter-share), var(--area-track, var(--fill)) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); }
-.meter-ring b { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); }
+.meter-ring .meter-track::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--text) var(--meter-share), var(--fill) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); }
+.meter-ring b { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: 600; }
 
-/* Day strip: one bar for each day, oldest first */
-.day-strip { display: flex; align-items: stretch; gap: 3px; height: 2.5rem; margin: 0; padding: 0; list-style: none; }
-.day-strip li { position: relative; display: flex; flex: 1; align-items: flex-end; min-width: 0; overflow: hidden; border-radius: var(--radius-sm); background: var(--fill); }
-.day-strip .day-bar { width: 100%; background: var(--area, var(--accent)); }
+/* Day strip: a tall pill for each day, oldest first, today's filled orange */
+.day-strip { display: flex; align-items: stretch; justify-content: space-between; gap: var(--space-1); height: 4rem; margin: 0; padding: 0; list-style: none; }
+.day-strip li { position: relative; display: flex; flex: 1; align-items: flex-end; min-width: 0; max-width: var(--space-8); overflow: hidden; border-radius: var(--radius-pill); background: var(--fill); }
+.day-strip .day-bar { width: 100%; background: var(--text-3); }
+.day-strip li[data-today] { box-shadow: inset 0 0 0 1px var(--tint); }
+.day-strip li[data-today] .day-bar { background: var(--accent-fill); }
 
-/* Each area's color, for its meters, bars and hero */
-[data-area="pulse"] { --area: var(--accent-pulse); }
-[data-area="mind"] { --area: var(--accent-mind); }
-[data-area="notes"] { --area: var(--accent-notes); }
-[data-area="body"] { --area: var(--accent-body); }
-[data-area="rhythm"] { --area: var(--accent-rhythm); }
-[data-area="focus"] { --area: var(--accent-focus); }
-[data-area="network"] { --area: var(--accent-network); }
-
-/* A solid card, and the section heading above one */
-.card { min-width: 0; border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1); }
+/* A card, and the section heading above one */
+.card { min-width: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 30px; margin-bottom: var(--space-2); padding: 0 var(--space-1); }
 .head h2 { font-family: var(--font-display); letter-spacing: -0.012em; }
 .head a { display: inline-flex; align-items: center; min-height: var(--tap); margin: calc(-1 * var(--space-2)) 0; font-weight: 600; text-decoration: none; }
 .head .aside { color: var(--text-3); font-size: var(--text-sm); }
 
-/* An area's one hero: a wash of its color, and its key number the biggest thing on the screen */
-.hero { min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--radius-xl); background: color-mix(in oklab, var(--area, var(--accent)) var(--wash), var(--surface-1)); box-shadow: 0 0 0 var(--hairline-width) color-mix(in oklab, var(--area, var(--accent)) 30%, transparent), var(--shadow-1); }
-.hero-label { display: flex; align-items: center; gap: var(--space-2); color: var(--area, var(--tint)); font-weight: 700; }
-.hero-number { font-family: var(--font-num); font-size: var(--text-hero); font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+/* An area's one hero: its key number the biggest thing on the screen */
+.hero { min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.hero-label { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font-weight: 600; }
+.hero-number { font-family: var(--font-num); font-size: var(--text-hero); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .hero-number small { margin-left: 2px; font-size: var(--text-xl); letter-spacing: 0; }
 .hero-note { margin-top: var(--space-1); color: var(--text-2); }
 .hero-title { margin-top: var(--space-2); font-size: var(--text-xl); font-weight: 700; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.hero-actions .btn-primary { flex: 1; max-width: 20rem; background: var(--area, var(--accent)); color: var(--surface-1); }
-.hero-actions .btn-secondary { background: var(--surface-1); }
+.hero-actions .btn-primary { flex: 1 0 auto; max-width: 20rem; min-height: var(--control-main); }
 
-/* On an area's own screen a primary button takes the area's color. Sheets sit outside the screen and keep the accent. */
-.screen[data-area] .btn-primary { background: var(--area); color: var(--on-area); }
+/* The one main action is orange everywhere; the next one is white in light and outlined in dark. */
+.btn-primary { background: var(--accent-fill); }
+.btn-secondary { background: var(--secondary); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.btn-primary.w-full { min-height: var(--control-main); }
+
+/* The current pill of a segmented control */
+.segment[data-state="active"], .segment[data-state="checked"] { background: var(--current); color: var(--on-current); font-weight: 700; }
 
 /* The pressable board: the link's ::after covers the box, and actions sit above it. */
 .board {
@@ -205,10 +199,10 @@ button.row { white-space: normal; }
   box-shadow: var(--box-shadow);
   color: var(--text);
   overflow-wrap: anywhere;
-  transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring);
+  transition: scale var(--dur-base) var(--ease-spring), background-color var(--dur-base) var(--ease-spring);
 }
 /* The link row is a full target tall, so it is pulled into the padding to sit where the words look right. */
-.board-title { display: flex; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0; color: var(--area, var(--text)); font-size: var(--text-md); }
+.board-title { display: flex; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0; color: var(--text); font-size: var(--text-md); }
 .board-title svg { flex: none; }
 .board-link { display: flex; flex: 1; align-items: center; min-width: var(--tap); min-height: var(--tap); color: inherit; text-decoration: none; }
 .board-link::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
@@ -218,28 +212,23 @@ button.row { white-space: normal; }
 .board-body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .board-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .board-actions > * { position: relative; z-index: 1; }
-.board[data-area] .board-actions .btn-primary { background: var(--area); color: var(--on-area); }
 .board[data-state="attention"] { box-shadow: 0 0 0 1.5px var(--warning), var(--shadow-1); }
 .board[data-state="done"] { box-shadow: 0 0 0 1.5px var(--success), var(--shadow-1); }
 .board[data-state="attention"] .board-status { color: var(--warning); font-weight: 600; }
 .board[data-state="done"] .board-status { color: var(--success); font-weight: 600; }
-/* The only filled block, so its own colors come after the area and state ones. */
-.board[data-mission] { background: linear-gradient(165deg, var(--hero), var(--hero-2)); color: var(--on-hero-2); }
-.board[data-mission] .board-title { color: var(--on-hero); font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
-.board[data-mission] .board-status { margin-top: 0; color: var(--on-hero-2); }
-.board[data-mission] .board-actions .btn-primary { flex: 1; background: var(--on-hero); color: var(--hero-button-ink); }
-.board[data-mission] .board-actions .btn-secondary { background: transparent; box-shadow: inset 0 0 0 1.5px var(--on-hero-fill); color: var(--on-hero); }
-.board[data-mission] .board-actions :focus-visible { outline-color: var(--on-hero); }
-/* Only the link presses the board; an action leaves it still. The mission keeps its fill, which its text needs. */
-.board:has(.board-link:active) { scale: var(--press-scale); transition-duration: var(--dur-press); }
-.board:not([data-mission]):has(.board-link:active) { background: var(--box-press); }
+/* The mission is a card like any other: a large title, and the orange on its main button. */
+.board[data-mission] .board-title { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.board[data-mission] .board-status { margin-top: 0; }
+.board[data-mission] .board-actions .btn-primary { flex: 1 0 auto; min-height: var(--control-main); }
+/* Only the link presses the board; an action leaves it still. */
+.board:has(.board-link:active) { background: var(--box-press); scale: var(--press-scale); transition-duration: var(--dur-press); }
 
 /* The one-tap round check */
-.check { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--dur-slow) var(--ease-bounce); }
-.check i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--line-strong); border-radius: 50%; color: transparent; }
-.check:hover i { border-color: var(--area, var(--accent)); color: var(--area, var(--accent)); }
-.check[aria-pressed="true"] i { border-color: var(--area, var(--accent)); background: var(--area, var(--accent)); color: var(--surface-1); }
-.check:active { transform: scale(0.92); }
+.check { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
+.check i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--border); border-radius: 50%; color: transparent; }
+.check:hover i { border-color: var(--tint); color: var(--tint); }
+.check[aria-pressed="true"] i { border-color: var(--tint); background: var(--accent); color: var(--on-accent); }
+.check:active { transform: scale(var(--press-scale)); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-vaul-drawer], [data-vaul-overlay] { transition-duration: 1ms !important; animation-duration: 1ms !important; }

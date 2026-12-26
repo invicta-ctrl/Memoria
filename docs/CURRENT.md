@@ -8,11 +8,11 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 **Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
 
-**In code,** the game-style Home and profile (`feat/player-look`) are taken. The workout screens (task 11) are free: next they take the new look, see "Open branches" below. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
+**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next is the new Today) are taken. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body is Today, Train, Eat and Progress (pull request 18): Train holds the workouts Earl writes by hand, each with its total time, in a workout builder, and a lift is done set by set with rest and a finish screen ([part 1 of the change](looks/run-lift/spec-change.md)); automatic planning is parked, its rules kept in `plan.ts`; Today is the week as a strip, then the day's sessions with Start first; and Eat and Progress still have their first-redesign look. Saved data is version 5, in the browser's database, and says whose words each text is (pull request 12); Core saves and restores a copy (15); Add opens ready to type, with Undo (16); and one search covers everything (17). Also the owner's sign-in and first-time setup (pull request 11; SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address, behind Cloudflare Access until Earl has made the account and says yes to taking that lock off.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body is Today, Train, Eat and Progress (pull request 18): Train holds the workouts Earl writes by hand, each with its total time, in a workout builder, and a lift is done set by set with rest and a finish screen ([part 1 of the change](looks/run-lift/spec-change.md)); automatic planning is parked, its rules kept in `plan.ts`; Today is the timeline until its own step; and Eat and Progress still have their first-redesign look. Saved data is version 5, in the browser's database, and says whose words each text is (pull request 12); Core saves and restores a copy (15); Add opens ready to type, with Undo (16); and one search covers everything (17). Also the owner's sign-in and first-time setup (pull request 11; SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address. Memoria's own sign-in guards it once Earl has made the account; until then, whoever opens the address first could make it.
 - **Checks:** on 2026-12-26 pull requests 12, 15, 16, 17, 11 and 18 each passed every CI job on their latest commit: typecheck, unit and script tests, budget, and the browser tests at three sizes, with `update` and `account` for the parts they cover.
 - **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The graph's touch gestures were driven in Chromium only, and its speed with 500 made-up nodes was measured without a real screen. The move of saved data into the database has run only on made-up data. Nobody has looked at the setup screens, no design audit was run on them, and the sign-in has never run on the live address.
 - **Known gaps:**
@@ -33,6 +33,13 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 - **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
+
+### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
+
+- **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure. The set-by-set session from `main` was merged in afterwards and has not been looked at in the new colors.
+- **Checks:** typecheck, unit tests, tokens, build, budget and privacy passed on the laptop before that merge. The pull request's `checks` job says how the merged branch does.
+- **Next:** Earl's look at pictures, and merge. The three small touches are in: no brown edge on the current orange pill, Mind's search in line with its neighbours, an even edge on text fields.
+- **Left for the next change:** Home's composition, the figure, XP and the percent signs on the shape sliders, middle-dot strings, long help texts, the height and weight that Progress fills in by itself, the Treemap's colored top edge, and the PNG app icons, which still show the old mark.
 
 Each branch adds its own section, on that branch. The one here is work that no branch has taken yet.
 
@@ -98,7 +105,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Phase 0 | None | Writers: `ponytail`, `impeccable`, `accessibility`. Reviewers: `review`, `performance`, `ponytail-review` |
 | Home and Pulse drawings | None | `impeccable`, `hallmark`, `ponytail`, `make-interfaces-feel-better`, `motion-foundations`, `liquid-glass-design`, `frontend-a11y`, `react-performance`, `gstack-design-taste` |
 | First redesign | None | `ponytail` |
-| Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
+| Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings were reported |
 | Body drawings and data foundation (cloud), 2026-12-26 | `claude-api`, for the model prices in the proposal | None |
 | Sign-in and updates (cloud), 2026-12-26 | None | None |
 | Storage and whose words (cloud), 2026-12-26 | None | None |
@@ -114,5 +121,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Set-by-set session and finish screen (laptop), 2026-12-26 | `ponytail`, by the Sonnet 5.6 writer. No separate design audit, because the look is being replaced | |
 | Body's new Today (laptop), 2026-12-26 | `frontend-a11y`, by the Sonnet 5.6 writer. No separate design audit, because the look is being replaced | `ponytail` |
 | Fixes after Body's first browser tests (laptop), 2026-12-26 | `ponytail` and `systematic-debugging`, by the Sonnet 5.6 writer | |
+| Design audits before the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (`audit`, 13 of 20) and `hallmark` 2.0.0 (`audit`), each in its own Sonnet 5.6 run, with screens rendered in Chromium at 390 and 1440 px, light and dark. Main findings: a `.ring` class clash that drew boxes on Home, control edges under 3:1, area color as decoration, type below Apple's sizes, invented height and weight in Body's model panel, and a figure built from ellipsoids | |
+| Design tokens for the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (context, craft floor, detector) and `ponytail`, by the Sonnet 5.6 writer. No design audit of the result yet | |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

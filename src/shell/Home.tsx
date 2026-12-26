@@ -92,7 +92,7 @@ function Player({ me, data, today }: { me?: Person; data: AppData; today: string
 function Stat({ area, to, ring, label, children }: { area: RegionId; to: string; ring?: number; label: string; children: ReactNode }) {
   return (
     <a className="stat" data-area={area} href={to}>
-      <span className="ring" data-open={ring === undefined ? '' : undefined}>
+      <span className="stat-ring" data-open={ring === undefined ? '' : undefined}>
         {ring !== undefined && <i aria-hidden style={{ '--share': ring } as CSSProperties} />}
         <b>{children}</b>
       </span>
