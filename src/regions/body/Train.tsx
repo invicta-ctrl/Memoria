@@ -52,7 +52,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
         </div>
         {mark(own ?? week[0])}
         <div className="body-workout-actions">
-          <a className={buttonVariants({ variant: 'primary' })} href={href('body', 'train', start)} aria-label={`Start ${workout.name}`}>Start</a>
+          <a className={buttonVariants()} href={href('body', 'train', start)} aria-label={`Start ${workout.name}`}>Start</a>
           <a className={buttonVariants()} href={href('body', 'workout', workout.id)} aria-label={`Edit ${workout.name}`}>Edit</a>
           {own && <Button variant="plain" onClick={() => change(own)} aria-label={`Change ${workout.name}`}>Change</Button>}
         </div>

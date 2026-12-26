@@ -17,7 +17,8 @@ const RANGE: Record<Limit, string> = {
 function read(text: string, time: boolean): number {
   const clock = /^(\d+):([0-5]?\d)$/.exec(text.trim());
   if (time && clock) return Number(clock[1]) * 60 + Number(clock[2]);
-  return text.trim() ? Number(text.trim().replace(',', '.')) : Number.NaN;
+  const n = text.trim() ? Number(text.trim().replace(',', '.')) : Number.NaN;
+  return Number.isFinite(n) ? n : Number.NaN;
 }
 
 export function Stepper({ label, what, limit, value, onChange }: {
@@ -64,7 +65,9 @@ export function Stepper({ label, what, limit, value, onChange }: {
             aria-invalid={bad || undefined}
             aria-describedby={bad ? `${id}-error` : undefined}
             placeholder={weight ? 'None' : undefined}
+            // As wide as its digits, so that the unit stands right after them.
             data-unit={weight && shown !== '' ? '' : undefined}
+            style={weight && shown !== '' ? { width: `${shown.length}ch` } : undefined}
             value={shown}
             onFocus={(event) => event.target.select()}
             onBlur={() => setText(null)}

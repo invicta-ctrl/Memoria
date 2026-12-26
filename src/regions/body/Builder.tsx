@@ -253,7 +253,7 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
         <div>
           {WEEK_ORDER.map((day) => {
             const on = form.weekdays.includes(day);
-            return <button type="button" key={day} aria-pressed={on} aria-label={DAY_NAMES[day]} onClick={() => change({ weekdays: (on ? form.weekdays.filter((d) => d !== day) : [...form.weekdays, day]).sort() })}>{DAY_NAMES[day]!.slice(0, 3)}</button>;
+            return <button type="button" key={day} aria-pressed={on} onClick={() => change({ weekdays: (on ? form.weekdays.filter((d) => d !== day) : [...form.weekdays, day]).sort() })}>{DAY_NAMES[day]!.slice(0, 3)}</button>;
           })}
         </div>
       </fieldset>

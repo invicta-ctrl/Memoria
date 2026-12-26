@@ -122,7 +122,7 @@
 .body-workout-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .body-workout-text h3 { font-size: var(--text-lg); line-height: 1.3; }
 .body-workout-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); width: 100%; }
-.body-workout-actions .btn-primary { flex: 1; }
+.body-workout-actions .btn-secondary { min-width: 5rem; }
 
 /* The builder: one column, its own header, and no tabs. */
 .body-builder { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 30rem; margin: 0 auto; container-type: inline-size; }
@@ -175,9 +175,9 @@
 .body-step-value { display: flex; flex: 1; align-items: baseline; justify-content: center; min-width: var(--tap); }
 .body-step-value input { width: 100%; min-width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; font-family: var(--font-num); font-size: var(--text-xl); font-weight: 700; text-align: center; }
 .body-step-value input::placeholder { color: var(--text-3); font-size: var(--text-md); font-weight: 600; }
-.body-step-value input[data-unit] { text-align: end; }
+.body-step-value input[data-unit] { flex: 0 1 auto; text-align: end; }
 .body-step-value input[aria-invalid] { box-shadow: inset 0 0 0 2px var(--danger); }
-.body-step-unit { flex: 1; padding-left: 2px; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
+.body-step-unit { flex: none; padding-left: var(--space-1); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
 
 .body-weekdays { min-width: 0; margin: 0; padding: 0; border: 0; }
 .body-weekdays legend { padding: 0 var(--space-1) var(--space-2); font-size: var(--text-lg); font-weight: 700; }
@@ -195,6 +195,8 @@
   .body-step-value input[data-unit] { text-align: center; }
   .body-step-value input { font-size: var(--text-lg); }
   .body-weekdays > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .body-total { padding-inline: var(--space-4); }
+  .body-total-time { font-size: var(--text-2xl); }
   .body-restall { flex-wrap: wrap; justify-content: flex-end; }
   .body-restall > div:first-child { flex: 1 1 100%; }
 }

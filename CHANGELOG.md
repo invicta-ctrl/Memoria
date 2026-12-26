@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write your own workouts set by set: exercises with sets, reps or seconds, weight and rest, the days of the week, and how long it all takes while you write it. Train lists them with Start and Edit, and a workout with no day can be started any day. Memoria no longer changes a weight, set or rep by itself: the first-use questions, Changed for you, Waiting for your tap, the question after a break, What I've learned and the recovery bars are off the screens for now. Saved data moves to version 5, and the lift days of a weekly plan become saved workouts.
 - Rebuild Body as Today, Train, Eat and Progress. Today is the day in time order with what is left to eat, what the plan changed and why, and recovery. Train is the week, the next session with last time's numbers, runs typed in with a duplicate check, and every earlier workout to change or delete. Sessions move, are let go, or change for good; loads, long runs, breaks and missed slots follow plain rules that can each be undone or turned off; and first use asks three questions. Saved data moves to version 4.
 - Save in the browser's database, one row for each record, so far more fits and two open tabs keep both changes. What was saved before moves in by itself and the old copy stays.
 - Mark every piece of a note as yours, an AI's or someone else's (saved data version 3). Backups from before still restore.
