@@ -266,7 +266,7 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens.
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
 - Primus is a PC and Omnitrix a phone.
 - The six Mind pillars: academic, kawing, astral, body, mind, people.
 - A week is neglected for a muscle below 4 weighted sets.

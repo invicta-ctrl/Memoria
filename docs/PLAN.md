@@ -25,6 +25,8 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Body's Today screen is "Day as a timeline" |
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
 | 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
+| 2026-12-26 | The thesis stays out of the app for now. What is saved is kept |
+| 2026-12-26 | Everything on screen is neat and clean, in few words, with no technical details |
 | 2026-12-26 | MindCorpus is not a reference for anything in Memoria. Look at better apps and open-source alternatives instead, and mind their licenses |
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
