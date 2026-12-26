@@ -2,8 +2,8 @@
 .me h2 { font-size: var(--text-lg); }
 
 /* The card: the picture fills it and melts into the words at the bottom. */
-.me-card { position: relative; isolation: isolate; display: flex; align-items: flex-end; overflow: hidden; min-height: min(30rem, 62svh); border: 6px solid var(--surface-2); border-radius: 36px; background: var(--surface-1); box-shadow: 0 0 70px -24px var(--glow-a), var(--box-shadow); }
-.me-photo.portrait { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; border-radius: 30px; background: radial-gradient(90% 60% at 50% 34%, color-mix(in oklab, var(--glow-a) 60%, var(--surface-1)), var(--surface-1)); font-size: 9rem; }
+.me-card { position: relative; isolation: isolate; display: flex; align-items: flex-end; overflow: hidden; min-height: min(30rem, 62svh); border: 6px solid var(--surface-2); border-radius: 36px; background: var(--surface-1); box-shadow: var(--box-shadow); }
+.me-photo.portrait { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; border-radius: 30px; background: var(--surface-2); font-size: 9rem; }
 .me-card:not([data-photo]) { min-height: min(22rem, 46svh); }
 .me-card:not([data-photo])::before { content: none; }
 .me-card:not([data-photo]) .me-photo { padding-bottom: 30%; }
@@ -12,7 +12,7 @@
 .me-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); width: 100%; padding: var(--space-5); }
 .me-who h1 { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .me-who p { color: var(--text-2); font-size: var(--text-lg); overflow-wrap: anywhere; }
-.me-who .btn { grid-column: 2; background: var(--look-snow); color: var(--look-night); }
+.me-who .btn { grid-column: 2; }
 
 .me-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
@@ -23,43 +23,32 @@
 .me-life-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .me-life-top p { color: var(--text); font-family: var(--font-num); font-size: var(--text-3xl); font-weight: 750; line-height: 1; letter-spacing: -0.02em; }
 .me-bar { position: relative; height: 22px; padding: 4px; border-radius: var(--radius-pill); background: var(--fill); box-shadow: inset 0 1px 3px color-mix(in oklab, var(--bg) 80%, transparent); }
-.me-bar i { position: relative; display: block; width: calc(var(--share) * 100%); min-width: 14px; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--glow-a), var(--glow-b)); box-shadow: 0 0 18px -2px var(--glow-a); }
-.me-bar i::after { content: ""; position: absolute; top: 50%; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--look-snow); transform: translateY(-50%); }
+.me-bar i { position: relative; display: block; width: calc(var(--share) * 100%); min-width: 14px; height: 100%; border-radius: inherit; background: var(--accent); }
+.me-bar i::after { content: ""; position: absolute; top: 50%; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface-1); transform: translateY(-50%); }
 .me-life-ends { display: flex; justify-content: space-between; color: var(--text); font-size: var(--text-sm); font-weight: 650; }
 
 .me-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .me-stats li { display: grid; }
-.me-stats a { align-content: center; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); padding: var(--space-3); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-bounce); }
+.me-stats a { display: flex; flex-direction: column; justify-content: center; padding: var(--space-3); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-bounce); }
 .me-stats a:active, .me-more:active { background: var(--box-press); transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
-.me-stats img { grid-row: span 2; width: 52px; height: 52px; }
-.me-stats b { align-self: end; font-family: var(--font-num); font-size: var(--text-2xl); line-height: 1; }
-.me-stats span { align-self: start; color: var(--text-2); font-size: var(--text-sm); }
+.me-stats b { font-family: var(--font-num); font-size: var(--text-2xl); line-height: 1; }
+.me-stats span { color: var(--text-2); font-size: var(--text-sm); }
 
 .me-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4) var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-bounce); }
 .me-more > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .me-more span span, .me-more svg { color: var(--text-3); font-size: var(--text-sm); }
 
-/* The look */
-.me-look { display: grid; overflow: hidden; border-radius: var(--box-radius); background: radial-gradient(80% 50% at 50% 30%, color-mix(in oklab, var(--glow-a) 24%, var(--surface-1)), var(--surface-1)); box-shadow: var(--box-shadow); scroll-margin-top: calc(var(--header-height) + var(--safe-top) + var(--space-2)); }
-.me-figure { height: 340px; }
-.me-picks { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-5) var(--space-5); }
-.looks { display: flex; flex-direction: column; gap: var(--space-3); }
-.swatches { display: flex; flex-wrap: wrap; margin: 0 -8px; padding: 0; border: 0; }
-.swatches legend { padding: 0 8px; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
-.swatches label { display: grid; place-items: center; width: var(--tap); height: var(--tap); cursor: pointer; }
-.swatches input { position: absolute; opacity: 0; }
-.swatches label > span:not(.visually-hidden) { width: 30px; height: 30px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.swatches input:checked + span { box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 5px var(--text); }
-.swatches input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 6px; }
+.me-figure { height: clamp(300px, 56svh, 480px); }
+.me-figure .figure { width: auto; height: 100%; margin-inline: auto; }
 
 .me-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .me-form-photo { display: flex; align-items: center; gap: var(--space-4); }
 .me-form-photo > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .me-form-photo .portrait { width: 88px; height: 88px; font-size: var(--text-3xl); }
-.me-pick { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--fill); font-weight: 650; cursor: pointer; }
-input:focus-visible + .me-pick { outline: 2px solid var(--focus); outline-offset: 2px; }
+.me-pick { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--fill); font-weight: 650; cursor: pointer; }
+.me-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.me-pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-@media (max-width: 359px) { .me-stats img { width: 40px; height: 40px; } }
 @media (hover: hover) { .me-stats a:hover, .me-more:hover { background: var(--box-press); } }
 
 @media (min-width: 1100px) {
@@ -67,7 +56,5 @@ input:focus-visible + .me-pick { outline: 2px solid var(--focus); outline-offset
   .me-card, .me-card:not([data-photo]) { min-height: 33rem; }
   /* The numbers take the height the card leaves. */
   .me-stats { flex: 1; grid-auto-rows: 1fr; }
-  .me-look { grid-column: 1 / -1; grid-template-columns: 24rem minmax(0, 1fr); align-items: center; }
-  .me-figure { height: 400px; }
-  .me-picks { max-width: 26rem; padding: var(--space-5); }
+  .me-figure { grid-column: 1 / -1; }
 }

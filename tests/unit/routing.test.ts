@@ -10,7 +10,9 @@ describe('hash routes', () => {
     expect(parseHash('#/network/person/ana?core')).toMatchObject({ region: 'network', path: ['person', 'ana'], core: true });
     expect(parseHash('#/?core')).toMatchObject({ region: null, core: true, notFound: false });
     expect(parseHash('#/me')).toMatchObject({ me: true, region: null, path: [], notFound: false });
-    expect(parseHash('#/me/look?core')).toMatchObject({ me: true, path: ['look'], core: true });
+    expect(parseHash('#/me?core')).toMatchObject({ me: true, path: [], core: true });
+    // The profile has no screens under it; an old address still opens it.
+    expect(parseHash('#/me/look')).toMatchObject({ me: true, path: [], notFound: false });
     expect(parseHash('#/nowhere')).toMatchObject({ region: null, notFound: true });
     expect(parseHash('#/setup')).toMatchObject({ setup: 'all', region: null, notFound: false });
     expect(parseHash('#/setup/profile')).toMatchObject({ setup: 'profile' });

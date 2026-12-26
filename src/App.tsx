@@ -3,9 +3,9 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Comp
 import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
-import { closeCore, href, onStage, useRoute } from './core/router';
+import { closeCore, href, useRoute } from './core/router';
 import { SIGN_IN_PATH } from './core/session';
-import { applyScreenTheme } from './core/theme';
+import { applyTheme } from './core/theme';
 import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
 import { holdKeyboard, watchKeyboard } from './core/viewport';
@@ -71,9 +71,8 @@ export function App() {
   if (route.core && !coreMounted) setCoreMounted(true);
 
   const theme = data?.settings.theme;
-  const stage = onStage(route);
-  // Before the paint, so a screen is never seen in the other one's colors.
-  useLayoutEffect(() => (theme ? applyScreenTheme(stage, theme) : undefined), [theme, stage]);
+  // Before the paint, so a screen is never seen in the other theme's colors.
+  useLayoutEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
 
   const checked = useRef(false);
@@ -164,7 +163,7 @@ export function App() {
                   <ScreenHeader title="Page not found" />
                   <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me path={route.path} /> : <Home />}
+              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Home />}
             </Suspense>
           </ErrorBoundary>
         </main>

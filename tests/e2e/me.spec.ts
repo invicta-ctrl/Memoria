@@ -1,6 +1,6 @@
 // The profile at #/me. The nickname, birthday and lines here are made up.
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test } from './support';
+import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const checkAll = async (page: Page) => {
   await checkNoOverflow(page);
@@ -9,26 +9,6 @@ const checkAll = async (page: Page) => {
 };
 const life = (page: Page) => page.getByRole('region', { name: 'Life' });
 const sheetOf = (page: Page) => page.getByRole('dialog', { name: 'Edit profile' });
-const color = (page: Page, name: string) => page.getByRole('group', { name: 'Color' }).getByRole('radio', { name, exact: true });
-
-/** The stage has its 3D canvas. Software drawing can take a while. */
-const drawn = (page: Page) => expect(page.locator('.avatar-stage[data-ready] canvas')).toHaveCount(1, { timeout: 20_000 });
-
-/** Counts the draw calls of every WebGL canvas, in window.draws. */
-const countDraws = (page: Page) =>
-  page.addInitScript(() => {
-    const spy = window as unknown as { draws: number };
-    spy.draws = 0;
-    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-    for (const name of ['drawArrays', 'drawElements']) {
-      const real = gl[name]!;
-      gl[name] = function (this: unknown, ...args: unknown[]) {
-        spy.draws += 1;
-        return real.apply(this, args);
-      };
-    }
-  });
-const draws = (page: Page) => page.evaluate(() => (window as unknown as { draws: number }).draws);
 
 test('the profile opens from Home, asks for a birthday and shows no number without one', async ({ page }) => {
   await openApp(page);
@@ -76,55 +56,29 @@ test('the nickname, line and birthday are saved and kept, and the life bar follo
   await expect(page.getByRole('link', { name: 'Kit , your profile' }).or(page.getByRole('link', { name: 'Kit, your profile' }))).toBeVisible();
 });
 
-test('a look is picked by keyboard and kept, with nothing else saved', async ({ page }) => {
-  await openApp(page, '/#/me/look');
-  await color(page, 'Violet').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(color(page, 'Ember')).toBeChecked();
-  await page.getByRole('radio', { name: 'Hoodie' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'T-shirt' })).toBeChecked();
-
-  await expect.poll(async () => (await readSaved(page, 'settings')).map((r) => (r.v as { me?: unknown }).me)[0]).toEqual({ look: { outfit: 'tee', skin: '3', hair: 'black', cloth: 'ember' } });
-  await page.reload();
-  await expect(color(page, 'Ember')).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'T-shirt' })).toBeChecked();
-});
-
-test('without WebGL the still picture stands in on Home and the profile', async ({ page }) => {
-  await page.addInitScript(() => {
-    const real = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-      return type === 'webgl2' ? null : (real as (...args: unknown[]) => unknown).call(this, type, ...rest);
-    } as typeof real;
-  });
-  for (const path of ['/#/', '/#/me']) {
-    await openApp(page, path);
-    await page.waitForLoadState('networkidle');
-    const still = page.locator('.avatar-stage img');
-    await expect(still).toBeVisible();
-    expect(await still.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalHeight))).toBeGreaterThan(300);
-    await expect(page.locator('.avatar-stage canvas')).toHaveCount(0);
+test('Home and the profile show the still figure in the theme on screen, with no 3D', async ({ page }) => {
+  // A Wednesday noon: the sample plans Upper B and BJJ.
+  await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    for (const path of ['/#/', '/#/me']) {
+      await openApp(page, path);
+      await expect(page.getByRole('img', { name: /^Body figure\. Planned today: .*back.*\.$/ })).toBeVisible();
+      await checkFigures(page, 1);
+      for (const src of await page.locator('.figure img').evaluateAll((images) => images.map((img) => img.getAttribute('src')))) expect(src).toContain(`/assets/${theme}-front-`);
+      await expect(page.locator('.figure img[data-part="back"]')).toHaveCount(1);
+      await expect(page.locator('canvas')).toHaveCount(0);
+    }
   }
   await checkAll(page);
 });
 
-test('under reduced motion the stage is drawn still', async ({ page }) => {
-  await countDraws(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page);
-  await drawn(page);
-  await page.waitForTimeout(800);
-  const before = await draws(page);
-  expect(before).toBeGreaterThan(0);
-  await page.waitForTimeout(800);
-  expect(await draws(page)).toBe(before);
-});
-
-test('with motion allowed the stage moves', async ({ page }) => {
-  await countDraws(page);
-  await openApp(page);
-  await drawn(page);
-  const before = await draws(page);
-  await expect.poll(() => draws(page)).toBeGreaterThan(before);
+test('a profile saved with a look from an earlier try still opens', async ({ page }) => {
+  await openApp(page, '/#/me/look');
+  const settings = (await readSaved(page, 'settings'))[0]!;
+  await writeSaved(page, [{ ...settings, v: { ...(settings.v as object), me: { nickname: 'Kit', look: { outfit: 'tee', skin: '3', hair: 'black', cloth: 'ember' } } } }]);
+  await page.reload();
+  await expect(heading(page, 'Kit')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await checkAll(page);
 });

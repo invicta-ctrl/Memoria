@@ -7,19 +7,6 @@ export type IsoDateTime = string;
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 
-export const OUTFITS = ['hoodie', 'tee', 'suit'] as const;
-export const SKINS = ['1', '2', '3', '4', '5'] as const;
-export const HAIRS = ['black', 'brown', 'copper', 'silver'] as const;
-export const CLOTHS = ['violet', 'ember', 'ocean', 'forest', 'rose', 'night', 'snow'] as const;
-
-/** What the avatar wears. Each value names a --look-* token. */
-export interface Look {
-  outfit: (typeof OUTFITS)[number];
-  skin: (typeof SKINS)[number];
-  hair: (typeof HAIRS)[number];
-  cloth: (typeof CLOTHS)[number];
-}
-
 /** The owner's own profile card. It is typed in by hand and nothing here is guessed. */
 export interface Me {
   nickname?: string;
@@ -30,7 +17,6 @@ export interface Me {
   birthday?: DayKey;
   /** In years, for the life bar. LIFE_EXPECTANCY until it is changed. */
   expectedAge?: number;
-  look?: Look;
 }
 
 export interface Settings {

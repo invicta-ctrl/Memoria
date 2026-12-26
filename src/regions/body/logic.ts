@@ -2,7 +2,7 @@
 import { fromDayKey, weekStart } from '../../core/dates';
 import { splitFor } from '../../core/rules';
 import { formatClock } from '../../core/countdown';
-import type { AppData, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
+import type { AppData, BodyMorph, BodySnapshot, DayKey, MuscleGroup, RunLog, SetLog, SplitSession, WorkoutItem, WorkoutSession } from '../../core/types';
 import { LIMITS } from '../../core/workouts';
 import { weekPlan, type WeekSession } from './plan';
 
@@ -28,6 +28,27 @@ export function draftFor(session: SplitSession): DraftSet[] {
     Array.from({ length: planned.sets }, () => ({ exerciseId: planned.exerciseId, item, reps: String(planned.reps), ...(planned.seconds === undefined ? {} : { seconds: String(planned.seconds) }), loadKg: String(planned.loadKg ?? 0), done: false })),
   );
 }
+
+export interface ShapeDraft {
+  month: string;
+  heightCm: string;
+  weightKg: string;
+  morph: BodyMorph;
+}
+
+/** The monthly shape as its form starts. Height and weight are blank until the person has saved them: none is made up. */
+export const shapeDraft = (month: string, saved?: BodySnapshot): ShapeDraft => ({
+  month,
+  heightCm: String(saved?.heightCm ?? ''),
+  weightKg: String(saved?.weightKg ?? ''),
+  morph: saved?.morph ?? { bodyFat: 0.5, shoulders: 0.5, waist: 0.5, muscle: 0.5 },
+});
+
+/** The height the 3D figure is drawn at as it is. */
+export const REFERENCE_HEIGHT_CM = 170;
+
+/** A slider from 0 to 1 as a morph target of figure.glb: the middle is the body as drawn, the ends are -1 and 1. */
+export const influence = (value: number): number => (value - 0.5) * 2;
 
 /** A typed number, or NaN for a blank, which Number() would read as 0. */
 export const typed = (text: string): number => (text.trim() ? Number(text) : Number.NaN);

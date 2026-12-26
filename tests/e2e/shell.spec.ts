@@ -20,8 +20,7 @@ for (const theme of ['dark', 'light'] as const) {
     for (const [name, path] of [['home', '#/'], ['me', '#/me'], ...REGIONS.map(([id]) => [id, `#/${id}`]), ['not-found', '#/nowhere']] as const) {
       await page.goto(`/${path}`);
       await expect(page.locator('h1')).toBeVisible();
-      // Home and the profile are a dark stage in both themes.
-      await expect(page.locator('html')).toHaveAttribute('data-theme', name === 'home' || name === 'me' ? 'dark' : theme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await checkNoOverflow(page);
       await checkTapTargets(page);
       await checkAccessibility(page);
@@ -112,39 +111,23 @@ test.describe('the first screens', () => {
     return async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
   }
 
-  test('a screen without a stage asks for no 3D library, and Network does', async ({ page }) => {
+  test('Home, the profile and Pulse ask for no 3D library or model, and Network does', async ({ page }) => {
     const threeD = watch3d(page);
-    await openApp(page, '/#/pulse');
-    await page.waitForLoadState('networkidle');
+    const models: string[] = [];
+    page.on('request', (request) => { if (request.url().endsWith('.glb')) models.push(request.url()); });
+    for (const path of ['/#/', '/#/me', '/#/pulse']) {
+      await openApp(page, path);
+      await page.waitForLoadState('networkidle');
+    }
     expect(await threeD()).toBe(0);
+    expect(models).toEqual([]);
 
     await page.goto('/#/network');
     await expect.poll(threeD).toBeGreaterThan(0);
   });
-
-  test('Home is all there before the 3D, which then takes the still picture’s place', async ({ page }) => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    let asked = 0;
-    await page.route(/\/assets\/(three[.-]|scene-)[^/]*\.js$/, async (route) => {
-      asked += 1;
-      await held;
-      await route.continue();
-    });
-    await openApp(page);
-    await expect.poll(() => asked).toBeGreaterThan(0);
-    await expect(page.locator('.home-grid a')).toHaveCount(7);
-    await expect(page.getByRole('list', { name: 'Today in numbers' }).getByRole('link')).toHaveCount(3);
-    await expect(page.locator('.avatar-stage img')).toBeVisible();
-    await expect(page.locator('.avatar-stage canvas')).toHaveCount(0);
-    release();
-    await expect(page.locator('.avatar-stage[data-ready] canvas')).toHaveCount(1, { timeout: 20_000 });
-  });
 });
 
 test('every Home box goes into its place', async ({ page }) => {
-  // Each way back draws the stage again; drawn still, it keeps the test about the links.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
   const home = async () => {
     await page.goto('/#/');
@@ -165,7 +148,7 @@ test('every Home box goes into its place', async ({ page }) => {
     await expect(heading(page, name)).toBeVisible();
     await home();
   }
-  for (const [link, url] of [['Profile', /#\/me$/], ['Change look', /#\/me\/look$/], [/, your profile$/, /#\/me$/]] as const) {
+  for (const [link, url] of [['Profile', /#\/me$/], [/, your profile$/, /#\/me$/]] as const) {
     await page.locator('.home-stage').getByRole('link', { name: link, exact: typeof link === 'string' }).click();
     await expect(page).toHaveURL(url);
     await home();
@@ -312,10 +295,10 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-  // The choice holds on other screens. Home and the profile stay a dark stage.
+  // The choice holds on every screen.
   await page.getByRole('dialog').getByText('Light', { exact: true }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
-  for (const [hash, theme] of [['#/notes', 'light'], ['#/', 'dark'], ['#/me', 'dark'], ['#/notes', 'light']] as const) {
+  for (const [hash, theme] of [['#/notes', 'light'], ['#/', 'light'], ['#/me', 'light']] as const) {
     await page.goto(`/${hash}`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   }

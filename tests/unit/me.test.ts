@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { isAppData } from '../../src/core/data-adapter';
 import { card, life, meProblem, ownDetails } from '../../src/core/me';
-import { NOW, TODAY } from './helpers';
+import { apply, NOW, seed, TODAY } from './helpers';
 
 describe('the life bar', () => {
   it('shows 22 of 67 years as about a third', () => {
@@ -33,8 +34,15 @@ describe('a profile card', () => {
       { expectedAge: 29 },
       { expectedAge: 67.5 },
       { photo: 'https://example.com/a.jpg' },
-      { look: { outfit: 'cape', skin: '3', hair: 'black', cloth: 'violet' } as never },
     ]) expect(meProblem(bad, TODAY), JSON.stringify(bad)).toEqual(expect.any(String));
+  });
+
+  it('saved with a look from an earlier try still loads and saves', () => {
+    const data = seed();
+    const old = { nickname: 'Kit', look: { outfit: 'tee', skin: '3', hair: 'black', cloth: 'ember' } } as never;
+    const saved = { ...data, settings: { ...data.settings, me: old } };
+    expect(isAppData(saved)).toBe(true);
+    expect(apply(saved, { type: 'me.save', me: old }).settings.me?.nickname).toBe('Kit');
   });
 
   const self = { name: 'Ana', picture: 'data:image/jpeg;base64,AAAA', birthDate: '2004-03-14' };

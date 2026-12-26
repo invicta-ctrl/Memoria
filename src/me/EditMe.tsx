@@ -1,5 +1,5 @@
 // The edit screen: photo on top, then a few fields.
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button, Sheet, TextField } from '../components';
 import { useAppData } from '../core/data-context';
 import { LIFE_EXPECTANCY, ME_LIMITS, ownDetails } from '../core/me';
@@ -20,7 +20,6 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
   const { data, dispatch } = useAppData();
   const self = data?.people.find((p) => p.is_self);
   const today = useToday();
-  const photoId = useId();
   const [draft, setDraft] = useState({ nickname: me.nickname ?? '', line: me.line ?? '', birthday: me.birthday ?? '', expectedAge: String(me.expectedAge ?? LIFE_EXPECTANCY) });
   const [photo, setPhoto] = useState(me.photo);
   const [error, setError] = useState('');
@@ -49,7 +48,6 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
         ...(line && { line }),
         // Only an age chosen by hand is kept, so a newer average reaches the others.
         ...(expectedAge !== LIFE_EXPECTANCY && { expectedAge }),
-        ...(me.look && { look: me.look }),
       }, self),
     });
     if (result.ok) onDone();
@@ -61,8 +59,11 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
       <div className="me-form-photo">
         <Portrait photo={photo} name={draft.nickname || 'You'} />
         <div>
-          <input id={photoId} className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event.currentTarget.files?.[0])} />
-          <label className="btn me-pick" htmlFor={photoId}>{photo ? 'Change photo' : 'Choose a photo'}</label>
+          {/* The input lies over its button, so the whole of it is the target. */}
+          <span className="btn me-pick">
+            <span aria-hidden>{photo ? 'Change photo' : 'Choose a photo'}</span>
+            <input type="file" accept="image/*" aria-label={photo ? 'Change photo' : 'Choose a photo'} onChange={(event) => void pick(event.currentTarget.files?.[0])} />
+          </span>
           {/* The person's own picture is not the profile's to remove. */}
           {photo && photo !== self?.picture && <Button variant="plain" onClick={() => setPhoto(self?.picture)}>Remove</Button>}
         </div>

@@ -17,16 +17,13 @@ export interface Route {
   setup?: 'all' | 'profile';
 }
 
-/** Home and the profile, which are drawn as a dark stage. */
-export const onStage = (route: Route): boolean => !route.region && !route.notFound && !route.core && !route.setup;
-
 export function parseHash(hash: string): Route {
   const [pathname = '', query = ''] = hash.replace(/^#/, '').split('?');
   const [first, ...path] = pathname.split('/').filter(Boolean).map(safeDecode);
   const region = REGION_IDS.find((id) => id === first) ?? null;
   if (first === 'setup') return { region: null, path: [], core: false, notFound: false, me: false, setup: path[0] === 'profile' ? 'profile' : 'all' };
   const me = first === 'me';
-  return { region, path: region || me ? path : [], core: query === 'core', notFound: first !== undefined && region === null && !me, me };
+  return { region, path: region ? path : [], core: query === 'core', notFound: first !== undefined && region === null && !me, me };
 }
 
 function safeDecode(part: string): string {

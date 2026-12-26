@@ -1,5 +1,4 @@
-// The dashboard: the avatar on its stage with today's numbers, then the one mission, what comes next, and one floating
-// card per area. Every card goes straight to its place. Other actions are siblings of its link, never inside it.
+// The dashboard: the figure with today's numbers, then the one mission, what comes next, and one card per area. Every card goes straight to its place. Other actions are siblings of its link, never inside it.
 import { useState, type ReactNode } from 'react';
 import { Board, Button, buttonVariants } from '../components';
 import { BarbellIcon, CheckIcon, CrosshairIcon, FlagIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
@@ -10,15 +9,8 @@ import { href, ME } from '../core/router';
 import { bestStreak, fuelTarget, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, splitFor } from '../core/rules';
 import type { AppData, RegionId } from '../core/types';
 import { useToday } from '../core/use-today';
+import { TodayFigure } from '../figure/Figure';
 import { Portrait } from '../me/Portrait';
-import { AvatarStage } from '../stage/AvatarStage';
-import bodyArt from '../stage/art/body.webp';
-import focusArt from '../stage/art/focus.webp';
-import mindArt from '../stage/art/mind.webp';
-import networkArt from '../stage/art/network.webp';
-import notesArt from '../stage/art/notes.webp';
-import pulseArt from '../stage/art/pulse.webp';
-import rhythmArt from '../stage/art/rhythm.webp';
 import './home.css';
 
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -42,11 +34,10 @@ export default function Home() {
           <h1>{greeting(new Date().getHours())}</h1>
           {data && <Who data={data} />}
         </header>
-        <div className="home-figure"><AvatarStage look={data?.settings.me?.look} pieces /></div>
+        <div className="home-figure"><TodayFigure data={data} today={today} /></div>
         {data && <Today data={data} today={today} />}
         <div className="home-buttons">
           <a className={buttonVariants({ variant: 'primary' })} href={ME}>Profile</a>
-          <a className={buttonVariants({ variant: 'secondary' })} href={`${ME}/look`}>Change look</a>
         </div>
       </section>
       {data ? (
@@ -78,7 +69,7 @@ function Who({ data }: { data: AppData }) {
   );
 }
 
-/** Three numbers under the avatar that no card below repeats, each its own way in. */
+/** Three numbers under the figure that no card below repeats, each its own way in. */
 function Today({ data, today }: { data: AppData; today: string }) {
   const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1)).length;
   const week = lastDays(today, daysBetween(weekStart(today), today) + 1);
@@ -172,12 +163,11 @@ function Next({ data, today }: { data: AppData; today: string }) {
   );
 }
 
-/** One area's floating card: its piece, one number and one short line. */
-function Area({ id, name, art, value, note, share }: { id: RegionId; name: string; art: string; value: ReactNode; note: string; share?: number }) {
+/** One area's card: one number and one short line. */
+function Area({ id, name, value, note, share }: { id: RegionId; name: string; value: ReactNode; note: string; share?: number }) {
   return (
     <li className={`area area-${id}`}>
       <Board area={id} title={name} href={href(id)}>
-        <img className="area-art" src={art} alt="" width="112" height="112" />
         <p className="area-big num">{value}</p>
         <p className="area-note">{note}</p>
         {share !== undefined && <span className="area-bar" aria-hidden><i style={{ transform: `scaleX(${Math.min(1, share)})` }} /></span>}
@@ -203,13 +193,13 @@ function Areas({ data, today }: { data: AppData; today: string }) {
     <section aria-labelledby="home-areas" className="home-areas">
       <h2 id="home-areas" className="home-label">Your areas</h2>
       <ul className="home-grid">
-        <Area id="pulse" name="Pulse" art={pulseArt} value={sleep ? <>{sleep.hours}<small> h</small></> : <small>No sleep yet</small>} note={!sleep ? 'Log last night' : sleep.hours < LOW_SLEEP_HOURS ? 'Low sleep, go easy' : 'Rested'} />
-        <Area id="body" name="Body" art={bodyArt} value={<>{fuel.toLocaleString('en-US')}<small> kcal</small></>} note={logged ? 'Trained today' : sessions[0]?.title ?? 'Rest day'} share={target ? fuel / target : undefined} />
-        <Area id="rhythm" name="Rhythm" art={rhythmArt} value={<>{done}<small> of {habits}</small></>} note={done === habits ? 'All habits done' : 'habits done'} share={habits ? done / habits : undefined} />
-        <Area id="focus" name="Focus" art={focusArt} value={next ? (days < 0 ? <small>Overdue</small> : days === 0 ? 'Today' : <>{days}<small> {days === 1 ? 'day' : 'days'}</small></>) : <small>All clear</small>} note={next?.title ?? 'Nothing due'} />
-        <Area id="network" name="Network" art={networkArt} value={people} note={people === 1 ? 'person' : 'people'} />
-        <Area id="mind" name="Mind" art={mindArt} value={memoryNodes(data.mind).length} note="ideas and memories" />
-        <Area id="notes" name="Notes" art={notesArt} value={data.notes.length} note={newest ? `${data.notes.length === 1 ? 'note' : 'notes'}, last ${newest === today ? 'today' : `${count(daysBetween(newest, today), 'day')} ago`}` : 'Write the first one'} />
+        <Area id="pulse" name="Pulse" value={sleep ? <>{sleep.hours}<small> h</small></> : <small>No sleep yet</small>} note={!sleep ? 'Log last night' : sleep.hours < LOW_SLEEP_HOURS ? 'Low sleep, go easy' : 'Rested'} />
+        <Area id="body" name="Body" value={<>{fuel.toLocaleString('en-US')}<small> kcal</small></>} note={logged ? 'Trained today' : sessions[0]?.title ?? 'Rest day'} share={target ? fuel / target : undefined} />
+        <Area id="rhythm" name="Rhythm" value={<>{done}<small> of {habits}</small></>} note={done === habits ? 'All habits done' : 'habits done'} share={habits ? done / habits : undefined} />
+        <Area id="focus" name="Focus" value={next ? (days < 0 ? <small>Overdue</small> : days === 0 ? 'Today' : <>{days}<small> {days === 1 ? 'day' : 'days'}</small></>) : <small>All clear</small>} note={next?.title ?? 'Nothing due'} />
+        <Area id="network" name="Network" value={people} note={people === 1 ? 'person' : 'people'} />
+        <Area id="mind" name="Mind" value={memoryNodes(data.mind).length} note="ideas and memories" />
+        <Area id="notes" name="Notes" value={data.notes.length} note={newest ? `${data.notes.length === 1 ? 'note' : 'notes'}, last ${newest === today ? 'today' : `${count(daysBetween(newest, today), 'day')} ago`}` : 'Write the first one'} />
       </ul>
     </section>
   );

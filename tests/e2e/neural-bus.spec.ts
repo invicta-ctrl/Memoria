@@ -17,7 +17,7 @@ async function mindScreenNodes(page: Page) {
 /** The classes of the heatmap's swatches and the set counts beside them, muscle by muscle. */
 async function heatmap(page: Page) {
   await page.goto('/#/body/3d');
-  const rows = page.getByRole('listitem').filter({ hasText: /XP/ });
+  const rows = page.getByRole('listitem').filter({ has: page.locator('.body-swatch'), hasText: /sets?$/ });
   await expect(rows).toHaveCount(11);
   return rows.evaluateAll((items) => items.map((li) => `${li.querySelector('.body-swatch')!.className} ${/([\d.]+) sets?$/.exec((li as HTMLElement).innerText.trim())?.[1]}`));
 }

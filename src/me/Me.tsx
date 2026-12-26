@@ -1,33 +1,26 @@
-// The owner's profile, like a character's page in a game: the card, the life bar, a few real numbers and the look.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+// The owner's profile: the card, the life bar, a few real numbers and the figure.
+import { useState, type CSSProperties } from 'react';
 import { Button } from '../components';
 import { CaretRightIcon, PencilIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
-import { card, DEFAULT_LOOK, life, LIFE_EXPECTANCY } from '../core/me';
+import { card, life, LIFE_EXPECTANCY } from '../core/me';
 import { href } from '../core/router';
 import { bestStreak } from '../core/rules';
-import type { AppData, Look, Me as Card } from '../core/types';
+import type { AppData, Me as Card } from '../core/types';
 import { useToday } from '../core/use-today';
-import { AvatarStage } from '../stage/AvatarStage';
-import bodyArt from '../stage/art/body.webp';
-import networkArt from '../stage/art/network.webp';
-import notesArt from '../stage/art/notes.webp';
-import rhythmArt from '../stage/art/rhythm.webp';
+import { TodayFigure } from '../figure/Figure';
 import { EditMe } from './EditMe';
-import { Looks } from './Looks';
 import { Portrait } from './Portrait';
 import './me.css';
 
-export default function Me({ path }: { path: string[] }) {
+export default function Me() {
   const { data } = useAppData();
-  return <div className="screen me">{data ? <Profile data={data} toLook={path[0] === 'look'} /> : <h1>Profile</h1>}</div>;
+  return <div className="screen me">{data ? <Profile data={data} /> : <h1>Profile</h1>}</div>;
 }
 
-function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
-  const { dispatch } = useAppData();
+function Profile({ data }: { data: AppData }) {
   const today = useToday();
   const [editing, setEditing] = useState(false);
-  const looks = useRef<HTMLElement>(null);
   const self = data.people.find((p) => p.is_self);
   const me = card(data.settings.me, self);
   const name = me.nickname || 'You';
@@ -35,8 +28,6 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
   const best = bestStreak(data, today);
   const people = data.people.filter((p) => !p.is_self).length;
   const edit = () => setEditing(true);
-
-  useEffect(() => { if (toLook) looks.current?.scrollIntoView({ block: 'start' }); }, [toLook]);
 
   return (
     <>
@@ -52,10 +43,10 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
       <div className="me-side">
         <Life me={me} onEdit={edit} />
         <ul className="me-stats" aria-label="Your numbers">
-          <Stat to={href('rhythm')} art={rhythmArt} value={best} label="day streak" />
-          <Stat to={href('body')} art={bodyArt} value={data.body.sessions.length} label={data.body.sessions.length === 1 ? 'workout' : 'workouts'} />
-          <Stat to={href('notes')} art={notesArt} value={data.notes.length} label={data.notes.length === 1 ? 'note' : 'notes'} />
-          <Stat to={href('network')} art={networkArt} value={people} label={people === 1 ? 'person' : 'people'} />
+          <Stat to={href('rhythm')} value={best} label="day streak" />
+          <Stat to={href('body')} value={data.body.sessions.length} label={data.body.sessions.length === 1 ? 'workout' : 'workouts'} />
+          <Stat to={href('notes')} value={data.notes.length} label={data.notes.length === 1 ? 'note' : 'notes'} />
+          <Stat to={href('network')} value={people} label={people === 1 ? 'person' : 'people'} />
         </ul>
         {self && (
           <a className="me-more" href={href('network', 'person', self.id)}>
@@ -65,13 +56,7 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
         )}
       </div>
 
-      <section className="me-look" ref={looks} aria-labelledby="me-look">
-        <div className="me-figure"><AvatarStage look={me.look} /></div>
-        <div className="me-picks">
-          <h2 id="me-look">Your look</h2>
-          <Looks look={me.look ?? DEFAULT_LOOK} onChange={(look: Look) => void dispatch({ type: 'me.save', me: { ...data.settings.me, look } })} />
-        </div>
-      </section>
+      <div className="me-figure"><TodayFigure data={data} today={today} /></div>
 
       <EditMe me={me} open={editing} onClose={() => setEditing(false)} />
     </>
@@ -106,8 +91,8 @@ function Life({ me, onEdit }: { me: Card; onEdit: () => void }) {
   );
 }
 
-function Stat({ to, art, value, label }: { to: string; art: string; value: number; label: string }) {
+function Stat({ to, value, label }: { to: string; value: number; label: string }) {
   return (
-    <li><a href={to}><img src={art} alt="" width="64" height="64" /><b className="num">{value.toLocaleString('en-US')}</b> <span>{label}</span></a></li>
+    <li><a href={to}><b className="num">{value.toLocaleString('en-US')}</b> <span>{label}</span></a></li>
   );
 }

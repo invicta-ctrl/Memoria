@@ -1,7 +1,5 @@
-/* The dashboard, after docs/looks/player/direction.md: the avatar on a lit stage, and floating cards beside or under it. */
+/* The dashboard: the figure and today's numbers, and the cards beside or under them. */
 .home { position: relative; gap: var(--space-6); max-width: var(--column-max); }
-/* The glow behind everything. It is wider than the column and stays inside the page. */
-:root[data-stage] .app::before { content: ""; position: fixed; z-index: -1; inset: 0; background: radial-gradient(70% 46% at 50% 26%, color-mix(in oklab, var(--glow-a) 30%, transparent), transparent), radial-gradient(60% 34% at 92% 100%, color-mix(in oklab, var(--glow-b) 15%, transparent), transparent), var(--bg); pointer-events: none; }
 
 .home-label { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); padding: 0 var(--space-1); color: var(--text-2); font-size: var(--text-md); font-weight: 650; }
 .home-label:focus { outline: none; }
@@ -11,8 +9,8 @@
 .home-title { position: relative; z-index: 1; }
 .home-who { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); color: var(--text); text-decoration: none; }
 .home-who > span:first-child { min-width: 0; font-family: var(--font-display); font-size: 2.75rem; font-weight: 780; line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; }
-.home-who .portrait { margin-top: calc(-1 * var(--space-6)); box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 4.5px var(--glow-a); }
-.home-figure { height: clamp(300px, 50svh, 480px); margin: calc(-1 * var(--space-6)) 0 calc(-1 * var(--space-2)); }
+.home-figure { height: clamp(300px, 50svh, 480px); margin: var(--space-3) 0; }
+.home-figure .figure { width: auto; height: 100%; margin-inline: auto; }
 
 .home-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: var(--space-1); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); list-style: none; }
 .home-stats li + li { border-left: 1px solid var(--hairline); }
@@ -26,9 +24,7 @@
 .home-skeleton { display: grid; gap: var(--space-3); padding: var(--space-5); }
 .home-skeleton > span:not(.visually-hidden) { height: 14px; border-radius: var(--radius-pill); background: var(--fill); }
 
-.home .board[data-mission] { background: linear-gradient(120deg, color-mix(in oklab, var(--glow-a) 48%, var(--surface-1)), color-mix(in oklab, var(--glow-b) 40%, var(--surface-1))); box-shadow: var(--box-shadow); }
 .home .board[data-mission] .board-title { margin-block: 0; }
-.home .board[data-mission] .board-status { color: var(--text); font-weight: 500; }
 
 /* A box is one way into one place: its link covers it, and any other control sits above that cover. */
 .box { position: relative; }
@@ -53,15 +49,13 @@
 /* The live region stays in the accessibility tree while empty, without taking a gap. */
 .home-done:has(p:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
-/* The floating cards. Each piece rises out of its card's top corner. */
 .home-areas { container-type: inline-size; }
-.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-3); margin: 0; padding: var(--space-4) 0 0; list-style: none; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .area { display: flex; min-width: 0; }
 .area-notes { grid-column: 1 / -1; }
-.area > .board { flex: 1; justify-content: flex-end; min-height: 148px; background: linear-gradient(200deg, color-mix(in oklab, var(--area) 26%, var(--surface-1)), var(--surface-1) 58%); }
-.home-grid .board-title { max-width: calc(100% - 76px); margin-bottom: auto; color: var(--text); font-size: var(--text-lg); }
+.area > .board { flex: 1; justify-content: flex-end; min-height: 120px; background: linear-gradient(200deg, color-mix(in oklab, var(--area) 26%, var(--surface-1)), var(--surface-1) 58%); }
+.home-grid .board-title { margin-bottom: auto; color: var(--text); font-size: var(--text-lg); }
 .home-grid .board-body { flex: none; gap: 0; }
-.area-art { position: absolute; top: -26px; right: -2px; width: 96px; height: 96px; filter: drop-shadow(0 14px 14px color-mix(in oklab, var(--bg) 70%, transparent)); transition: translate var(--dur-slow) var(--ease-bounce); pointer-events: none; }
 .area-big { color: var(--text); font-family: var(--font-num); font-size: var(--text-3xl); font-weight: 750; line-height: 1.1; letter-spacing: -0.02em; }
 .area-big small { color: var(--text-2); font-size: var(--text-lg); font-weight: 650; letter-spacing: 0; }
 .area-note { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: var(--text-sm); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -71,9 +65,7 @@
 @media (hover: hover) {
   .home-stats a:hover, .attention-row:has(> .stretch:hover) { background: var(--box-press); }
   .home-grid .board:has(.board-link:hover) { box-shadow: 0 0 0 1.5px var(--area), var(--box-shadow); }
-  .home-grid .board:has(.board-link:hover) .area-art { translate: 0 -6px; }
 }
-@media (prefers-reduced-motion: reduce) { .home-grid .board:has(.board-link:hover) .area-art { translate: none; } }
 
 .home-note { color: var(--text-3); font-size: var(--text-sm); text-align: center; }
 
@@ -86,9 +78,6 @@
   .home { max-width: 46rem; }
 }
 
-/* Narrow cards get a smaller piece, so it stays off the area's name. */
-@container (max-width: 21rem) { .area-art { width: 80px; height: 80px; } }
-
 @container (min-width: 34rem) {
   .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .area-focus, .area-notes { grid-column: span 2; }
@@ -96,7 +85,7 @@
 
 @media (min-width: 1100px) {
   .home { display: grid; grid-template-columns: 23rem minmax(0, 1fr); align-items: start; gap: var(--space-8); max-width: var(--content-max); }
-  /* The avatar stays while the cards scroll. */
+  /* The figure stays while the cards scroll. */
   .home-stage { position: sticky; top: var(--space-3); }
   .home-figure { height: clamp(320px, calc(100svh - 330px), 620px); }
   .home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-6) var(--space-5); padding-top: var(--space-4); }
