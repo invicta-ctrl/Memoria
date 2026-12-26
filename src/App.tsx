@@ -4,6 +4,7 @@ import { Button, buttonVariants, EmptyState, ScreenHeader } from './components';
 import { useAppData } from './core/data-context';
 import { REGIONS, type RegionProps } from './core/regions.manifest';
 import { closeCore, href, useRoute } from './core/router';
+import { SIGN_IN_PATH } from './core/session';
 import { applyTheme } from './core/theme';
 import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
@@ -11,7 +12,6 @@ import { watchKeyboard } from './core/viewport';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
 import { useSignedOut } from './session';
-import { SIGN_IN_PATH } from './core/sw-routes';
 import { Dock, Sidebar } from './shell/Nav';
 import { TopBar } from './shell/TopBar';
 

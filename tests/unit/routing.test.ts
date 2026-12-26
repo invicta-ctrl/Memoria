@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { href, parseHash } from '../../src/core/router';
-import { isLiveOnly, sessionState, staleCaches, strategyFor } from '../../src/core/sw-routes';
+import { SIGN_IN_PATH, sessionState } from '../../src/core/session';
+import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
 
 describe('hash routes', () => {
   it('parses home, regions, sub-screens and the Core sheet', () => {
@@ -32,7 +33,7 @@ describe('the service worker', () => {
   });
 
   it('lets a sign-in reach the server', () => {
-    for (const path of ['/signin', '/cdn-cgi', '/cdn-cgi/access/authorized', '/cdn-cgi/access/logout']) expect(get(path, 'navigate')).toBe('network');
+    for (const path of [SIGN_IN_PATH, '/cdn-cgi', '/cdn-cgi/access/authorized', '/cdn-cgi/access/logout']) expect(get(path, 'navigate')).toBe('network');
     for (const path of ['/signing', '/signin/x', '/cdn-cgi-x']) expect(get(path, 'navigate')).toBe('shell');
   });
 

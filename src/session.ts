@@ -1,7 +1,7 @@
 // Whether the person is still signed in at whatever guards Memoria's address. The saved page opens without
 // asking the server, so an ended sign-in would otherwise go unnoticed and updates would quietly stop.
 import { useSyncExternalStore } from 'react';
-import { sessionState, SIGN_IN_PATH, type SessionState } from './core/sw-routes';
+import { sessionState, SIGN_IN_PATH, type SessionState } from './core/session';
 
 /** Never answered by the service worker, so the answer always comes from the server. */
 const CHECK = '/api/session';
