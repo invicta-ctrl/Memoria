@@ -39,6 +39,13 @@ Taken over on 2026-12-26 at 14:00 (Asia/Manila) by a cloud session, at Earl's wo
 - **Next step:** fix what the browser tests find. Once 12 is on `main`, take in `main`, and merge with Earl's yes when `checks` is green.
 - **Then:** Eat and Cook, which wait for Earl's food targets.
 
+### `feat/workout-builder`: your own workouts, set by set
+
+Claimed on 2026-12-26 at 14:20 (Asia/Manila) by a cloud session. Earl's words and the plan are in [looks/run-lift](looks/run-lift/spec-change.md), part 1. It builds on `feat/body-today-train` and merges after it.
+
+- **State:** being written.
+- **Next step:** step 1, the builder with its total time.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.
