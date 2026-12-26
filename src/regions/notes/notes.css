@@ -4,8 +4,8 @@
 .notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 72px; border-radius: var(--radius-xl); font-size: var(--text-2xl); }
 .notes-hero .btn-secondary { flex: 1; }
 
-.notes-saved { color: var(--success); font-weight: 600; }
-.notes-saved:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.notes-saved { display: flex; align-items: center; gap: var(--space-3); color: var(--success); font-weight: 600; }
+.notes-saved:not(:has(button)) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
 /* One row when both fit, so more of the timeline shows; stacked from about 320. */
 .notes-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }

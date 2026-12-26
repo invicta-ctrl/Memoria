@@ -38,7 +38,7 @@ function serviceWorker(): Plugin {
         if (name === 'sw.js' || name.endsWith('.map')) continue;
         const source = output.type === 'chunk' ? output.code : output.source;
         fingerprint.update(name).update(source);
-        if (name !== 'index.html' && (initial.has(name) || Buffer.byteLength(source) <= PRECACHE_LIMIT)) files.add(`/${name}`);
+        if (!name.endsWith('.html') && (initial.has(name) || Buffer.byteLength(source) <= PRECACHE_LIMIT)) files.add(`/${name}`);
       }
       // Vite copies public/ unchanged and outside the bundle, so its contents are fingerprinted here.
       const publicFiles = readdirSync('public', { recursive: true, withFileTypes: true })
@@ -61,4 +61,6 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
+  // The sign-in page is a page of its own: the Worker serves it, and the files it names, to someone not signed in.
+  build: { rollupOptions: { input: ['index.html', 'signin.html'] } },
 });

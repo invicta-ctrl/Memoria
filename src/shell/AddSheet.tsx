@@ -14,7 +14,7 @@ const SHORTCUTS: [string, IconType, RegionId, string][] = [
   ['New task', CrosshairIcon, 'focus', href('focus', 'new')],
 ];
 
-export default function AddSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+export default function AddSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (id: string, text: string) => void }) {
   const { dispatch } = useAppData();
   // The same unsent note as in Notes, kept until it is saved.
   const [text, setText] = useDraft('note');
@@ -26,13 +26,13 @@ export default function AddSheet({ open, onClose, onSaved }: { open: boolean; on
     if (!result.ok) return setError(result.error.message);
     setText('');
     setError('');
-    onSaved();
+    onSaved(result.id ?? '', text);
   };
 
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title="Add" returnTo={() => (left.current ? document.getElementById('main') : null)}>
       <form className="add-note" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <TextArea label="Note" rows={3} placeholder="What is on your mind? #tag, @person, [[link]]" value={text} error={error} onChange={(event) => { setText(event.target.value); setError(''); }} />
+        <TextArea data-first-focus label="Note" rows={3} placeholder="What is on your mind? #tag, @person, [[link]]" value={text} error={error} onChange={(event) => { setText(event.target.value); setError(''); }} />
         <Button type="submit" variant="primary" block>Save note</Button>
       </form>
       <div onClick={(event) => { if ((event.target as Element).closest('a')) { left.current = true; onClose(); } }}>

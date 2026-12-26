@@ -3,7 +3,7 @@
 import { weekStart } from './dates';
 import { emptyMuscleSets, FUEL_TARGETS, fuelMet, hardest, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, FuelDay, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, MuscleSets, Person, RegionId, WorkoutSession } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelDay, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, MuscleSets, Note, Person, RegionId, WorkoutSession } from './types';
 
 export const EVENT_CAP = 200;
 export const REGION_IDS: RegionId[] = ['pulse', 'mind', 'notes', 'body', 'rhythm', 'focus', 'network'];
@@ -114,6 +114,23 @@ export function withoutWorkout(data: AppData, session: WorkoutSession): AppData 
     mind: { nodes: data.mind.nodes.filter((n) => n.id !== node), edges: data.mind.edges.filter((e) => e.source !== node && e.target !== node) },
     rhythm: sameDay.length ? data.rhythm : { ...data.rhythm, habits: untickHabits(data.rhythm.habits, 'workout.completed', session.date) },
     events: data.events.filter((e) => !(e.kind === 'workout.completed' && e.refId === session.id)),
+  };
+}
+
+/** The reverse of capturing a note: the data as if it had never been saved. */
+export function withoutNote(data: AppData, note: Note): AppData {
+  const notes = data.notes.filter((n) => n.id !== note.id);
+  const node = `note:${note.id}`;
+  const edges = data.mind.edges.filter((e) => e.source !== node && e.target !== node);
+  const linked = new Set(edges.flatMap((e) => [e.source, e.target]));
+  // A tag or person that this note brought in leaves with it, unless something else uses it by now.
+  const nodes = data.mind.nodes.filter((n) => n.id !== node && !((n.kind === 'tag' || n.kind === 'person') && n.createdAt === note.createdAt && !linked.has(n.id)));
+  return {
+    ...data,
+    notes,
+    mind: { nodes, edges },
+    rhythm: notes.some((n) => n.date === note.date) ? data.rhythm : { ...data.rhythm, habits: untickHabits(data.rhythm.habits, 'note.captured', note.date) },
+    events: data.events.filter((e) => !(e.kind === 'note.captured' && e.refId === note.id)),
   };
 }
 
