@@ -1,0 +1,39 @@
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, homeHeading, openApp, test } from './support';
+
+test('an ended sign-in shows one link and blocks nothing', async ({ page, errors }) => {
+  await page.route('**/api/session', (route) => route.fulfill({ status: 401 }));
+  await openApp(page);
+  const link = page.getByRole('link', { name: 'Sign in' });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', '/signin');
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+  await page.goto('/#/notes');
+  await expect(heading(page, 'Notes')).toBeVisible();
+  // The browser logs the refused request itself; that one is expected.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('401')));
+});
+
+test('a server in trouble does not ask for a sign-in', async ({ page, errors }) => {
+  const asked = page.waitForResponse('**/api/session');
+  await page.route('**/api/session', (route) => route.fulfill({ status: 503 }));
+  await openApp(page);
+  await asked;
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('503')));
+});
+
+test('signing in reaches the server and comes back to Home', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  });
+  // Every other address is answered by the saved page.
+  expect((await page.goto('/elsewhere'))?.fromServiceWorker()).toBe(true);
+  expect((await page.goto('/signin'))?.fromServiceWorker()).toBe(false);
+  await expect(homeHeading(page)).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/');
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+});
