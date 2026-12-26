@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, homeHeading, openApp, readSaved, test, writeSaved } from './support';
 
 const REGIONS = [
   ['pulse', 'Pulse'],
@@ -45,8 +45,8 @@ test('home lists the seven regions by name, without the brain names', async ({ p
   await expect(page.locator('.home-grid a')).toHaveCount(7);
   await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Network', 'Mind', 'Notes']);
   await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
-  // A class that Tailwind also knows ("ring") once drew a square around each of today's numbers.
-  await expect(page.locator('.stat-ring').first()).toHaveCSS('box-shadow', 'none');
+  // The three numbers stand on the page itself, with no box around each.
+  await expect(page.locator('.home .stats a').first()).toHaveCSS('box-shadow', 'none');
 });
 
 test('the area tiles are read in the order they are seen', async ({ page }) => {
@@ -60,6 +60,8 @@ test('the area tiles are read in the order they are seen', async ({ page }) => {
 
 // A fade draws text below AA contrast for a moment, so each value is read the moment the element is added.
 test('the bar title and a new place are never drawn faded', async ({ page }) => {
+  // Short enough that Home's heading can be scrolled under the bar: on a PC the whole of Home nearly fits.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
   await openApp(page);
   const bar = await page.evaluate(() => new Promise<{ opacity: string; glass: string }>((resolve) => {
     const topbar = document.querySelector('.topbar')!;
@@ -145,16 +147,62 @@ test('every Home box goes into its place', async ({ page }) => {
   await expect(heading(page, 'Pulse')).toBeVisible();
   await home();
   const numbers = page.getByRole('list', { name: 'Today in numbers' });
-  for (const [label, name] of [['day streak', 'Rhythm'], ['due soon', 'Focus'], ['workouts', 'Body']] as const) {
+  for (const [label, name] of [['Day streak', 'Rhythm'], ['Due soon', 'Focus'], ['Workouts', 'Body']] as const) {
     await numbers.getByRole('link', { name: new RegExp(label) }).click();
     await expect(heading(page, name)).toBeVisible();
     await home();
   }
-  for (const [link, url] of [['Profile', /#\/me$/], [/, your profile$/, /#\/me$/]] as const) {
-    await page.locator('.home-stage').getByRole('link', { name: link, exact: typeof link === 'string' }).click();
-    await expect(page).toHaveURL(url);
-    await home();
-  }
+  await page.getByRole('link', { name: /, your profile$/ }).click();
+  await expect(page).toHaveURL(/#\/me$/);
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(homeHeading(page)).toBeVisible();
+});
+
+test("today's workout has the one orange button, and a day done or a rest day has no Start", async ({ page }) => {
+  // A Monday morning: Upper A, then BJJ.
+  await page.clock.setFixedTime(new Date(2026, 2, 16, 8));
+  await openApp(page);
+  const hero = page.getByRole('region', { name: "Today's workout" });
+  const mark = page.getByRole('button', { name: /^Mark done: / }).first();
+  await expect(hero.getByRole('heading', { name: 'Upper A' })).toBeVisible();
+  await expect(hero).toContainText(/About \d+ min/);
+  await expect(hero.getByRole('link', { name: 'Start Upper A' })).toHaveAttribute('href', '#/body/train/upper-a');
+  await expect(page.getByRole('region', { name: 'Up next' }).getByRole('link', { name: 'Log BJJ, 6 to 8 PM' })).toHaveAttribute('href', '#/body/train/bjj-mon');
+  await expect(page.locator('main .btn-primary')).toHaveCount(1);
+  await expect(mark).toHaveClass(/btn-secondary/);
+
+  const done = (p: number, splitId: string, title: string) => ({ c: 'body.sessions', p, v: { id: `made-${p}`, date: '2026-03-16', completedAt: '2026-03-16T09:00:00.000Z', splitId, type: 'lift', title, sets: [], durationMin: 30, muscles: { chest: 4 }, intensity: 'moderate' } });
+  await writeSaved(page, [done(900, 'upper-a', 'Upper A'), done(901, 'bjj-mon', 'BJJ, 6 to 8 PM')]);
+  await page.reload();
+  await expect(hero.getByRole('heading', { name: 'Done for today' })).toBeVisible();
+  await expect(hero.getByRole('link')).toHaveCount(0);
+  await expect(hero.getByRole('img', { name: 'Body figure. Worked today: chest.' })).toBeVisible();
+  await expect(mark).toHaveClass(/btn-primary/);
+
+  // Nothing is planned before its first day.
+  await openApp(page);
+  const rows = await readSaved(page, 'body.split');
+  await writeSaved(page, rows.map((row) => ({ ...row, v: { ...(row.v as object), since: '2999-01-01' } })));
+  await page.clock.setFixedTime(new Date(2026, 2, 17, 8));
+  await page.reload();
+  await expect(hero.getByRole('heading', { name: 'Rest day' })).toBeVisible();
+  await expect(hero.getByRole('link')).toHaveCount(0);
+  await expect(hero.getByRole('img', { name: 'Body figure.' })).toBeVisible();
+  await checkNoOverflow(page);
+  await checkAccessibility(page);
+});
+
+test('a very long workout name stays whole on the narrowest screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.clock.setFixedTime(new Date(2026, 2, 16, 8));
+  await openApp(page);
+  const title = 'Upperbodystrengthandconditioning, the long Monday version';
+  const rows = await readSaved(page, 'body.split');
+  await writeSaved(page, rows.map((row) => ({ ...row, v: { ...(row.v as object), ...((row.v as { id: string }).id === 'upper-a' && { title }) } })));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
 });
 
 test('the mission can be marked done and undone, and an empty day opens Pulse', async ({ page }) => {
@@ -328,7 +376,11 @@ test('Home links a due run and a task to their own screens, and a finished task 
   await page.clock.setFixedTime(new Date(2026, 2, 14, 12));
   await openApp(page);
   const attention = page.getByRole('region', { name: 'Up next' });
-  await expect(attention.getByRole('link', { name: 'Log Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
+  const hero = page.getByRole('region', { name: "Today's workout" });
+  await expect(hero.getByRole('link', { name: 'Start Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
+  await expect(hero).toContainText('6 km at 06:00');
+  await expect(hero.getByRole('img', { name: 'Running figure.' })).toBeVisible();
+  await expect(attention.getByText('Interval run')).toHaveCount(0);
 
   const check = attention.getByRole('button', { name: /^Mark done: / }).first();
   const title = (await check.getAttribute('aria-label'))!.replace('Mark done: ', '');
