@@ -31,6 +31,8 @@ function Banners() {
     ? 'Your data could not be loaded. Reload to try again.'
     : status.state === 'recovered'
       ? 'Saved data could not be read. A copy was kept and sample data was loaded.'
+      : status.state === 'volatile' && status.reason === 'newer'
+        ? 'Your data was saved by a newer version of Memoria and is safe. Update or reload to see it. This is the sample.'
       : status.state === 'volatile'
         ? 'Changes are not being saved on this device and will be lost when the app closes.'
         : null;

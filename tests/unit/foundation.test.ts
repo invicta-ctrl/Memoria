@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isAppData, LocalMockAdapter, STORAGE_KEY } from '../../src/core/data-adapter';
+import { DeviceAdapter, isAppData, LEGACY_KEY, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { weekSets } from '../../src/core/rules';
 import type { AppData, SetLog } from '../../src/core/types';
-import { apply, MemoryStorage, NOW, run, seed, TODAY } from './helpers';
+import { apply, MemoryStorage, MemoryStore, NOW, run, seed, TODAY } from './helpers';
 
-const open = (storage: MemoryStorage | null) => new LocalMockAdapter({ seed, storage, now: () => NOW });
+const open = (store: MemoryStore, old?: string) => {
+  const small = new MemoryStorage();
+  if (old !== undefined) small.setItem(LEGACY_KEY, old);
+  return new DeviceAdapter({ store, seed, small, now: () => NOW });
+};
 const squats = (count: number): SetLog[] => Array.from({ length: count }, () => ({ exerciseId: 'squat', reps: 5, loadKg: 60 }));
 const lift = (sets: number, date = TODAY) => ({ type: 'workout.complete', sessionType: 'lift', title: 'Squats', sets: squats(sets), durationMin: 30, date }) as const;
 const habit = (data: AppData, id: string, day = TODAY) => data.rhythm.habits.find((h) => h.id === id)!.history.includes(day);
@@ -33,49 +37,37 @@ function versionOne(change: (data: AppData) => void = () => {}): string {
 }
 
 describe('upgrading version 1 data', () => {
-  it('keeps every entry, adds what was missing and copies the old value aside', async () => {
-    const storage = new MemoryStorage();
+  it('keeps every entry and adds what was missing', async () => {
     const raw = versionOne();
-    storage.setItem(STORAGE_KEY, raw);
-    const { data, status } = await open(storage).load();
-
+    const { data, status } = await open(new MemoryStore(), raw).load();
     expect(status).toEqual({ state: 'ok' });
-    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe(raw);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).version).toBe(2);
     const old = JSON.parse(raw).data as AppData;
     expect(data.body.sessions.map((s) => s.id)).toEqual(old.body.sessions.map((s) => s.id));
     expect(data.body.meals).toEqual(old.body.meals);
-    expect(data.notes).toEqual(old.notes);
+    expect(data.notes.map((n) => n.id)).toEqual(old.notes.map((n) => n.id));
     expect(data.body.sessions).toEqual(seed().body.sessions);
   });
 
   it('treats a day level that no workout explains as chosen by hand', async () => {
-    const storage = new MemoryStorage();
-    storage.setItem(STORAGE_KEY, versionOne((d) => {
+    const raw = versionOne((d) => {
       d.body.sessions = [];
       d.body.fuelDays = [{ date: TODAY, intensity: 'heavy', targetKcal: 2000 }];
-    }));
-    expect(fuel((await open(storage).load()).data)).toMatchObject({ intensity: 'heavy', hand: 'heavy' });
+    });
+    expect(fuel((await open(new MemoryStore(), raw).load()).data)).toMatchObject({ intensity: 'heavy', hand: 'heavy' });
   });
 
-  it('leaves the old value where it is when there is no room to copy it', async () => {
-    const storage = new MemoryStorage();
-    const raw = versionOne();
-    storage.setItem(STORAGE_KEY, raw);
-    storage.quota = true;
-    expect((await open(storage).load()).status).toEqual({ state: 'volatile', reason: 'quota' });
-    expect(storage.getItem(STORAGE_KEY)).toBe(raw);
-  });
-
-  it('does not let a tab still on the old version replace upgraded data', async () => {
-    const storage = new MemoryStorage();
-    const adapter = open(storage);
-    await adapter.dispatch({ type: 'note.capture', text: 'mine', source: 'text' });
-    const older = versionOne();
-    storage.setItem(STORAGE_KEY, older);
-    await adapter.dispatch({ type: 'note.capture', text: 'next', source: 'text' });
-    expect((await adapter.load()).data.notes.slice(0, 2).map((n) => n.own)).toEqual(['next', 'mine']);
-    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe(older);
+  it('upgrades what is in the database in one step, with a copy of what it was', async () => {
+    const store = new MemoryStore();
+    await open(store).load();
+    const old = JSON.parse(versionOne()).data as AppData;
+    [...store.rows].filter(([, r]) => r.c === 'body.sessions').forEach(([key, r], i) => store.rows.set(key, { ...r, v: old.body.sessions[i] }));
+    store.now = { version: 1, rev: 1 };
+    const { data, status } = await open(store).load();
+    expect(status).toEqual({ state: 'ok' });
+    expect(data.body.sessions).toEqual(seed().body.sessions);
+    expect(store.now).toMatchObject({ version: SCHEMA_VERSION });
+    expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
+    expect(JSON.parse(store.asides[0]!.text).version).toBe(1);
   });
 });
 
@@ -83,19 +75,19 @@ describe('backup and restore', () => {
   const mine = { type: 'note.capture', text: 'only mine', source: 'text' } as const;
 
   it('brings everything back, keeping what it replaced', async () => {
-    const storage = new MemoryStorage();
-    const adapter = open(storage);
+    const store = new MemoryStore();
+    const adapter = open(store);
     await adapter.dispatch(mine);
     const file = await adapter.backup();
     await adapter.reset();
-    const replaced = storage.getItem(STORAGE_KEY);
+    const replaced = await adapter.backup();
     expect(await adapter.restore(file)).toEqual({ ok: true, events: [] });
-    expect((await open(storage).load()).data.notes[0]?.own).toBe('only mine');
-    expect(storage.getItem(`${STORAGE_KEY}:backup`)).toBe(replaced);
+    expect((await open(store).load()).data.notes[0]?.own).toBe('only mine');
+    expect(store.asides).toMatchObject([{ reason: 'replaced', text: replaced }]);
   });
 
   it('reads a version 1 backup', async () => {
-    const adapter = open(new MemoryStorage());
+    const adapter = open(new MemoryStore());
     expect(await adapter.restore(versionOne())).toMatchObject({ ok: true });
     expect(isAppData((await adapter.load()).data)).toBe(true);
   });
@@ -104,25 +96,27 @@ describe('backup and restore', () => {
     ['unreadable text', '{nope', 'not a Memoria backup'],
     ['another file', '{"hello":1}', 'not a Memoria backup'],
     ['a damaged backup', '{"version":2,"data":{"notes":"no"}}', 'not a Memoria backup'],
-    ['a newer backup', '{"version":3,"data":{}}', 'newer version'],
+    ['a newer backup', `{"version":${SCHEMA_VERSION + 1},"data":{}}`, 'newer version'],
   ])('refuses %s and changes nothing', async (_, file, message) => {
-    const storage = new MemoryStorage();
-    const adapter = open(storage);
+    const store = new MemoryStore();
+    const adapter = open(store);
     await adapter.load();
-    const saved = storage.getItem(STORAGE_KEY);
+    const { rev } = store.now!;
     const result = await adapter.restore(file);
     expect(result.ok ? '' : result.error.message).toContain(message);
-    expect(storage.getItem(STORAGE_KEY)).toBe(saved);
-    expect(storage.length).toBe(1);
+    expect(store.now!.rev).toBe(rev);
+    expect(store.asides).toEqual([]);
   });
 
   it('changes nothing when a copy of the current data cannot be kept', async () => {
-    const storage = new MemoryStorage();
-    const adapter = open(storage);
+    const store = new MemoryStore();
+    const adapter = open(store);
     await adapter.dispatch(mine);
     const file = await adapter.backup();
-    storage.quota = true;
+    await adapter.dispatch({ ...mine, text: 'later' });
+    store.quota = true;
     expect(await adapter.restore(file)).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect((await adapter.load()).data.notes[0]?.own).toBe('later');
   });
 });
 

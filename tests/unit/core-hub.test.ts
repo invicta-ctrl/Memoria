@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LocalMockAdapter } from '../../src/core/data-adapter';
+import { DeviceAdapter } from '../../src/core/data-adapter';
 import { ago, formatSize, newestFirst } from '../../src/regions/core-hub/logic';
-import { MemoryStorage, NOW, seed } from './helpers';
+import { MemoryStore, NOW, seed } from './helpers';
 
 const before = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
 
@@ -33,8 +33,8 @@ describe('core-hub formatting', () => {
 
 describe('core-hub agent switches', () => {
   it('keeps both kill switches and their audit entries after a restart', async () => {
-    const storage = new MemoryStorage();
-    const open = () => new LocalMockAdapter({ seed, storage, now: () => NOW });
+    const store = new MemoryStore();
+    const open = () => new DeviceAdapter({ seed, store, small: null, now: () => NOW });
     const first = open();
     await first.dispatch({ type: 'agents.setAccess', read: false });
     await first.dispatch({ type: 'agents.setAccess', write: true });
