@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const REQUIRED = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/CURRENT.md', 'docs/ROADMAP.md', '.github/pull_request_template.md', '.github/workflows/ci.yml', '.github/workflows/prune-branches.yml'];
+const REQUIRED = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/CURRENT.md', 'docs/PLAN.md', '.github/pull_request_template.md', '.github/workflows/ci.yml', '.github/workflows/prune-branches.yml'];
 const MAX_BYTES = 5 * 1024 * 1024;
 const SECRET_FILE = /(^|\/)(\.env(?!\.example$)(\..+)?|\.dev\.vars|id_(rsa|ed25519)|[^/]+\.(pem|p12|pfx|key))$/;
 const SECRETS = [

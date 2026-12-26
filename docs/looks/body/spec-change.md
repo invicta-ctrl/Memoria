@@ -32,6 +32,8 @@ A run comes from **screenshots of Runna or Strava**, or is **typed**. There is n
 
 ### Where the screenshots are read
 
+**Since this was written the owner has said no Cloudflare for now** ([PLAN.md](../../PLAN.md)), so reading screenshots waits and runs are typed until a server is chosen.
+
 Memoria has no server today, so this needs one. **Recommendation: a small function on the Cloudflare Worker, using Workers AI, behind a private sign-in.** No AI key is ever in browser code.
 
 | Way | Cost | Where the pictures go | Catch |
