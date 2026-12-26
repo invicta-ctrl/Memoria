@@ -43,8 +43,41 @@ export function weekPlan(data: AppData, today: DayKey): WeekSession[] {
       const state = logged.has(split.id) ? 'done' : on === null ? 'skipped' : on < today ? 'open' : on !== date ? 'moved' : on === today ? 'today' : 'planned';
       return { split, date, on, state };
     })
-    .filter((s) => s.date >= from || s.state === 'done')
+    .filter((s) => (s.date >= from && s.date >= (s.split.since ?? '')) || s.state === 'done')
     .sort((a, b) => a.date.localeCompare(b.date) || a.split.time.localeCompare(b.split.time));
+}
+
+/**
+ * Weeks, Monday to Sunday, in which every planned session but at most one was done, and at least one was. This week
+ * counts as soon as it does, and does not end the run before it has ended. Only workouts with days have a run.
+ */
+export function weeksInARow(data: AppData, today: DayKey): number {
+  if (!data.body.split.some((s) => s.workoutId)) return 0;
+  const from = startedOn(data, today);
+  const counts = (start: DayKey) => {
+    const end = addDays(start, 6);
+    const logged = new Set(data.body.sessions.filter((s) => s.date >= start && s.date <= end).map((s) => s.splitId));
+    const planned = data.body.split.filter((s) => {
+      const date = addDays(start, (s.weekday + 6) % 7);
+      return logged.has(s.id) || (date >= from && date >= (s.since ?? ''));
+    });
+    const done = planned.filter((s) => logged.has(s.id)).length;
+    return done >= 1 && done >= planned.length - 1;
+  };
+  let week = weekStart(today);
+  let run = counts(week) ? 1 : 0;
+  for (week = addDays(week, -7); counts(week); week = addDays(week, -7)) run += 1;
+  return run;
+}
+
+/** The next planned session that is not done, from today to the same day next week. */
+export function nextPlanned(data: AppData, today: DayKey): { day: DayKey; split: SplitSession } | undefined {
+  for (let i = 0; i <= 7; i += 1) {
+    const day = addDays(today, i);
+    const split = splitFor(data, day).find((s) => !data.body.sessions.some((done) => done.splitId === s.id && weekStart(done.date) === weekStart(day)));
+    if (split) return { day, split };
+  }
+  return undefined;
 }
 
 const hard = (s: SplitSession) => s.intensity === 'heavy';

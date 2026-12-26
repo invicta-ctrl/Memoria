@@ -15,30 +15,11 @@
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
 .body-note:empty, .body-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
-.body-rest {
-  position: sticky;
-  top: calc(var(--header-height) + env(safe-area-inset-top));
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--hairline-width) solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-2);
-}
-
-.body-clock { font-size: var(--text-3xl); font-weight: 700; }
-
 .body-logger { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 40rem; }
-/* Keeps a focused field clear of the pinned timer. */
-.body-logger :is(input, button, a) { scroll-margin-top: calc(var(--header-height) + 10rem); scroll-margin-bottom: calc(var(--dock-height) + var(--space-6)); }
+.body-logger :is(input, button, a) { scroll-margin-block: calc(var(--header-height) + var(--space-4)) calc(var(--dock-height) + var(--space-6)); }
 .body-back { align-self: flex-start; padding: 0 var(--space-2); text-decoration: none; }
-.body-exercise { gap: var(--space-2); }
 .body-set { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 1fr) var(--tap); gap: var(--space-2); align-items: center; text-align: center; }
 .body-set input { text-align: center; }
-.body-set-head { color: var(--text-3); font-size: var(--text-sm); }
 
 .body-icon {
   display: inline-flex;
@@ -57,7 +38,6 @@
 }
 
 .body-icon:active { transform: scale(0.94); }
-.body-done[aria-pressed="true"] { background: var(--success); color: var(--bg); }
 
 .body-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-1); }
 .body-canvas { position: relative; height: min(26rem, 60svh); cursor: grab; touch-action: pan-y; }
@@ -200,6 +180,22 @@
   .body-restall { flex-wrap: wrap; justify-content: flex-end; }
   .body-restall > div:first-child { flex: 1 1 100%; }
 }
+
+/* A lift and its finish screen: one column, its own header, and no tabs. */
+.body-lift { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 30rem; margin: 0 auto; overflow-wrap: anywhere; container-type: inline-size; }
+.body-lift :is(input, button, a) { scroll-margin-block: calc(var(--header-height) + var(--space-4)) calc(var(--dock-height) + var(--space-8)); }
+.body-lift h1 { font-size: var(--text-2xl); }
+.body-lift-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.body-lift-head > div { min-width: 0; }
+.body-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.body-chip { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--fill); font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
+.body-chip[aria-current] { box-shadow: inset 0 0 0 2px var(--text); }
+.body-main { min-height: calc(var(--tap) + var(--space-2)); }
+.body-count { font-size: var(--text-4xl); font-weight: 700; text-align: center; }
+.body-resting { display: flex; flex-direction: column; gap: var(--space-2); text-align: center; }
+.body-rest-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.body-finish { text-align: center; }
+.body-finish > div:first-child { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* Choices: the box or dot is there for keys and screen readers, and the pill around it is what is pressed. */
 .body-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
