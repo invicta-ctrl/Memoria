@@ -78,7 +78,7 @@ test.describe('the first screens', () => {
 test('every Home box goes into its place, and Reset goes on to the timer', async ({ page }) => {
   await openApp(page);
   // The whole tile is the target, not just its title.
-  await page.locator('.home-grid').getByText('nodes connected').click();
+  await page.locator('.home-grid').locator('.area-mind .board').click();
   await expect(heading(page, 'Mind')).toBeVisible();
   await page.goto('/#/');
   await page.getByRole('link', { name: 'Reset', exact: true }).click();
