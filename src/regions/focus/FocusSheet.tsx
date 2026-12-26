@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components';
 import { href, navigate } from '../../core/router';
-import type { Task } from '../../core/types';
+import type { Task, Track } from '../../core/types';
 
 export interface SheetState<T> {
   value: T;
@@ -26,9 +26,9 @@ export function askedFor(path: string[], tasks: Task[]): Task | 'new' | undefine
   return path[0] === 'task' ? tasks.find((t) => t.id === path[1]) : undefined;
 }
 
-/** The task sheet: a task edits, null adds an academic one, 'new' adds to any project. The address opens it too. */
+/** The task sheet: a task edits, a track adds to it, 'new' adds to any project. The address opens it too. */
 export function useRoutedSheet(path: string[], tasks: Task[] | undefined) {
-  const { sheet, show, close } = useSheet<Task | 'new' | null>();
+  const { sheet, show, close } = useSheet<Task | Track | 'new'>();
   const address = path.join('/');
   const loaded = tasks !== undefined;
   // Only a new address opens or closes it: a change to the tasks must not reopen it.

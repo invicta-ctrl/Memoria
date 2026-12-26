@@ -25,7 +25,7 @@ export default function NotesRegion({ path }: RegionProps) {
   // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
   const asked = path[0] === 'voice';
   const id = asked ? undefined : path[0];
-  const mode = sheet ?? (asked ? 'voice' : null);
+  const mode = asked ? 'voice' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
   if (mode && mode !== kind) setKind(mode);
@@ -33,8 +33,11 @@ export default function NotesRegion({ path }: RegionProps) {
   const leave = () => {
     if (asked) navigate(href('notes'), { replace: true });
   };
+  // The address wins over a sheet that was already open; its unsent words are kept, and Back returns to the list.
   useEffect(() => {
-    if (asked) setSaved(false);
+    if (!asked) return;
+    setSaved(false);
+    setSheet(null);
   }, [asked]);
 
   const open = (mode: 'text' | 'voice') => {

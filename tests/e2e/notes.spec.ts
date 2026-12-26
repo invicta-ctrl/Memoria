@@ -243,6 +243,23 @@ test('the voice link works with the app already open, and closing it leaves the 
   expect(await micAsks(page)).toBe(0);
 });
 
+test('the voice link wins over an open text note, which keeps its words', async ({ page }) => {
+  await page.addInitScript(countingMicrophone);
+  await openApp(page, '/#/notes');
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
+  await sheet(page, 'New note').getByLabel('Note').fill('half a thought');
+  await go(page, '#/notes/voice');
+  await expect(sheet(page, 'Voice note').getByRole('button', { name: 'Start recording' })).toBeFocused();
+  await expect(sheet(page, 'New note')).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/notes$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
+  await expect(sheet(page, 'New note').getByLabel('Note')).toHaveValue('half a thought');
+  expect(await micAsks(page)).toBe(0);
+});
+
 test('a discarded recording saves nothing, keeps the typed words and lets the microphone go', async ({ page }) => {
   await page.addInitScript(fakeMicrophone);
   await openApp(page, '/#/notes/voice');

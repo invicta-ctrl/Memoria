@@ -3,9 +3,9 @@
 import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
 import { addToMind, emptyMind, personNode } from './neural-bus';
 import { parseInput } from './parse-input';
-import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, SLEEP_GATE_HOURS } from './rules';
+import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, WeeklyBodySnapshot, WorkoutSession } from './types';
+import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, WeeklyBodySnapshot, WorkoutSession } from './types';
 
 const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
 
@@ -56,7 +56,7 @@ const USUALS: MealUsual[] = [
 ];
 
 const HABITS: [string, string, string, Habit['autoTick']][] = [
-  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough to make the gate', ['sleep.logged']],
+  ['habit-sleep', 'Sleep 8 hours', 'In bed early enough for the full 8 hours', ['sleep.logged']],
   ['habit-train', 'Train', 'Lift, run or roll', ['workout.completed']],
   ['habit-fuel', 'Fuel to target', 'Log what you eat', ['meal.logged']],
   ['habit-capture', 'Capture one note', 'Before the thought goes', ['note.captured', 'note.thought_added']],
@@ -183,7 +183,7 @@ function buildSessions(today: DayKey): WorkoutSession[] {
       // Rounded to whole days first: a clock change makes a week an hour short or long.
       const weeksAgo = Math.floor(Math.round((fromDayKey(today).getTime() - fromDayKey(day).getTime()) / 86_400_000) / 7);
       const sets = plan.exercises.flatMap((e) => Array.from({ length: e.sets }, () => ({ exerciseId: e.exerciseId, reps: e.reps, loadKg: Math.max(0, (e.loadKg ?? 0) - (e.loadKg ? weeksAgo * 2.5 : 0)) })));
-      sessions.push({
+      const done = {
         id: `session-${day}-${plan.id}`,
         date: day,
         completedAt: at(day, Number(plan.time.slice(0, 2)) + 2),
@@ -193,7 +193,8 @@ function buildSessions(today: DayKey): WorkoutSession[] {
         sets,
         ...(plan.run ? { run: { distanceKm: plan.run.distanceKm, durationSec: plan.run.distanceKm * 390, heatAdjusted: false } } : {}),
         durationMin: plan.type === 'bjj' ? 120 : plan.type === 'run' ? Math.round((plan.run?.distanceKm ?? 5) * 6.5) : 60,
-      });
+      };
+      sessions.push({ ...done, ...sessionLoad(done, { exercises: EXERCISES, split: SPLIT }) });
     }
   }
   return sessions;
@@ -215,8 +216,8 @@ function buildFuel(today: DayKey, sessions: WorkoutSession[], now: Date): { fuel
   const fuelDays = lastDays(today, 14).map((date) => {
     const done = sessions.filter((s) => s.date === date);
     // Today has no session yet, so its target comes from the carb cycle: a middle day.
-    const intensity = date === today ? 'moderate' : done.some((s) => s.type === 'bjj') ? 'heavy' : done.length ? 'moderate' : 'rest';
-    return { date, intensity, targetKcal: FUEL_TARGETS[intensity] } as const;
+    const intensity: DayIntensity = date === today ? 'moderate' : done.some((s) => s.type === 'bjj') ? 'heavy' : done.length ? 'moderate' : 'rest';
+    return { date, intensity, targetKcal: FUEL_TARGETS[intensity], ...(date === today ? { hand: intensity } : {}) };
   });
   const meals = [USUALS[4], USUALS[2]].flatMap((usual, i) => {
     const time = at(today, 7 + i * 3);

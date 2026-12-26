@@ -29,7 +29,7 @@ export default function PulseRegion() {
   const today = useToday();
 
   return (
-    <div className="screen pulse">
+    <div className="screen pulse" data-area="pulse">
       <ScreenHeader title="Pulse" subtitle={longDate.format(fromDayKey(today))} />
       {data && <Cockpit data={data} today={today} view={view} onView={setView} />}
     </div>

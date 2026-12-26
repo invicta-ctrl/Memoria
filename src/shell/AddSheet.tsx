@@ -7,11 +7,11 @@ import { href } from '../core/router';
 import type { RegionId } from '../core/types';
 
 const SHORTCUTS: [string, IconType, RegionId, string][] = [
-  ['Voice note', MicrophoneIcon, 'notes', href('notes')],
+  ['Voice note', MicrophoneIcon, 'notes', href('notes', 'voice')],
   ['Log a meal', MealIcon, 'body', href('body', 'fuel')],
   ['Log a workout', BarbellIcon, 'body', href('body')],
-  ['Log sleep', MoonIcon, 'pulse', href('pulse')],
-  ['New task', CrosshairIcon, 'focus', href('focus')],
+  ['Log sleep', MoonIcon, 'pulse', href('pulse', 'sleep')],
+  ['New task', CrosshairIcon, 'focus', href('focus', 'new')],
 ];
 
 export default function AddSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {

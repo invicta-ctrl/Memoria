@@ -1,6 +1,6 @@
 # Redesign contract: shell and components
 
-For the two threads redesigning Memoria phone first, from `main` at `38e9e10`. **Shell** owns navigation, tokens and Home. **Components** owns shared components and the areas. The approved [decisions](../looks/home-pulse/decisions.md) and the design floor in [SPEC.md](../../SPEC.md) still hold. "Planned" means not in the code yet.
+For the two threads redesigning Memoria phone first, from `main` at `38e9e10`. **Shell** owns navigation, tokens and Home. **Components** owns shared components and the areas. The approved [decisions](../looks/home-pulse/decisions.md) and the design floor in [SPEC.md](../../SPEC.md) still hold.
 
 ## Look
 
@@ -19,7 +19,7 @@ Earl: "a video game dashboard but a blend of professionalism". Home is a player 
 |---|---|
 | Surfaces | `--bg`, `--surface-1` to `-3`, `--raised`, `--side`, `--fill`, `--fill-strong`, `--scrim` |
 | Text, lines | `--text`, `--text-2`, `--text-3`, `--hairline`, `--hairline-width`, `--line-strong`, `--border` |
-| Accent, status | `--accent`, `--on-accent`, `--tint`, `--hero`, `--hero-2`, `--on-hero`, `--focus`, `--success`, `--warning`, `--danger` |
+| Accent, status | `--accent`, `--on-accent`, `--tint`, `--hero`, `--hero-2`, `--on-hero`, `--on-hero-2`, `--on-hero-fill`, `--hero-button-ink`, `--focus`, `--success`, `--warning`, `--danger` |
 | Area color | `--accent-<region>`, `--area` (set by `data-area`), `--wash`, `--tile` |
 | Data | `--pillar-<pillar>`, `--heat-0` to `-4`, `--ring-<ring>` |
 | Radius | `--radius-sm`, `-md`, `-lg`, `-xl`, `-sheet`, `-pill` |
@@ -29,7 +29,7 @@ Earl: "a video game dashboard but a blend of professionalism". Home is a player 
 | Motion | `--ease-spring`, `--ease-bounce`, `--dur-fast`, `--dur-base`, `--dur-slow` |
 | Layout | `--tap` (44px), `--dock-height`, `--header-height`, `--sidebar-width`, `--content-max`, `--column-max`, `--vv-keyboard-offset` |
 
-Planned additions, all aliases or plain sizes, so dark needs no second value:
+Added by this redesign, all aliases or plain sizes, so dark needs no second value:
 
 | Token | Value |
 |---|---|
@@ -45,11 +45,11 @@ Planned additions, all aliases or plain sizes, so dark needs no second value:
 | `--enter-shift` | `8px`; `0px` under reduced motion |
 | `--dur-press`, `--dur-enter` | `var(--dur-fast)`, `var(--dur-base)` |
 
-Until Shell lands them, use the value in the right column. Reduced motion, reduced transparency and more contrast are already handled in `theme.css`; do not override them.
+Reduced motion, reduced transparency and more contrast are already handled in `theme.css`; do not override them.
 
 Area colors exist in light and dark as `--accent-<region>`: pulse crimson, mind violet, notes ochre, body green, rhythm teal, focus blue, network pink. `data-area` turns one into `--area`.
 
-Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place fades in and rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Nothing loops.
+Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Text never fades in: it would be below AA contrast on the way. Nothing loops.
 
 ## Card contract: the pressable board
 
@@ -82,14 +82,14 @@ interface BoardProps {
 - The whole box navigates: `.board-link::after` covers it. No "Open in X" button, and no `onClick` on the box.
 - Actions are siblings of the link, never inside it, and sit above the overlay (`position: relative; z-index: 1`).
 - The link itself is at least `--tap` by `--tap` (the tests measure the element, not its overlay). So is every action.
-- The link's name is the title; `aria-describedby` points at the body. An action's name says what it acts on: "Mark done: <item>".
+- The link's name is the title; `aria-describedby` points at the status, or at the body when there is no status. An action's name says what it acts on: "Mark done: <item>".
 - Focus on the link rings the whole box (`.board:has(.board-link:focus-visible)`); each action keeps its own ring.
 - Pressing the box scales it by `--press-scale` and shows `--box-press`; pressing an action does neither.
 - Every board has the area icon, title and status at the top, one big number or line, then its progress. `attention` edges it in `--warning`, `done` in `--success`, `empty` says what to do first. Never color alone.
-- Progress is `Meter` inside the body. Components adds `ring?: boolean` to it: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
+- Progress is `Meter` inside the body. `ring` draws it as a ring: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
 - A box with nowhere to go is not a board: use `.card`.
 - In areas: `<Board area="body" title="Fuel" href={href('body', 'fuel')}>…</Board>`. Do not restyle it.
-- A list row that needs both a target and an action follows the same rules. `GroupedRow` cannot do that today: a control in `trailing` of a linked row is nested inside the link.
+- A list row that needs both a target and an action follows the same rules. `GroupedRow` takes it as `action`; a control in `trailing` of a linked row would be nested inside the link.
 
 ## File ownership
 
@@ -104,7 +104,6 @@ interface BoardProps {
 - No new dependency without the owner's yes.
 - Global classes stay where they are and keep their names: `.accent-<region>`, `.row-tile`, `.screen` (Shell); `.card`, `.head`, `.hero*`, `.check`, `data-area` (Components).
 - Tailwind scans only `src/components`. Shell and areas write plain CSS; utilities there produce nothing.
-- `feat/quieter-brain` is unmerged and edits `src/shell/AddSheet.tsx`, `src/core` and the Focus, Mind and Notes areas. Do not edit those files until it is merged or its owner agrees.
 - Run browser tests from your own worktree after `npm ci`, with your own port: Shell `E2E_PORT=8790`, Components `E2E_PORT=8791`. Port 8788 serves the preview of the main checkout; leave it and that checkout's `dist/` alone.
 
 ## Sizes
@@ -119,7 +118,7 @@ No new breakpoints without a reason. No sideways scrolling at any size.
 
 In order:
 
-1. **Profile card:** the greeting (`h1`, still nameless) and date, then a board for the `is_self` person: initials (there is no picture field), name, groups, opening `#/network/person/<id>`. Its key stats are sleep, due by tomorrow and habits, each its own sibling target. The repo holds only made-up data (the sample person is "Me"); real details stay on the device, never committed, logged or screenshotted.
+1. **Profile card:** the greeting (`h1`, still nameless) and date, then a card for the `is_self` person: initials (there is no picture field), name, groups, opening `#/network/person/<id>`. Its key stats are sleep, due by tomorrow and habits, each its own sibling target. It is a card of its own that follows the board's rules, because `Board` has no place for initials. The repo holds only made-up data (the sample person is "Me"); real details stay on the device, never committed, logged or screenshotted.
 2. **Current mission:** today's priority as a `mission` board in `--hero`, `--hero-2` and `--on-hero`, the only filled block, labelled "Current mission", opening Pulse, with "Mark done" as a sibling. Done: it says so and offers undo. None today: an `empty` board that opens Pulse to pick one.
 3. **Needs attention:** each item is one box or row opening its place, with "Mark done" and "Log" as siblings. "Open in Pulse" goes away: the box itself goes there.
 4. Quick actions.

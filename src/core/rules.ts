@@ -2,7 +2,7 @@
 import { addDays, dayKey, lastDays, weekday, weekStart } from './dates';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
-import type { AppData, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, Task } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, Task, WorkoutSession } from './types';
 
 /** Kawing & Co. may hold at most this many active tasks. Delegated ones count. */
 export const KAWING_ACTIVE_LIMIT = 4;
@@ -33,6 +33,19 @@ export const CARDIO_MUSCLES: Record<'run' | 'bjj', Partial<MuscleSets>> = {
   run: { quads: 2, hamstrings: 2, calves: 2, glutes: 1 },
   bjj: { core: 3, back: 2, forearms: 2, shoulders: 1, glutes: 1 },
 };
+
+const INTENSITY_ORDER: DayIntensity[] = ['rest', 'moderate', 'heavy'];
+
+/** The highest of the levels given, or undefined when none is. */
+export const hardest = (...levels: (DayIntensity | undefined)[]): DayIntensity | undefined => INTENSITY_ORDER.filter((level) => levels.includes(level)).at(-1);
+
+/** What a session adds: weighted sets per muscle, and how hard it makes its day. */
+export function sessionLoad(session: Pick<WorkoutSession, 'type' | 'sets' | 'run' | 'splitId'>, body: Pick<BodyState, 'exercises' | 'split'>): Pick<WorkoutSession, 'muscles' | 'intensity'> {
+  const muscles = session.type === 'lift' ? muscleSets(session.sets, body.exercises) : { ...CARDIO_MUSCLES[session.type] };
+  const heavy = session.type === 'bjj' || session.sets.length >= 15 || (session.run?.distanceKm ?? 0) >= 10;
+  const planned = body.split.find((s) => s.id === session.splitId)?.intensity;
+  return { muscles, intensity: heavy ? 'heavy' : (planned ?? 'moderate') };
+}
 
 /** 0 (nothing) to 4 (most), for the --heat-* ramp. */
 export const heatLevel = (sets: number): 0 | 1 | 2 | 3 | 4 => (sets <= 0 ? 0 : sets < NEGLECTED_SETS ? 1 : sets < 9 ? 2 : sets < 15 ? 3 : 4);
