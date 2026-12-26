@@ -52,7 +52,7 @@ test('shows the node count, draws the graph and lists every node', async ({ page
   await expect(heading(page, 'Mind')).toBeVisible();
   const total = Number(/^(\d+) nodes/.exec(await page.locator('.mind-total').innerText())![1]);
   expect(total).toBeGreaterThan(7);
-  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Map', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(map(page)).toHaveAttribute('aria-label', new RegExp(`${total} nodes`));
   await expect(map(page)).toHaveAttribute('role', 'img');
   await expect(map(page).locator('canvas')).toHaveCount(1);
@@ -75,7 +75,7 @@ test('Graph is the default view, Brain has its own address and Back goes between
   await expect(page).toHaveURL(/#\/mind\/brain$/);
   await expect(brain(page).locator('canvas')).toHaveCount(1);
   await expect(map(page)).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Map', exact: true })).toHaveAttribute('aria-selected', 'true');
   await checkScreen(page);
 
   await page.goBack();
