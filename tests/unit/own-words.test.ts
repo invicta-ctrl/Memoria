@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Command } from '../../src/core/commands';
+import { UNDO_MS, type Command } from '../../src/core/commands';
 import type { AppData } from '../../src/core/types';
-import { apply, run, seed } from './helpers';
+import { apply, NOW, run, seed } from './helpers';
 
 /** One of every command, naming a note wherever a command can. A new command that is not listed fails to compile. */
 const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
@@ -10,6 +10,8 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'sleep.log': { type: 'sleep.log', hours: 7, quality: 'ok' },
   'settings.update': { type: 'settings.update', patch: { theme: 'dark' } },
   'note.capture': { type: 'note.capture', text: 'new', source: 'text', derived: 'new, cleaned' },
+  // Refused for a note that was not just saved; the one it may take back has its own test below.
+  'note.undoCapture': { type: 'note.undoCapture', noteId: 'note-1' },
   'note.addThought': { type: 'note.addThought', noteId: 'note-1', text: 'more' },
   'plan.start': { type: 'plan.start', setup: { id: 'setup', kind: 'setup', date: '2026-03-11', daysPerWeek: 3, equipment: ['none'], last: 'week' }, split: [], exercises: [] },
   'plan.mark': { type: 'plan.mark', mark: { id: 'undo:note-1', kind: 'undo', date: '2026-03-11' } },
@@ -43,5 +45,28 @@ describe('the person\u2019s own words', () => {
     const data = apply(seed(), { type: 'agents.setAccess', read: true, write: true });
     const result = run(data, command);
     expect(mine(result.ok ? result.data : data)).toEqual(expect.arrayContaining(mine(data)));
+  });
+
+  it('leave with a note only when it is the one just saved', () => {
+    const before = seed();
+    const capture = (data: AppData, text: string, now = NOW) => {
+      const result = run(data, { type: 'note.capture', text, source: 'text' }, now);
+      if (!result.ok) throw new Error('not captured');
+      return { data: result.data, id: result.id! };
+    };
+    const one = capture(before, 'first #brandnewtag');
+    const undone = apply(one.data, { type: 'note.undoCapture', noteId: one.id });
+    expect(undone.notes).toEqual(before.notes);
+    expect(undone.mind).toEqual(before.mind);
+    expect(undone.events).toEqual(before.events);
+
+    const late = new Date(NOW.getTime() + UNDO_MS + 1);
+    expect(run(one.data, { type: 'note.undoCapture', noteId: one.id }, late)).toMatchObject({ ok: false });
+    const two = capture(one.data, 'second #brandnewtag');
+    expect(run(two.data, { type: 'note.undoCapture', noteId: one.id })).toMatchObject({ ok: false });
+    // The tag stays with the first note.
+    expect(apply(two.data, { type: 'note.undoCapture', noteId: two.id }).mind).toEqual(one.data.mind);
+    const added = apply(one.data, { type: 'note.addThought', noteId: one.id, text: 'more' });
+    expect(run(added, { type: 'note.undoCapture', noteId: one.id })).toMatchObject({ ok: false });
   });
 });

@@ -23,3 +23,6 @@
 .core-hub-app .group-header + .core-hub-danger { margin-top: 0; }
 .core-hub-app .core-hub-danger h3, .core-hub-app .core-hub-reset { color: var(--danger); }
 .core-hub-app .core-hub-actions { gap: var(--space-4); }
+
+/* Copies.tsx: three choices that wrap on a phone, and a message that stays under them. */
+.core-hub-copies .core-hub-actions { width: 100%; }

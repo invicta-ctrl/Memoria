@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { GroupedList, SegmentedControl, Sheet, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
 import type { ThemePreference } from '../../core/types';
+import { AccountPanel } from '../../setup/AccountPanel';
 import { AppControls } from './AppControls';
+import { Copies } from './Copies';
 import { Status } from './Status';
 import './core-hub.css';
 
@@ -52,6 +54,8 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
         <h2 className="group-header" id="core-hub-appearance">Appearance</h2>
         <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
       </section>
+      <AccountPanel />
+      <Copies />
       <AppControls />
       {/* What can be acted on comes first; these lists are sample data to read. */}
       {data && <Status data={data} />}

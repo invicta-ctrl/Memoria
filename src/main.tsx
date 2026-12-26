@@ -4,6 +4,7 @@ import { App } from './App';
 import { DeviceAdapter, peekTheme } from './core/data-adapter';
 import { DataProvider } from './core/data-context';
 import { deviceStore } from './core/device-store';
+import { goToSignIn, isSignedOut } from './core/signed-out';
 import { applyTheme } from './core/theme';
 import { startPwa } from './pwa';
 import { startSession } from './session';
@@ -18,7 +19,8 @@ applyTheme(peekTheme());
 startPwa();
 startSession();
 
-createRoot(document.getElementById('root') as HTMLElement).render(
+if (isSignedOut()) goToSignIn();
+else createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <DataProvider adapter={adapter}>
       <App />

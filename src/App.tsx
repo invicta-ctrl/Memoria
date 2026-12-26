@@ -8,7 +8,8 @@ import { SIGN_IN_PATH } from './core/session';
 import { applyTheme } from './core/theme';
 import type { RegionId } from './core/types';
 import { useToday } from './core/use-today';
-import { watchKeyboard } from './core/viewport';
+import { holdKeyboard, watchKeyboard } from './core/viewport';
+import { returnToDraft } from './core/drafts';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
 import { useSignedOut } from './session';
@@ -18,8 +19,11 @@ import { TopBar } from './shell/TopBar';
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
 const Home = lazy(() => import('./shell/Home'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
-const AddSheet = lazy(() => import('./shell/AddSheet'));
+const loadAdd = () => import('./shell/AddSheet');
+const AddSheet = lazy(loadAdd);
+const SearchSheet = lazy(() => import('./shell/SearchSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
+const Setup = lazy(() => import('./setup/Setup'));
 
 const loading = <p className="loading" role="status">Loading</p>;
 
@@ -51,9 +55,12 @@ function Banners() {
   );
 }
 
+/** The sheets of the shell. Core has its own, because its address can be linked to. */
+type Shown = 'add' | 'more' | 'search';
+
 export function App() {
   const route = useRoute();
-  const { data } = useAppData();
+  const { data, dispatch } = useAppData();
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
@@ -66,20 +73,55 @@ export function App() {
   useEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
 
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!data || checked.current) return;
+    checked.current = true;
+    void import('./core/owner-check').then(({ checkOwner }) => checkOwner(data, dispatch), () => undefined);
+  }, [data, dispatch]);
+
   // Which of the two shell sheets is showing, and which have been asked for at least once.
-  const [sheet, setSheet] = useState<'add' | 'more' | null>(null);
-  const [mounted, setMounted] = useState<{ add?: true; more?: true }>({});
-  const [saved, setSaved] = useState(false);
-  const open = (which: 'add' | 'more') => {
+  const [sheet, setSheet] = useState<Shown | null>(null);
+  const [mounted, setMounted] = useState<Partial<Record<Shown, true>>>({});
+  const [saved, setSaved] = useState<{ id: string; text: string } | null>(null);
+  const open = (which: Shown) => {
     setMounted((m) => ({ ...m, [which]: true }));
-    setSaved(false);
+    setSaved(null);
     setSheet(which);
+    if (which !== 'more') holdKeyboard();
   };
+  // Ready before the first tap on Add, and out of the way of opening the app.
+  const ready = data !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const timeout = window.setTimeout(() => void loadAdd().catch(() => undefined), 800);
+    return () => window.clearTimeout(timeout);
+  }, [ready]);
+  const undo = async () => {
+    if (!saved) return;
+    holdKeyboard();
+    const result = await dispatch({ type: 'note.undoCapture', noteId: saved.id });
+    setSaved(null);
+    if (!result.ok) return;
+    // The words go back where they were typed, so nothing is lost by taking a note back.
+    returnToDraft('note', saved.text);
+    setSheet('add');
+  };
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      // Another sheet that is open keeps its place and its unsaved words.
+      if (!document.querySelector('[role="dialog"]')) open('search');
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
   // Back and links leave the sheets behind.
   useEffect(() => setSheet(null), [screen]);
   useEffect(() => {
     if (!saved) return;
-    const timeout = window.setTimeout(() => setSaved(false), 2400);
+    const timeout = window.setTimeout(() => setSaved(null), 8000);
     return () => window.clearTimeout(timeout);
   }, [saved]);
 
@@ -96,6 +138,12 @@ export function App() {
     main.current?.focus({ preventScroll: true });
   }, [screen, route.region]);
 
+  if (route.setup) {
+    return (
+      <ErrorBoundary><Suspense fallback={loading}>{data ? <Setup key={route.setup} only={route.setup} data={data} /> : loading}</Suspense></ErrorBoundary>
+    );
+  }
+
   const active = route.notFound ? undefined : route.region;
   const Screen = route.region && SCREENS[route.region];
 
@@ -103,7 +151,7 @@ export function App() {
     <div className="app" data-ready={data ? '' : undefined} data-area={active ?? undefined}>
       <Sidebar active={active} data={data} />
       <div className="column">
-        <TopBar />
+        <TopBar onSearch={() => open('search')} />
         <main id="main" ref={main} tabIndex={-1}>
           <Banners />
           <ErrorBoundary key={route.region ?? 'home'}>
@@ -122,9 +170,13 @@ export function App() {
       <button type="button" className="fab" aria-label="Add" aria-haspopup="dialog" onClick={() => open('add')}>
         <PlusIcon size={28} />
       </button>
-      <p className="toast" role="status">{saved && 'Saved to Notes'}</p>
+      <div className="toast" data-open={saved ? '' : undefined}>
+        <p role="status">{saved && 'Saved to Notes'}</p>
+        {saved && <button type="button" onClick={() => void undo()}>Undo</button>}
+      </div>
       <Suspense fallback={null}>
-        {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); setSaved(true); }} />}
+        {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={(id, text) => { setSheet(null); setSaved({ id, text }); }} />}
+        {mounted.search && <SearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} />}
         {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} />}
       </Suspense>
       {coreMounted && (

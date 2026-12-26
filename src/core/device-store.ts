@@ -33,6 +33,16 @@ export interface DeviceStore {
   setAside(aside: Aside): Promise<void>;
   /** Called when another tab may have saved. */
   watch(listener: () => void): void;
+  /** Asks the browser not to clear the data when space runs low. */
+  protect(): Promise<void>;
+  space(): Promise<Space>;
+}
+
+export interface Space {
+  /** null when the browser does not say. */
+  usedBytes: number | null;
+  /** The browser promised not to clear the data by itself. null when it does not say. */
+  kept: boolean | null;
 }
 
 const META = 'now';
@@ -117,6 +127,11 @@ export function deviceStore(name = 'memoria'): DeviceStore {
       return saved;
     },
     setAside: (aside) => step('readwrite', async (t) => void t.objectStore('asides').add(aside)),
+    protect: async () => void (await navigator.storage?.persist?.()),
+    space: async () => ({
+      usedBytes: (await navigator.storage?.estimate?.())?.usage ?? null,
+      kept: (await navigator.storage?.persisted?.()) ?? null,
+    }),
     watch: (listener) => {
       channel?.addEventListener('message', listener);
       // A phone does not deliver messages to an app it is not showing.

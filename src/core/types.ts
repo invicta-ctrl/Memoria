@@ -14,6 +14,8 @@ export interface Settings {
   heatIndexC: number;
   restSeconds: number;
   proteinTargetG: number;
+  /** When a copy was last saved outside the app. */
+  copiedAt?: IsoDateTime;
 }
 
 /* Pulse */
@@ -335,6 +337,9 @@ export type Person = {
   private: boolean;
   ring: Ring;
   handle?: string;
+  /** Only on yourself, from the setup: a small square JPEG as a data: address, and the birth date. */
+  picture?: string;
+  birthDate?: DayKey;
   facts: Fact[];
 } & Partial<Record<RelationKey, string[]>>;
 
