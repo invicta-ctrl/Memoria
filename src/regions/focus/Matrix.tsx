@@ -1,3 +1,4 @@
+// Not on screen while the thesis is set aside (core/visible.ts). Focus's Projects drew it under the academic projects.
 // The 48-cylinder RCA thesis matrix: 4 mixes by 3 curing ages, 4 specimens each.
 import { useState, type FormEvent } from 'react';
 import { Button, Meter, SelectField, TextField } from '../../components';

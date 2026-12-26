@@ -26,7 +26,7 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
 | `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen |
+| `mind` | Mind | violet | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
 | `notes` | Notes | ochre | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
 | `rhythm` | Rhythm | teal | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
@@ -162,7 +162,7 @@ personLinks(data): { source, target, kind }[]        // the target is the source
 bloodline(data): Set<personId>                       // you, plus blood relations (BLOOD_KEYS)
 // Mind
 PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
-mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
+mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view, graph chips and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
@@ -250,6 +250,7 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ### 3D
 
+- Mind draws in 3D only on its Brain view. Its graph is a 2D canvas with its own small force layout and loads no 3D library.
 - Load `three`, `react-force-graph-3d` and `three-spritetext` only in the screen that draws with them, with `import()` or from a module that is itself loaded that way (`npm run check:budget`).
 - The security headers allow scripts from this site only: no external URL, no `eval`, no WebAssembly. So no Draco or Meshopt decoder, and keep the graph's default `d3` engine (`ngraph` compiles code at run time).
 - Models are procedural or uncompressed GLB files imported from your folder with `?url`.
@@ -289,7 +290,7 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens.
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
 - Primus is a PC and Omnitrix a phone.
 - The six Mind pillars: academic, kawing, astral, body, mind, people.
 - A week is neglected for a muscle below 4 weighted sets.
@@ -307,4 +308,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen. `tests/e2e/mind.spec.ts` checks that Mind asks for no 3D library until its Brain view is opened.

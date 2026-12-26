@@ -6,7 +6,6 @@ import { dayKey } from '../../core/dates';
 import { KAWING_ACTIVE_LIMIT, kawingActiveCount, tasksInTrack } from '../../core/rules';
 import type { AppData, DayKey, Task, Track } from '../../core/types';
 import { byDue, dueLabel, projectState, shortDay } from './logic';
-import { Matrix } from './Matrix';
 
 interface Actions {
   today: DayKey;
@@ -147,7 +146,6 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
             </ProjectCard>
           );
         })}
-        <Matrix cells={data.focus.thesisMatrix} />
         <SetAside tasks={academicTasks} onEdit={onEdit} run={academic.run} />
       </section>
 
