@@ -44,12 +44,14 @@ test('#/focus/task/<id> opens that task, and an unknown id just shows Focus', as
   await openApp(page, '/#/focus/task/task-kawing-1');
   const sheet = page.getByRole('dialog', { name: 'Send the sample quotation' });
   await expect(sheet).toBeFocused();
-  // Its form, from the pencil, saves and closes back to Focus.
+  // Its form, from the pencil, saves back to the sheet, and closing that goes back to Focus.
   await sheet.getByRole('button', { name: 'Edit task' }).click();
   const form = page.getByRole('dialog', { name: 'Edit task' });
   await expect(form.getByLabel('Task', { exact: true })).toHaveValue('Send the sample quotation');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/#\/focus$/);
 
   // Back closes it.
@@ -59,6 +61,7 @@ test('#/focus/task/<id> opens that task, and an unknown id just shows Focus', as
   await expect(sheet).toBeHidden();
 
   await page.evaluate(() => { location.hash = '#/focus/task/gone'; });
+  await expect(page).toHaveURL(/#\/focus$/);
   await expect(heading(page, 'Focus')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

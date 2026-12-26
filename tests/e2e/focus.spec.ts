@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 /** A Wednesday, so the sample's days are known: nothing is due today, the quotation is due tomorrow. */
 const sample = (day: number) => new Date(2026, 2, day, 12);
@@ -146,6 +146,110 @@ test('a task with an amount fills by steps, can be typed, finishes at its target
   await expect(row(page, 'Beam design problem set')).toContainText('4 of 8');
 });
 
+const undoButton = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Undo', exact: true });
+const amountShown = (page: Page, amount: number) => page.getByRole('dialog').getByRole('button', { name: `${amount}, type the amount` });
+
+test('undo still covers the sheet’s changes after its form is saved', async ({ page }) => {
+  await open(page);
+  await button(page, 'Beam design problem set').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add 1 problem' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit task' }).click();
+  await page.getByRole('dialog', { name: 'Edit task' }).getByRole('button', { name: 'Save' }).click();
+  await expect(amountShown(page, 4)).toBeVisible();
+  await undoButton(page).click();
+  await expect(amountShown(page, 3)).toBeVisible();
+  await expect(undoButton(page)).toBeDisabled();
+});
+
+test('a target lowered to what is done finishes the task, and Undo brings both back', async ({ page }) => {
+  await open(page);
+  await button(page, 'Beam design problem set').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit task' }).click();
+  const form = page.getByRole('dialog', { name: 'Edit task' });
+  await form.getByLabel('Target').fill('3');
+  await form.getByRole('button', { name: 'Save' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Beam design problem set' });
+  await expect(sheet.getByRole('button', { name: 'Reopen' })).toBeVisible();
+  await expect(sheet.getByText('of 3 problems')).toBeVisible();
+  await undoButton(page).click();
+  await expect(sheet.getByText('of 8 problems')).toBeVisible();
+  await expect(amountShown(page, 3)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(row(page, 'Beam design problem set')).toContainText('3 of 8');
+});
+
+test('the amount typed and sent with Enter is one step, and so is one left by a press elsewhere', async ({ page }) => {
+  await open(page);
+  await button(page, 'Beam design problem set').click();
+  const type = async (leave: () => Promise<void>) => {
+    await amountShown(page, 3).click();
+    await page.getByLabel('Amount in problems').fill('6');
+    await leave();
+    await expect(amountShown(page, 6)).toBeVisible();
+    await undoButton(page).click();
+    await expect(amountShown(page, 3)).toBeVisible();
+    await expect(undoButton(page)).toBeDisabled();
+  };
+  await type(() => page.getByLabel('Amount in problems').press('Enter'));
+  await type(() => page.getByRole('dialog').getByText('Tap the number to type it.', { exact: false }).click());
+});
+
+test('an undo step that only half runs says why and is not offered again', async ({ page }) => {
+  await open(page);
+  await button(page, 'Beam design problem set').click();
+  await page.getByRole('dialog').getByRole('button', { name: '+5 to finish' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Reopen' })).toBeVisible();
+  // Another tab takes the amount away: reopening still works, taking the five back cannot.
+  const saved = (await readSaved(page, 'focus.tasks')).find((r) => (r.v as { id: string }).id === 'task-steel-1')!;
+  const { target: _, unit: _unit, step: _step, amount: _amount, ...plain } = saved.v as Record<string, unknown>;
+  await writeSaved(page, [{ ...saved, v: plain }]);
+  await undoButton(page).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('That task has no amount to count.');
+  await expect(undoButton(page)).toBeDisabled();
+});
+
+test('finishing by keyboard keeps the focus with the row, the last one too', async ({ page }) => {
+  await open(page);
+  await button(page, 'Finish Send the sample quotation').press('Enter');
+  await expect(button(page, 'Send the sample quotation: done, open')).toBeFocused();
+  await button(page, 'Undo: Send the sample quotation').press('Enter');
+  await expect(button(page, 'Finish Send the sample quotation')).toBeFocused();
+  // The only open task of a project leaves its list for the one below.
+  await page.goto('/#/focus/projects/cele-mste');
+  await button(page, 'Finish Surveying mock exam').press('Enter');
+  await expect(page.getByText('No open tasks.')).toBeVisible();
+  await expect(button(page, 'Surveying mock exam: done, open')).toBeFocused();
+});
+
+test('with no project to add to, the form says so instead of failing', async ({ page }) => {
+  await open(page);
+  await button(page, 'Finish Send the sample quotation').click();
+  // As a restored copy without projects would be.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const db = indexedDB.open('memoria', 1);
+    db.onsuccess = () => {
+      const t = db.result.transaction(['rows', 'meta'], 'readwrite');
+      const rows = t.objectStore('rows');
+      const all = rows.openCursor();
+      all.onsuccess = () => {
+        const cursor = all.result;
+        if (!cursor) return;
+        if (cursor.value.c === 'focus.projects') cursor.delete();
+        cursor.continue();
+      };
+      const meta = t.objectStore('meta').get('now');
+      meta.onsuccess = () => t.objectStore('meta').put({ ...meta.result, rev: meta.result.rev + 1 }, 'now');
+      t.oncomplete = () => { db.result.close(); resolve(); };
+    };
+  }));
+  await page.reload();
+  await button(page, 'New task').first().click();
+  const form = page.getByRole('dialog', { name: 'New task' });
+  await expect(form).toContainText('There are no projects to add to. Restoring a copy from Core brings them back.');
+  await expect(form.getByRole('button', { name: 'Add task' })).toHaveCount(0);
+  await checkScreen(page);
+});
+
 test('one task by keyboard: move its day, hand it over, give it an amount, finish and delete it', async ({ page }) => {
   await open(page);
   await button(page, 'Surveying mock exam').press('Enter');
@@ -156,6 +260,8 @@ test('one task by keyboard: move its day, hand it over, give it an amount, finis
   await expect(form.getByLabel('Due date')).toBeFocused();
   await form.getByLabel('Due date').fill('2026-03-09');
   await form.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByText('CELE MSTE, was due Monday, 2 days ago')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(row(page, 'Surveying mock exam')).toContainText('CELE MSTE, was due Monday');
   await expect(page.getByText('1 overdue')).toBeVisible();
 
@@ -164,6 +270,8 @@ test('one task by keyboard: move its day, hand it over, give it an amount, finis
   await expect(form.getByLabel('Delegate to')).toBeFocused();
   await form.getByLabel('Delegate to').fill('Gio Testcase');
   await form.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(row(page, 'Surveying mock exam')).toContainText('With Gio Testcase');
 
   await button(page, 'Surveying mock exam').click();
@@ -175,6 +283,8 @@ test('one task by keyboard: move its day, hand it over, give it an amount, finis
   await form.getByLabel('Unit').fill('papers');
   await form.getByLabel('Each tap').fill('1');
   await form.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
   await button(page, 'Add 1 paper to Surveying mock exam').click();
   await expect(row(page, 'Surveying mock exam')).toContainText('1 of 3');
 

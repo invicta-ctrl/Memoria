@@ -40,8 +40,11 @@ export function useRoutedSheet(path: string[], tasks: Task[] | undefined) {
   // Only a new address opens or closes it: a change to the tasks must not reopen it.
   useEffect(() => {
     const asked = tasks && askedFor(path, tasks);
-    if (asked === undefined) close();
-    else show(asked === 'new' ? { kind: 'add', scope: 'new' } : { kind: 'task', id: asked.id });
+    if (asked === undefined) {
+      close();
+      // A task that is gone leaves no address behind.
+      if (tasks && path[0] === 'task') navigate(href('focus'), { replace: true });
+    } else show(asked === 'new' ? { kind: 'add', scope: 'new' } : { kind: 'task', id: asked.id });
   }, [address, loaded]);
   const done = () => {
     close();

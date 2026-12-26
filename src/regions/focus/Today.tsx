@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, SegmentedTabs, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
+import type { Command } from '../../core/commands';
 import { dayShare, dueOn, overdue, type sampleThesis } from '../../core/focus';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey, Project, Task } from '../../core/types';
@@ -40,6 +41,10 @@ export function Today({ data, thesis, today, path }: Props) {
   const openTask = (task: Task) => show({ kind: 'task', id: task.id });
   const add = (scope: string) => show({ kind: 'add', scope });
   const view = sheet?.value;
+  // The task sheet's Undo, kept while its form is open and forgotten when the sheet closes or shows another task.
+  const [undo, setUndo] = useState<Command[][]>([]);
+  const shown = sheet?.open && view && view.kind !== 'add' ? view.id : undefined;
+  useEffect(() => setUndo([]), [shown]);
   const task = view && view.kind !== 'add' ? data?.focus.tasks.find((t) => t.id === view.id) : undefined;
   const projectOf = (id: string) => data?.focus.projects.find((p) => p.id === id);
   const title = view?.kind === 'task' ? task?.title ?? '' : view?.kind === 'edit' ? 'Edit task' : view?.scope === 'kawing' ? 'New Kawing task' : view?.scope === 'academic' ? 'New academic task' : 'New task';
@@ -148,8 +153,13 @@ export function Today({ data, thesis, today, path }: Props) {
 
       {data && sheet && view && (
         <Sheet open={sheet.open && (view.kind === 'add' || !!task)} onOpenChange={(next) => { if (!next) close(); }} title={title} description={description}>
-          {view.kind === 'task' && task && <TaskSheet key={sheet.key} task={task} onEdit={(field) => show({ kind: 'edit', id: task.id, field })} />}
-          {view.kind === 'edit' && task && <div className="focus-sheet" key={sheet.key}><EditTask task={task} field={view.field} onDone={close} /></div>}
+          {view.kind === 'task' && task && <TaskSheet key={sheet.key} task={task} undo={undo} setUndo={setUndo} onEdit={(field) => show({ kind: 'edit', id: task.id, field })} />}
+          {view.kind === 'edit' && task && (
+            <div className="focus-sheet" key={sheet.key}>
+              {/* Saving goes back to the task, where a finish it caused can be undone. */}
+              <EditTask task={task} field={view.field} onDone={close} onSaved={(back) => { if (back) setUndo((list) => [...list, [back]]); openTask(task); }} />
+            </div>
+          )}
           {view.kind === 'add' && (
             <div className="focus-sheet" key={sheet.key} ref={asked ? focusFirstField : undefined}>
               <AddTask projects={data.focus.projects.filter((p) => view.scope === 'new' || p.track === view.scope || p.id === view.scope)} onAdded={close} />

@@ -413,7 +413,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
         if (typeof amount === 'string') return fail('invalid', amount);
         Object.assign(updated, amount);
       }
-      return done(putTask(updated), [], task.id);
+      // A target lowered to what is already done is reached, so the task finishes as an amount would finish it.
+      const reached = updated.status === 'active' && updated.target !== undefined && updated.target < (task.target ?? 0) && (updated.amount ?? 0) >= updated.target;
+      return reached ? finish(updated) : done(putTask(updated), [], task.id);
     }
     case 'task.progress': {
       const task = findTask(command.taskId);

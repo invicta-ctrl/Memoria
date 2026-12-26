@@ -63,6 +63,41 @@ describe('an amount on a task', () => {
     expect(find(reopened, 'task-steel-1')).not.toHaveProperty('completedAt');
   });
 
+  const aim = (data: AppData, target: number, taskId = 'task-steel-1') => apply(data, { type: 'task.update', taskId, patch: { target, unit: 'problems', step: 1 } });
+  const reopen = (taskId: string): Command => ({ type: 'task.update', taskId, patch: { status: 'active', target: 8, unit: 'problems', step: 1 } });
+
+  it.each([['equal to', 3], ['below', 2]])('finishes when its target is lowered %s what is done, and comes back with the old one', (_, target) => {
+    const after = aim(seed(), target);
+    expect(find(after, 'task-steel-1')).toMatchObject({ status: 'done', amount: 3, target });
+    expect(find(after, 'task-steel-1').completedAt).toBeDefined();
+    expect(after.mind.nodes.some((n) => n.id === 'task:task-steel-1')).toBe(true);
+    expect(after.priority).toMatchObject({ taskId: 'task-steel-1', done: true });
+    const back = apply(after, reopen('task-steel-1'));
+    expect(find(back, 'task-steel-1')).toMatchObject({ status: 'active', amount: 3, target: 8 });
+    expect(find(back, 'task-steel-1')).not.toHaveProperty('completedAt');
+    // Raising it again is no reason to finish.
+    expect(find(aim(back, 12), 'task-steel-1')).toMatchObject({ status: 'active', amount: 3, target: 12 });
+  });
+
+  it('stays open unless a target is lowered to what is done', () => {
+    expect(find(aim(seed(), 4), 'task-steel-1').status).toBe('active');
+    // Reopened at its target: saving it as it is, or raising it, leaves it open.
+    const atTarget = apply(aim(seed(), 3), { type: 'task.update', taskId: 'task-steel-1', patch: { status: 'active' } });
+    for (const target of [3, 5]) expect(find(aim(atTarget, target), 'task-steel-1').status).toBe('active');
+    const parked = apply(seed(), { type: 'task.update', taskId: 'task-steel-1', patch: { status: 'parked', target: 2, unit: 'problems', step: 1 } });
+    expect(find(parked, 'task-steel-1').status).toBe('parked');
+  });
+
+  it('refuses the way back from a lowered target while Kawing is full', () => {
+    let data = apply(seed(), { type: 'task.add', projectId: 'kawing', title: 'Count stock', target: 8, unit: 'problems', step: 1 });
+    const id = data.focus.tasks.at(-1)!.id;
+    data = aim(progress(data, { by: 6 }, id), 5, id);
+    expect(find(data, id).status).toBe('done');
+    data = apply(data, { type: 'task.add', projectId: 'kawing', title: 'Next' });
+    expect(run(data, reopen(id))).toMatchObject({ ok: false, error: { code: 'task_limit' } });
+    expect(find(data, id)).toMatchObject({ status: 'done', target: 5 });
+  });
+
   it('keeps Kawing at four: finishing by amount frees a place, and reopening into a full list is refused', () => {
     let data = apply(seed(), { type: 'task.add', projectId: 'kawing', title: 'Count stock', target: 2, unit: 'boxes', step: 1 });
     const id = data.focus.tasks.at(-1)!.id;

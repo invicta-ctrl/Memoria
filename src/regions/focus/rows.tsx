@@ -22,6 +22,19 @@ export function withThesis(data: AppData, thesis: ReturnType<typeof sampleThesis
   return { projects, tasksOf };
 }
 
+/**
+ * A row that changes lists is drawn anew, and a pressed Undo goes: a focus that was lost with either goes to the
+ * row's round button in its new place. A tap that never took the focus moves nothing.
+ */
+function keepFocus(title: string) {
+  const held = document.activeElement;
+  return () => requestAnimationFrame(() => {
+    if (!held || held === document.body || held.isConnected) return;
+    const row = [...document.querySelectorAll('.focus .ui-row-open')].find((b) => b.getAttribute('aria-label') === title);
+    (row?.nextElementSibling as HTMLElement | null | undefined)?.focus({ preventScroll: true });
+  });
+}
+
 /** Runs what a row asks. A task it finished can be taken back, and the amount the tap added with it. */
 export function useRows() {
   const { dispatch } = useAppData();
@@ -36,14 +49,22 @@ export function useRows() {
   };
   const run: Run = async (task, command) => {
     setFinished(null);
+    const restore = keepFocus(task.title);
     const result = await send(command);
+    if (result) restore();
     if (!result?.events.some((e) => e.kind === 'task.completed')) return;
     const added = command.type === 'task.progress' && command.by !== undefined ? command.by : 0;
     setFinished({ title: task.title, back: [{ type: 'task.update', taskId: task.id, patch: { status: 'active' } }, ...(added ? [{ type: 'task.progress', taskId: task.id, by: -added } as const] : [])] });
   };
   const undo = async () => {
-    for (const command of finished?.back ?? []) if (!(await send(command))) return;
+    if (!finished) return;
+    const restore = keepFocus(finished.title);
+    for (const [i, command] of finished.back.entries()) {
+      // Once part of it has run, it is not offered again.
+      if (!(await send(command))) return i ? setFinished(null) : undefined;
+    }
     setFinished(null);
+    restore();
   };
 
   const notice = (

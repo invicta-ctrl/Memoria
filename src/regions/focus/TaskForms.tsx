@@ -1,9 +1,10 @@
 import { PauseIcon, PlayIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useRef, useState, type FormEvent } from 'react';
+import type { Command } from '../../core/commands';
 import { Button, SegmentedControl, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { PILLAR_LABELS } from '../../core/rules';
-import type { Project, Task } from '../../core/types';
+import type { MemoryEvent, Project, Task } from '../../core/types';
 import type { View } from './FocusSheet';
 
 const KINDS: { value: 'done' | 'amount'; label: string }[] = [
@@ -87,6 +88,8 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
     onAdded();
   };
 
+  if (!projects.length) return <p className="focus-about">There are no projects to add to. Restoring a copy from Core brings them back.</p>;
+
   return (
     <form className="focus-form" onSubmit={(e) => void submit(e)} noValidate>
       {projects.length > 1 && (
@@ -103,23 +106,36 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
   );
 }
 
-export function EditTask({ task, field, onDone }: { task: Task; field?: Extract<View, { kind: 'edit' }>['field']; onDone: () => void }) {
+interface EditProps {
+  task: Task;
+  field?: Extract<View, { kind: 'edit' }>['field'];
+  /** Saved. `back` reopens a task that a lowered target finished, with the amount it asked for before. */
+  onSaved: (back?: Command) => void;
+  /** Parked, resumed or deleted. */
+  onDone: () => void;
+}
+
+export function EditTask({ task, field, onSaved, onDone }: EditProps) {
   const { dispatch } = useAppData();
   const { draft, set, titleError, setTitleError, error, setError } = useDraft(() => draftOf(task, field === 'amount' || task.target !== undefined));
   const [confirming, setConfirming] = useState(false);
   const active = task.status === 'active';
 
-  const send = async (command: Parameters<typeof dispatch>[0]) => {
+  const send = async (command: Command, then: (events: MemoryEvent[]) => void = onDone) => {
     setError('');
     const result = await dispatch(command);
-    if (result.ok) onDone();
+    if (result.ok) then(result.events);
     else setError(result.error.message);
   };
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!draft.title.trim()) return setTitleError('Name the task.');
     const amount = draft.kind === 'amount' ? amountOf(draft) : task.target !== undefined ? { target: null, unit: null, step: null } : {};
-    void send({ type: 'task.update', taskId: task.id, patch: { title: draft.title, due: draft.due || null, delegateTo: draft.delegateTo || null, ...amount } });
+    const back: Command = { type: 'task.update', taskId: task.id, patch: { status: 'active', target: task.target, unit: task.unit, step: task.step } };
+    void send(
+      { type: 'task.update', taskId: task.id, patch: { title: draft.title, due: draft.due || null, delegateTo: draft.delegateTo || null, ...amount } },
+      (events) => onSaved(events.some((e) => e.kind === 'task.completed') ? back : undefined),
+    );
   };
 
   return (

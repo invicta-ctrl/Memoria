@@ -1,5 +1,5 @@
 // One task, drawn as a habit's sheet is: its ring, what can be done to it, and when and with whom.
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
 import { Button } from '../../components';
 import { CaretRightIcon, PencilIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
@@ -13,10 +13,16 @@ import type { View } from './FocusSheet';
 import { MoveIcon, StatisticsIcon, UndoTurnIcon } from './icons';
 import { dueDate, unitFor } from './logic';
 
-export function TaskSheet({ task, onEdit }: { task: Task; onEdit: (field?: Extract<View, { kind: 'edit' }>['field']) => void }) {
+interface Props {
+  task: Task;
+  /** What would take back each change made since the sheet opened. Held above, so the task's form does not lose it. */
+  undo: Command[][];
+  setUndo: Dispatch<SetStateAction<Command[][]>>;
+  onEdit: (field?: Extract<View, { kind: 'edit' }>['field']) => void;
+}
+
+export function TaskSheet({ task, undo, setUndo, onEdit }: Props) {
   const { dispatch } = useAppData();
-  /** What would take back each change made since the sheet opened. */
-  const [undo, setUndo] = useState<Command[][]>([]);
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState('');
   const number = useRef<HTMLButtonElement>(null);
@@ -40,9 +46,13 @@ export function TaskSheet({ task, onEdit }: { task: Task; onEdit: (field?: Extra
   };
   const takeBack = async () => {
     setError('');
-    for (const command of undo.at(-1) ?? []) {
+    for (const [i, command] of (undo.at(-1) ?? []).entries()) {
       const result = await dispatch(command);
-      if (!result.ok) return setError(result.error.message);
+      if (!result.ok) {
+        // Once part of a step has run, the step is not offered again.
+        if (i) setUndo((list) => list.slice(0, -1));
+        return setError(result.error.message);
+      }
     }
     setUndo((list) => list.slice(0, -1));
   };

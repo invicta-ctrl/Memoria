@@ -140,7 +140,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `reset.complete` | `minutes` | Outside 1 to 240 |
 | `task.add` | `projectId`, `title`, `due?`, `delegateTo?`, `target?`, `unit?`, `step?` | Fifth active Kawing task (`task_limit`); target, unit and step not all there or out of range (a habit's limits) |
 | `task.complete`, `task.remove` | `taskId` | Unknown task |
-| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`, `target`, `unit`, `step`) | The Kawing limit; an amount not all there or out of range. All three null take the amount away |
+| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`, `target`, `unit`, `step`) | The Kawing limit; an amount not all there or out of range. All three null take the amount away. A target lowered to or below the amount finishes an active task as `task.complete` does it |
 | `task.progress` | `taskId`, and `by` or `amount` | No target, a task that is not active, both or neither, `by` of 0, an amount outside 0 to 100,000. `by` adds or takes away down to 0; at the target the task is finished as `task.complete` does it |
 | `matrix.update` | `cellId`, `status`, `strengthMpa?` | Unknown cylinder, strength outside 0 to 200 |
 | `person.save` | `person` (with `id` to edit) | Name empty, taken or holding `[ ] \|`; handle taken; bad ring or closeness |
