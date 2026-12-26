@@ -292,7 +292,8 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
     const dark = document.documentElement.dataset.theme !== 'light';
     // A matte grey between the two themes' greys, so it stands out on a light page and on a dark one.
     skin.color.copy(colour('--text-3').lerp(colour('--surface-3'), dark ? 0.3 : 0.12));
-    cloth.color.copy(colour('--on-accent'));
+    // Black shorts: the darkest neutral of the theme.
+    cloth.color.copy(colour(dark ? '--bg' : '--text'));
     steel.color.copy(colour('--text-3'));
     iron.color.copy(colour(dark ? '--surface-3' : '--text-2'));
     uniforms.uAccent.value.copy(colour('--accent'));
@@ -305,7 +306,7 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
     sky.color.copy(white);
     sky.groundColor.copy(colour(dark ? '--surface-2' : '--text-3'));
     for (const light of rims) light.color.copy(warm);
-    floor.material.color.copy(colour('--on-accent'));
+    floor.material.color.copy(cloth.color);
     floor.material.opacity = dark ? 0.7 : 0.35;
     wake();
   };

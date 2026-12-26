@@ -197,6 +197,11 @@
 .body-choose button { flex: none; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--card); box-shadow: var(--box-shadow); color: var(--text); font-size: var(--text-sm); cursor: pointer; }
 .body-choose button[aria-pressed="true"] { background: var(--current); color: var(--on-current); font-weight: 700; }
 .body-choose button:active { transform: scale(var(--press-scale)); }
+/* A mouse cannot drag the row along, so it shows its scrollbar. */
+@media (pointer: fine) {
+  .body-choose { scrollbar-width: thin; }
+  .body-detail .live[data-under] { --row: 4rem; }
+}
 .body-grabber { align-self: center; width: 2.25rem; height: 5px; border-radius: var(--radius-pill); background: var(--fill-strong); }
 .body-about-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .body-about-head .body-title { align-self: center; min-width: 0; }
