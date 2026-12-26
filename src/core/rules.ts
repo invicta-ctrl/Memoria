@@ -232,3 +232,6 @@ export function searchMind(mind: MindState, query: string): MindNode[] {
   const tagged = new Set(mind.edges.filter((e) => tags.has(e.target)).map((e) => e.source));
   return mind.nodes.filter((n) => n.kind !== 'hub' && (matches(n) || tagged.has(n.id)));
 }
+
+/** The longest run of days that any one habit is on right now. */
+export const bestStreak = (data: AppData, today: DayKey): number => Math.max(0, ...data.rhythm.habits.map((h) => streak(h.history, today)));

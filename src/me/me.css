@@ -1,12 +1,11 @@
-.portrait { display: grid; flex: none; place-items: center; overflow: hidden; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(150deg, var(--glow-a), var(--glow-b)); color: var(--look-snow); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 750; }
-.portrait img { width: 100%; height: 100%; object-fit: cover; }
-
 .me { gap: var(--space-4); max-width: var(--column-max); }
 .me h2 { font-size: var(--text-lg); }
 
 /* The card: the picture fills it and melts into the words at the bottom. */
 .me-card { position: relative; isolation: isolate; display: flex; align-items: flex-end; overflow: hidden; min-height: min(30rem, 62svh); border: 6px solid var(--surface-2); border-radius: 36px; background: var(--surface-1); box-shadow: 0 0 70px -24px var(--glow-a), var(--box-shadow); }
 .me-photo.portrait { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; border-radius: 30px; background: radial-gradient(90% 60% at 50% 34%, color-mix(in oklab, var(--glow-a) 60%, var(--surface-1)), var(--surface-1)); font-size: 9rem; }
+.me-card:not([data-photo]) { min-height: min(22rem, 46svh); }
+.me-card:not([data-photo])::before { content: none; }
 .me-card:not([data-photo]) .me-photo { padding-bottom: 30%; }
 .me-photo img { object-position: 50% 30%; }
 .me-card::before { content: ""; position: absolute; z-index: -1; inset: 38% 0 0; border-radius: 0 0 30px 30px; background: linear-gradient(transparent, color-mix(in oklab, var(--bg) 88%, transparent) 52%, var(--bg)); }
@@ -29,7 +28,8 @@
 .me-life-ends { display: flex; justify-content: space-between; color: var(--text); font-size: var(--text-sm); font-weight: 650; }
 
 .me-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.me-stats a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); padding: var(--space-3); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-bounce); }
+.me-stats li { display: grid; }
+.me-stats a { align-content: center; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); padding: var(--space-3); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-bounce); }
 .me-stats a:active, .me-more:active { background: var(--box-press); transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 .me-stats img { grid-row: span 2; width: 52px; height: 52px; }
 .me-stats b { align-self: end; font-family: var(--font-num); font-size: var(--text-2xl); line-height: 1; }
@@ -59,12 +59,14 @@
 .me-pick { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--fill); font-weight: 650; cursor: pointer; }
 input:focus-visible + .me-pick { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+@media (max-width: 359px) { .me-stats img { width: 40px; height: 40px; } }
 @media (hover: hover) { .me-stats a:hover, .me-more:hover { background: var(--box-press); } }
 
 @media (min-width: 1100px) {
   .me { display: grid; grid-template-columns: 24rem minmax(0, 1fr); align-items: stretch; gap: var(--space-5); max-width: 64rem; }
-  .me-card { min-height: 33rem; }
-  .me-side { justify-content: space-between; }
+  .me-card, .me-card:not([data-photo]) { min-height: 33rem; }
+  /* The numbers take the height the card leaves. */
+  .me-stats { flex: 1; grid-auto-rows: 1fr; }
   .me-look { grid-column: 1 / -1; grid-template-columns: 24rem minmax(0, 1fr); align-items: center; }
   .me-figure { height: 400px; }
   .me-picks { max-width: 26rem; padding: var(--space-5); }

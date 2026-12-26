@@ -2,7 +2,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Button, Sheet, TextField } from '../components';
 import { useAppData } from '../core/data-context';
-import { LIFE_EXPECTANCY, ME_LIMITS } from '../core/me';
+import { LIFE_EXPECTANCY, ME_LIMITS, ownDetails } from '../core/me';
 import type { Me } from '../core/types';
 import { useToday } from '../core/use-today';
 import { readPhoto } from './photo';
@@ -17,7 +17,8 @@ export function EditMe({ me, open, onClose }: { me: Me; open: boolean; onClose: 
 }
 
 function Form({ me, onDone }: { me: Me; onDone: () => void }) {
-  const { dispatch } = useAppData();
+  const { data, dispatch } = useAppData();
+  const self = data?.people.find((p) => p.is_self);
   const today = useToday();
   const photoId = useId();
   const [draft, setDraft] = useState({ nickname: me.nickname ?? '', line: me.line ?? '', birthday: me.birthday ?? '', expectedAge: String(me.expectedAge ?? LIFE_EXPECTANCY) });
@@ -41,15 +42,15 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
     const expectedAge = Number(draft.expectedAge);
     const result = await dispatch({
       type: 'me.save',
-      me: {
-        ...(nickname && { nickname }),
+      me: ownDetails({
+        nickname,
+        photo,
+        birthday: draft.birthday,
         ...(line && { line }),
-        ...(photo && { photo }),
-        ...(draft.birthday && { birthday: draft.birthday }),
         // Only an age chosen by hand is kept, so a newer average reaches the others.
         ...(expectedAge !== LIFE_EXPECTANCY && { expectedAge }),
         ...(me.look && { look: me.look }),
-      },
+      }, self),
     });
     if (result.ok) onDone();
     else setError(result.error.message);
@@ -62,7 +63,8 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
         <div>
           <input id={photoId} className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event.currentTarget.files?.[0])} />
           <label className="btn me-pick" htmlFor={photoId}>{photo ? 'Change photo' : 'Choose a photo'}</label>
-          {photo && <Button variant="plain" onClick={() => setPhoto(undefined)}>Remove</Button>}
+          {/* The person's own picture is not the profile's to remove. */}
+          {photo && photo !== self?.picture && <Button variant="plain" onClick={() => setPhoto(self?.picture)}>Remove</Button>}
         </div>
       </div>
       <TextField label="Nickname" autoComplete="nickname" maxLength={ME_LIMITS.nickname} {...field('nickname')} />

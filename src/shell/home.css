@@ -14,13 +14,12 @@
 .home-who .portrait { margin-top: calc(-1 * var(--space-6)); box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 4.5px var(--glow-a); }
 .home-figure { height: clamp(300px, 50svh, 480px); margin: calc(-1 * var(--space-6)) 0 calc(-1 * var(--space-2)); }
 
-.home-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: var(--space-1); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); list-style: none; }
+.home-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: var(--space-1); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); list-style: none; }
 .home-stats li + li { border-left: 1px solid var(--hairline); }
 .home-stats a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-3) 2px; border-radius: var(--radius-lg); color: var(--text-2); font-size: var(--text-sm); text-align: center; text-decoration: none; }
 .home-stats a:active { background: var(--box-press); }
 .home-stats svg { color: var(--area); }
 .home-stats b { color: var(--text); font-family: var(--font-num); font-size: var(--text-xl); line-height: 1.15; }
-.home-stats small { color: var(--text-2); font-size: var(--text-sm); }
 .home-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
 
 .home-cards { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
@@ -55,6 +54,7 @@
 .home-done:has(p:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
 /* The floating cards. Each piece rises out of its card's top corner. */
+.home-areas { container-type: inline-size; }
 .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-3); margin: 0; padding: var(--space-4) 0 0; list-style: none; }
 .area { display: flex; min-width: 0; }
 .area-notes { grid-column: 1 / -1; }
@@ -80,13 +80,18 @@
 
 @media (max-width: 359px) {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
-  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-stats li:nth-child(3) { border-left: 0; }
 }
 
 @media (min-width: 768px) {
   .home { max-width: 46rem; }
+}
+
+/* Narrow cards get a smaller piece, so it stays off the area's name. */
+@container (max-width: 21rem) { .area-art { width: 80px; height: 80px; } }
+
+@container (min-width: 34rem) {
   .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .area-focus, .area-notes { grid-column: span 2; }
 }
 
 @media (min-width: 1100px) {
@@ -94,6 +99,6 @@
   /* The avatar stays while the cards scroll. */
   .home-stage { position: sticky; top: var(--space-3); }
   .home-figure { height: clamp(320px, calc(100svh - 330px), 620px); }
-  .home-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-5); padding-top: var(--space-4); }
+  .home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-6) var(--space-5); padding-top: var(--space-4); }
   .home-cards > :not(.home-mission, .home-next) { grid-column: 1 / -1; }
 }

@@ -9,6 +9,8 @@ describe('hash routes', () => {
     expect(parseHash('#/body/3d')).toMatchObject({ region: 'body', path: ['3d'] });
     expect(parseHash('#/network/person/ana?core')).toMatchObject({ region: 'network', path: ['person', 'ana'], core: true });
     expect(parseHash('#/?core')).toMatchObject({ region: null, core: true, notFound: false });
+    expect(parseHash('#/me')).toMatchObject({ me: true, region: null, path: [], notFound: false });
+    expect(parseHash('#/me/look?core')).toMatchObject({ me: true, path: ['look'], core: true });
     expect(parseHash('#/nowhere')).toMatchObject({ region: null, notFound: true });
     expect(parseHash('#/setup')).toMatchObject({ setup: 'all', region: null, notFound: false });
     expect(parseHash('#/setup/profile')).toMatchObject({ setup: 'profile' });

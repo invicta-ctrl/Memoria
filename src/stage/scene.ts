@@ -28,13 +28,13 @@ const PAINT: Record<string, (look: Look) => `--${string}`> = {
 
 /** Side (-1 to 1 of the half width), height, depth and size of each piece around a figure 1.8 high. */
 const PLACES: Record<RegionId, [number, number, number, number]> = {
-  mind: [-0.66, 1.78, -0.25, 0.17],
-  pulse: [0.7, 1.52, 0.1, 0.13],
-  notes: [-0.76, 1.2, 0.2, 0.14],
-  focus: [0.76, 1.02, -0.2, 0.15],
-  body: [-0.7, 0.62, -0.1, 0.16],
-  network: [0.7, 0.48, 0.25, 0.14],
-  rhythm: [0.5, 1.95, -0.4, 0.13],
+  mind: [-0.66, 1.78, -0.25, 0.21],
+  pulse: [0.7, 1.52, 0.1, 0.16],
+  notes: [-0.74, 1.2, 0.2, 0.17],
+  focus: [0.74, 1.02, -0.2, 0.18],
+  body: [-0.68, 0.62, -0.1, 0.19],
+  network: [0.68, 0.48, 0.25, 0.17],
+  rhythm: [0.5, 1.95, -0.4, 0.16],
 };
 
 export interface StageOptions {
@@ -245,11 +245,11 @@ export function createStage(host: HTMLElement, { look, pieces, motion, onReady, 
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // Tall enough for the figure and what floats over its head; wide enough for the pieces beside it.
-    const tall = pieces ? 2.42 : 2.1;
+    const tall = pieces ? 2.42 : 2.3;
     const distance = Math.max(tall, (pieces ? 1.72 : 1.1) / camera.aspect) / 2 / Math.tan((camera.fov * Math.PI) / 360);
     half = Math.min(1.15, (distance * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
     camera.position.set(0, 1.28, distance);
-    camera.lookAt(0, pieces ? 1.04 : 0.93, 0);
+    camera.lookAt(0, pieces ? 1.04 : 0.88, 0);
     camera.updateProjectionMatrix();
     draw();
   });

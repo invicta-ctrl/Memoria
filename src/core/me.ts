@@ -1,7 +1,7 @@
 // The owner's profile card: what may be saved on it, and the share of life lived.
 import { fromDayKey, isDayKey } from './dates';
 import { CLOTHS, HAIRS, OUTFITS, SKINS } from './types';
-import type { DayKey, Look, Me, Task } from './types';
+import type { DayKey, Look, Me, Person } from './types';
 
 /** Life expectancy at birth for men in the Philippines, 2024: World Bank, SP.DYN.LE00.MA.IN. */
 export const LIFE_EXPECTANCY = 67;
@@ -46,5 +46,22 @@ export function meProblem(me: Me, today: DayKey): string | null {
   return null;
 }
 
-/** Earl keeps the thesis off the dashboard and the profile for now. It stays in Focus. */
-export const offDashboard = (task: Pick<Task, 'projectId'>): boolean => task.projectId === 'rca-thesis';
+type Self = Pick<Person, 'name' | 'picture' | 'birthDate'>;
+
+/** The card to show: what was set on the profile, else what setup kept on the owner's own person. */
+export const card = (me: Me | undefined, self: Self | undefined): Me => ({
+  ...(self?.name && { nickname: self.name }),
+  ...(self?.picture && { photo: self.picture }),
+  ...(self?.birthDate && { birthday: self.birthDate }),
+  ...me,
+});
+
+/** What to keep of an edited card: only what differs from the person, so a change there still reaches the card. */
+export function ownDetails({ nickname, photo, birthday, ...rest }: Me, self: Self | undefined): Me {
+  return {
+    ...rest,
+    ...(nickname && nickname !== self?.name && { nickname }),
+    ...(photo && photo !== self?.picture && { photo }),
+    ...(birthday && birthday !== self?.birthDate && { birthday }),
+  };
+}

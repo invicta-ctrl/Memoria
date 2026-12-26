@@ -2,12 +2,12 @@
 // card per area. Every card goes straight to its place. Other actions are siblings of its link, never inside it.
 import { useState, type ReactNode } from 'react';
 import { Board, Button, buttonVariants } from '../components';
-import { BarbellIcon, CheckIcon, CrosshairIcon, FlagIcon, MoonIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
+import { BarbellIcon, CheckIcon, CrosshairIcon, FlagIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
-import { offDashboard } from '../core/me';
+import { card } from '../core/me';
 import { href, ME } from '../core/router';
-import { fuelTarget, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, splitFor } from '../core/rules';
+import { bestStreak, fuelTarget, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, splitFor } from '../core/rules';
 import type { AppData, RegionId } from '../core/types';
 import { useToday } from '../core/use-today';
 import { Portrait } from '../me/Portrait';
@@ -67,26 +67,24 @@ export default function Home() {
 }
 
 function Who({ data }: { data: AppData }) {
-  const { me } = data.settings;
-  const name = me?.nickname || data.people.find((p) => p.is_self)?.name || 'You';
+  const me = card(data.settings.me, data.people.find((p) => p.is_self));
+  const name = me.nickname || 'You';
   return (
     <a className="home-who" href={ME}>
       <span>{name}</span>
-      <Portrait photo={me?.photo} name={name} />
+      <Portrait photo={me.photo} name={name} />
       <span className="visually-hidden">, your profile</span>
     </a>
   );
 }
 
-/** Four numbers under the avatar, each its own way in. */
+/** Three numbers under the avatar that no card below repeats, each its own way in. */
 function Today({ data, today }: { data: AppData; today: string }) {
-  const sleep = data.sleep.find((s) => s.date === today);
-  const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1) && !offDashboard(t)).length;
+  const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1)).length;
   const week = lastDays(today, daysBetween(weekStart(today), today) + 1);
   const trained = data.body.sessions.filter((s) => week.includes(s.date)).length;
   const stats: [RegionId, IconType, ReactNode, string][] = [
-    ['pulse', MoonIcon, sleep ? <>{sleep.hours}<small>h</small></> : <><span aria-hidden>–</span><span className="visually-hidden">No</span></>, 'sleep'],
-    ['rhythm', RepeatIcon, <>{habitsDoneOn(data, today)}<small>/{data.rhythm.habits.length}</small></>, 'habits'],
+    ['rhythm', RepeatIcon, bestStreak(data, today), 'day streak'],
     ['focus', CrosshairIcon, due, 'due soon'],
     ['body', BarbellIcon, trained, 'workouts'],
   ];
@@ -125,7 +123,7 @@ function Next({ data, today }: { data: AppData; today: string }) {
   const priority = data.priority?.date === today ? data.priority : undefined;
   const planned = splitFor(data, today).filter((s) => !data.body.sessions.some((w) => w.date === today && w.splitId === s.id));
   const soon = data.focus.tasks
-    .filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1) && t.id !== priority?.taskId && !offDashboard(t))
+    .filter((t) => t.status === 'active' && t.due && t.due <= addDays(today, 1) && t.id !== priority?.taskId)
     .sort((a, b) => a.due!.localeCompare(b.due!))
     .slice(0, 3);
   // The task just finished here, so it can be taken back. The heading takes the focus of whatever row or button goes.
@@ -196,13 +194,13 @@ function Areas({ data, today }: { data: AppData; today: string }) {
   const target = fuelTarget(data, today);
   const habits = data.rhythm.habits.length;
   const done = habitsDoneOn(data, today);
-  const next = data.focus.tasks.filter((t) => t.status === 'active' && t.due && !offDashboard(t)).sort((a, b) => a.due!.localeCompare(b.due!))[0];
+  const next = data.focus.tasks.filter((t) => t.status === 'active' && t.due).sort((a, b) => a.due!.localeCompare(b.due!))[0];
   const days = next ? daysBetween(today, next.due!) : 0;
   const people = data.people.filter((p) => !p.is_self).length;
   const newest = data.notes.map((n) => n.date).sort().at(-1);
 
   return (
-    <section aria-labelledby="home-areas">
+    <section aria-labelledby="home-areas" className="home-areas">
       <h2 id="home-areas" className="home-label">Your areas</h2>
       <ul className="home-grid">
         <Area id="pulse" name="Pulse" art={pulseArt} value={sleep ? <>{sleep.hours}<small> h</small></> : <small>No sleep yet</small>} note={!sleep ? 'Log last night' : sleep.hours < LOW_SLEEP_HOURS ? 'Low sleep, go easy' : 'Rested'} />

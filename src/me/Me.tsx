@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '../components';
 import { CaretRightIcon, PencilIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
-import { DEFAULT_LOOK, life, LIFE_EXPECTANCY } from '../core/me';
+import { card, DEFAULT_LOOK, life, LIFE_EXPECTANCY } from '../core/me';
 import { href } from '../core/router';
-import { streak } from '../core/rules';
+import { bestStreak } from '../core/rules';
 import type { AppData, Look, Me as Card } from '../core/types';
 import { useToday } from '../core/use-today';
 import { AvatarStage } from '../stage/AvatarStage';
@@ -28,11 +28,11 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
   const today = useToday();
   const [editing, setEditing] = useState(false);
   const looks = useRef<HTMLElement>(null);
-  const me: Card = data.settings.me ?? {};
   const self = data.people.find((p) => p.is_self);
-  const name = me.nickname || self?.name || 'You';
+  const me = card(data.settings.me, self);
+  const name = me.nickname || 'You';
   const line = me.line || self?.groups.slice(0, 2).join(', ');
-  const best = Math.max(0, ...data.rhythm.habits.map((h) => streak(h.history, today)));
+  const best = bestStreak(data, today);
   const people = data.people.filter((p) => !p.is_self).length;
   const edit = () => setEditing(true);
 
@@ -59,7 +59,7 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
         </ul>
         {self && (
           <a className="me-more" href={href('network', 'person', self.id)}>
-            <span><b>More about you</b><span>{self.groups.length ? self.groups.join(', ') : 'Your details and people'}</span></span>
+            <span><b>More about you</b><span>Your details and people</span></span>
             <CaretRightIcon size={18} />
           </a>
         )}
@@ -69,7 +69,7 @@ function Profile({ data, toLook }: { data: AppData; toLook: boolean }) {
         <div className="me-figure"><AvatarStage look={me.look} /></div>
         <div className="me-picks">
           <h2 id="me-look">Your look</h2>
-          <Looks look={me.look ?? DEFAULT_LOOK} onChange={(look: Look) => void dispatch({ type: 'me.save', me: { ...me, look } })} />
+          <Looks look={me.look ?? DEFAULT_LOOK} onChange={(look: Look) => void dispatch({ type: 'me.save', me: { ...data.settings.me, look } })} />
         </div>
       </section>
 

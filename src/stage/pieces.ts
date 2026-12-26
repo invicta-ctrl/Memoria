@@ -53,7 +53,7 @@ function brain(): BufferGeometry {
     const fold = 0.09 * Math.abs(bend) ** 0.6;
     const split = 0.24 * Math.exp(-((n.x / 0.09) ** 2)) * (n.y > -0.5 ? 1 : 0.4);
     v.multiplyScalar(0.94 + fold - split);
-    v.set(v.x * 0.92, v.y * 0.82 + (n.y < -0.3 ? 0.08 : 0), v.z * 1.08);
+    v.set(v.x * 0.92, v.y * 0.82 + Math.max(0, -0.3 - n.y) * 0.16, v.z * 1.08);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   geometry.computeVertexNormals();
@@ -73,8 +73,8 @@ export function createPiece(area: RegionId): Group {
   if (area === 'body') {
     g.add(at(new CylinderGeometry(0.1, 0.1, 1.9, 20), metal, 0, 0, 0, [0, 0, Math.PI / 2]));
     for (const side of [-1, 1]) {
-      g.add(at(new RoundedBoxGeometry(0.24, 1.12, 1.12, 5, 0.1), main, side * 0.5, 0, 0));
-      g.add(at(new RoundedBoxGeometry(0.2, 0.8, 0.8, 5, 0.09), deep, side * 0.73, 0, 0));
+      g.add(at(new CylinderGeometry(0.62, 0.62, 0.24, 40), main, side * 0.5, 0, 0, [0, 0, Math.PI / 2]));
+      g.add(at(new CylinderGeometry(0.44, 0.44, 0.2, 40), deep, side * 0.73, 0, 0, [0, 0, Math.PI / 2]));
     }
   }
   if (area === 'rhythm') {
