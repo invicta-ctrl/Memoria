@@ -416,7 +416,7 @@ test('logs a lift with a rest timer and reaches Rhythm', async ({ page }) => {
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Upper A saved.' })).toBeVisible();
   await page.goto('/#/rhythm');
-  await expect(page.getByRole('button', { name: 'Train', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Train', exact: true })).toHaveAccessibleDescription(/Done,/);
 });
 
 test('a whole session, set by set, to Finish', async ({ page }) => {

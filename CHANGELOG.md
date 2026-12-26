@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rhythm is now rows that fill: a habit can have an amount, days of the week and skips, and can be added, edited and archived, with a sheet for each habit and a statistics screen. Saved data moves to version 6, and no history changes. On a phone its own buttons take the top row, and Search is also in More.
 - Add a handoff for building the rest of the app region by region, with the list of pictures each screen must match: Earl's look, the approved drawings and the new body figure. No app change.
 - Give the whole app the studio look: cool off-white in light and near black with a warm glow in dark, one orange for the main action, the current choice and a working muscle, white or see-through cards without area color, round tab buttons, tall day pills, Apple's text sizes with 17 px body text, and no bounce. Control edges now show at 3:1, and Home's stray square outlines are gone.
 - Body's Today starts with the week as a strip and today's sessions, with Start first. Food and protein left and Your day follow, in place of the three totals and the timeline.
