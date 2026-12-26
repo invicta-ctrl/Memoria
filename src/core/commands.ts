@@ -1,11 +1,11 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
 import { dayKey, isDayKey } from './dates';
-import { applyMemoryEvent, personNode, untickHabits } from './neural-bus';
+import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutWorkout } from './neural-bus';
 import { linkTarget, parseInput } from './parse-input';
-import { CARDIO_MUSCLES, FUEL_TARGETS, fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, muscleSets, SLEEP_GATE_HOURS } from './rules';
-import { RELATION_KEYS, RINGS } from './types';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, MatrixCell, MemoryEvent, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, Track } from './types';
+import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
+import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, Track, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -15,7 +15,12 @@ export type Command =
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.addThought'; noteId: string; text: string }
   | { type: 'workout.complete'; splitId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; date?: DayKey }
+  | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; date?: DayKey }
+  | { type: 'workout.remove'; sessionId: string }
+  | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
+  | { type: 'exercise.remove'; exerciseId: string }
   | { type: 'meal.log'; name: string; kcal: number; proteinG: number; usualId?: string; date?: DayKey }
+  | { type: 'meal.edit'; mealId: string; name: string; kcal: number; proteinG: number; date?: DayKey }
   | { type: 'meal.remove'; mealId: string }
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
@@ -68,6 +73,19 @@ const SETTING_OK: { [K in keyof Settings]: (value: Settings[K]) => boolean } = {
   proteinTargetG: (v) => between(v, 0, 500),
 };
 const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);
+
+/** Why a workout cannot be saved, or null when it can. */
+function workoutProblem(data: AppData, { title, sets, run, durationMin }: { title: string; sets: SetLog[]; run?: RunLog; durationMin: number }): string | null {
+  if (!title.trim()) return 'Name the workout.';
+  if (sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return 'Each set needs reps of at least 1 and a load of 0 kg or more.';
+  if (!between(durationMin, 0, 1440)) return 'The duration is not valid.';
+  if (sets.some((s) => !data.body.exercises.some((e) => e.id === s.exerciseId))) return 'That exercise is not on the list.';
+  if (run && !(between(run.distanceKm, 0.01, 500) && between(run.durationSec, 1, 172_800))) return 'A run needs a distance and a time.';
+  return null;
+}
+
+const mealOk = ({ name, kcal, proteinG }: { name: string; kcal: number; proteinG: number }) => Boolean(name.trim()) && between(kcal, 0, 10000) && between(proteinG, 0, 500);
+const badMeal = 'A meal needs a name, calories and protein.';
 
 export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
   const at = ctx.now.toISOString();
@@ -129,29 +147,79 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       return done({ ...data, notes }, events, id);
     }
     case 'workout.complete': {
-      const title = command.title.trim();
-      if (!title) return fail('invalid', 'Name the workout.');
-      if (command.sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return fail('invalid', 'Each set needs reps of at least 1 and a load of 0 kg or more.');
-      if (!between(command.durationMin, 0, 1440)) return fail('invalid', 'The duration is not valid.');
-      if (command.sets.some((s) => !data.body.exercises.some((e) => e.id === s.exerciseId))) return fail('invalid', 'That exercise is not on the list.');
-      if (command.run && !(between(command.run.distanceKm, 0.01, 500) && between(command.run.durationSec, 1, 172_800))) return fail('invalid', 'A run needs a distance and a time.');
+      const problem = workoutProblem(data, command);
+      if (problem) return fail('invalid', problem);
       const id = ctx.newId('session');
       const date = command.date ?? today;
-      const session = { id, date, completedAt: at, type: command.sessionType, title, sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run) };
-      const muscles = command.sessionType === 'lift' ? muscleSets(command.sets, data.body.exercises) : CARDIO_MUSCLES[command.sessionType];
-      const planned = data.body.split.find((s) => s.id === command.splitId)?.intensity;
-      const heavy = command.sessionType === 'bjj' || command.sets.length >= 15 || (command.run?.distanceKm ?? 0) >= 10;
-      const events = [event({ kind: 'workout.completed', region: 'body', refId: id, title, pillar: 'body', muscles, intensity: heavy ? 'heavy' : (planned ?? 'moderate'), day: date })];
+      const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run) };
+      const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };
+      const events = [event({ kind: 'workout.completed', region: 'body', refId: id, title: session.title, pillar: 'body', muscles: session.muscles, intensity: session.intensity, day: date })];
       return done({ ...data, body: { ...data.body, sessions: [...data.body.sessions, session] } }, events, id);
     }
+    case 'workout.edit': {
+      const index = data.body.sessions.findIndex((s) => s.id === command.sessionId);
+      const before = data.body.sessions[index];
+      if (!before) return fail('not_found', 'That workout no longer exists.');
+      const problem = workoutProblem(data, command);
+      if (problem) return fail('invalid', problem);
+      const { run: _, ...kept } = before;
+      const edited = { ...kept, date: command.date ?? before.date, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('run', command.run) };
+      const session: WorkoutSession = { ...edited, ...sessionLoad(edited, data.body) };
+      // Taken out and put back in its place, so the week, the day's target, Mind and Rhythm all follow.
+      const cleared = withoutWorkout(data, before);
+      const sessions = [...cleared.body.sessions.slice(0, index), session, ...cleared.body.sessions.slice(index)];
+      const logged = event({ kind: 'workout.completed', region: 'body', refId: session.id, title: session.title, pillar: 'body', muscles: session.muscles, intensity: session.intensity, day: session.date });
+      const next = applyMemoryEvent({ ...cleared, body: { ...cleared.body, sessions } }, { ...logged, at: before.completedAt });
+      // On the same day, a tick the person took off by hand stays off.
+      return done(session.date === before.date ? { ...next, rhythm: data.rhythm } : next, [], session.id);
+    }
+    case 'workout.remove': {
+      const session = data.body.sessions.find((s) => s.id === command.sessionId);
+      if (!session) return fail('not_found', 'That workout no longer exists.');
+      return done(withoutWorkout(data, session));
+    }
+    case 'exercise.save': {
+      const { id, primary, secondary } = command.exercise;
+      const name = command.exercise.name.trim();
+      if (!name) return fail('invalid', 'Name the exercise.');
+      if (!primary.length || [...primary, ...secondary].some((m) => !MUSCLE_GROUPS.includes(m))) return fail('invalid', 'Pick the muscles it works.');
+      if (id && !data.body.exercises.some((e) => e.id === id)) return fail('not_found', 'That exercise no longer exists.');
+      if (data.body.exercises.some((e) => e.id !== id && e.name.toLowerCase() === name.toLowerCase())) return fail('invalid', 'An exercise already has that name.');
+      const exercise = { id: id ?? ctx.newId('exercise'), name, primary: [...new Set(primary)], secondary: [...new Set(secondary)].filter((m) => !primary.includes(m)) };
+      const exercises = id ? data.body.exercises.map((e) => (e.id === id ? exercise : e)) : [...data.body.exercises, exercise];
+      return done({ ...data, body: { ...data.body, exercises } }, [], exercise.id);
+    }
+    case 'exercise.remove': {
+      if (!data.body.exercises.some((e) => e.id === command.exerciseId)) return fail('not_found', 'That exercise no longer exists.');
+      const uses = (list: { exerciseId: string }[]) => list.some((item) => item.exerciseId === command.exerciseId);
+      if (data.body.sessions.some((s) => uses(s.sets)) || data.body.split.some((s) => uses(s.exercises))) return fail('invalid', 'A planned or logged workout uses that exercise, so it stays on the list.');
+      return done({ ...data, body: { ...data.body, exercises: data.body.exercises.filter((e) => e.id !== command.exerciseId) } });
+    }
     case 'meal.log': {
+      if (!mealOk(command)) return fail('invalid', badMeal);
       const name = command.name.trim();
-      if (!name || !between(command.kcal, 0, 10000) || !between(command.proteinG, 0, 500)) return fail('invalid', 'A meal needs a name, calories and protein.');
       const id = ctx.newId('meal');
       const date = command.date ?? today;
       const meal = { id, date, at, name, kcal: command.kcal, proteinG: command.proteinG, ...optional('usualId', command.usualId) };
       const events = [event({ kind: 'meal.logged', region: 'body', refId: id, title: name, pillar: 'body', day: date })];
       return done({ ...data, body: { ...data.body, meals: [...data.body.meals, meal] } }, events, id);
+    }
+    case 'meal.edit': {
+      const before = data.body.meals.find((m) => m.id === command.mealId);
+      if (!before) return fail('not_found', 'That meal no longer exists.');
+      if (!mealOk(command)) return fail('invalid', badMeal);
+      const meal = { ...before, date: command.date ?? before.date, name: command.name.trim(), kcal: command.kcal, proteinG: command.proteinG };
+      const events = data.events.map((e) => (e.kind === 'meal.logged' && e.refId === meal.id ? { ...e, title: meal.name, day: meal.date } : e));
+      const next = { ...data, events, body: { ...data.body, meals: data.body.meals.map((m) => (m.id === meal.id ? meal : m)) } };
+      // The tick follows only when the edit changes whether a day's target is met.
+      let { habits } = next.rhythm;
+      for (const day of new Set([before.date, meal.date])) {
+        const was = fuelMet(data, day);
+        const is = fuelMet(next, day);
+        if (was && !is) habits = untickHabits(habits, 'meal.logged', day);
+        if (!was && is) habits = tickDay(habits, 'meal.logged', day);
+      }
+      return done({ ...next, rhythm: { ...next.rhythm, habits } }, [], meal.id);
     }
     case 'meal.remove': {
       const meal = data.body.meals.find((m) => m.id === command.mealId);
@@ -164,7 +232,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
 
     case 'fuel.setIntensity': {
       const date = command.date ?? today;
-      const fuelDays = [...data.body.fuelDays.filter((f) => f.date !== date), { date, intensity: command.intensity, targetKcal: FUEL_TARGETS[command.intensity] }];
+      const fuelDays = [...data.body.fuelDays.filter((f) => f.date !== date), fuelDay(date, command.intensity, command.intensity)];
       return done({ ...data, body: { ...data.body, fuelDays } });
     }
     case 'body.saveSnapshot': {

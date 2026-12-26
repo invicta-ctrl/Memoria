@@ -1,6 +1,6 @@
 # Proposed change to the specification: Body becomes training and food
 
-**Status: proposed on December 26, 2026. Not accepted and not built.** [SPEC.md](../../../SPEC.md) stays the accepted specification until the owner approves this and the look in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
+**Status: proposed on December 26, 2026. Not accepted. Only the data foundation (step 1) is built.** [SPEC.md](../../../SPEC.md) stays the accepted specification until the owner approves this. The layouts picked so far are in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
 
 ## Goal
 
@@ -12,7 +12,7 @@ Body keeps its place in the tab bar. Its tabs become **Today, Train, Eat, Progre
 
 | Screen | Holds | One main action |
 |---|---|---|
-| Today | The next session and why it is there, changes made for you, recovery, food left, one meal idea, a link to What I've learned | Start |
+| Today | The day as a timeline (runs, meals and gym in time order) under food and session totals, with changes made for you, recovery and a link to What I've learned | Start |
 | Train | The week (done, moved, skipped, open), the session with last time's numbers, runs, history with edit and delete | Start |
 | Eat | Calories and protein left, carbs and fat, meals, water, then Cook, Pantry and Shopping list | Log |
 | Cook (under Eat) | Three ideas with reason, cost and how much of it is known, what you have, what is missing | Cook this |

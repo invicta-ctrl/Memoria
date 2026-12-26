@@ -1,10 +1,10 @@
 # Body screens: the look to decide
 
-**Status: drawn on December 26, 2026, waiting for the owner.** No app screen changes until a look is picked. All names and numbers in the drawings are made up.
+**Status: the owner picked the timeline layout for Today on December 26, 2026, which also approved the look of the Today, Train, Eat and Cook drawings.** Since then the owner has asked for a new app-wide look, so the screens will keep these layouts and take their style from the shell redesign's contract. All names and numbers in the drawings are made up.
 
-Each line has the recommended choice. Say which ones to change.
+The choices as drawn:
 
-1. **Today layout:** A, one answer first: the next session is the biggest thing, with Start. B, the other drawing, puts the whole day on a timeline. See [shots/pick.png](shots/pick.png).
+1. **Today layout: the whole day on a timeline** (picked over "one answer first"). See the second drawing in [shots/pick.png](shots/pick.png). The five states in the Today drawings below still show the other layout.
 2. **Body tabs:** Today, Train, Eat, Progress. The 3D figure moves into Progress.
 3. **Color:** the same warm paper and Body green as now. One filled green button per screen.
 4. **Cook** sits under Eat, not in the tab row.

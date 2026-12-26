@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the data foundation for the Body rebuild, with no screen for it yet: saved data moves to version 2 and older data is upgraded with a copy kept; backup to a file's text and restore; rules to edit and delete logged workouts and meals; and rules to add, rename and remove exercises.
 - Propose the Body rebuild (training, runs from screenshots or typed, food and cooking) with drawings of Today, Train, Eat and Cook in `docs/looks/body/`. Not accepted or built; no app change.
 - Redesign (in progress): warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.
 - Base the shared buttons, sheet, tabs, segmented controls, switches, badges and fields on shadcn/ui with Tailwind, in the same look; `check:tokens` also refuses Tailwind palette classes.

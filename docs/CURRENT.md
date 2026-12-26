@@ -1,8 +1,12 @@
 # Current state
 
-## Body rebuild (proposed)
+## Body rebuild
 
-The [spec change](looks/body/spec-change.md) and [drawings](looks/body/decisions.md) are waiting for the owner's choice of look. No app screen has changed. **Next:** pick the look, then the foundation slice (data migration, backup and restore).
+The owner picked the timeline layout for Today ([decisions](looks/body/decisions.md)). The [spec change](looks/body/spec-change.md) is not accepted into [SPEC.md](../SPEC.md) yet. No app screen has changed.
+
+The foundation is built below the screens: saved data is now version 2 with a tested upgrade from version 1, `DataAdapter` has `backup()` and `restore()`, and there are commands to edit and delete workouts and meals and to manage the exercise list. **Next:** the Body screens, following the shell redesign's card and token contract (`docs/redesign/contract.md` on `feat/shell-redesign`), with buttons for all of these.
+
+A build from before version 2 that is still open reads upgraded data as unknown, copies it aside and loads the sample. Close other tabs when updating.
 
 ## Redesign (branch `feat/redesign`)
 
@@ -20,7 +24,7 @@ Merged into `main` in pull request #3 (38e9e10). **Next:** try it on a real iPho
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. On a 390 px screen some names in the 3D view overlap. A ring with more than about a dozen people would crowd its circle. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
-  - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsent note text, added thoughts and unsaved lift sets are kept while the app is open; a reload drops them.
+  - A recorded cylinder strength can be changed but not cleared. Body has no screen yet for editing or deleting a logged workout or meal (the commands exist), and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsent note text, added thoughts and unsaved lift sets are kept while the app is open; a reload drops them.
 - **To confirm:** the placeholders listed under "Assumptions to confirm" in [SPEC.md](../SPEC.md), and two from Body: a run's aim pace is the last run's pace times the heat factor (an already adjusted run is not adjusted twice), and the month picker shows the last three saved months plus this one. The Core sheet's reset deletes all data saved on this device after one confirmation.
 - **Deferred:** `/api/*` and `/mcp` answer with the app page until the Phase 1 Worker exists. The privacy scan does not read Git history.
 - **Known limit:** GitHub does not offer branch protection for this private repository on its current plan, so a red pull request can still be merged by hand.
