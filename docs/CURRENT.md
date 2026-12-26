@@ -32,9 +32,16 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-### `feat/rhythm-amounts`: Rhythm as rows that fill
+### `feat/rhythm-amounts`: Rhythm and Focus as rows that fill
 
-Task 13, by a cloud session with a Sonnet 5.6 writer on the laptop (`D:\Documents\Projects\Memoria-rhythm`, `E2E_PORT` 8830). Built: the accepted [change](looks/rhythm-focus/spec-change.md) and its drawings only. Next: the data (habits with amounts, days, skip, archive; `rhythm.logs`; saved data one version up) with unit tests, then the screens.
+Task 13. Handed over on 2026-12-26 at Earl's word, with no app code written yet.
+
+- **Ready on this branch:** the accepted [change](looks/rhythm-focus/spec-change.md) with its rules and commands, the seven approved [drawings](looks/rhythm-focus/shots/) with their source, Earl's five reference pictures cut to the app, and [how to build it](looks/rhythm-focus/build.md): Earl's words, every measurement, and four steps with their tests. `feat/design-tokens` is merged in as it stood at `613a35a`, documents only.
+- **Not built:** everything else. No writer ran, and no check but the document checks was run.
+- **Exact next step:** step 1 in build.md, Rhythm's data. Then merge the finished studio tokens in, and do step 2, Rhythm's screens. Rhythm merges first, then Focus on its own branch from `main`.
+- **Earl's yes:** the drawings are approved ("Build it exactly like that"), and each finished area merges once every CI job passes on its latest commit. The studio tokens still wait for Earl's look at their own pictures.
+- **Thesis:** Focus shows the RCA Thesis row from untouched sample records only, counting finished tasks. Real records stay hidden and saved (step 3 in build.md).
+- **On the laptop:** worktree `D:\Documents\Projects\Memoria-rhythm`, clean, `npm ci` done, `E2E_PORT` 8830.
 
 ## Skills used
 
