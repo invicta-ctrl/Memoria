@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI drives each screen size, and the update test, in its own job. The one job that ran them all reached its 15-minute limit.
 - Connect Home and the Add sheet to the areas: Voice note, Log sleep and New task land on their control, a due session's Log opens its logger, a task row opens its task, and a task finished on Home can be undone. The manifest is fetched with cookies, so the app can still be installed behind a sign-in.
 - Redesign Mind: the drawing and its controls are one card, a picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen.
 - Redesign Notes: the count and capture lead the screen, a note opens on your own words with derived ones marked apart, a recording can be discarded, and `#/notes/voice` opens voice capture.

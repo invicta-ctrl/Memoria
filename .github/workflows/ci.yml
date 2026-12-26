@@ -1,5 +1,6 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# "app" typechecks, tests, builds and drives the launcher; "checks" covers the repository and requires "app".
+# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size and one for updates;
+# "checks" covers the repository and requires both.
 # scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
 
@@ -34,18 +35,36 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:budget
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every project in playwright.config.ts. "update" rewrites dist/, so it gets a build of its own here.
+        project: [iphone, ipad, desktop, update]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --no-deps
 
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [app]
+    needs: [app, browser]
     # A skipped required check counts as passing, so this job always runs and fails itself instead.
     if: ${{ always() }}
     steps:
-      - name: Require the app job
-        if: ${{ needs.app.result != 'success' }}
+      - name: Require the app and browser jobs
+        if: ${{ needs.app.result != 'success' || needs.browser.result != 'success' }}
         run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
