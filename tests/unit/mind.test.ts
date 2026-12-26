@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoTier, cortexPoint, lensOf, nearest, positions, recordHref, silhouette, tierFor, treemap } from '../../src/regions/mind/logic';
+import { autoTier, cortexPoint, isBrain, lensOf, nearest, positions, recordHref, silhouette, tierFor, treemap } from '../../src/regions/mind/logic';
 import { mindByPillar } from '../../src/core/rules';
 import { PILLARS } from '../../src/core/types';
 import { seed } from './helpers';
@@ -98,5 +98,7 @@ describe('links', () => {
     expect(lensOf([])).toBe('field');
     expect(lensOf(['treemap'])).toBe('treemap');
     expect(lensOf(['nonsense'])).toBe('field');
+    expect(lensOf(['brain'])).toBe('field');
+    expect([isBrain(['brain']), isBrain([]), isBrain(['treemap'])]).toEqual([true, false, false]);
   });
 });
