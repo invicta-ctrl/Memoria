@@ -30,7 +30,8 @@ export type Command =
   | { type: 'routine.save'; workout: Omit<Workout, 'id'> & { id?: string }; weekdays: number[] }
   /** Takes the saved workout and its days away. Logged sessions stay. */
   | { type: 'routine.delete'; workoutId: string }
-  | { type: 'workout.complete'; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
+  /** `key` names one finished session: sent again, it is the one already saved. */
+  | { type: 'workout.complete'; key?: string; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
@@ -250,9 +251,11 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       });
     }
     case 'workout.complete': {
+      const kept = command.key ? `session-once-${command.key}` : undefined;
+      if (kept && data.body.sessions.some((s) => s.id === kept)) return done(data, [], kept);
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
-      const id = ctx.newId('session');
+      const id = kept ?? ctx.newId('session');
       const date = command.date ?? today;
       const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('workoutId', command.workoutId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };

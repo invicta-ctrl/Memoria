@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Command } from '../../src/core/commands';
 import { SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { migrate } from '../../src/core/migrate';
 import type { AppData, SplitSession, Workout, WorkoutItem } from '../../src/core/types';
@@ -38,6 +39,19 @@ const upper = { name: ' Upper X ', restSec: 90, items: [item({ loadKg: 20 }), it
 const save = (data: AppData, weekdays: number[], id?: string, workout: Omit<Workout, 'id'> = upper) => apply(data, { type: 'routine.save', workout: { ...workout, ...(id ? { id } : {}) }, weekdays });
 const made = (data: AppData) => data.body.workouts.at(-1)!;
 const rows = (data: AppData, id: string) => data.body.split.filter((s) => s.workoutId === id);
+
+describe('saving a finished session', () => {
+  const finished: Command = { type: 'workout.complete', key: '1773200000000', sessionType: 'lift', title: 'Upper B', sets: [{ exerciseId: 'press', reps: 4, loadKg: 41 }], durationMin: 50 };
+
+  it('saves once, however often the same one is sent', () => {
+    const first = run(seed(), finished);
+    if (!first.ok) throw new Error(first.error.message);
+    const again = run(first.data, finished);
+    expect(again).toMatchObject({ ok: true, id: first.id, events: [] });
+    expect(again.ok && again.data).toBe(first.data);
+    expect(apply(first.data, { ...finished, key: '1773200000001' }).body.sessions).toHaveLength(first.data.body.sessions.length + 1);
+  });
+});
 
 describe('saving a workout', () => {
   it('writes one split row for each day, copied from the workout', () => {
