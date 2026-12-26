@@ -123,8 +123,12 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
   };
 
   const remake = async () => {
+    setSaving(true);
     const result = await dispatch({ type: 'routine.save', workout: { name: `${form.name.trim()} copy`, restSec: form.restSec, items: copy(form.items) }, weekdays: [] });
-    if (!result.ok) return setError(result.error.message);
+    if (!result.ok) {
+      setSaving(false);
+      return setError(result.error.message);
+    }
     onDone('Copied. The copy has no days yet.');
     navigate(href('body', 'workout', result.id!));
   };
@@ -160,7 +164,7 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
       </header>
       {more && (
         <div className="body-buttons body-end">
-          <Button onClick={() => void remake()}>Copy</Button>
+          <Button disabled={saving} onClick={() => void remake()}>Copy</Button>
           {sure
             ? <Button variant="destructive" onClick={() => void erase()}>Delete for good</Button>
             : <Button onClick={() => setSure(true)}>Delete</Button>}
