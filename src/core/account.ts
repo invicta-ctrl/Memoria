@@ -18,6 +18,8 @@ export type Answer<T> = { ok: true; value: T } | { ok: false; reason: 'refused' 
 const offline = { ok: false, reason: 'offline', message: 'Memoria could not be reached. Check your connection and try again.' } as const;
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
+  // The browser logs every request that cannot leave, so none is made without a connection.
+  if (!navigator.onLine) return offline;
   try {
     const response = await fetch(path, {
       method,
