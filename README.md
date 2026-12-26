@@ -1,8 +1,8 @@
 # Memoria
 
-A personal second brain that installs like an app. Phase 0 is the launcher: it runs entirely in the browser with made-up sample data. The brain comes after the launcher is hardened.
+A personal second brain that installs like an app. Phase 0 is the launcher: it runs in the browser with made-up sample data, behind a sign-in. The brain comes after the launcher is hardened.
 
-All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. It is not live yet, and nothing has been tried on a physical phone.
+All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. It is deployed for its owner only, and nothing has been tried on a physical phone.
 
 See the [specification](SPEC.md), the [plan](docs/PLAN.md) and the [current state](docs/CURRENT.md).
 
@@ -22,7 +22,7 @@ Node 22.19 or newer; CI uses the version in `.node-version`.
 |---|---|
 | `npm run dev` | Development server, without the service worker |
 | `npm run build` | Production build into `dist/` |
-| `npm run preview` | Serves `dist/` on `127.0.0.1:8788` with the local Workers asset server, headers included |
+| `npm run preview` | Serves `dist/` on `127.0.0.1:8788` with the local Worker, sign-in and headers included |
 | `npm run typecheck` | TypeScript, strict |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Builds, then browser tests at phone, tablet and desktop sizes |
@@ -42,7 +42,7 @@ App icons are rendered from `public/icons/mark.svg` with `node scripts/make-icon
 
 ## Hosting
 
-`wrangler.jsonc` describes a Cloudflare Workers Static Assets site. Earl has chosen to build and deploy it from `main` behind a private sign-in; that setup is under way.
+`wrangler.jsonc` describes a Cloudflare Worker (`worker/`) that checks the sign-in and then serves `dist/`. Cloudflare builds and deploys every push to `main`. `npm run preview` starts with an account of its own, kept in `.wrangler/`; delete that folder to see the first-time setup again.
 
 ## License
 

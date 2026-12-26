@@ -1,16 +1,18 @@
 # Current state
 
-As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
-**The Body screens come next** ([specification change](looks/body/spec-change.md), accepted), on `Board` and the shell contract. Earl handed Mind and Body to a cloud session on 2026-12-26. Body's screens save new kinds of data, so they wait for `feat/device-storage` on `main`. Tasks 4 and 5 are taken, so a new agent does not start them. If Earl gives you nothing, ask what to do and stop there.
+**Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
+
+**In code,** Body's Today and Train (`feat/body-today-train`, pull request 18) and the game-style Home and profile (`feat/player-look`) are taken. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body still has its first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Every merge into `main` is built and deployed by Cloudflare, behind Earl's private sign-in.
-- **Checks:** on 2026-12-26 the graph work passed typecheck, check:tokens, 212 unit and 29 script tests, check-repo and privacy-scan, with a first load of 91.9 kB of 95 kB JavaScript (3.1 kB left) and 8.2 kB of 12 kB CSS. The browser tests run in CI on its pull request.
-- **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The graph's touch gestures were driven in Chromium only, and its speed with 500 made-up nodes was measured without a real screen. The upgrade from saved data version 1 has run only on made-up data.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body still has its first-redesign look. Also Body's data foundation (pull request 5): `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Saved data is version 3, in the browser's database, and says whose words each text is (pull request 12); Core saves and restores a copy (15); Add opens ready to type, with Undo (16); and one search covers everything (17). Also the owner's sign-in and first-time setup (pull request 11; SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address, behind Cloudflare Access until Earl has made the account and says yes to taking that lock off.
+- **Checks:** on 2026-12-26 pull requests 12, 15, 16, 17 and 11 each passed every CI job on their latest commit: typecheck, unit and script tests, budget, and the browser tests at three sizes, with `update` and `account` for the parts they cover.
+- **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The graph's touch gestures were driven in Chromium only, and its speed with 500 made-up nodes was measured without a real screen. The move of saved data into the database has run only on made-up data. Nobody has looked at the setup screens, no design audit was run on them, and the sign-in has never run on the live address.
 - **Known gaps:**
   - A task finished from Home can be undone there until Home is left; the habit tick and Mind memory it made stay. Undoing the current mission leaves its linked Focus task finished.
   - `Board` has no hover look of its own (Home adds one to its area boards).
@@ -24,26 +26,13 @@ As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so c
   - The Core sheet's reset deletes all data saved on this device after one confirmation, which offers a copy first.
   - A build from before saved data version 2 cannot read upgraded data: it copies that data aside and shows the sample. A build from before version 3 still sees the old copy, not newer changes. Close other tabs when updating.
 - **Assumed, for Earl to confirm:** the list in [SPEC.md](../SPEC.md) under "Assumptions to confirm"; a run's aim pace is the last run's pace times the heat factor, never adjusted twice; Body's month picker shows the last three saved months plus this one.
-- **Sign-in and updates:** the offline page leaves sign-in addresses to the server, and a "Sign in" link shows when the sign-in has ended. Tested with made-up answers only, not yet behind the real sign-in or on an iPhone.
+- **Sign-in and updates:** the offline page leaves sign-in addresses to the server, and a "Sign in" link shows when the sign-in has ended. Not yet tried on an iPhone.
 - **Storage:** saved data is version 3 in the browser's database. The move from the old storage, two tabs at once, a full or refused database and 10,000 notes are tested with made-up data, not on an iPhone.
-- **Known limits:** `/api/*` and `/mcp` answer with the app page until a server exists. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
+- **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
 
-### Lessons from other second brain apps
-
-Taken over on 2026-12-26 at 13:50 (Asia/Manila) by a cloud session, at Earl's word.
-
-- **Not merged, stacked in this order**, each branch holding the ones before it:
-  1. `feat/device-storage` (12): the browser's database, and whose words each text is. Saved data version 3.
-  2. `feat/copies` (15): save and restore a copy.
-  3. `feat/fast-capture` (16): Add opens ready to type, with Undo.
-  4. `feat/search` (17): one search for everything.
-- **State:** all four hold `main` as of 13:30, with Mind's graph and the thesis change. Their checks run on each pull request.
-- **Not tried:** a real iPhone (the keyboard on Add, the share sheet, the move of saved data) and real data.
-- **Next step:** with Earl's yes, merge 12 with a merge commit once its `checks` is green on the latest commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
-- **Not started:** topics that connect notes to Mind (topic pages, other names for a topic, mentions not linked yet); and one old note a day on Home with "Add a thought", "Not today" and "Don't show again", agreed with whoever owns Home.
-- **Rules:** AI tools never get `note.undoCapture`. Words on screen stay few and plain. Open-source apps are for ideas, not code.
+No branch has a section here. Each branch adds its own, on that branch.
 
 ## Skills used
 
@@ -64,6 +53,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Shell redesign, 2026-12-26 | `hallmark` for the design direction at 09:44, `impeccable` for one audit and polish pass at 09:59 | Results not reported yet |
 | Shell and Home finishing pass, 2026-12-26 | `impeccable` 4.9.2 (`polish`, with its detector) and `ponytail`, by the writer of the change | |
 | Design audit of pull request 7, 2026-12-26 | None run in full | `impeccable` and `hallmark`, loaded in audit mode by a separate Haiku auditor, which applied their criteria by hand and did not run their full workflows. No blockers; findings fixed or answered on pull request 7 |
+| Sign-in and first-time setup (cloud), 2026-12-26 | None: the skills are not in cloud sessions | AGENTS.md's "Without it" column |
 | Mind graph (laptop) and its refinement (cloud), 2026-12-26 | None | `ponytail`, by the laptop writers. No design audit was run |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

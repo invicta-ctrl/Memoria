@@ -1,11 +1,19 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Phase 0: static assets only. No Worker script, no bindings. Phase 1 adds them here.
+  // The Worker checks the sign-in before it serves any file. One SQLite Durable Object, on the free plan, holds the account.
   "name": "memoria",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
+  "workers_dev": true,
+  // Every deploy would otherwise get its own address, and an old one would stay open without the sign-in.
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
     "not_found_handling": "single-page-application"
-  }
+  },
+  "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "OwnerObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerObject"] }]
 }

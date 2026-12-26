@@ -10,6 +10,9 @@ describe('hash routes', () => {
     expect(parseHash('#/network/person/ana?core')).toMatchObject({ region: 'network', path: ['person', 'ana'], core: true });
     expect(parseHash('#/?core')).toMatchObject({ region: null, core: true, notFound: false });
     expect(parseHash('#/nowhere')).toMatchObject({ region: null, notFound: true });
+    expect(parseHash('#/setup')).toMatchObject({ setup: 'all', region: null, notFound: false });
+    expect(parseHash('#/setup/profile')).toMatchObject({ setup: 'profile' });
+    expect(parseHash('#/focus')).not.toHaveProperty('setup');
     expect(parseHash('#/focus/%E0%A4%A')).toMatchObject({ path: ['%E0%A4%A'] });
   });
 
@@ -23,8 +26,8 @@ describe('the service worker', () => {
   const origin = 'https://memoria.example';
   const get = (path: string, mode = 'no-cors', method = 'GET') => strategyFor({ url: `${origin}${path}`, mode, method }, origin);
 
-  it('never answers for the API or MCP, navigations included', () => {
-    for (const path of ['/api', '/api/notes', '/mcp', '/mcp/sse']) {
+  it('never answers for the API, MCP or a sign-in, navigations included', () => {
+    for (const path of ['/api', '/api/notes', '/mcp', '/mcp/sse', '/signin', '/cdn-cgi/access/login']) {
       expect(isLiveOnly(path)).toBe(true);
       expect(get(path)).toBe('network');
       expect(get(path, 'navigate')).toBe('network');

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give Memoria its own sign-in: a page for a username and password, a recovery code, sign-out in the Core sheet and a wait after wrong tries. A small Worker checks every request before it serves a file, and one free SQLite Durable Object holds the account. Deploys no longer get preview addresses.
+- Add the first-time setup: make the account, add a picture, nickname and birth date to a profile that is already filled in (guesses marked, never in the repository or the build), pick today's one thing, save a first thought and meet the areas. The profile follows the owner to other devices.
 - One search for everything from any screen (Ctrl or Cmd K on a PC): notes, tasks, people and workouts, with the line it was found in, one wrong letter forgiven, and times such as "last night".
 - Add opens ready to type, a note just saved can be undone with its words back in the box, and Voice note points to the keyboard's own mic first.
 - Save and restore a copy from Core, save the notes as Markdown files, see when the last copy was made, and save a copy before a reset. The browser is asked to keep the data.

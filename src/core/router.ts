@@ -11,12 +11,15 @@ export interface Route {
   /** The Core sheet is open over the current screen. */
   core: boolean;
   notFound: boolean;
+  /** The first-time setup, which covers the whole app: #/setup, or #/setup/profile for the profile alone. */
+  setup?: 'all' | 'profile';
 }
 
 export function parseHash(hash: string): Route {
   const [pathname = '', query = ''] = hash.replace(/^#/, '').split('?');
   const [first, ...path] = pathname.split('/').filter(Boolean).map(safeDecode);
   const region = REGION_IDS.find((id) => id === first) ?? null;
+  if (first === 'setup') return { region: null, path: [], core: false, notFound: false, setup: path[0] === 'profile' ? 'profile' : 'all' };
   return { region, path: region ? path : [], core: query === 'core', notFound: first !== undefined && region === null };
 }
 
