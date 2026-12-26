@@ -74,7 +74,7 @@ export function previousSession(data: AppData, splitId: string, before?: DayKey,
 export function splitFor(data: AppData, day: DayKey): SplitSession[] {
   const changes = data.body.plan.filter((m) => m.kind === 'change');
   return data.body.split
-    .filter((s) => (s.weekday === weekday(day) && !changes.some((c) => c.splitId === s.id && c.date === day)) || changes.some((c) => c.splitId === s.id && c.to === day))
+    .filter((s) => (!s.since || day >= s.since) && ((s.weekday === weekday(day) && !changes.some((c) => c.splitId === s.id && c.date === day)) || changes.some((c) => c.splitId === s.id && c.to === day)))
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
