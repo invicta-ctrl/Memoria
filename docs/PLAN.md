@@ -40,7 +40,6 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 8 | Own sign-in and first-time setup | Built, `feat/own-login` | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
 | 7 | Try it on a real iPhone and iPad | Memoria is live; waits for the go-ahead to add it to the Home Screen | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
-| 7 | Try it on a real iPhone and iPad | Waits for the live address | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 
 ## Later
 
