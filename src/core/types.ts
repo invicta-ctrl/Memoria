@@ -92,6 +92,9 @@ export interface WorkoutSession {
   sets: SetLog[];
   run?: RunLog;
   durationMin: number;
+  /** What it added to its week and how hard it made its day, kept so that an edit or a delete can take it back. */
+  muscles: Partial<MuscleSets>;
+  intensity: DayIntensity;
 }
 
 export interface MealUsual {
@@ -117,6 +120,8 @@ export interface FuelDay {
   date: DayKey;
   intensity: DayIntensity;
   targetKcal: FuelTarget;
+  /** The level chosen by hand. Taking a workout away never goes against it. */
+  hand?: DayIntensity;
 }
 
 /** `weekly_body_snapshots`: one per week, Monday first. Drives the heatmap and its week scrubber. */

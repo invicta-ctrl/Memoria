@@ -1,14 +1,13 @@
 // One event in, every affected region updated: Mind gets a node and an edge, Rhythm ticks, Body's
 // heatmap and fuel target move, and Pulse sees the activity. Pure: it returns new data.
 import { weekStart } from './dates';
-import { emptyMuscleSets, FUEL_TARGETS, fuelMet, SLEEP_GATE_HOURS } from './rules';
+import { emptyMuscleSets, FUEL_TARGETS, fuelMet, hardest, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, Person, RegionId } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelDay, Habit, MemoryEvent, MemoryEventKind, MindEdge, MindNode, MindNodeKind, MindState, MuscleSets, Person, RegionId, WorkoutSession } from './types';
 
 export const EVENT_CAP = 200;
 export const REGION_IDS: RegionId[] = ['pulse', 'mind', 'notes', 'body', 'rhythm', 'focus', 'network'];
 const HUB_LABEL: Record<RegionId, string> = { pulse: 'Pulse', mind: 'Mind', notes: 'Notes', body: 'Body', rhythm: 'Rhythm', focus: 'Focus', network: 'Network' };
-const INTENSITY_ORDER: DayIntensity[] = ['rest', 'moderate', 'heavy'];
 
 export const hubId = (region: RegionId) => `hub:${region}`;
 
@@ -54,13 +53,17 @@ export const personNode = (person: Person, at: string): MindNode => ({ id: `pers
 export const untickHabits = (habits: Habit[], kind: MemoryEventKind, day: DayKey): Habit[] =>
   habits.map((h) => (h.autoTick.includes(kind) ? { ...h, history: h.history.filter((d) => d !== day) } : h));
 
+/** Ticks the habits that this kind of event ticks, for a day. */
+export const tickDay = (habits: Habit[], kind: MemoryEventKind, day: DayKey): Habit[] =>
+  habits.map((h) => (h.autoTick.includes(kind) && !h.history.includes(day) ? { ...h, history: [...h.history, day].sort() } : h));
+
 /** `data` already holds what the event records. */
 function tickHabits(data: AppData, event: MemoryEvent): Habit[] {
   const { habits } = data.rhythm;
   if (event.kind === 'sleep.logged' && (event.hours ?? 0) < SLEEP_GATE_HOURS) return habits;
   // shortcut: a target lowered later does not tick by itself; the next meal or a manual tick does.
   if (event.kind === 'meal.logged' && !fuelMet(data, event.day)) return habits;
-  return habits.map((h) => (h.autoTick.includes(event.kind) && !h.history.includes(event.day) ? { ...h, history: [...h.history, event.day].sort() } : h));
+  return tickDay(habits, event.kind, event.day);
 }
 
 function updateBody(body: BodyState, event: MemoryEvent): BodyState {
@@ -76,11 +79,42 @@ function updateBody(body: BodyState, event: MemoryEvent): BodyState {
   }
 
   // A second, lighter session never lowers the day's target.
-  const before = fuelDays.find((f) => f.date === event.day)?.intensity ?? 'rest';
-  const wanted = event.intensity ?? 'moderate';
-  const intensity = INTENSITY_ORDER.indexOf(wanted) > INTENSITY_ORDER.indexOf(before) ? wanted : before;
-  fuelDays = [...fuelDays.filter((f) => f.date !== event.day), { date: event.day, intensity, targetKcal: FUEL_TARGETS[intensity] }];
+  const before = fuelDays.find((f) => f.date === event.day);
+  const intensity = hardest(before?.intensity ?? 'rest', event.intensity ?? 'moderate') ?? 'moderate';
+  fuelDays = [...fuelDays.filter((f) => f.date !== event.day), fuelDay(event.day, intensity, before?.hand)];
   return { ...body, weekly, fuelDays };
+}
+
+export const fuelDay = (date: DayKey, intensity: DayIntensity, hand?: DayIntensity): FuelDay => ({ date, intensity, targetKcal: FUEL_TARGETS[intensity], ...(hand ? { hand } : {}) });
+
+/** The reverse of logging a workout: the data as if this session had never been saved. */
+export function withoutWorkout(data: AppData, session: WorkoutSession): AppData {
+  const sessions = data.body.sessions.filter((s) => s.id !== session.id);
+  const sameDay = sessions.filter((s) => s.date === session.date);
+
+  const start = weekStart(session.date);
+  const weekly = data.body.weekly.map((week) => {
+    if (week.weekStart !== start) return week;
+    const sets = Object.fromEntries(MUSCLE_GROUPS.map((m) => [m, Math.max(0, week.sets[m] - (session.muscles[m] ?? 0))])) as MuscleSets;
+    return { ...week, sets };
+  });
+
+  let { fuelDays } = data.body;
+  const fuel = fuelDays.find((f) => f.date === session.date);
+  // A level that is already the one chosen by hand stays as it is.
+  if (fuel && fuel.intensity !== fuel.hand) {
+    const level = hardest(fuel.hand, ...sameDay.map((s) => s.intensity));
+    fuelDays = [...fuelDays.filter((f) => f !== fuel), ...(level ? [fuelDay(session.date, level, fuel.hand)] : [])];
+  }
+
+  const node = `workout:${session.id}`;
+  return {
+    ...data,
+    body: { ...data.body, sessions, weekly, fuelDays },
+    mind: { nodes: data.mind.nodes.filter((n) => n.id !== node), edges: data.mind.edges.filter((e) => e.source !== node && e.target !== node) },
+    rhythm: sameDay.length ? data.rhythm : { ...data.rhythm, habits: untickHabits(data.rhythm.habits, 'workout.completed', session.date) },
+    events: data.events.filter((e) => !(e.kind === 'workout.completed' && e.refId === session.id)),
+  };
 }
 
 /** Applying the same event twice changes nothing. */

@@ -1,6 +1,7 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a WorkerApiAdapter beside
 // LocalMockAdapter and changes the line in main.tsx that picks one.
 import { applyCommand, type Command, type CommandError } from './commands';
+import { CURRENT_VERSION, migrate } from './migrate';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
 
 export type StorageStatus =
@@ -27,10 +28,14 @@ export interface DataAdapter {
   subscribe(listener: AdapterListener): () => void;
   /** Deletes saved data and starts again from the seed. */
   reset(): Promise<void>;
+  /** Everything as the text of a backup file. */
+  backup(): Promise<string>;
+  /** Replaces everything with a backup file's contents. What was there is copied aside first. */
+  restore(text: string): Promise<DispatchResult>;
 }
 
 export const STORAGE_KEY = 'memoria:data';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = CURRENT_VERSION;
 
 interface Stored {
   version: number;
@@ -64,7 +69,7 @@ const ROWS: Record<string, string> = {
   events: 'id:string day:string kind:string refId:string',
   'body.exercises': 'id:string name:string primary:array secondary:array',
   'body.split': 'id:string weekday:number time:string type:string title:string exercises:array',
-  'body.sessions': 'id:string date:string type:string title:string sets:array',
+  'body.sessions': 'id:string date:string type:string title:string sets:array muscles:object intensity:string',
   'body.usuals': 'id:string name:string kcal:number proteinG:number',
   'body.meals': 'id:string date:string name:string kcal:number proteinG:number',
   'body.fuelDays': 'date:string targetKcal:number',
@@ -107,21 +112,32 @@ export function isAppData(value: unknown): value is AppData {
   );
 }
 
-function parseStored(raw: string): AppData | null {
+const serialize = (data: AppData): string => JSON.stringify({ version: SCHEMA_VERSION, data } satisfies Stored);
+
+/** A saved value or a backup file, brought up to the current version. `from` is the version it was written in. */
+function parseStored(raw: string): { data: AppData; from: number } | null {
   try {
     const stored = JSON.parse(raw) as Stored;
-    // Version 1 is the first one. A later version adds its migration here.
-    return stored?.version === SCHEMA_VERSION && isAppData(stored.data) ? stored.data : null;
+    const data = migrate(stored.version, stored.data);
+    return data && isAppData(data) ? { data, from: stored.version } : null;
   } catch {
     return null;
   }
 }
 
+const isNewer = (raw: string): boolean => {
+  try {
+    return (JSON.parse(raw) as Stored).version > SCHEMA_VERSION;
+  } catch {
+    return false;
+  }
+};
+
 /** The theme saved last, read before the app renders so it does not flash. */
 export function peekTheme(storage = browserStorage()): ThemePreference {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    return (raw ? parseStored(raw)?.settings.theme : undefined) ?? 'system';
+    return (raw ? parseStored(raw)?.data.settings.theme : undefined) ?? 'system';
   } catch {
     return 'dark';
   }
@@ -180,6 +196,33 @@ export class LocalMockAdapter implements DataAdapter {
     });
   }
 
+  backup(): Promise<string> {
+    return this.run(async () => {
+      await this.current();
+      this.sync();
+      return serialize((this.state as AdapterState).data);
+    });
+  }
+
+  restore(text: string): Promise<DispatchResult> {
+    return this.run(async (): Promise<DispatchResult> => {
+      const parsed = parseStored(text);
+      if (!parsed) return { ok: false, error: { code: 'invalid', message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' } };
+      await this.current();
+      this.sync();
+      try {
+        if (!this.storage) throw new Error('no storage');
+        const held = serialize((this.state as AdapterState).data);
+        this.storage.setItem(this.backupSlot(held), held);
+      } catch {
+        return { ok: false, error: { code: 'unavailable', message: 'There is no room to keep a copy of what is here now, so nothing was changed.' } };
+      }
+      this.save(parsed.data, { state: 'ok' });
+      this.emit([]);
+      return { ok: true, events: [] };
+    });
+  }
+
   private run<T>(task: () => Promise<T>): Promise<T> {
     const next = this.queue.then(task);
     this.queue = next.catch(() => undefined);
@@ -200,11 +243,17 @@ export class LocalMockAdapter implements DataAdapter {
     } catch {
       readable = false;
     }
-    const data = raw === null ? null : parseStored(raw);
-    if (data) {
-      this.lastRaw = raw;
-      this.state = { data, status: { state: 'ok' } };
-      return this.state;
+    const parsed = raw === null ? null : parseStored(raw);
+    if (parsed) {
+      if (parsed.from === SCHEMA_VERSION) {
+        this.lastRaw = raw;
+        this.state = { data: parsed.data, status: { state: 'ok' } };
+      } else {
+        // The older value is kept beside the upgraded one, and stays in place if there is no room for both.
+        this.uncopied = raw;
+        this.save(parsed.data, { state: 'ok' });
+      }
+      return this.state!;
     }
     const seeded = await this.seed(this.now());
     if (!readable) {
@@ -218,7 +267,7 @@ export class LocalMockAdapter implements DataAdapter {
   }
 
   private save(data: AppData, status: StorageStatus): void {
-    const raw = JSON.stringify({ version: SCHEMA_VERSION, data } satisfies Stored);
+    const raw = serialize(data);
     try {
       if (!this.storage) throw new Error('no storage');
       if (this.uncopied !== null) {
@@ -254,14 +303,15 @@ export class LocalMockAdapter implements DataAdapter {
     }
     if (raw === null || raw === this.lastRaw) return false;
     // Unsaved changes in memory are not traded for the other tab's value.
-    const data = this.state.status.state === 'volatile' ? null : parseStored(raw);
-    if (!data) {
+    // Neither is a value from an older build still open in another tab, which would replace upgraded data.
+    const parsed = this.state.status.state === 'volatile' ? null : parseStored(raw);
+    if (!parsed || parsed.from !== SCHEMA_VERSION) {
       // What cannot be taken over is copied aside before the next save writes over it.
       this.uncopied = raw;
       return false;
     }
     this.lastRaw = raw;
-    this.state = { data, status: this.state.status };
+    this.state = { data: parsed.data, status: this.state.status };
     return true;
   }
 
