@@ -59,13 +59,18 @@ test('a session moves to another day, comes back, and can be let go', async ({ p
   await expect(sheet).toBeHidden();
   await expect(change).toHaveCount(0);
   await tab(page, 'Train').click();
-  await expect(page.getByRole('region', { name: 'The weekly plan' }).getByRole('listitem').filter({ hasText: 'Upper B' })).toContainText('Saturday');
-  await change.click();
+  const row = page.getByRole('region', { name: 'The weekly plan' }).getByRole('listitem').filter({ hasText: 'Upper B' });
+  await expect(row).toContainText('Saturday');
+  // Once it is back on today, the next-session card has the same button, so ask for the plan's.
+  const inPlan = row.getByRole('button', { name: 'Change Upper B' });
+  await inPlan.click();
   await sheet.getByRole('button', { name: 'Back to Wednesday' }).click();
   await expect(sheet).toBeHidden();
-  await change.click();
+  await expect(row).not.toContainText('Saturday');
+  await inPlan.click();
   await sheet.getByRole('button', { name: 'Let it go' }).click();
   await expect(sheet).toBeHidden();
+  await expect(row).toContainText('Let go');
   await expect(page.getByText(/1 let go/)).toBeVisible();
 });
 

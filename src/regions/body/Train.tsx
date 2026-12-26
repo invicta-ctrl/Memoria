@@ -55,7 +55,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
                 <GroupedRow key={s.split.id} title={s.split.title} subtitle={`${dayName(s.on!)}, ${detail(s.split)}`} action={
                   <>
                     {day && <Button aria-label={`Do ${s.split.title} ${day === today ? 'today' : `on ${dayName(day)}`}`} onClick={() => void send({ type: 'plan.mark', mark: changeMark(s, day) }, `${s.split.title} moved to ${day === today ? 'today' : dayName(day)}.`)}>{day === today ? 'Today' : dayName(day)}</Button>}
-                    <Button variant="plain" aria-label={`Let ${s.split.title} go`} onClick={() => void send({ type: 'plan.mark', mark: changeMark(s, null) }, `${s.split.title} let go this week.`)}>Let go</Button>
+                    <Button variant="plain" aria-label={`Let go: ${s.split.title}`} onClick={() => void send({ type: 'plan.mark', mark: changeMark(s, null) }, `${s.split.title} let go this week.`)}>Let go</Button>
                   </>
                 } />
               );
