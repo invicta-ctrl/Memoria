@@ -17,7 +17,8 @@
   gap: var(--space-2);
   min-height: calc(var(--header-height) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
-  transition: background-color var(--dur-base), box-shadow var(--dur-base);
+  /* The glass comes at once: the title sits on it, and must never be read through a half-drawn bar. */
+  transition: box-shadow var(--dur-base);
 }
 
 .topbar[data-scrolled] {
@@ -28,8 +29,8 @@
 }
 
 .topbar-mark { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--accent); }
-.topbar-title { grid-column: 2; overflow: hidden; font-size: var(--text-lg); font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; transition: opacity var(--dur-base), transform var(--dur-slow) var(--ease-spring); }
-@starting-style { .topbar-title { opacity: 0; transform: translateY(6px); } }
+.topbar-title { grid-column: 2; overflow: hidden; font-size: var(--text-lg); font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; transition: transform var(--dur-slow) var(--ease-spring); }
+@starting-style { .topbar-title { transform: translateY(6px); } }
 .core-button { grid-column: 3; }
 .round { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: var(--surface-1); box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1); cursor: pointer; }
 
@@ -51,8 +52,8 @@ main:focus { outline: none; }
   animation: place-enter var(--dur-enter) var(--ease-spring);
 }
 
-/* A new place settles into view. Under reduced motion --enter-shift is 0. */
-@keyframes place-enter { from { opacity: 0; transform: translateY(var(--enter-shift)); } }
+/* A new place settles into view without fading, so its text is at full contrast from the start. Under reduced motion --enter-shift is 0. */
+@keyframes place-enter { from { transform: translateY(var(--enter-shift)); } }
 @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
 
 .loading { padding: var(--space-8); color: var(--text-3); text-align: center; }

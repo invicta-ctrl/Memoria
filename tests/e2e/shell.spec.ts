@@ -54,6 +54,36 @@ test('the area tiles are read in the order they are seen', async ({ page }) => {
   expect(seen).toEqual([...seen].sort((a, b) => a.top - b.top || a.left - b.left));
 });
 
+// A fade draws text below AA contrast for a moment, so each value is read the moment the element is added.
+test('the bar title and a new place are never drawn faded', async ({ page }) => {
+  await openApp(page);
+  const bar = await page.evaluate(() => new Promise<{ opacity: string; glass: string }>((resolve) => {
+    const topbar = document.querySelector('.topbar')!;
+    new MutationObserver((_, observer) => {
+      const title = topbar.querySelector('.topbar-title');
+      if (!title) return;
+      observer.disconnect();
+      resolve({ opacity: getComputedStyle(title).opacity, glass: getComputedStyle(topbar).backgroundColor });
+    }).observe(topbar, { childList: true });
+    window.scrollTo(0, document.body.scrollHeight);
+  }));
+  expect(bar.opacity).toBe('1');
+  // The glass under the title is already what it will stay.
+  await expect(page.locator('.topbar')).toHaveCSS('background-color', bar.glass);
+
+  const entrance = await page.evaluate(() => new Promise<string>((resolve) => {
+    const main = document.getElementById('main')!;
+    new MutationObserver((_, observer) => {
+      const screen = main.querySelector('.screen:not(.home)');
+      if (!screen) return;
+      observer.disconnect();
+      resolve(getComputedStyle(screen).opacity);
+    }).observe(main, { childList: true, subtree: true });
+    window.location.hash = '#/rhythm';
+  }));
+  expect(entrance).toBe('1');
+});
+
 test('the dock is for narrow screens and the sidebar for wide ones', async ({ page }) => {
   await openApp(page);
   const narrow = (page.viewportSize()?.width ?? 0) < 768;

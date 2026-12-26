@@ -49,7 +49,7 @@ Reduced motion, reduced transparency and more contrast are already handled in `t
 
 Area colors exist in light and dark as `--accent-<region>`: pulse crimson, mind violet, notes ochre, body green, rhythm teal, focus blue, network pink. `data-area` turns one into `--area`.
 
-Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place fades in and rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Nothing loops.
+Motion: press in over `--dur-press`, release over `--dur-slow` with `--ease-bounce`. A new place rises by `--enter-shift` over `--dur-enter` with `--ease-spring` (Shell, in the app frame; areas add nothing). Text never fades in: it would be below AA contrast on the way. Nothing loops.
 
 ## Card contract: the pressable board
 
