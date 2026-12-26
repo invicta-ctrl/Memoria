@@ -7,7 +7,6 @@ import { KAWING_ACTIVE_LIMIT, kawingActiveCount, tasksInTrack } from '../../core
 import type { AppData, DayKey, Task, Track } from '../../core/types';
 import { byDue, dueLabel, projectState, shortDay } from './logic';
 import { Matrix } from './Matrix';
-import { AddTask } from './TaskForms';
 
 interface Actions {
   today: DayKey;
@@ -118,7 +117,7 @@ function ProjectCard({ name, state, warn, note, children }: { name?: string; sta
 
 const inTrack = (data: AppData, track: Track) => data.focus.projects.filter((p) => p.track === track);
 
-export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppData; onAdd: () => void }) {
+export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppData; onAdd: (track: Track) => void }) {
   const academic = useNotice();
   const kawing = useNotice();
   const astral = useNotice();
@@ -136,7 +135,7 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
       <section className="focus-track" tabIndex={-1} aria-labelledby="focus-academic">
         <div className="focus-heading">
           <h2 id="focus-academic">Academic</h2>
-          <Button icon={PlusIcon} aria-haspopup="dialog" onClick={onAdd}>New task</Button>
+          <Button icon={PlusIcon} aria-haspopup="dialog" onClick={() => onAdd('academic')}>New task</Button>
         </div>
         {academic.notice}
         {inTrack(data, 'academic').map((project) => {
@@ -156,8 +155,10 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
         <section className="focus-track" tabIndex={-1} aria-labelledby="focus-kawing">
           <div className="focus-heading">
             <h2 id="focus-kawing">Kawing &amp; Co.</h2>
+            <Button icon={PlusIcon} aria-haspopup="dialog" onClick={() => onAdd('kawing')}>New task</Button>
           </div>
           {kawing.notice}
+          {full && <p className="focus-full">All {KAWING_ACTIVE_LIMIT} places are taken. Finish, park or delete a task to add another.</p>}
           <ProjectCard
             state={full ? `All ${KAWING_ACTIVE_LIMIT} slots in use` : `${free} ${free === 1 ? 'slot' : 'slots'} free`}
             warn={full}
@@ -171,13 +172,6 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
               <TaskRows tasks={kawingTasks.filter((t) => t.status === 'active')} today={today} onEdit={onEdit} run={kawing.run} />
             </ul>
           </ProjectCard>
-          <section aria-labelledby="focus-kawing-add">
-            <h3 className="group-header" id="focus-kawing-add">Add a task</h3>
-            <div className="focus-panel">
-              {full && <p className="focus-full">All {KAWING_ACTIVE_LIMIT} places are taken. Finish, park or delete a task to add another.</p>}
-              {inTrack(data, 'kawing').length > 0 && <AddTask projects={inTrack(data, 'kawing')} onAdded={(title) => kawing.say(`Added: ${title}`)} />}
-            </div>
-          </section>
           <SetAside tasks={kawingTasks} onEdit={onEdit} run={kawing.run} />
         </section>
 

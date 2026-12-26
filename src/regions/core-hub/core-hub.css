@@ -15,7 +15,7 @@
 
 /* Status.tsx: the sheet body spaces its own children, so the wrapper spaces these, a step wider to set the lists apart. */
 .core-hub-status { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.core-hub-status .core-hub-value { color: var(--text); font-family: var(--font-num); font-size: var(--text-lg); font-weight: 700; }
+.core-hub-status .core-hub-value { color: var(--text); font-family: var(--font-num); font-size: var(--text-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* AppControls.tsx: a waiting update is edged in the accent; the reset sits alone, well clear, under its own heading. */
 .core-hub-app .core-hub-update { box-shadow: inset 0 0 0 2px var(--accent); }

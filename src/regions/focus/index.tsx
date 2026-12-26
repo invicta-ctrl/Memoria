@@ -19,12 +19,13 @@ export default function FocusRegion({ path }: RegionProps) {
   const today = useToday();
   // null follows today, past midnight too.
   const [picked, setPicked] = useState<DayKey | null>(null);
-  // A task to edit, null for a new academic one, or 'new' for one in any project. #/focus/new and #/focus/task/<id> open it too.
+  // A task to edit, a track to add to, or 'new' for any project. #/focus/new and #/focus/task/<id> open it too.
   const { sheet, show, close, asked } = useRoutedSheet(path, data?.focus.tasks);
   const tab: Tab = path[0] === 'calendar' ? 'calendar' : 'projects';
   const edit = (task: Task) => show(task);
-  const editing = typeof sheet?.value === 'object' ? sheet.value : null;
-  const anyProject = sheet?.value === 'new';
+  const adding = typeof sheet?.value === 'string' ? sheet.value : undefined;
+  const editing = typeof sheet?.value === 'object' ? sheet.value : undefined;
+  const anyProject = adding === 'new';
 
   return (
     <div className="screen" data-area="focus">
@@ -45,16 +46,16 @@ export default function FocusRegion({ path }: RegionProps) {
           // Replaces the entry, so arrowing between tabs does not pile up history.
           onChange={(next) => navigate(next === 'calendar' ? href('focus', 'calendar') : href('focus'), { replace: true })}
           tabs={[
-            { value: 'projects', label: 'Projects', content: <Projects data={data} today={today} onEdit={edit} onAdd={() => show(null)} /> },
+            { value: 'projects', label: 'Projects', content: <Projects data={data} today={today} onEdit={edit} onAdd={(track) => show(track)} /> },
             { value: 'calendar', label: 'Calendar', content: <Calendar data={data} today={today} selected={picked ?? today} onSelect={(day) => setPicked(day === today ? null : day)} onEdit={edit} /> },
           ]}
         />
       )}
       {data && sheet && (
-        <FocusSheet key={sheet.key} open={sheet.open} onClose={close} title={editing ? 'Edit task' : anyProject ? 'New task' : 'New academic task'} focusField={asked}>
+        <FocusSheet key={sheet.key} open={sheet.open} onClose={close} title={editing ? 'Edit task' : anyProject ? 'New task' : adding === 'kawing' ? 'New Kawing task' : 'New academic task'} focusField={asked}>
           {editing
             ? <EditTask task={editing} onDone={close} />
-            : <AddTask projects={data.focus.projects.filter((p) => anyProject || p.track === 'academic')} onAdded={close} />}
+            : <AddTask projects={data.focus.projects.filter((p) => anyProject || p.track === adding)} onAdded={close} />}
         </FocusSheet>
       )}
     </div>

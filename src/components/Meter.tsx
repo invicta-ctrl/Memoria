@@ -24,7 +24,7 @@ export function Meter({ label, value, max, unit = '', ring }: { label: string; v
         <span className="meter-value num">{text}</span>
       </div>
       <div className="meter-track" {...meter}>
-        <div className="meter-fill" style={{ width: `${share * 100}%` }} />
+        <div className="meter-fill" style={{ '--meter-scale': Math.max(share, 0.01), transform: `scaleX(${share})` } as CSSProperties} />
       </div>
     </div>
   );

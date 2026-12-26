@@ -8,8 +8,12 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const taskRow = (page: Page, title: string) => kawing(page).getByRole('button', { name: new RegExp(`^${title}`) });
 const sample = (day: number) => new Date(2026, 2, day, 12);
 
+const kawingSheet = (page: Page) => page.getByRole('dialog', { name: 'New Kawing task' });
+
+/** Opens Kawing's sheet from its heading and sends it; a refusal leaves the sheet open. */
 async function addKawing(page: Page, title: string, delegate = '') {
-  const form = kawing(page);
+  await kawing(page).getByRole('button', { name: 'New task', exact: true }).click();
+  const form = kawingSheet(page);
   await form.getByLabel('Task', { exact: true }).fill(title);
   await form.getByLabel('Delegate to').fill(delegate);
   await form.getByRole('button', { name: 'Add task' }).click();
@@ -95,9 +99,14 @@ test('Kawing takes a fourth task, refuses the fifth in words and takes it once a
   await expect(kawing(page).getByText('All 4 slots in use')).toBeVisible();
   await expect(kawing(page).getByText('Delegated to Ana Example')).toBeVisible();
 
+  await expect(kawing(page).getByText('All 4 places are taken.', { exact: false })).toBeVisible();
   await addKawing(page, 'A fifth thing');
-  await expect(kawing(page).getByRole('alert').filter({ hasText: 'already has 4 active tasks' })).toBeVisible();
-  await expect(kawing(page).getByLabel('Task', { exact: true })).toHaveValue('A fifth thing');
+  await expect(kawingSheet(page).getByRole('alert').filter({ hasText: 'already has 4 active tasks' })).toBeVisible();
+  await expect(kawingSheet(page).getByLabel('Task', { exact: true })).toHaveValue('A fifth thing');
+  await page.waitForTimeout(300);
+  await checkScreen(page);
+  await page.keyboard.press('Escape');
+  await expect(kawingSheet(page)).toBeHidden();
   await expect(button(page, 'Finish A fifth thing')).toHaveCount(0);
   await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
   await checkScreen(page);
@@ -107,7 +116,7 @@ test('Kawing takes a fourth task, refuses the fifth in words and takes it once a
   await page.getByRole('dialog').getByRole('button', { name: 'Park' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(active(page)).toHaveAttribute('aria-valuenow', '3');
-  await kawing(page).getByRole('button', { name: 'Add task' }).click();
+  await addKawing(page, 'A fifth thing');
   await expect(active(page)).toHaveAttribute('aria-valuenow', '4');
   await button(page, 'Resume Update the price sheet').click();
   await expect(kawing(page).getByRole('alert').filter({ hasText: 'already has 4 active tasks' })).toBeVisible();
@@ -144,7 +153,7 @@ test('a task can be finished, reopened, delegated and deleted', async ({ page })
 
 test('an academic task is added from a sheet, which returns focus when closed', async ({ page }) => {
   await openApp(page, '/#/focus');
-  const trigger = button(page, 'New task');
+  const trigger = page.getByRole('region', { name: 'Academic', exact: true }).getByRole('button', { name: 'New task', exact: true });
   await trigger.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'New academic task' });
   await page.keyboard.press('Escape');

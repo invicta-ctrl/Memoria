@@ -2,9 +2,10 @@
 
 ## Unreleased
 
+- Connect Home and the Add sheet to the areas: Voice note, Log sleep and New task land on their control, a due session's Log opens its logger, a task row opens its task, and a task finished on Home can be undone. The manifest is fetched with cookies, so the app can still be installed behind a sign-in.
 - Redesign Mind: the drawing and its controls are one card, a picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen.
 - Redesign Notes: the count and capture lead the screen, a note opens on your own words with derived ones marked apart, a recording can be discarded, and `#/notes/voice` opens voice capture.
-- Redesign Focus: the next deadline and what follows it lead the screen, each project is one card that says its state in words, a task row opens its task, and `#/focus/new` and `#/focus/task/<id>` open the task sheet.
+- Redesign Focus: the next deadline and what follows it lead the screen, each project is one card that says its state in words, a task row opens its task, Kawing adds from the same sheet as Academic, and `#/focus/new` and `#/focus/task/<id>` open the task sheet.
 - Redesign Network: search and the list come first on a phone, with Show map to reach the map; 3D names keep off each other; the map draws only while it can be seen; a profile opens on a compact card with derived facts marked apart.
 - Redesign the Core sheet: what can be acted on comes first and the sample lists follow, a low battery says so, and the reset sits in its own danger zone.
 - Shared pieces for the area redesign: a `Meter` can be a ring, a list row can carry its own action beside its link, a switch row toggles wherever it is pressed, rows, buttons and segments answer a press, and a board is described by its status.
