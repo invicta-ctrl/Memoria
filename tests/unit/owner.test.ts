@@ -116,8 +116,14 @@ describe('the profile', () => {
       .toEqual({ name: 'Ana B', groups: [], facts: [{ text: 'Likes tea', guess: true }, { text: 'Climbs', guess: false }] });
   });
 
-  it('keeps a note only while there is something to check', () => {
-    expect(readProfile({ facts: [{ text: 'a', note: ' why ' }, { text: 'b', guess: false, note: 'why' }] })?.facts).toEqual([{ text: 'a', guess: true, note: 'why' }, { text: 'b', guess: false }]);
+  it('takes a small JPEG and a real birth date, and nothing else in their place', () => {
+    const picture = 'data:image/jpeg;base64,AAAA';
+    expect(readProfile({ name: 'Ana', picture, birthDate: '2000-01-31' })).toMatchObject({ picture, birthDate: '2000-01-31' });
+    for (const bad of [{ picture: 'https://example.com/x.jpg' }, { picture: 'data:image/svg+xml;base64,AAAA' }, { picture: 3 }, { picture: picture + 'A'.repeat(150_000) }, { birthDate: '2000-02-31' }, { birthDate: 5 }, { birthDate: '1800-01-01' }]) expect(readProfile({ name: 'Ana', ...bad })).toBeNull();
+    const me = seed().people.find((p) => p.is_self)!;
+    const withBoth = asPerson(me, readProfile({ name: 'Ana', picture, birthDate: '2000-01-31' })!);
+    expect(withBoth).toMatchObject({ picture, birthDate: '2000-01-31' });
+    expect(asPerson(withBoth, readProfile({ name: 'Ana' })!)).not.toHaveProperty('picture');
   });
 
   it('refuses what is not a profile', () => {

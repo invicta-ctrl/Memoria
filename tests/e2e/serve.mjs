@@ -5,7 +5,7 @@ import { rmSync } from 'node:fs';
 
 const port = process.argv[2];
 // Made up, like all sample data.
-const draft = JSON.stringify({ name: 'Prepared Person', facts: [{ text: 'Likes tea' }] });
+const draft = JSON.stringify({ name: 'Prepared', facts: [{ text: 'Likes tea' }, { text: 'Climbs on Sundays' }, { text: 'Not true' }] });
 const state = `test-results/server-${port}`;
 rmSync(state, { recursive: true, force: true });
 const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0', '--persist-to', state, '--var', `PROFILE_DRAFT:${draft}`], { stdio: 'inherit' });

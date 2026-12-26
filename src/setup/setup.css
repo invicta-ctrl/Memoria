@@ -28,16 +28,17 @@
 
 .setup-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .setup-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: var(--box-shadow); overflow-wrap: anywhere; }
-.setup-note { color: var(--text-2); font-size: var(--text-sm); }
 .setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .setup-code { padding: var(--space-5) var(--space-4); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: var(--box-shadow); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 650; letter-spacing: 0.04em; text-align: center; user-select: all; }
-.setup-file { position: relative; display: inline-flex; }
-.setup-file input { position: absolute; inset: 0; width: 100%; min-height: var(--tap); opacity: 0; cursor: pointer; }
-.setup-file:has(input:focus-visible) .btn { outline: 2px solid var(--focus); outline-offset: 2px; }
+.setup-picture { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); align-self: center; color: var(--tint); font-weight: 650; }
+.setup-face { display: grid; place-items: center; width: 132px; height: 132px; overflow: hidden; border: 4px solid var(--surface-1); border-radius: 50%; background: var(--fill); box-shadow: var(--shadow-2); color: var(--text-3); }
+.setup-face img { width: 100%; height: 100%; object-fit: cover; }
+.setup-picture input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.setup-picture:has(input:focus-visible) .setup-face { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .setup-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .setup-areas button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: 92px; padding: var(--space-4); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); font-weight: 650; cursor: pointer; transition: transform var(--dur-slow) var(--ease-bounce); }
 .setup-areas button:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 .setup-areas button[aria-pressed="true"] { background: var(--area-wash); box-shadow: 0 0 0 2px var(--area); }
 .setup-areas svg, .setup-areas button > span { color: var(--area); }
-.setup-about { min-height: 5.5rem; }
+.setup-about { min-height: 3rem; }

@@ -287,6 +287,9 @@ export type Person = {
   private: boolean;
   ring: Ring;
   handle?: string;
+  /** Only on yourself, from the setup: a small square JPEG as a data: address, and the birth date. */
+  picture?: string;
+  birthDate?: DayKey;
   facts: Fact[];
 } & Partial<Record<RelationKey, string[]>>;
 

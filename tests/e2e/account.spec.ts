@@ -72,23 +72,23 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await look(page);
   await next(page, 'I saved it');
 
-  // The profile prepared on the server is there already. A file can replace it, with a guess to settle.
-  await expect(step(page, 'What should Memoria call you?')).toBeVisible();
-  await expect(page.getByLabel('Your name')).toHaveValue('Prepared Person');
-  await expect(page.getByText('with 1 fact to check')).toBeVisible();
-  await page.getByLabel('Choose a profile file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
-  await expect(page.getByText('That file is not a Memoria profile.')).toBeVisible();
-  await page.getByLabel('Choose a profile file').setInputFiles({ name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ name: 'Sample Person', groups: ['Tester'], facts: [{ text: 'Likes tea' }, { text: 'Climbs on Sundays', note: 'The day may have changed.' }, { text: 'Not true' }] })) });
-  await expect(page.getByLabel('Your name')).toHaveValue('Sample Person');
+  // The profile prepared on the server is there already.
+  await expect(step(page, 'Your profile')).toBeVisible();
+  await expect(page.getByLabel('Nickname')).toHaveValue('Prepared');
+  await page.getByLabel('Add a picture').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  await expect(page.getByText('That picture could not be opened.')).toBeVisible();
+  await page.getByLabel('Add a picture').setInputFiles('public/icons/icon-192.png');
+  await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
+  await page.getByLabel('Nickname').fill('Sample');
+  await page.getByLabel('Birth date').fill('2000-01-31');
   await look(page);
   await next(page, 'Continue');
-  await expect(step(page, 'Is this right?')).toBeVisible();
+  await expect(step(page, 'Is this you?')).toBeVisible();
   await page.getByRole('button', { name: 'Remove: Not true' }).click();
   await page.getByRole('button', { name: 'That’s right: Likes tea' }).click();
   await expect(page.getByText('Please check', { exact: true })).toHaveCount(1);
-  await expect(page.getByText('The day may have changed.')).toBeVisible();
   await look(page);
-  await next(page, 'Looks right');
+  await next(page, 'Looks good');
 
   await page.getByLabel('Today’s one thing').fill('Try the setup');
   await look(page);
@@ -97,7 +97,7 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await look(page);
   await next(page, 'Save it');
   await page.getByRole('button', { name: 'Rhythm' }).click();
-  await expect(page.getByText(/habits you want to keep/)).toBeVisible();
+  await expect(page.getByText('Your daily habits.')).toBeVisible();
   await look(page);
   await next(page, 'Continue');
   await expect(step(page, 'You’re all set, Sample')).toBeVisible();
@@ -105,10 +105,14 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await next(page, 'Open Memoria');
 
   await expect(homeHeading(page)).toBeVisible();
-  await expect(page.getByRole('link', { name: /Sample Person/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Sample/ })).toBeVisible();
   await expect(page.getByText('Try the setup')).toBeVisible();
   await page.goto('/#/network/person/me');
   await expect(page.getByText('Climbs on Sundays')).toBeVisible();
+
+  const kept = await page.evaluate(() => (JSON.parse(localStorage.getItem('memoria:data') ?? '{}') as { data?: { people: { is_self?: boolean; birthDate?: string; picture?: string }[] } }).data?.people.find((p) => p.is_self));
+  expect(kept?.birthDate).toBe('2000-01-31');
+  expect(kept?.picture).toMatch(/^data:image\/jpeg;base64,/);
 
   // Setup is closed for good: another device gets the sign-in, not the setup.
   const other = await context.browser()!.newContext({ baseURL: new URL(page.url()).origin });
@@ -123,7 +127,7 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await phone.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await next(phone, 'Sign in');
   // The profile followed; the setup does not come back.
-  await expect(phone.getByRole('link', { name: /Sample Person/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: /^Sample/ })).toBeVisible();
 
   // Signing out locks the saved app too, and reaches the screen that was open after signing in again.
   await page.goto('/#/focus?core');

@@ -6,23 +6,25 @@ import { TextArea, TextField } from '../components/Field';
 import { Pill } from '../components/Pill';
 import { saveProfile, getProfile } from '../core/account';
 import { useAppData } from '../core/data-context';
-import { asPerson, emptyProfile, parseProfileFile, PROFILE_LIMITS, readProfile, type Profile } from '../core/profile';
+import { dayKey } from '../core/dates';
+import { asPerson, emptyProfile, PROFILE_LIMITS, readProfile, type Profile } from '../core/profile';
 import { REGIONS } from '../core/regions.manifest';
 import { navigate } from '../core/router';
 import type { AppData, RegionId } from '../core/types';
+import { Picture } from './Picture';
 import { ACCOUNT_STEPS, Step } from './Step';
 
 const STEPS = ['name', 'facts', 'today', 'note', 'areas', 'done'] as const;
 type StepId = (typeof STEPS)[number];
 
 const ABOUT: Record<RegionId, string> = {
-  pulse: 'How today stands: your sleep, your one thing, your meals and what is still open.',
-  focus: 'Your projects, your tasks and the next deadline.',
-  body: 'Your training and your food.',
-  rhythm: 'The habits you want to keep, and a short reset when you need one.',
-  mind: 'A map of everything you saved and how it connects.',
-  notes: 'Thoughts you type or say. Your own words always come first.',
-  network: 'The people in your life and how you know them.',
+  pulse: 'Your day at a glance.',
+  focus: 'Projects, tasks and deadlines.',
+  body: 'Training and food.',
+  rhythm: 'Your daily habits.',
+  mind: 'A map of all you saved.',
+  notes: 'Thoughts you type or say.',
+  network: 'The people in your life.',
 };
 
 export default function Setup({ only, data }: { only: 'all' | 'profile'; data: AppData }) {
@@ -56,7 +58,7 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
   const keep = async (settled: boolean): Promise<boolean> => {
     const tidy = readProfile(profile);
     if (!tidy) {
-      setError(`Keep your name under ${PROFILE_LIMITS.name} characters without [ ] or |, and each line under ${PROFILE_LIMITS.fact}.`);
+      setError('Something is too long, or your nickname has [ ] or | in it.');
       return false;
     }
     setBusy(true);
@@ -79,32 +81,22 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
   const skip = { label: 'Skip the rest', onClick: () => void finish() };
 
   if (step === 'name') {
-    const take = async (file?: File) => {
-      if (!file) return;
-      const read = parseProfileFile(await file.text());
-      if (!read) return setError('That file is not a Memoria profile.');
-      setError('');
-      setProfile(read);
+    const next = async () => {
+      if (!profile.name.trim()) return setError('Type your nickname first.');
+      if (profile.birthDate && profile.birthDate >= dayKey(new Date())) return setError('Check your birth date.');
+      if (await keep(false)) go('facts');
     };
     return (
-      <Step at={at} title="What should Memoria call you?" lead={profile.facts.length ? `Your profile is here, with ${profile.facts.length} ${profile.facts.length === 1 ? 'fact' : 'facts'} to check next.` : undefined} next="Continue" busy={busy} error={error} onNext={() => { if (!profile.name.trim()) setError('Type a name first, or skip.'); else void keep(false).then((ok) => { if (ok) go('facts'); }); }} aside={only === 'all' ? skip : { label: 'Cancel', onClick: () => navigate('#/') }}>
-        <TextField label="Your name" autoComplete="name" value={profile.name} maxLength={PROFILE_LIMITS.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
-        <TextField label="A few words under it" hint="Optional. Separate them with commas, like Student, Climber." defaultValue={profile.groups.join(', ')} key={profile.groups.join()} onBlur={(e) => setProfile({ ...profile, groups: e.target.value.split(',').map((g) => g.trim()).filter(Boolean) })} />
-        <div className="setup-card">
-          <b>Have a prepared profile?</b>
-          <p>Choose the file. It is saved behind your sign-in, so your other devices get it too.</p>
-          <span className="setup-file">
-            <Button tabIndex={-1} aria-hidden>Choose a profile file</Button>
-            <input type="file" accept="application/json,.json" aria-label="Choose a profile file" onChange={(e) => void take(e.target.files?.[0])} />
-          </span>
-        </div>
+      <Step at={at} title="Your profile" next="Continue" busy={busy} error={error} onNext={() => void next()} aside={only === 'all' ? skip : { label: 'Cancel', onClick: () => navigate('#/') }}>
+        <Picture value={profile.picture} onChange={(picture) => { setError(picture ? '' : 'That picture could not be opened. Try another one.'); if (picture) setProfile({ ...profile, picture }); }} />
+        <TextField label="Nickname" autoComplete="nickname" value={profile.name} maxLength={PROFILE_LIMITS.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
+        <TextField label="Birth date" hint="For your life bar." type="date" autoComplete="bday" min="1900-01-01" max={dayKey(new Date())} value={profile.birthDate ?? ''} onChange={(e) => setProfile({ ...profile, birthDate: e.target.value || undefined })} />
       </Step>
     );
   }
   if (step === 'facts') {
-    const guesses = profile.facts.filter((f) => f.guess).length;
     return (
-      <Step at={at} title={profile.facts.length ? 'Is this right?' : 'Anything Memoria should know?'} lead={guesses ? `${guesses} ${guesses === 1 ? 'needs' : 'need'} a look and ${guesses === 1 ? 'is' : 'are'} marked. Keep, change or remove each one. What you leave marked stays a guess.` : 'These are the facts on your profile. You can come back to them any time.'} next={only === 'all' ? 'Looks right' : 'Save'} busy={busy} error={error} onBack={back} onNext={() => { if (only === 'profile') void finish(); else void keep(false).then((ok) => { if (ok) go('today'); }); }} aside={only === 'all' ? skip : undefined}>
+      <Step at={at} title={profile.facts.length ? 'Is this you?' : 'Tell Memoria about you'} next={only === 'all' ? 'Looks good' : 'Save'} busy={busy} error={error} onBack={back} onNext={() => { if (only === 'profile') void finish(); else void keep(false).then((ok) => { if (ok) go('today'); }); }} aside={only === 'all' ? skip : undefined}>
         <Facts profile={profile} onChange={setProfile} />
       </Step>
     );
@@ -117,7 +109,7 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
       else setError(result.error.message);
     };
     return (
-      <Step at={at} title="What is today’s one thing?" lead="Memoria keeps one thing at the top of your day. Everything else can wait behind it." next={today.trim() ? 'Set it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
+      <Step at={at} title="What is today’s one thing?" next={today.trim() ? 'Set it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
         <TextField label="Today’s one thing" value={today} maxLength={120} onChange={(e) => setToday(e.target.value)} />
       </Step>
     );
@@ -132,25 +124,25 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
       go('areas');
     };
     return (
-      <Step at={at} title="Save your first thought" lead="Write it the way it comes. Add a #tag to find it with others like it, or [[a link]] to connect it." next={note.trim() ? 'Save it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
+      <Step at={at} title="Save your first thought" lead="Write it the way it comes." next={note.trim() ? 'Save it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
         <TextArea label="Your thought" value={note} onChange={(e) => setNote(e.target.value)} />
       </Step>
     );
   }
   if (step === 'areas') {
     return (
-      <Step at={at} title="Tap an area to meet it" lead="They all live on your Home screen." next="Continue" onNext={() => go('done')} onBack={back} aside={skip}>
+      <Step at={at} title="Tap to look around" next="Continue" onNext={() => go('done')} onBack={back} aside={skip}>
         <ul className="setup-areas">
           {REGIONS.map(({ id, name, icon: Icon }) => (
             <li key={id}><button type="button" data-area={id} aria-pressed={area === id} onClick={() => setArea(id)}><Icon size={26} filled />{name}</button></li>
           ))}
         </ul>
-        <p className="setup-lead setup-about" role="status">{area ? ABOUT[area] : 'Pick any one to start.'}</p>
+        <p className="setup-lead setup-about" role="status">{area ? ABOUT[area] : ''}</p>
       </Step>
     );
   }
   return (
-    <Step mark at={at} title={profile.name ? `You’re all set, ${profile.name.split(' ')[0]}` : 'You’re all set'} lead="Your profile and your sign-in are in the Core sheet, at the top right. The rest of what you see is made-up sample data, and what you save stays on this device for now." next="Open Memoria" busy={busy} error={error} onNext={() => void finish()} onBack={back} />
+    <Step mark at={at} title={profile.name ? `You’re all set, ${profile.name.split(' ')[0]}` : 'You’re all set'} lead="What you see next is sample data until you add your own. It stays on this device for now." next="Open Memoria" busy={busy} error={error} onNext={() => void finish()} onBack={back} />
   );
 }
 
@@ -169,7 +161,6 @@ function Facts({ profile, onChange }: { profile: Profile; onChange: (profile: Pr
             {editing === i
               ? <TextArea label={`Fact ${i + 1}`} rows={3} autoFocus value={fact.text} maxLength={PROFILE_LIMITS.fact} onChange={(e) => put(i, { text: e.target.value, guess: false })} />
               : <p>{fact.text}</p>}
-            {fact.guess && fact.note && <p className="setup-note">{fact.note}</p>}
             {fact.guess && <div><Pill tone="warning">Please check</Pill></div>}
             <div className="setup-actions">
               {fact.guess && <Button onClick={() => put(i, { text: fact.text, guess: false })} aria-label={`That’s right: ${fact.text}`}>That’s right</Button>}

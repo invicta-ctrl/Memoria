@@ -29,7 +29,7 @@ const SavedUsername = ({ username }: { username: string }) => <input hidden type
 function RecoveryCode({ code, at, onNext }: { code: string; at?: number; onNext: () => void }) {
   const [copied, setCopied] = useState('');
   return (
-    <Step at={at} title="Save your recovery code" lead="If you ever forget your password, this is the way back in. It is shown only now, so keep it somewhere safe, like your password manager." next="I saved it" onNext={onNext}>
+    <Step at={at} title="Save your recovery code" lead="You need it if you forget your password. It shows only once." next="I saved it" onNext={onNext}>
       <p className="setup-code num">{code}</p>
       <div className="setup-actions">
         <Button onClick={() => navigator.clipboard.writeText(code).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
@@ -53,7 +53,7 @@ function SetUp() {
 
   if (step === 'welcome') {
     return (
-      <Step mark at={1} title="Welcome to Memoria" lead="Your second brain, in one place. First you make your sign-in, then we check your profile and take a short tour." next="Get started" onNext={() => go('username')} />
+      <Step mark at={1} title="Welcome to Memoria" lead="Your second brain, in one place." next="Get started" onNext={() => go('username')} />
     );
   }
   if (step === 'username') {
@@ -63,7 +63,7 @@ function SetUp() {
       else go('password');
     };
     return (
-      <Step at={2} title="Pick a username" lead="You type it when you sign in. Nobody else sees it." next="Continue" onNext={next} onBack={() => go('welcome')}>
+      <Step at={2} title="Pick a username" next="Continue" onNext={next} onBack={() => go('welcome')}>
         <TextField label="Username" {...usernameProps} autoFocus value={username} error={error} onChange={(e) => setUsername(e.target.value)} />
       </Step>
     );
@@ -81,7 +81,7 @@ function SetUp() {
       go('code');
     };
     return (
-      <Step at={3} title="Make a strong password" lead="Only a scrambled form of it leaves this device." next="Create my account" onNext={() => void next()} busy={busy} onBack={() => go('username')}>
+      <Step at={3} title="Make a strong password" lead="It never leaves this device." next="Create my account" onNext={() => void next()} busy={busy} onBack={() => go('username')}>
         <SavedUsername username={username} />
         <PasswordField isNew autoFocus value={password} onChange={setPassword} hint={`At least ${PASSWORD_MIN} characters. A few words together work well.`} error={error} />
       </Step>
@@ -108,7 +108,7 @@ function Recover({ onBack }: { onBack: () => void }) {
     else setError(answer.message);
   };
   return (
-    <Step title="Set a new password" lead="Type the recovery code you saved during setup. Every other device is signed out." next="Save and sign in" onNext={() => void next()} busy={busy} onBack={onBack} error={error}>
+    <Step title="Set a new password" lead="Your other devices will be signed out." next="Save and sign in" onNext={() => void next()} busy={busy} onBack={onBack} error={error}>
       <TextField label="Recovery code" name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
       <PasswordField isNew value={password} onChange={setPassword} hint={`At least ${PASSWORD_MIN} characters.`} />
     </Step>
