@@ -186,11 +186,8 @@
 .body-detail { display: flex; flex-direction: column; width: 100%; max-width: var(--column-max); margin: 0 auto; }
 .body-detail > .page-bar { position: relative; z-index: 1; }
 .body-detail > .page-bar .round { color: var(--text); }
-.body-detail > .body-stage { --covered: 9rem; height: clamp(22rem, 65svh, 44rem); }
-/* A small, quiet switch. */
-.body-detail > .body-stage > .segmented { position: absolute; top: var(--space-1); right: 0; flex-direction: column; gap: 0; padding: 0; background: var(--glass); box-shadow: var(--box-shadow); }
-.body-detail > .body-stage > .segmented .segment { flex: none; font-size: var(--text-xs); }
-.body-detail > .body-stage > .segmented .segment[data-state="checked"] { background: var(--fill-strong); color: var(--text); }
+/* As tall as it can be with Start still above the tab bar. */
+.body-detail > .body-stage { --covered: 9rem; height: clamp(26rem, calc(100svh - 15rem), 44rem); }
 .body-detail > .body-frost { margin-top: -9rem; gap: var(--space-3); padding-top: var(--space-2); }
 /* The workout's exercises in a row over the foot of the figure; the chosen one is the current choice. */
 .body-choose { display: flex; gap: var(--space-2); height: 100%; padding: var(--space-1) var(--live-edge, 0px); overflow-x: auto; scrollbar-width: none; }
@@ -224,7 +221,6 @@
 @media (max-width: 767.98px) {
   .body-detail > :is(.body-stage, .body-frost), .body-lift > :is(.body-stage, .body-frost) { margin-inline: calc(-1 * var(--space-4)); }
   .body-detail > .body-stage { --live-edge: var(--space-4); }
-  .body-detail > .body-stage > .segmented { right: var(--space-4); }
   .body-detail > .body-frost { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
 }
 

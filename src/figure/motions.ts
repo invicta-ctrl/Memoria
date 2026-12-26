@@ -6,30 +6,29 @@ export type Prop = 'barbell' | 'dumbbells' | 'bench' | 'bar' | 'cable';
 
 /**
  * The part of the body a screen shows: from `bottom` to `top` and `width` across, as shares of the standing height,
- * with 0 at the feet. It is known before the model is, so the still picture and the 3D body are framed alike.
+ * with 0 at the feet. It frames the still picture, which is up before the model is. The 3D body then takes the
+ * same bottom for arm work and fits everything else to what its clip really does (live.ts).
  */
 export interface Frame { bottom: number; top: number; width: number }
 
-const FULL: Frame = { bottom: -0.02, top: 1.06, width: 0.62 };
-/** A barbell is wider than the body. */
-const WIDE: Frame = { ...FULL, width: 1.15 };
+const FULL: Frame = { bottom: -0.005, top: 1.035, width: 0.62 };
 /** From the thighs up, for arm work: the body is large and the hands stay in view. */
-const UPPER: Frame = { bottom: 0.36, top: 1.06, width: 0.62 };
+const UPPER: Frame = { ...FULL, bottom: 0.36 };
 
 export const MOTIONS: Record<MotionId, { props: readonly Prop[]; frame: Frame }> = {
-  squat: { props: ['barbell'], frame: WIDE },
-  bench: { props: ['barbell', 'bench'], frame: WIDE },
-  deadlift: { props: ['barbell'], frame: WIDE },
-  press: { props: ['barbell'], frame: { bottom: 0.36, top: 1.3, width: 1.15 } },
-  row: { props: ['barbell'], frame: WIDE },
+  squat: { props: ['barbell'], frame: FULL },
+  bench: { props: ['barbell', 'bench'], frame: FULL },
+  deadlift: { props: ['barbell'], frame: FULL },
+  press: { props: ['barbell'], frame: { ...UPPER, top: 1.25 } },
+  row: { props: ['barbell'], frame: FULL },
   pullup: { props: ['bar'], frame: { ...FULL, top: 1.35 } },
-  incline: { props: ['dumbbells', 'bench'], frame: WIDE },
-  rdl: { props: ['barbell'], frame: WIDE },
-  lunge: { props: ['dumbbells'], frame: { ...FULL, width: 0.9 } },
+  incline: { props: ['dumbbells', 'bench'], frame: FULL },
+  rdl: { props: ['barbell'], frame: FULL },
+  lunge: { props: ['dumbbells'], frame: FULL },
   curl: { props: ['dumbbells'], frame: UPPER },
   pushdown: { props: ['cable'], frame: UPPER },
   lateral: { props: ['dumbbells'], frame: { ...UPPER, width: 1.05 } },
-  plank: { props: [], frame: WIDE },
+  plank: { props: [], frame: FULL },
   stand: { props: [], frame: FULL },
 };
 

@@ -103,6 +103,16 @@ test('it turns by buttons, keyboard, drag and Front and Back, and pauses', async
   await openLive(page);
   await expect(side(page, 'Front')).toBeChecked();
   expect(await drawing(page, 2)).toBeGreaterThan(0);
+  // One row under the figure, so that nothing covers what is held.
+  const middle = async (of: ReturnType<typeof button>) => {
+    const at = (await of.boundingBox())!;
+    return Math.round(at.y + at.height / 2);
+  };
+  const row = await middle(button(page, 'Turn left'));
+  expect(await middle(button(page, 'Turn right'))).toBe(row);
+  expect(await middle(side(page, 'Front'))).toBe(row);
+  const safe = await box(page, '.live-safe');
+  expect(row).toBeGreaterThan(safe.y + safe.height);
 
   await button(page, 'Turn right').click();
   await expect(picture(page)).toHaveAccessibleName(/^Turned view\./);

@@ -1,6 +1,6 @@
 // One saved workout, before it is done: the figure doing one of its exercises, large, and a smoked sheet over it from the waist.
 import { useState, type ReactNode } from 'react';
-import { buttonVariants, SegmentedControl } from '../../components';
+import { buttonVariants } from '../../components';
 import { BackIcon, PencilIcon, PlayIcon, TimerIcon } from '../../components/icons';
 import { useDraft } from '../../core/drafts';
 import { href } from '../../core/router';
@@ -71,7 +71,6 @@ function Shown({ data, today, workout, back }: { data: AppData; today: DayKey; w
             </div>
           )}
         </LiveFigure>
-        <SegmentedControl label="Side" options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={view ?? ''} onChange={(side) => side && setView(side)} />
       </div>
 
       <section className="body-frost body-about" aria-labelledby="body-about">

@@ -1,6 +1,7 @@
 // The figure that moves. The still picture shows at once, framed like the 3D body that takes its place, and stays
 // when that cannot be drawn: no WebGL, no file, a lost context, or a browser asked to save data.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { SegmentedControl } from '../components';
 import { PauseIcon, PlayIcon, TurnLeftIcon, TurnRightIcon } from '../components/icons';
 import { useThemeName } from '../core/theme';
 import { hasWebGL } from '../core/webgl';
@@ -81,13 +82,16 @@ export function LiveFigure({ motion, props, lit, view, onView, alt, children }: 
         </div>
         <div className="live-canvas" ref={canvas} />
       </div>
-      {live && (
-        <div className="live-controls">
-          <button type="button" className="round" aria-label="Turn left" onClick={() => live.turnBy(-Math.PI / 4)}><TurnLeftIcon size={20} /></button>
-          {moves && <button type="button" className="round" aria-label={playing ? 'Pause the motion' : 'Play the motion'} onClick={() => setPlaying(!playing)}>{playing ? <PauseIcon size={20} /> : <PlayIcon size={20} filled />}</button>}
-          <button type="button" className="round" aria-label="Turn right" onClick={() => live.turnBy(Math.PI / 4)}><TurnRightIcon size={20} /></button>
+      <div className="live-controls">
+        {/* Their places are kept before the body is there, so that nothing moves when it arrives. */}
+        <div className="live-buttons" style={live ? undefined : { visibility: 'hidden' }}>
+          <button type="button" className="round" aria-label="Turn left" onClick={() => live?.turnBy(-Math.PI / 4)}><TurnLeftIcon size={20} /></button>
+          {(!live || moves) && <button type="button" className="round" aria-label={playing ? 'Pause the motion' : 'Play the motion'} onClick={() => setPlaying(!playing)}>{playing ? <PauseIcon size={20} /> : <PlayIcon size={20} filled />}</button>}
+          <button type="button" className="round" aria-label="Turn right" onClick={() => live?.turnBy(Math.PI / 4)}><TurnRightIcon size={20} /></button>
         </div>
-      )}
+        {/* Neither side is marked once it has been turned elsewhere, so that either can be asked for. */}
+        <SegmentedControl label="Side" options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={view ?? ''} onChange={(side) => side && onView(side)} />
+      </div>
       {children && <div className="live-under">{children}</div>}
     </div>
   );

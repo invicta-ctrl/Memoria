@@ -1,6 +1,6 @@
 // The live 3D figure: the model with its clips, our own studio light, and the worked muscles drawn in its skin.
 // Only ever loaded with import(), which keeps three and the model out of every other screen.
-import { AnimationMixer, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type AnimationAction, type BufferGeometry, type Material, type Object3D } from 'three';
+import { AnimationMixer, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type AnimationAction, type AnimationClip, type BufferGeometry, type Material, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { tokenRgb } from '../core/theme';
 import { MUSCLE_GROUPS } from '../core/types';
@@ -29,7 +29,7 @@ function patch(material: MeshStandardMaterial, uniforms: object, muscles: boolea
   material.customProgramCacheKey = () => `figure-${muscles}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    const shared = `varying vec3 vRest;\n${muscles ? 'varying float vGlow;\n' : ''}`;
+    const shared = `varying vec3 vRest;\n${muscles ? 'varying float vCover;\nvarying float vTone;\n' : ''}`;
     shader.vertexShader = `${shared}${muscles ? 'attribute vec4 muscle;\nuniform float uLit[12];\n' : ''}${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -37,9 +37,10 @@ function patch(material: MeshStandardMaterial, uniforms: object, muscles: boolea
       #ifdef USE_SKINNING
       vRest = (bindMatrix * vec4(position, 1.0)).xyz;
       #endif
-      ${muscles ? 'vGlow = uLit[int(muscle.r * 16.0 + 0.5)] * smoothstep(0.0, 0.45, muscle.g);' : ''}`,
+      ${muscles ? `vTone = uLit[int(muscle.r * 16.0 + 0.5)];
+      vCover = smoothstep(0.0, 0.45, muscle.g) * min(1.0, vTone * 1.35);` : ''}`,
     );
-    shader.fragmentShader = `${shared}uniform vec3 uAccent;\nuniform vec3 uRim;
+    shader.fragmentShader = `${shared}uniform vec3 uAccent;\nuniform vec3 uSoft;\nuniform vec3 uRim;
       float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noise(vec3 x) {
         vec3 i = floor(x), f = fract(x);
@@ -56,16 +57,20 @@ function patch(material: MeshStandardMaterial, uniforms: object, muscles: boolea
         #ifdef USE_AOMAP
         fibre = texture2D(aoMap, vAoMapUv).g;
         #endif
-        float glow = clamp(vGlow, 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent * (0.35 + 1.0 * smoothstep(0.15, 0.85, fibre)), glow * 0.95);` : ''}`,
+        float cover = clamp(vCover, 0.0, 1.0);
+        // The most worked muscle is the full orange; one that helps is lighter and softer, never darker.
+        vec3 worked = mix(uSoft, uAccent, smoothstep(0.55, 0.95, vTone));
+        float strand = smoothstep(0.15, 0.85, fibre);
+        diffuseColor.rgb = mix(diffuseColor.rgb, worked * (0.75 + 0.45 * strand), cover * 0.95);` : ''}`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + grain * 0.25, 0.0, 1.0);')
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-        totalEmissiveRadiance += uRim * edge * smoothstep(0.1, 0.9, abs(normal.x) + 0.2 * normal.y);
-        ${muscles ? 'totalEmissiveRadiance += uAccent * glow * 0.08;' : ''}`,
+        // Stronger on the side the glow comes from, and on the cloth, so black shorts keep their shape.
+        totalEmissiveRadiance += uRim * edge * smoothstep(0.1, 0.9, abs(normal.x) + 0.2 * normal.y) * (normal.x > 0.0 ? 1.0 : 0.6) * ${muscles ? '1.0' : '2.4'};
+        ${muscles ? 'totalEmissiveRadiance += worked * cover * (0.06 + 0.24 * vTone * strand);' : ''}`,
       );
   };
 }
@@ -100,6 +105,7 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
   const uniforms = {
     uLit: { value: lit },
     uAccent: { value: new Color() },
+    uSoft: { value: new Color() },
     uRim: { value: new Color() },
   };
   const skin = new MeshStandardMaterial({ roughness: 0.52 });
@@ -193,11 +199,45 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
     });
   };
 
+  const mixer = new AnimationMixer(model);
+  let action: AnimationAction | undefined;
+  /** How far the body itself goes over a clip, as shares of its height. What it holds may run off the sides. */
+  const reaches = new Map<AnimationClip, { bottom: number; top: number; across: number }>();
+  const reach = (clip: AnimationClip) => {
+    let found = reaches.get(clip);
+    if (found) return found;
+    const box = new Box3();
+    const point = new Vector3();
+    const facing = pivot.rotation.y;
+    pivot.rotation.y = 0;
+    for (let step = 0; step <= 8; step += 1) {
+      mixer.setTime((clip.duration * step) / 8);
+      scene.updateMatrixWorld();
+      model.traverse((node) => {
+        const mesh = node as Mesh;
+        if (!mesh.isMesh) return;
+        const count = mesh.geometry.getAttribute('position').count;
+        // Every fifth point is enough to find the edges.
+        for (let i = 0; i < count; i += 5) box.expandByPoint(mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld));
+      });
+    }
+    pivot.rotation.y = facing;
+    const { min, max } = box;
+    // The wider of front and side, so that turning it cuts nothing off.
+    found = { bottom: min.y / height, top: max.y / height, across: (2 * Math.max(-min.x, max.x, -min.z, max.z)) / height };
+    reaches.set(clip, found);
+    return found;
+  };
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 60);
   const frame = () => {
     const [width, tall, safeWidth, safeTall] = [host.clientWidth, host.clientHeight, safe.clientWidth, safe.clientHeight];
     if (!width || !safeWidth || !safeTall) return;
-    const { bottom, top, width: across } = MOTIONS[motion].frame;
+    const still = MOTIONS[motion].frame;
+    const real = action && reach(action.getClip());
+    // Arm work keeps its crop at the thighs; the rest is what the body does over the whole clip.
+    const bottom = real && still.bottom < 0.1 ? real.bottom - 0.005 : still.bottom;
+    const top = real ? real.top + 0.035 : still.top;
+    const across = real ? real.across : still.width;
     /** Pixels to a metre, as the still picture is scaled in figure.css. */
     const scale = Math.min(safeTall / ((top - bottom) * height), safeWidth / (across * height));
     const middle = ((top + bottom) / 2) * height - (tall - safeTall) / 2 / scale;
@@ -207,8 +247,6 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
     camera.updateProjectionMatrix();
   };
 
-  const mixer = new AnimationMixer(model);
-  let action: AnimationAction | undefined;
   let playing = false;
   let angle = 0;
   let turned = 0;
@@ -297,15 +335,18 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
     steel.color.copy(colour('--text-3'));
     iron.color.copy(colour(dark ? '--surface-3' : '--text-2'));
     uniforms.uAccent.value.copy(colour('--accent'));
+    uniforms.uSoft.value.copy(colour('--accent').lerp(colour('--accent-2'), 0.75));
     // The studio around it: white in light, a warm light from behind in dark.
     const white = colour(dark ? '--text' : '--surface-1');
-    // Only half as warm as the orange, so that nothing but a worked muscle reads as lit.
-    const warm = dark ? colour('--accent-2').lerp(white, 0.55) : white;
-    uniforms.uRim.value.copy(warm).multiplyScalar(dark ? 0.32 : 0.4);
+    // Golden, not the muscles' orange, so that nothing but a worked muscle reads as lit.
+    const warm = dark ? colour('--accent-2').lerp(white, 0.25) : white;
+    uniforms.uRim.value.copy(warm).multiplyScalar(dark ? 0.42 : 0.4);
     key.color.copy(white);
     sky.color.copy(white);
     sky.groundColor.copy(colour(dark ? '--surface-2' : '--text-3'));
     for (const light of rims) light.color.copy(warm);
+    // The right rim is the glow's side (figure.css).
+    rims[1]!.intensity = dark ? 3.4 : 2.6;
     floor.material.color.copy(cloth.color);
     floor.material.opacity = dark ? 0.7 : 0.35;
     wake();
@@ -323,9 +364,9 @@ export async function createLive(host: HTMLElement, safe: HTMLElement, { onLost,
         mixer.stopAllAction();
         const clip = gltf.animations.find((c) => c.name === motion) ?? gltf.animations.find((c) => c.name === 'stand');
         action = clip && mixer.clipAction(clip).play();
+        frame();
         // At rest it holds the middle of the repetition, where the movement shows most.
         mixer.setTime(!playing && clip && clip.name !== 'stand' ? clip.duration / 2 : 0);
-        frame();
       }
       // The first frame is drawn here and now, so the still picture can give way to it without a blank.
       if (!drawn) {

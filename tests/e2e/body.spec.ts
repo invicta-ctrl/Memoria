@@ -87,7 +87,7 @@ test('the filters show only the groups that are there, and a card opens its work
   await expect(page.getByRole('link', { name: 'Start Upper A' })).toBeInViewport({ ratio: 1 });
   const figure = page.getByRole('img', { name: /^Front view\. Works chest/ });
   await expect(figure).toBeVisible();
-  await expect.poll(() => figure.locator('img').evaluateAll((images) => images.map((img) => (img as HTMLElement).dataset.part).filter((part) => part !== 'figure').sort())).toEqual(['back', 'biceps', 'chest', 'forearms', 'shoulders', 'triceps']);
+  await expect(page.locator('.live')).toHaveAttribute('data-live', 'bench', { timeout: 30_000 });
   await page.getByRole('radio', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('img', { name: /^Back view\./ })).toBeVisible();
   await checkAll(page);
