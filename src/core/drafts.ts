@@ -51,6 +51,13 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+// Another tab of the app wrote: read the device again, so that neither writes over the other's words.
+globalThis.window?.addEventListener('storage', (event) => {
+  if (event.key !== DRAFTS_KEY && event.key !== null) return;
+  drafts = null;
+  for (const listener of listeners) listener();
+});
+
 /** A text box's words. Two boxes with the same key show the same words. */
 export function useDraft(key: string): [string, (text: string) => void] {
   return [useSyncExternalStore(subscribe, () => readDraft(key)), (text) => writeDraft(key, text)];

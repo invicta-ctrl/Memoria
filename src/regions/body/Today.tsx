@@ -6,6 +6,7 @@ import { fuelTarget, fuelTotals } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, SessionType } from '../../core/types';
 import { ChangeSheet, slotKey } from './ChangeSheet';
+import { ContinueSession } from './Lift';
 import { detail, outcome, timeline, type TimelineItem } from './logic';
 import { dayName, weekPlan, type WeekSession } from './plan';
 
@@ -18,6 +19,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
   if (!data.body.split.length && !data.body.workouts.length && !items.length) {
     return (
       <div className="body-column body-narrow">
+        <ContinueSession />
         <p className="card body-rest-day">Write your first workout and it shows here.</p>
         <a className={buttonVariants({ variant: 'primary', block: true })} href={href('body', 'workout', 'new')}><PlusIcon size={18} />New workout</a>
       </div>
@@ -51,6 +53,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
 
   return (
     <div className="body-column body-narrow">
+      <ContinueSession />
       <dl className="body-totals">
         <div className="card"><dd>{Math.abs(left).toLocaleString('en-US')}</dd><dt>{left < 0 ? 'kcal over' : 'kcal left'}</dt></div>
         <div className="card"><dd>{Math.max(0, protein)} g</dd><dt>protein left</dt></div>
