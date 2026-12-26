@@ -5,8 +5,8 @@ import type { AppData, MindNode, Note, TextBlock } from './types';
 
 /** Where the words were found, best first: the person's note, their added thought, then only in others' or an AI's words. */
 export type Origin = 'own' | 'thought' | 'other' | 'ai' | 'derived';
-const ORIGINS: Origin[] = ['own', 'thought', 'other', 'ai', 'derived'];
-const originOf = ({ by, kind }: TextBlock): Origin => (by === 'me' ? (kind === 'thought' ? 'thought' : 'own') : kind === 'derived' ? 'derived' : by);
+export const ORIGINS: Origin[] = ['own', 'thought', 'other', 'ai', 'derived'];
+export const originOf = ({ by, kind }: TextBlock): Origin => (by === 'me' ? (kind === 'thought' ? 'thought' : 'own') : kind === 'derived' ? 'derived' : by);
 
 export interface NoteHit {
   note: Note;
@@ -22,7 +22,8 @@ export interface NoteMatch {
 /** A mark on more notes than this says too little about any one of them. */
 export const COMMON_MARK = 10;
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Without accents or capitals. Plain letters, most of what there is, skip the slow part. */
+export const fold = (text: string) => (/^[\x20-\x7e\n]*$/.test(text) ? text : text.normalize('NFD').replace(/\p{M}/gu, '')).toLowerCase();
 
 /** Notes holding every word, in any order and ignoring accents, own words first. Without words the order is kept. */
 export function searchNotes(notes: Note[], query: string): NoteHit[] {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- One search for everything from any screen (Ctrl or Cmd K on a PC): notes, tasks, people and workouts, with the line it was found in, one wrong letter forgiven, and times such as "last night".
 - Add opens ready to type, a note just saved can be undone with its words back in the box, and Voice note points to the keyboard's own mic first.
 - Save and restore a copy from Core, save the notes as Markdown files, see when the last copy was made, and save a copy before a reset. The browser is asked to keep the data.
 - Save in the browser's database, one row for each record, so far more fits and two open tabs keep both changes. What was saved before moves in by itself and the old copy stays.
