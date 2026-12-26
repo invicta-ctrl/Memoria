@@ -45,8 +45,9 @@
 }
 
 button.row { white-space: normal; }
-.row-press { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-spring); }
+.row-press { cursor: pointer; transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring); }
 .row-press:hover { background: var(--fill); }
+.row-press:active:not(:disabled) { background: var(--fill-strong); scale: var(--press-scale); transition-duration: var(--dur-press); }
 .row-press:focus-visible { outline-offset: -2px; }
 .row-text { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .row-title { font-weight: 600; }
@@ -55,6 +56,11 @@ button.row { white-space: normal; }
 .row-leading { justify-content: center; min-width: 40px; }
 .row-trailing { color: var(--text-2); }
 .row-chevron { flex: none; color: var(--text-3); }
+/* A row with its own action: the action is a sibling, so pressing it leaves the row still. */
+.row-split { display: flex; }
+.row-split > .row { flex: 1; min-width: 0; }
+.row-action { display: flex; flex: none; align-items: center; padding-right: var(--space-2); }
+.row-action > * { min-width: var(--tap); min-height: var(--tap); }
 
 /* Fields */
 .field { position: relative; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -65,7 +71,10 @@ button.row { white-space: normal; }
 .field-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
 /* Switch row */
-.switch-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; }
+.switch-row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; }
+.switch-row label::after { content: ""; position: absolute; inset: 0; }
+.switch-row label, .switch-row .switch:not(:disabled) { cursor: pointer; }
+.switch-row:has(.switch:disabled) label { cursor: default; }
 /* Inside a form, Radix adds a hidden checkbox shifted left by its own width; this keeps it on screen. */
 .switch-row > input { right: 0; }
 
@@ -136,6 +145,11 @@ button.row { white-space: normal; }
 .meter-value { color: var(--text-3); }
 .meter-track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--fill); }
 .meter-fill { height: 100%; border-radius: var(--radius-pill); background: var(--area, var(--accent)); transition: width var(--dur-slow) var(--ease-spring); }
+.meter-ring { align-items: center; text-align: center; }
+.meter-ring .meter-track { position: relative; display: grid; place-content: center; width: 7rem; height: 7rem; padding: var(--space-3); overflow: visible; border-radius: 50%; background: none; overflow-wrap: anywhere; line-height: 1.15; }
+/* The mask cuts the middle out; only its alpha counts, so any solid token will do. */
+.meter-ring .meter-track::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--area, var(--accent)) var(--meter-share), var(--area-track, var(--fill)) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); }
+.meter-ring b { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); }
 
 /* Day strip: one bar for each day, oldest first */
 .day-strip { display: flex; align-items: stretch; gap: 3px; height: 2.5rem; margin: 0; padding: 0; list-style: none; }
@@ -169,19 +183,18 @@ button.row { white-space: normal; }
 .hero-actions .btn-primary { flex: 1; max-width: 20rem; background: var(--area, var(--accent)); color: var(--surface-1); }
 .hero-actions .btn-secondary { background: var(--surface-1); }
 
-/* The pressable board: the link's ::after covers the box, and actions sit above it.
-   The var() fallbacks are the redesign contract's values for tokens theme.css does not have yet. */
+/* The pressable board: the link's ::after covers the box, and actions sit above it. */
 .board {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: var(--box-gap, var(--space-3));
+  gap: var(--box-gap);
   min-width: 0;
-  padding: var(--box-pad, var(--space-4));
-  border-radius: var(--box-radius, var(--radius-xl));
-  background: var(--box-bg, var(--surface-1));
-  box-shadow: var(--box-shadow, 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1));
+  padding: var(--box-pad);
+  border-radius: var(--box-radius);
+  background: var(--box-bg);
+  box-shadow: var(--box-shadow);
   color: var(--text);
   overflow-wrap: anywhere;
   transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring);
@@ -193,11 +206,11 @@ button.row { white-space: normal; }
 .board-link::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
 .board-link:focus-visible { outline: none; }
 .board:has(.board-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.board-status { margin-top: calc(-1 * var(--box-gap, var(--space-3))); color: var(--text-2); font-size: var(--text-sm); }
+.board-status { margin-top: calc(-1 * var(--box-gap)); color: var(--text-2); font-size: var(--text-sm); }
 .board-body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .board-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .board-actions > * { position: relative; z-index: 1; }
-.board[data-area] .board-actions .btn-primary { background: var(--area); color: var(--on-area, var(--surface-1)); }
+.board[data-area] .board-actions .btn-primary { background: var(--area); color: var(--on-area); }
 .board[data-state="attention"] { box-shadow: 0 0 0 1.5px var(--warning), var(--shadow-1); }
 .board[data-state="done"] { box-shadow: 0 0 0 1.5px var(--success), var(--shadow-1); }
 .board[data-state="attention"] .board-status { color: var(--warning); font-weight: 600; }
@@ -210,11 +223,8 @@ button.row { white-space: normal; }
 .board[data-mission] .board-actions .btn-secondary { background: transparent; box-shadow: inset 0 0 0 1.5px var(--on-hero-fill); color: var(--on-hero); }
 .board[data-mission] .board-actions :focus-visible { outline-color: var(--on-hero); }
 /* Only the link presses the board; an action leaves it still. The mission keeps its fill, which its text needs. */
-.board:has(.board-link:active) { scale: var(--press-scale, 0.98); transition-duration: var(--dur-press, var(--dur-fast)); }
-.board:not([data-mission]):has(.board-link:active) { background: var(--box-press, var(--surface-2)); }
-@media (prefers-reduced-motion: reduce) {
-  .board:has(.board-link:active) { scale: var(--press-scale, 1); }
-}
+.board:has(.board-link:active) { scale: var(--press-scale); transition-duration: var(--dur-press); }
+.board:not([data-mission]):has(.board-link:active) { background: var(--box-press); }
 
 /* The one-tap round check */
 .check { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--dur-slow) var(--ease-bounce); }

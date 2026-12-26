@@ -9,7 +9,7 @@ interface SwitchProps {
   disabled?: boolean;
 }
 
-/** A labelled iOS switch, sized as a full row. */
+/** A labelled iOS switch, sized as a full row. The label's ::after covers the row, so a press anywhere toggles once. */
 export function Switch({ label, description, checked, onCheckedChange, disabled }: SwitchProps) {
   const id = useId();
   return (
