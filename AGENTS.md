@@ -22,7 +22,7 @@ Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 1. **Check it is free.** `git fetch --prune`, then look at the remote branches and open pull requests. A task marked In progress belongs to another session until Earl gives it to you. At most three sessions change app code at the same time; reviews, documents and finished pull requests do not count. If nothing is free, say so and ask Earl.
 2. **Claim it.** Update `main`, create one short-lived branch per change (`feat/`, `fix/`, `chore/` or `docs/` plus a few words), add its section to docs/CURRENT.md, and push at once. The pushed branch is the claim.
 3. **Work** in small commits and push often. Never edit, clean or remove another session's branch or worktree. While building, run only the check that answers the question in front of you.
-4. **Finish.** Add a [CHANGELOG.md](CHANGELOG.md) entry and write the documents as they should read after the merge: your facts under "On `main`", your section deleted, your row in PLAN.md updated, SPEC.md corrected if the app now differs. Run the checks, push, and open a pull request into `main`. Its description carries the state from here on.
+4. **Finish.** Add a [CHANGELOG.md](CHANGELOG.md) entry and write the documents as they should read after the merge: your facts under "On `main`", your skills in "Skills used", your section deleted, your row in PLAN.md updated, SPEC.md corrected if the app now differs. Run the checks, push, and open a pull request into `main`. From here on its description carries the state, in place of your section. A screen change then gets its design audit and Earl's look on that pull request, and the findings are fixed or answered there before you ask to merge.
 5. **Wait** until the `checks` job is green on the latest commit. Fix a failure at its cause. Never skip a test or weaken a check to get green.
 6. **Merge** with a merge commit once Earl gives the go-ahead for that pull request. Never push to `main` directly: GitHub does not block it on the current plan, so the `.githooks/pre-push` hook and this rule do.
 7. **Clean up:** confirm the merged branch is gone, then `git switch main && git pull --prune` in your own clone and `git branch -d <branch>`.
@@ -47,7 +47,7 @@ Use a skill when its job comes up, not all of them. All of these are installed o
 | Tests | `e2e-testing` | Copy the pattern in `tests/e2e/support.ts` and `tests/unit/helpers.ts` |
 | A bug | `systematic-debugging` | Reproduce it, write the failing test, then fix the cause |
 | Review before a pull request | `gstack-review` | Reread the whole diff against SPEC.md and the invariants below |
-| Design audit | `impeccable` and `hallmark`, audit mode only, by a session that built none of it. Findings go in the pull request | Write "not run" and ask Earl for one. Your own review is not a substitute |
+| Design audit | `impeccable` and `hallmark`, audit mode only, by a session that built none of it. Findings go in the audited pull request; a baseline of `main` goes in docs/CURRENT.md | Write "not run" and ask Earl for one. Your own review is not a substitute |
 | Security review (stage 2) | `security-review` | Check `public/_headers`, storage and dependencies by hand |
 
 Log each skill in your section of docs/CURRENT.md: invoked or only read, on what, and the result. Never write "invoked" for a file you read, and say so when one could not run.

@@ -4,7 +4,7 @@ As of 2026-12-26, 09:50 (Asia/Manila). Branches move faster than this file, so c
 
 ## Next step
 
-**Pull request 4 (`feat/quieter-brain`) is finished and waits for Earl's yes to merge.** It goes first because it edits files that the redesign needs. Tasks 2 to 5 in [PLAN.md](PLAN.md) have a session at work, so a new agent does not start them. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask about pull request 4 and stop there.
+**Pull request 4 (`feat/quieter-brain`) is finished and waits for Earl's yes to merge.** It goes first because it edits files that the redesign needs. Tasks 2 to 5 in [PLAN.md](PLAN.md) have a session at work, so a new agent does not start them, and tasks 6 and 7 wait for Earl. If Earl hands one over, continue from its section below. If Earl gives you nothing, ask about pull request 4 and stop there.
 
 ## On `main`
 
@@ -32,7 +32,7 @@ As of 2026-12-26, 09:50 (Asia/Manila). Branches move faster than this file, so c
 ### `feat/shell-redesign`
 
 - **State:** only the contract is written, `docs/redesign/contract.md`: look, tokens, the `Board` card, who owns which file, and Home's content. No app code yet.
-- **Next:** before pictures, then the shell and Home. Home's boards wait for the `Board` commit from `feat/components-rebuild`, which this branch then merges. If that session has stopped too, ask Earl for both tasks.
+- **Next:** before pictures, then the shell and Home, leaving `AddSheet.tsx` and `src/core` until pull request 4 is merged. Home's boards wait for the `Board` commit from `feat/components-rebuild`, which this branch then merges. If that session has stopped too, ask Earl for both tasks.
 - **On the laptop:** worktree `.claude/worktrees/shell-redesign` in the main checkout, `E2E_PORT=8790`.
 - **For Earl, with the default until answered:** how real profile details get in (Home only shows them), a profile picture (initials), and a player level or total score (none, because the app has no such data).
 
