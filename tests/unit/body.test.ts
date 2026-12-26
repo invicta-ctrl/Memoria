@@ -1,36 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { previousSession } from '../../src/core/rules';
-import { MUSCLE_GROUPS, type SplitSession, type WorkoutSession } from '../../src/core/types';
+import { MUSCLE_GROUPS, type WorkoutSession } from '../../src/core/types';
 import { morphPart, PARTS } from '../../src/regions/body/figure';
-import { doneSets, draftFor, formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, recall, sameRun, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
+import { formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, sameRun, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
 import { apply, seed, TODAY } from './helpers';
 
-const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
 const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', date: '2026-03-02', completedAt: '2026-03-02T09:00:00.000Z', type: 'lift', title: 'Upper', sets: [], durationMin: 60, muscles: {}, intensity: 'moderate', ...more });
 const bench = (reps: number, loadKg: number) => ({ exerciseId: 'bench', reps, loadKg });
 
-describe('lift draft and recall', () => {
-  it('starts with exactly what was written, timed sets and empty weights too', () => {
-    expect(draftFor(upper).map((s) => [s.reps, s.loadKg, s.done])).toEqual([['6', '60', false], ['6', '60', false], ['6', '60', false]]);
-    const held: SplitSession = { ...upper, exercises: [{ exerciseId: 'plank', sets: 1, reps: 1, seconds: 45 }, { exerciseId: 'pullup', sets: 1, reps: 8 }] };
-    expect(draftFor(held).map((s) => [s.item, s.reps, s.seconds, s.loadKg])).toEqual([[0, '1', '45', '0'], [1, '8', undefined, '0']]);
-    expect(doneSets([{ ...draftFor(held)[0]!, done: true }])).toEqual([{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 45 }]);
-    expect(doneSets([{ ...draftFor(held)[0]!, done: true, seconds: '' }])).toBeNull();
-  });
-
-  it('keeps only sets marked done, and refuses a blank number', () => {
-    const [first, second] = draftFor(upper);
-    expect(doneSets([{ ...first!, done: true }, second!])).toEqual([bench(6, 60)]);
-    expect(doneSets([{ ...first!, done: true, reps: '' }])).toBeNull();
-    expect(doneSets([{ ...first!, done: true, loadKg: ' ' }])).toBeNull();
-    expect(doneSets([{ ...first!, done: true, reps: '2.5' }])).toBeNull();
+describe('recall and the builder', () => {
+  it('reads a blank field as no number, never as zero', () => {
     expect(typed('  ')).toBeNaN();
-  });
-
-  it('folds equal sets together', () => {
-    expect(recall(session({ sets: [bench(6, 60), bench(6, 60), bench(5, 60)] }), 'bench')).toBe('2 × 6 at 60 kg, 1 × 5 at 60 kg');
-    expect(recall(session({ sets: [{ exerciseId: 'pullup', reps: 8, loadKg: 0 }] }), 'pullup')).toBe('1 × 8');
-    expect(recall(undefined, 'bench')).toBe('');
   });
 
   it('says last time in one line, and starts a new exercise from it', () => {
@@ -53,7 +33,7 @@ describe('lift draft and recall', () => {
 
   it('recalls a workout saved through the command, from the next day on', () => {
     const data = apply(seed(), { type: 'workout.complete', splitId: 'upper-b', sessionType: 'lift', title: 'Upper B', sets: [{ exerciseId: 'press', reps: 4, loadKg: 41 }], durationMin: 50 });
-    expect(recall(previousSession(data, 'upper-b', '2026-03-12'), 'press')).toBe('1 × 4 at 41 kg');
+    expect(lastLine(previousSession(data, 'upper-b', '2026-03-12')!.sets)).toBe('Last time 41 kg: 4');
     expect(timeline(data, TODAY).map((i) => i.kind)).toContain('done');
   });
 });
