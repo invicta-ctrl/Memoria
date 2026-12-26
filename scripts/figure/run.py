@@ -1,0 +1,7 @@
+exec(open('fig.py').read())
+import sys; tone=sys.argv[1]; reset(); b,s,R,M=load(); cloth(s); run(R)
+skin_mat(b,M,{'quads':1,'calves':.8,'hamstrings':.8,'glutes':.6}); setup(760,980,32)
+D=tone=='dark'; world(.05 if D else .42)
+v=Vector((4.6,-3.6,.35))
+area((3.0,-3.4,2.4),(0,0,.2),1.0,120 if D else 110,(1,.95,.9)); area((-2.4,-1.2,1.8),(0,0,.3),.7,130 if D else 60,(1,.78,.62) if D else (1,1,1)); area((.8,3.0,1.6),(0,0,.2),.8,130 if D else 60,(1,.8,.65) if D else (1,1,1)); area((3,0,-.6),(0,0,-.1),1.4,10)
+cam(v,(0,-.03,.085),lens=112); shot(f'set/run-{tone}.png')
