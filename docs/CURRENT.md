@@ -32,12 +32,12 @@ As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so c
 
 ### `feat/body-today-train`: Body's Today and Train
 
-- **State:** both screens are written, no pull request yet. The branch holds `main`, Mind (pull request 10, with the thesis set aside) and `feat/device-storage` (pull request 12), which it builds on.
+- **State:** both screens are written, no pull request yet. The branch holds `main`, where Mind and the thesis change are now merged (pull requests 10 and 14) and live, and `feat/device-storage` (pull request 12), which it builds on.
 - **Passed:** typecheck, 275 unit tests, the script tests, check:tokens, check-repo, privacy-scan and the build, with 91.0 kB of 95 kB JavaScript, before the last merge of docs from `main`.
 - **Not run yet:** every browser test on this branch. `tests/e2e/body.spec.ts` was rewritten and never run, and the shell, pulse, focus and neural-bus specs that open `#/body` may need small changes.
 - **Next step:** once pull request 12 is on `main`, merge `main` in here, open a pull request, read the browser tests' failures in CI and fix them, merge when `checks` is green, then check that Cloudflare built it.
 - **Then:** Eat and Cook, which wait for Earl's food targets.
-- **Leftovers:** pull request 14 is inside pull request 10 and needs no merge of its own. Branch `chore/shots` is a throwaway to delete.
+- **Leftover:** branch `chore/shots` is a throwaway to delete.
 
 
 ## Skills used
