@@ -1,6 +1,6 @@
 // Mind: search, then the brainfield or one of the list lenses. It only reads: the Neural Bus feeds it.
-import { useState } from 'react';
-import { EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from '../../components';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
@@ -17,6 +17,13 @@ export default function MindRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
   const [query, setQuery] = useState('');
+  const results = useRef<HTMLDivElement>(null);
+  // Searching from far down a lens: bring the answer up under the pinned box. Instant, so no motion to reduce.
+  const reveal = () => {
+    const box = results.current;
+    if (box && box.getBoundingClientRect().top < parseFloat(getComputedStyle(box).scrollMarginTop)) box.scrollIntoView();
+  };
+  useLayoutEffect(reveal, [query]);
   const header = <ScreenHeader title="Mind" />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
 
@@ -26,7 +33,10 @@ export default function MindRegion({ path }: RegionProps) {
   const tag = (label: string) => {
     setQuery(label);
     document.getElementById('mind-search')?.focus();
+    // The same search again changes nothing for the effect to see.
+    if (label === query) reveal();
   };
+  const tags = mind.nodes.filter((n) => n.kind === 'tag').slice(0, 3);
   const lit = searching ? new Set(found.map((n) => n.id)) : null;
 
   return (
@@ -40,11 +50,21 @@ export default function MindRegion({ path }: RegionProps) {
         <TextField id="mind-search" label="Search Mind" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p className="visually-hidden" role="status">{searching ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : ''}</p>
-      {searching && (found.length ? (
-        <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
-          {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
-        </GroupedList>
-      ) : <EmptyState title="No matches" description="Try fewer words, or a tag." />)}
+      {searching && (
+        <div className="mind-results" ref={results}>
+          {found.length ? (
+            <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
+              {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
+            </GroupedList>
+          ) : (
+            <EmptyState
+              title="No matches"
+              description="Try fewer words, or a tag."
+              action={tags.length ? <div className="mind-try">{tags.map((n) => <Button key={n.id} onClick={() => tag(n.label)}>{n.label}</Button>)}</div> : undefined}
+            />
+          )}
+        </div>
+      )}
       <SegmentedTabs
         label="Lens"
         value={lensOf(path)}

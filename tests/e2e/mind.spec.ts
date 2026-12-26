@@ -17,11 +17,38 @@ test('shows the node count, draws the field and lists every node', async ({ page
   expect(total).toBeGreaterThan(7);
   await expect(canvas(page)).toHaveAttribute('aria-label', new RegExp(`${total} nodes`));
   await expect(canvas(page).locator('canvas')).toHaveCount(1);
+  // Dots answer to touch and mouse only, and the screen says where the keyboard goes instead.
+  await expect(page.getByText('With a keyboard, use All nodes below.')).toBeVisible();
 
   const sections = page.locator('.mind-all details');
   for (const summary of await sections.locator('summary').all()) await summary.click();
   await expect(sections.locator('.row-item')).toHaveCount(total);
   await checkScreen(page);
+});
+
+test('pressing a person in a list opens their sheet', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  const people = page.locator('.mind-all details').filter({ hasText: 'People' });
+  await people.locator('summary').click();
+  const row = people.locator('a.row[href^="#/network/person/"]').first();
+  const name = await row.locator('.row-title').innerText();
+  await row.click();
+  await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
+});
+
+test('pressing a tag deep in a list brings the search box and its matches into view', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  for (const summary of await page.locator('.mind-all summary').all()) await summary.click();
+  const tag = page.locator('.mind-all button.row').filter({ hasText: 'Tag ·' }).last();
+  const label = await tag.locator('.row-title').innerText();
+  await tag.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await tag.click();
+  const box = page.getByRole('searchbox', { name: 'Search Mind' });
+  await expect(box).toHaveValue(label);
+  await expect(box).toBeFocused();
+  await expect(box).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.mind-results .row-item').first()).toBeInViewport({ ratio: 1 });
 });
 
 test('a pillar shows one count in the clusters legend and in All nodes', async ({ page }) => {
@@ -94,6 +121,8 @@ test('the lenses are linkable and fit', async ({ page }) => {
   await page.getByRole('tab', { name: 'Open Loops' }).click();
   await expect(page).toHaveURL(/#\/mind\/loops$/);
   await expect(page.getByRole('heading', { name: /open loops?$/ })).toBeVisible();
+  // A task row opens that task, not just Focus.
+  await expect(page.locator('.tab-panel:visible a.row[href^="#/focus/task/"]').first()).toBeVisible();
   await checkScreen(page);
 
   await page.getByRole('tab', { name: 'Treemap' }).click();
@@ -102,6 +131,9 @@ test('the lenses are linkable and fit', async ({ page }) => {
   await tile.click();
   await expect(tile).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Body', exact: true })).toBeVisible();
+  // The pick is announced, and its first row is brought up from below the fold.
+  await expect(page.getByRole('status').filter({ hasText: 'selected' })).toHaveText(/^Body selected, \d+ nodes? listed below$/);
+  await expect(page.locator('.mind-treemap-list li').first()).toBeInViewport();
   await checkScreen(page);
 
   await page.getByRole('tab', { name: 'Days' }).click();
