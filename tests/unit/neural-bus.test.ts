@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { thoughts } from '../../src/core/notes';
 import { applyMemoryEvent, hubId } from '../../src/core/neural-bus';
 import { fuelTarget, habitsDoneOn, weekSets } from '../../src/core/rules';
 import type { AppData, MemoryEvent } from '../../src/core/types';
@@ -66,8 +67,8 @@ describe('a captured note', () => {
 
   it('appends a thought without rewriting the note', () => {
     const next = apply(after, { type: 'note.addThought', noteId: result.id as string, text: 'Second look #later' });
-    expect(next.notes[0]?.own).toBe(after.notes[0]?.own);
-    expect(next.notes[0]?.thoughts).toHaveLength(1);
+    expect(next.notes[0]?.blocks[0]).toBe(after.notes[0]?.blocks[0]);
+    expect(thoughts(next.notes[0]!)).toHaveLength(1);
     expect(next.notes[0]?.tags).toContain('later');
     expect(added(after, next).edges).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'adds', target: `note:${result.id}` })]));
   });

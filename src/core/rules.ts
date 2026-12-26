@@ -1,5 +1,6 @@
 // Product rules and the values derived from stored data. Regions read these instead of re-deriving.
 import { addDays, dayKey, lastDays, weekday, weekStart } from './dates';
+import { noteTitle } from './notes';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
 import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, Task, WorkoutSession } from './types';
@@ -141,7 +142,7 @@ export function calendarItems(data: AppData, from: DayKey, to: DayKey, today: Da
       if (!data.body.sessions.some((done) => done.date === day && done.splitId === s.id)) items.push({ id: `${s.id}:${day}`, date: day, kind: 'planned', title: s.title });
     }
   }
-  for (const n of data.notes) if (inRange(n.date)) items.push({ id: n.id, date: n.date, kind: 'note', title: n.own.split('\n')[0] ?? '' });
+  for (const n of data.notes) if (inRange(n.date)) items.push({ id: n.id, date: n.date, kind: 'note', title: noteTitle(n) });
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 

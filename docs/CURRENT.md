@@ -21,13 +21,29 @@ As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so c
   - Mind forgets the chosen quality and shape on reload. Its graph forgets hidden pillars, zoom and place when you leave the view, and keeps the shape it settled to when the window turns. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no screen yet for editing or deleting a logged workout or meal (the commands exist), and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsaved lift sets are kept while the app is open; a reload drops them.
   - Every captured note lands in Mind's `mind` pillar, whatever its tags (`note.captured` in `src/core/commands.ts`).
-  - The Core sheet's reset deletes all data saved on this device after one confirmation.
-  - A build from before saved data version 2 cannot read upgraded data: it copies that data aside and shows the sample. Close other tabs when updating.
+  - The Core sheet's reset deletes all data saved on this device after one confirmation, which offers a copy first.
+  - A build from before saved data version 2 cannot read upgraded data: it copies that data aside and shows the sample. A build from before version 3 still sees the old copy, not newer changes. Close other tabs when updating.
 - **Assumed, for Earl to confirm:** the list in [SPEC.md](../SPEC.md) under "Assumptions to confirm"; a run's aim pace is the last run's pace times the heat factor, never adjusted twice; Body's month picker shows the last three saved months plus this one.
 - **Sign-in and updates:** the offline page leaves sign-in addresses to the server, and a "Sign in" link shows when the sign-in has ended. Not yet tried on an iPhone.
+- **Storage:** saved data is version 3 in the browser's database. The move from the old storage, two tabs at once, a full or refused database and 10,000 notes are tested with made-up data, not on an iPhone.
 - **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
+
+### Lessons from other second brain apps
+
+Taken over on 2026-12-26 at 13:50 (Asia/Manila) by a cloud session, at Earl's word.
+
+- **Not merged, stacked in this order**, each branch holding the ones before it:
+  1. `feat/device-storage` (12): the browser's database, and whose words each text is. Saved data version 3.
+  2. `feat/copies` (15): save and restore a copy.
+  3. `feat/fast-capture` (16): Add opens ready to type, with Undo.
+  4. `feat/search` (17): one search for everything.
+- **State:** all four hold `main` as of 13:30, with Mind's graph and the thesis change. Their checks run on each pull request.
+- **Not tried:** a real iPhone (the keyboard on Add, the share sheet, the move of saved data) and real data.
+- **Next step:** with Earl's yes, merge 12 with a merge commit once its `checks` is green on the latest commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
+- **Not started:** topics that connect notes to Mind (topic pages, other names for a topic, mentions not linked yet); and one old note a day on Home with "Add a thought", "Not today" and "Don't show again", agreed with whoever owns Home.
+- **Rules:** AI tools never get `note.undoCapture`. Words on screen stay few and plain. Open-source apps are for ideas, not code.
 
 ### `feat/own-login` (pull request 11)
 
@@ -58,6 +74,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
 | Body drawings and data foundation (cloud), 2026-12-26 | `claude-api`, for the model prices in the proposal | None |
 | Sign-in and updates (cloud), 2026-12-26 | None | None |
+| Storage and whose words (cloud), 2026-12-26 | None | None |
 | Component rebuild | `impeccable` and `hallmark`, only to confirm that they load | |
 | Shared pieces and areas, and their integration, 2026-12-26 | None | `ponytail` |
 | Design audit of the areas, 2026-12-26 | By a separate Haiku auditor: `impeccable`'s context loader and detector, and `hallmark`'s sloplint, without rendering | It reviewed the code and screens by hand and ran the full workflow of neither. No blockers; findings fixed or answered on the areas pull request |

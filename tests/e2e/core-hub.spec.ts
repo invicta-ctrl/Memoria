@@ -71,7 +71,7 @@ test('reset asks first, then restores the sample data', async ({ page }) => {
   await expect(read).not.toBeChecked();
 
   const reset = sheet.getByRole('button', { name: 'Reset sample data' });
-  const warning = sheet.getByText('It cannot be undone.', { exact: false });
+  const warning = sheet.getByText('It cannot be undone', { exact: false });
   await reset.click();
   await expect(warning).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -85,6 +85,49 @@ test('reset asks first, then restores the sample data', async ({ page }) => {
   await expect(sheet.getByText('Sample data restored.')).toBeVisible();
   await expect(read).toBeChecked();
   await expect(sheet.getByText('Agent read turned off')).toBeHidden();
+});
+
+test('a saved copy brings everything back, and a restore can be undone', async ({ page }) => {
+  let sheet = await openCore(page);
+  await expect(sheet.getByText('None saved yet')).toBeVisible();
+  const saving = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Save a copy', exact: true }).click();
+  const copy = await saving;
+  expect(copy.suggestedFilename()).toMatch(/^memoria-copy-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(sheet.getByText('Copy saved.')).toBeVisible();
+  await expect(sheet.getByText('Today', { exact: true })).toBeVisible();
+
+  const read = sheet.getByRole('switch', { name: 'Agent Read' });
+  await read.click();
+  await expect(read).not.toBeChecked();
+
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles(await copy.path());
+  await expect(sheet.getByText(/^This copy has \d+ notes/)).toBeVisible();
+  await expect(read).not.toBeChecked();
+  await sheet.getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(sheet.getByText('Copy restored.')).toBeVisible();
+  await expect(read).toBeChecked();
+  await sheet.getByRole('button', { name: 'Undo the restore' }).click();
+  await expect(read).not.toBeChecked();
+
+  await page.reload();
+  sheet = dialog(page);
+  await expect(sheet.getByRole('switch', { name: 'Agent Read' })).not.toBeChecked();
+});
+
+test('a file that is not a copy changes nothing, and notes leave as files', async ({ page }) => {
+  const sheet = await openCore(page);
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+  await expect(sheet.getByText('That file is not a Memoria backup.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Restore this copy' })).toHaveCount(0);
+
+  const saving = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Save notes as files' }).click();
+  expect((await saving).suggestedFilename()).toMatch(/^memoria-notes-.*\.zip$/);
 });
 
 for (const theme of ['dark', 'light'] as const) {

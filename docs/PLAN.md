@@ -31,6 +31,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
 | 2026-12-26 | Its own sign-in page with a username and password, and a guided first-time setup with a walkthrough and a profile that is already filled in. Cloudflare's lock stays until Earl says yes |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
+| 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
 | 2026-12-26 | The profile looks like a character's profile in a game, with a photo, nickname and a bar for the share of life lived. The dashboard gets a full-body avatar and floating 3D pieces. Neat, few words, no technical details, and no thesis there for now. Pictures and rules: [direction.md](looks/player/direction.md) |
 
 ## Tasks now
@@ -42,8 +43,9 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
 | 5 | Body: Today, Train, Eat, Cook | In progress, handed to a cloud session on 2026-12-26. The data foundation is merged (pull request 5). Today and Train are written on `feat/body-today-train`, which waits for `feat/device-storage`. That branch's CURRENT.md has the handover | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Food targets, budget, training days, equipment, foods to avoid |
 | 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
-| 10 | Own sign-in and first-time setup | Built, `feat/own-login` | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
+| 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
+| 10 | Own sign-in and first-time setup | Built, `feat/own-login` | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
 
 ## Later
 

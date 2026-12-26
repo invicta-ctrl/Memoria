@@ -149,7 +149,7 @@ test('search takes words in any order and says when they are not the person’s 
   const box = page.getByRole('searchbox', { name: 'Search notes' });
   const rows = page.locator('a.row[href^="#/notes/"]');
   const hero = page.getByRole('region', { name: 'Capture' });
-  await expect(hero).toContainText('9 notes');
+  await expect(hero).toContainText('10 notes');
   await expect(hero).toContainText('Newest');
   await box.fill('diagram column');
   await expect(rows).toHaveCount(1);
@@ -286,7 +286,7 @@ test('a discarded recording saves nothing, keeps the typed words and lets the mi
   await expect(dialog.getByLabel('Your recording')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Save voice note' })).toHaveCount(0);
   expect(await released()).toBe(true);
-  await expect(hero).toContainText('9 notes');
+  await expect(hero).toContainText('10 notes');
 
   await record();
   await expect(words).toHaveValue('Buy more sand');
@@ -294,7 +294,7 @@ test('a discarded recording saves nothing, keeps the typed words and lets the mi
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#\/notes$/);
   await expect(page.getByText('Note added.')).toBeVisible();
-  await expect(hero).toContainText('10 notes');
+  await expect(hero).toContainText('11 notes');
   await expect(page.getByRole('link', { name: /Buy more sand/ })).toContainText(/Voice 0:0\d/);
 
   // Closing the sheet while it is still recording lets the microphone go too.
@@ -304,7 +304,7 @@ test('a discarded recording saves nothing, keeps the typed words and lets the mi
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect.poll(released).toBe(true);
-  await expect(hero).toContainText('10 notes');
+  await expect(hero).toContainText('11 notes');
 });
 
 test('a note that does not exist says so under the region heading', async ({ page }) => {

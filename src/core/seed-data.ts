@@ -2,10 +2,11 @@
 // Dates are computed from `now`, so the sample always looks current.
 import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
 import { addToMind, emptyMind, personNode } from './neural-bus';
+import { lead, thoughts } from './notes';
 import { parseInput } from './parse-input';
 import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS } from './types';
-import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, WeeklyBodySnapshot, WorkoutSession } from './types';
+import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from './types';
 
 const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
 
@@ -286,14 +287,34 @@ export function createSeed(now: Date): AppData {
       createdAt: time,
       date,
       source,
-      own,
-      ...(derived ? { derived } : {}),
       ...(source === 'voice' ? { durationSec: 12 + i * 3 } : {}),
-      thoughts: thoughts.map((text, t) => ({ id: `thought-${i + 1}-${t + 1}`, at: time, text })),
+      blocks: [
+        { id: `note-${i + 1}-1`, kind: 'original', by: 'me', text: own, at: time },
+        ...(derived ? [{ id: `note-${i + 1}-2`, kind: 'derived', by: 'ai', text: derived, at: time } as const] : []),
+        ...thoughts.map((text, t): TextBlock => ({ id: `thought-${i + 1}-${t + 1}`, kind: 'thought', by: 'me', text, at: time })),
+      ],
       tags: unique((p) => p.tags),
       links: unique((p) => p.links),
       handles: unique((p) => p.handles),
     };
+  });
+
+  // What a saved AI conversation looks like: each turn says whose words it is.
+  const talkAt = [at(addDays(today, -5), 19), createdAt].sort()[0] as string;
+  const talk = (n: number, by: TextBlock['by'], text: string): TextBlock => ({ id: `note-chat-${n}`, kind: 'original', by, text, at: talkAt, ...(by === 'ai' ? { from: { name: 'Sample assistant' } } : {}) });
+  notes.push({
+    id: 'note-chat',
+    createdAt: talkAt,
+    date: dayKey(new Date(talkAt)),
+    source: 'text',
+    blocks: [
+      talk(1, 'me', 'How long should I rest between two hard running days?'),
+      talk(2, 'ai', 'Most plans leave at least one easy day between them. This is a sample answer, written for this preview.'),
+      talk(3, 'me', 'Then Thursday stays easy.'),
+    ],
+    tags: [],
+    links: [],
+    handles: [],
   });
 
   const people = PEOPLE.map(person);
@@ -303,8 +324,8 @@ export function createSeed(now: Date): AppData {
   const history: MemoryEvent[] = [];
   const event = (fields: Omit<MemoryEvent, 'id' | 'day'> & { day: DayKey }) => history.push({ id: `evt-seed-${history.length + 1}`, ...fields });
   for (const note of notes) {
-    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: note.own.slice(0, 60), pillar: 'mind', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
-    for (const thought of note.thoughts) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'mind', at: thought.at, day: note.date });
+    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: lead(note).text.slice(0, 60), pillar: 'mind', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
+    for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'mind', at: thought.at, day: note.date });
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
   const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
