@@ -29,8 +29,22 @@ As of 2026-12-26, 12:17 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-No branch has a section here. The Body session adds its own on its next branch.
+### `feat/own-login` (pull request 11)
 
+Handed over on 2026-12-26, 13:20, at Earl's word. Nothing is unpushed.
+
+- **Built:** Memoria's own sign-in (`worker/`, `signin.html`, `src/setup/signin.tsx`), the first-time setup (`src/setup/Setup.tsx`) and the profile's shape (`src/core/profile.ts`), as SPEC.md "Sign-in and setup" says. The profile and dashboard work reads nickname, `picture` and `birthDate` from the `is_self` person.
+- **Checks:** commit `d827c91` passed all of CI: every screen size, `account`, `update`, `app`. The commit after it only takes in documents from `main` and adds this section.
+- **Not verified:** nobody has looked at the setup screens, only the tests have. No design audit, no Safari, no iPhone, and never run on the live address.
+- **Live today:** `main` without this branch, behind Cloudflare Access. That lock stays on until Earl has made the account, the sign-in is tested and Earl says yes. Without an account and without the lock, anyone could become the owner.
+- **On Cloudflare:** the Worker `memoria`, its Access application, and the link that builds and deploys `main`. The first deploy of this branch adds one free Durable Object by itself. Nothing paid. The secret `PROFILE_DRAFT` is not set yet.
+- **Known problems:** a lost password and a lost recovery code together mean clearing the account on Cloudflare. The throwaway branch `chore/shots-login` could not be deleted from the cloud session; never merge it. Branches that change `src/App.tsx`, `src/main.tsx` or the browser test setup will conflict: tests now run signed in (`tests/e2e/owner.setup.ts`).
+- **Next step, in order:**
+  1. When `checks` is green on this pull request, merge it (Earl said yes to merging Memoria work that passes) and read the Cloudflare build's log.
+  2. Set `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
+  3. Check that the live address still asks for Cloudflare's sign-in, preview addresses included.
+  4. Ask Earl to open the address and do the setup, and to look at the screens.
+  5. Delete `PROFILE_DRAFT` once the setup is done, then ask Earl about taking the Cloudflare lock off.
 
 ## Skills used
 
