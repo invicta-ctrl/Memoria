@@ -38,6 +38,22 @@ test('the hero counts down to the next deadline and can finish it', async ({ pag
   await expect(hero.locator('.hero-title')).not.toHaveText(title);
 });
 
+test('the next deadline brings up the notes that name it, and only those', async ({ page }) => {
+  await openApp(page, '/#/focus');
+  const hero = page.getByRole('region', { name: 'Next due' });
+  const notes = page.getByRole('region', { name: 'From your notes' });
+  await expect(hero).toContainText('RCA Thesis');
+  await expect(notes.getByRole('link')).toHaveCount(1);
+  await expect(notes).toContainText('#thesis');
+  await checkScreen(page);
+  await hero.getByRole('button', { name: 'Mark done' }).click();
+  await expect(hero).toContainText('Kawing & Co.');
+  await expect(notes).toContainText('#kawing');
+  await expect(notes).not.toContainText('#thesis');
+  await notes.getByRole('link').click();
+  await expect(heading(page, 'Notes')).toBeVisible();
+});
+
 test('Kawing takes a fourth task, refuses the fifth in words and takes it once a place frees up', async ({ page }) => {
   await openApp(page, '/#/focus');
   await expect(active(page)).toHaveAttribute('aria-valuenow', '3');

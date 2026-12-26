@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
-import { searchMind, memoryNodes } from '../../core/rules';
+import { memoryNodes } from '../../core/rules';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
@@ -21,7 +22,7 @@ export default function MindRegion({ path }: RegionProps) {
 
   const { mind } = data;
   const searching = query.trim() !== '';
-  const found = searchMind(mind, query);
+  const found = searchMemories(data, query);
   const tag = (label: string) => {
     setQuery(label);
     document.getElementById('mind-search')?.focus();
@@ -43,7 +44,7 @@ export default function MindRegion({ path }: RegionProps) {
         <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
           {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
         </GroupedList>
-      ) : <EmptyState title="No matches" description="Try part of a title or a tag." />)}
+      ) : <EmptyState title="No matches" description="Try fewer words, or a tag." />)}
       <SegmentedTabs
         label="Lens"
         value={lensOf(path)}
