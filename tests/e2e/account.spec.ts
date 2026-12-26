@@ -110,9 +110,12 @@ test('the owner sets Memoria up, signs out, signs in and gets back in with the r
   await page.goto('/#/network/person/me');
   await expect(page.getByText('Climbs on Sundays')).toBeVisible();
 
-  const kept = await page.evaluate(() => (JSON.parse(localStorage.getItem('memoria:data') ?? '{}') as { data?: { people: { is_self?: boolean; birthDate?: string; picture?: string }[] } }).data?.people.find((p) => p.is_self));
-  expect(kept?.birthDate).toBe('2000-01-31');
-  expect(kept?.picture).toMatch(/^data:image\/jpeg;base64,/);
+  // The profile can be opened again, with what was saved.
+  await page.goto('/#/setup/profile');
+  await expect(page.getByLabel('Birth date')).toHaveValue('2000-01-31');
+  await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
+  await next(page, 'Cancel');
+  await expect(homeHeading(page)).toBeVisible();
 
   // Setup is closed for good: another device gets the sign-in, not the setup.
   const other = await context.browser()!.newContext({ baseURL: new URL(page.url()).origin });
