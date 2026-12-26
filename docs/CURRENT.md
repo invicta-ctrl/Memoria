@@ -43,9 +43,9 @@ Handover, 2026-12-26, 13:20 (Asia/Manila). The work stopped here on purpose, wit
   3. `feat/fast-capture` (16): Add opens ready to type, with Undo.
   4. `feat/search` (17): one search for everything.
 - **Checked locally on `feat/search`:** typecheck, 244 unit tests, check:tokens, check-repo, privacy-scan and the build, with a first load of 91.6 kB of 95. Browser tests cannot run on the cloud computer, so read them on each pull request.
-- **Browser tests so far:** pull request 12 failed only where a test counted notes, because the sample gained one. That is fixed and pushed; its rerun had not finished here. 15, 16 and 17 had not finished either.
+- **Browser tests so far:** pull request 12 failed only where a test counted notes, because the sample gained one. That is fixed and pushed, with `main` taken in. The new runs of all four had not finished here.
 - **Not tried:** a real iPhone (the keyboard on Add, the share sheet, the move of saved data) and real data.
-- **Next step:** read the checks on pull request 12. When they are green, take in `main`, wait for green again, and merge with a merge commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
+- **Next step:** read the checks on pull request 12. When they are green, and `main` has not moved, merge with a merge commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
 - **Expect conflicts** with pull requests 10, 11 and 14 in `CHANGELOG.md`, `SPEC.md`, `docs/`, `src/main.tsx` and `src/core/sw-routes.ts`. In `main.tsx` keep both `DeviceAdapter` and the signed-out check. In `sw-routes.ts` the two versions of `isLiveOnly` do the same, so keep one.
 - **Not started:** topics that connect notes to Mind (topic pages, other names for a topic, mentions not linked yet), after pull request 10; and one old note a day on Home with "Add a thought", "Not today" and "Don't show again", agreed with whoever owns Home.
 - **Rules:** AI tools never get `note.undoCapture`. Words on screen stay few and plain. Open-source apps are for ideas, not code.
