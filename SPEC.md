@@ -30,7 +30,7 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 | `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the week as tall pills, today in orange, with a tick for done, a ring for still to do and "rest" on an empty day; today's sessions with how many are done, the next one with Start and Change and the others as rows that open it or what was logged; "A rest day." with a way to start a workout; then kcal and protein left, opening Eat; then Your day, what was logged and what is still planned in time order, with Log food and Add a run; with no workout and no plan, one line and New workout), Train (pill filters by the groups the workouts really have, then a card for each saved workout and weekly run with its worked muscles, time, days, Start and Change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), a workout's detail at `#/body/workout/<id>/details` (figure front or back, sets, minutes, exercises, muscles, the exercise list, Start and Edit), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
 | `rhythm` | Rhythm | How many of today's habits are left, the week, and a row for each habit that fills with its progress | A sheet for each habit (amount, skip, undo, last 7 days, sleep form), new, edit and archive, mental reset timer. `#/rhythm/statistics` and `#/rhythm/statistics/<habit id>` show the month, four numbers, the week and the year |
-| `focus` | Focus | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
+| `focus` | Focus | How many tasks due today are left, the week, and a row for each task that fills when it has an amount | Today: overdue first, then by due date, then what was finished today; a row's round button adds a step or finishes, and a finish can be undone. Then Kawing & Co.'s four places, three projects and the notes that name the next deadline. A sheet for each task (amount, move, undo, due and with; its form parks, deletes and keeps every field). `#/focus/projects` fills each project by tasks finished out of all but parked, holds the Astral pointers, and `#/focus/projects/<id>` lists one with its parked and finished ones. `#/focus/calendar` is the month grid and the day's agenda. `#/focus/statistics` and `#/focus/statistics/<project id>` show the month, four numbers (finished, on time, days in a row with something finished, overdue), the week by project and the year by month. `#/focus/new` and `#/focus/task/<id>` open the add form and the task's sheet |
 | `network` | Network | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
 
 **A lift, set by set.** The tabs are hidden. In order: Back, the workout's name and End; the figure with the current exercise's muscles lit; a smoked panel with one muscle picture for each exercise to jump between, a line of sets done with the elapsed time, the rest with 15 seconds less, Skip rest and 15 more, the exercise with last time's sets, its sets, weight and reps or seconds, typed or stepped, Done with that exercise's rest, and Skip this set; then what is next, openable in any order.
@@ -138,9 +138,10 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `habit.save` | `habit` (`label`, `detail?`, `icon?`, `target?`, `unit?`, `step?`, `days?`; with `id` to edit) | No name or over 60 characters, a name twice, an unknown icon, target, unit and step not all there or out of range (target to 100,000, step to the target, unit 1 to 12 characters), days empty, twice or not 0 to 6, a target on one that ticks itself |
 | `habit.archive` | `habitId`, `archived` | Unknown habit |
 | `reset.complete` | `minutes` | Outside 1 to 240 |
-| `task.add` | `projectId`, `title`, `due?`, `delegateTo?` | Fifth active Kawing task (`task_limit`) |
+| `task.add` | `projectId`, `title`, `due?`, `delegateTo?`, `target?`, `unit?`, `step?` | Fifth active Kawing task (`task_limit`); target, unit and step not all there or out of range (a habit's limits) |
 | `task.complete`, `task.remove` | `taskId` | Unknown task |
-| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`) | The Kawing limit |
+| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`, `target`, `unit`, `step`) | The Kawing limit; an amount not all there or out of range. All three null take the amount away |
+| `task.progress` | `taskId`, and `by` or `amount` | No target, a task that is not active, both or neither, `by` of 0, an amount outside 0 to 100,000. `by` adds or takes away down to 0; at the target the task is finished as `task.complete` does it |
 | `matrix.update` | `cellId`, `status`, `strengthMpa?` | Unknown cylinder, strength outside 0 to 200 |
 | `person.save` | `person` (with `id` to edit) | Name empty, taken or holding `[ ] \|`; handle taken; bad ring or closeness |
 | `agents.setAccess` | `read?`, `write?` | |
@@ -169,7 +170,14 @@ habitStart(data, habit): DayKey | undefined
 habitStreak(data, habit, today), habitBest(data, habit, today, since?): number
 fullDay(data, day, today?): boolean; fullDayStreak(data, today), fullDayBest(data, today, since?): number
 successRate(data, today, days | null, habitId?): { done, planned, percent }
-// Focus
+// Focus. core/focus.ts takes the tasks to count
+dayShare(tasks, day): { done, due, share }           // due that day and finished by the end of it; the last saved due date counts
+projectShare(tasks): { done, total, share }          // finished out of all but parked
+overdue(tasks, today), finishedBetween(tasks, from?, to?): Task[]
+onTime(finished): percent | null                     // of those that had a due date
+finishingStreak(tasks, today): number                // today does not break it while it is open
+finishedByMonth(tasks, year, today): (number | null)[]  // null before the first finish and after this month
+sampleThesis(data): { project, tasks } | null        // read through useSaved; see "Sample data"
 tasksInTrack(data, track): Task[]
 kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT
 calendarItems(data, from, to, today): { id, date, kind: 'deadline' | 'workout' | 'planned' | 'note', title }[]
@@ -302,6 +310,8 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 `src/core/seed-data.ts` builds everything from today's date, and all of it is made up. It is loaded on first run and after a reset.
 
+**The thesis is set aside** (`src/core/visible.ts`): saved, and shown nowhere, with one exception. Focus shows the RCA Thesis as a row, and its read-only numbers, from the sample records alone (`sampleThesis` in `src/core/focus.ts`): while `task-rca-1` and `task-rca-2` are there, and every task in the project still has the sample's title, status and days from creation to due, no one it was handed to and no amount. Anything added, renamed, moved, handed over or finished by the person leaves the whole row out. The counts of all projects together never include it. Data sampled before `task-rca-3` existed shows none of its two tasks finished.
+
 A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `derived`, `by` of `me`, `ai` or `other`). Read it with `src/core/notes.ts`: `originals(note)`, `thoughts(note)`, `derivedVersion(note)`, `lead(note)`, `noteTitle(note)` and `authorLabel(by)`.
 
 ## Decisions
@@ -330,7 +340,7 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and its cylinders shown nowhere.
 - Primus is a PC and Omnitrix a phone.
 - The six Mind pillars: academic, kawing, astral, body, mind, people.
 - A week is neglected for a muscle below 4 weighted sets.
