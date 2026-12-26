@@ -48,10 +48,10 @@ export function TaskSheet({ task, onEdit }: { task: Task; onEdit: (field?: Extra
   };
   const save = () => {
     if (typed === null) return;
-    const value = Number(typed);
+    const value = round2(Number(typed));
     setTyped(null);
     if (!typed.trim() || value === amount) return;
-    void send({ type: 'task.progress', amount: value, ...at }, backTo(round2(value)));
+    void send({ type: 'task.progress', amount: value, ...at }, backTo(value));
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;

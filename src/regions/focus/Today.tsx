@@ -82,7 +82,7 @@ export function Today({ data, thesis, today, path }: Props) {
     const soonest = (id: string) => nextDay(all!.tasksOf(id), today) ?? '9999';
     const next = [...all!.projects].sort((a, b) => soonest(a.id).localeCompare(soonest(b.id))).slice(0, 3);
     return (
-      <div className="focus-panel">
+      <div className="focus-tab">
         {list.length ? <Rows label="Tasks" rows={list.map((t) => taskRow(t, projectOf(t.projectId), today, () => openTask(t), run))} /> : <Button block onClick={() => add('new')}>New task</Button>}
         <KawingCard data={data!} />
         <section className="focus-block" aria-labelledby="focus-next-projects">
@@ -128,7 +128,7 @@ export function Today({ data, thesis, today, path }: Props) {
                 onChange={(next) => navigate(tabHref(next), { replace: true })}
                 tabs={[
                   { value: 'today', label: 'Today', content: tab === 'today' && todayPanel() },
-                  { value: 'projects', label: 'Projects', content: <div className="focus-panel">{project ? <ProjectView {...shared} project={project} /> : <Projects {...shared} />}</div> },
+                  { value: 'projects', label: 'Projects', content: <div className="focus-tab">{project ? <ProjectView {...shared} project={project} /> : <Projects {...shared} />}</div> },
                   { value: 'calendar', label: 'Calendar', content: <Calendar data={data} today={today} selected={picked ?? today} onSelect={(d) => setPicked(d === today ? null : d)} onOpen={openTask} run={run} /> },
                 ]}
               />

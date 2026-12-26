@@ -1,6 +1,6 @@
 /* What Focus adds to Rhythm's page: its tabs, the four places, the project rows' blocks, the calendar, the month's
    key, the grid's counts and the year's bars. */
-.focus-panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.focus-tab { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .focus-block { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .focus-about { padding: 0 var(--space-1); color: var(--text-2); font-size: 0.875rem; line-height: 1.3; }
 .focus-all, .focus-back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap); color: var(--tint); font-size: var(--text-md); font-weight: 600; text-decoration: none; }
@@ -114,3 +114,37 @@
 .focus-bars li[data-now] b { color: var(--tint); }
 .focus-bars b { font-weight: 600; }
 .focus-bars p { color: var(--text-2); font-size: var(--text-sm); line-height: 1.3; }
+
+/* The set-aside thesis matrix (Matrix.tsx), kept for when it comes back. */
+.focus-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.focus-note { color: var(--text-3); font-size: var(--text-sm); }
+.focus-note:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.focus-matrix { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: var(--space-1); font-size: var(--text-sm); }
+.focus-matrix th { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.focus-matrix th:first-child { width: 3rem; text-align: start; }
+.focus-matrix td { padding: 0; }
+
+.focus-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-spring);
+}
+
+/* A finished cell shows at a glance; its 4/4 says the same without color. */
+.focus-cell[data-done] { background: var(--fill-strong); box-shadow: inset 0 0 0 1px var(--border); }
+.focus-cell:hover { background: var(--fill-strong); }
+.focus-cell-count { font-weight: 700; }
+.focus-cell-detail { color: var(--text-2); }
+
+.focus-specimen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.focus-specimen legend { padding: 0 0 var(--space-1); font-weight: 600; }
