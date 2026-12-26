@@ -1,16 +1,18 @@
 # Current state
 
-As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
-**The Body screens come next** ([specification change](looks/body/spec-change.md), accepted), on `Board` and the shell contract. Earl handed Mind and Body to a cloud session on 2026-12-26. Body's screens save new kinds of data, so they wait for `feat/device-storage` on `main`. Tasks 4 and 5 are taken, so a new agent does not start them. If Earl gives you nothing, ask what to do and stop there.
+**Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
+
+**In code,** Body's Today and Train (`feat/body-today-train`, pull request 18) and the game-style Home and profile (`feat/player-look`) are taken. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
-- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body still has its first-redesign look. Also Body's data foundation (pull request 5): saved data version 2 with an upgrade from version 1, `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Also the owner's sign-in and first-time setup (SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address, behind Cloudflare Access until Earl has made the account and says yes to taking that lock off.
-- **Checks:** on 2026-12-26 the graph work passed typecheck, check:tokens, 212 unit and 29 script tests, check-repo and privacy-scan, with a first load of 91.9 kB of 95 kB JavaScript (3.1 kB left) and 8.2 kB of 12 kB CSS. The browser tests run in CI on its pull request.
-- **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The graph's touch gestures were driven in Chromium only, and its speed with 500 made-up nodes was measured without a real screen. The upgrade from saved data version 1 has run only on made-up data.
+- **Holds:** the launcher (Phase 0, pull request 2), the first redesign (pull request 3), better note search with unsent words kept (pull request 4), and round two of the redesign: Home as a player hub (pull request 7), then the shared pieces, Pulse, Rhythm, Network, the Core sheet, Focus, Notes and Mind, built to [the contract](redesign/contract.md) (pull request 8), and Mind's Map tab with two views, the linked-notes graph (default) and the 3D brain, all with made-up data. Body still has its first-redesign look. Also Body's data foundation (pull request 5): `backup()` and `restore()` on `DataAdapter`, and commands to edit and delete workouts and meals and to manage the exercise list, with no screen for them yet. Saved data is version 3, in the browser's database, and says whose words each text is (pull request 12); Core saves and restores a copy (15); Add opens ready to type, with Undo (16); and one search covers everything (17). Also the owner's sign-in and first-time setup (pull request 11; SPEC.md, "Sign-in and setup"). Cloudflare builds and deploys every push to `main` at a private address, behind Cloudflare Access until Earl has made the account and says yes to taking that lock off.
+- **Checks:** on 2026-12-26 pull requests 12, 15, 16, 17 and 11 each passed every CI job on their latest commit: typecheck, unit and script tests, budget, and the browser tests at three sizes, with `update` and `account` for the parts they cover.
+- **Not verified:** nothing was tried on a real iPhone or in Safari: the floating tab bar, loop swipe, keyboard anchoring, microphone recording, 3D speed, installed-app behaviour, and sheets with a screen reader. The graph's touch gestures were driven in Chromium only, and its speed with 500 made-up nodes was measured without a real screen. The move of saved data into the database has run only on made-up data. Nobody has looked at the setup screens, no design audit was run on them, and the sign-in has never run on the live address.
 - **Known gaps:**
   - A task finished from Home can be undone there until Home is left; the habit tick and Mind memory it made stay. Undoing the current mission leaves its linked Focus task finished.
   - `Board` has no hover look of its own (Home adds one to its area boards).
@@ -30,37 +32,7 @@ As of 2026-12-26, 13:05 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-### Lessons from other second brain apps
-
-Taken over on 2026-12-26 at 13:50 (Asia/Manila) by a cloud session, at Earl's word.
-
-- **Not merged, stacked in this order**, each branch holding the ones before it:
-  1. `feat/device-storage` (12): the browser's database, and whose words each text is. Saved data version 3.
-  2. `feat/copies` (15): save and restore a copy.
-  3. `feat/fast-capture` (16): Add opens ready to type, with Undo.
-  4. `feat/search` (17): one search for everything.
-- **State:** all four hold `main` as of 13:30, with Mind's graph and the thesis change. Their checks run on each pull request.
-- **Not tried:** a real iPhone (the keyboard on Add, the share sheet, the move of saved data) and real data.
-- **Next step:** with Earl's yes, merge 12 with a merge commit once its `checks` is green on the latest commit. It moves saved data, so do not merge it on anything less. Then 15, 16 and 17 in order, each after taking in `main`.
-- **Not started:** topics that connect notes to Mind (topic pages, other names for a topic, mentions not linked yet); and one old note a day on Home with "Add a thought", "Not today" and "Don't show again", agreed with whoever owns Home.
-- **Rules:** AI tools never get `note.undoCapture`. Words on screen stay few and plain. Open-source apps are for ideas, not code.
-
-### `feat/own-login` (pull request 11)
-
-Taken over on 2026-12-26 at 13:50 (Asia/Manila) by a cloud session, at Earl's word.
-
-- **Built:** Memoria's own sign-in (`worker/`, `signin.html`, `src/setup/signin.tsx`), the first-time setup (`src/setup/Setup.tsx`) and the profile's shape (`src/core/profile.ts`), as SPEC.md "Sign-in and setup" says. The profile and dashboard work reads nickname, `picture` and `birthDate` from the `is_self` person.
-- **Checks:** commit `d827c91` passed all of CI: every screen size, `account`, `update`, `app`. The commit after it only takes in documents from `main` and adds this section.
-- **Not verified:** nobody has looked at the setup screens, only the tests have. No design audit, no Safari, no iPhone, and never run on the live address.
-- **Live today:** `main` without this branch, behind Cloudflare Access. That lock stays on until Earl has made the account, the sign-in is tested and Earl says yes. Without an account and without the lock, anyone could become the owner.
-- **On Cloudflare:** the Worker `memoria`, its Access application, and the link that builds and deploys `main`. The first deploy of this branch adds one free Durable Object by itself. Nothing paid. The secret `PROFILE_DRAFT` is not set yet.
-- **Known problems:** a lost password and a lost recovery code together mean clearing the account on Cloudflare. The throwaway branch `chore/shots-login` could not be deleted from the cloud session; never merge it. Branches that change `src/App.tsx`, `src/main.tsx` or the browser test setup will conflict: tests now run signed in (`tests/e2e/owner.setup.ts`).
-- **Next step, in order:**
-  1. After pull requests 12, 15, 16 and 17, which this branch now holds, and with Earl's yes, merge it once `checks` is green, then read the Cloudflare build's log.
-  2. Set `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
-  3. Check that the live address still asks for Cloudflare's sign-in, preview addresses included.
-  4. Ask Earl to open the address and do the setup, and to look at the screens.
-  5. Delete `PROFILE_DRAFT` once the setup is done, then ask Earl about taking the Cloudflare lock off.
+No branch has a section here. Each branch adds its own, on that branch.
 
 ## Skills used
 
