@@ -121,7 +121,7 @@ In order:
 
 1. **Profile card:** the greeting (`h1`, still nameless) and date, then a board for the `is_self` person: initials (there is no picture field), name, groups, opening `#/network/person/<id>`. Its key stats are sleep, due by tomorrow and habits, each its own sibling target. The repo holds only made-up data (the sample person is "Me"); real details stay on the device, never committed, logged or screenshotted.
 2. **Current mission:** today's priority as a `mission` board in `--hero`, `--hero-2` and `--on-hero`, the only filled block, labelled "Current mission", opening Pulse, with "Mark done" as a sibling. Done: it says so and offers undo. None today: an `empty` board that opens Pulse to pick one.
-3. **Needs attention:** each item is one box or row opening its place, with "Mark done" as a sibling. "Open in Pulse" and "Log" go away.
+3. **Needs attention:** each item is one box or row opening its place, with "Mark done" and "Log" as siblings. "Open in Pulse" goes away: the box itself goes there.
 4. Quick actions.
 5. **Area tiles,** one board each, all opening the area (table below). Core is not an area; it stays behind its button.
 

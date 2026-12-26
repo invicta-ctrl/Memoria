@@ -14,7 +14,7 @@ const region = (id: RegionId) => REGIONS.find((r) => r.id === id)!;
 function Item({ to, current, icon: Icon, name, badge, area }: { to: string; current: boolean; icon: IconType; name: string; badge?: string | null; area?: RegionId }) {
   return (
     <li>
-      <a className="nav-link" href={to} aria-current={current ? 'page' : undefined}>
+      <a className="nav-link" data-area={area} href={to} aria-current={current ? 'page' : undefined}>
         <span className={area && `nav-icon accent-${area}`}><Icon size={24} filled={current} /></span>
         <span className="nav-name">{name}</span>
         {badge && <span className="nav-badge num">{badge}</span>}
@@ -29,9 +29,9 @@ export function Dock({ active, onMore }: { active: Active; onMore: () => void })
     <nav className="dock" aria-label="Regions">
       <ul>
         <Item to={href()} current={active === null} icon={HouseIcon} name="Home" />
-        {TABS.map((id) => <Item key={id} to={href(id)} current={active === id} icon={region(id).icon} name={region(id).name} />)}
+        {TABS.map((id) => <Item key={id} to={href(id)} current={active === id} icon={region(id).icon} name={region(id).name} area={id} />)}
         <li>
-          <button type="button" className="nav-link" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={onMore}>
+          <button type="button" className="nav-link" data-area={inMore ? active ?? undefined : undefined} aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={onMore}>
             <span><MoreIcon size={24} filled={inMore} /></span>
             <span className="nav-name">More</span>
           </button>
