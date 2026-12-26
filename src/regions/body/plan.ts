@@ -1,43 +1,14 @@
-// The training plan's rules: plain and pure, no AI. Each change they make carries its reason. Numbers marked * are
-// starting values to tune, not research findings (docs/looks/body/spec-change.md, "Learning").
+// The training plan's rules: plain and pure, no AI. First the week as the screens show it, then what is parked.
 import type { Command } from '../../core/commands';
 import { addDays, dayKey, daysBetween, fromDayKey, weekday, weekStart } from '../../core/dates';
 import { splitFor } from '../../core/rules';
 import type { AppData, DayKey, MuscleGroup, PlannedExercise, PlanMark, PlanRule, RecoveryArea, RunKind, SplitSession, WorkoutSession } from '../../core/types';
-
-const STEP_KG = 2.5; // the smallest plate step
-const RANGE = 2; // reps under the target that still count as in range *
-const SPARE = 8; // effort of 8 or less leaves two reps or more
-const DROP = 0.925; // * between 5 and 10%
-const RECOVERY_HOURS = 72;
-const READY = 0.7; // *
-const FULL_SETS = 6; // * weighted sets that empty a muscle at full effort
-const MANY_OPEN = 3;
-const ASK_AGAIN_DAYS = 28; // * a suggestion turned down stays away this long
-/** Days off, from the longest: how much lighter, how many sets fewer, and whether runs stay easy. * */
-const BREAKS = [
-  { days: 28, factor: 0.7, fewer: 1, easy: true },
-  { days: 14, factor: 0.8, fewer: 1, easy: true },
-  { days: 7, factor: 0.9, fewer: 1, easy: false },
-];
-const WEEK = 7;
-const DAYS_OFF = { week: 0, weeks: 14, months: 28, longer: 28 } as const;
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const dayName = (day: DayKey) => DAY_NAMES[weekday(day)]!;
 
 type Mark<K extends PlanMark['kind']> = Extract<PlanMark, { kind: K }>;
 const marks = <K extends PlanMark['kind']>(data: AppData, kind: K) => data.body.plan.filter((m): m is Mark<K> => m.kind === kind);
-
-const ruleMark = (data: AppData, rule: PlanRule) => marks(data, 'rule').find((m) => m.rule === rule);
-export const ruleOn = (data: AppData, rule: PlanRule) => !ruleMark(data, rule)?.off;
-/** What a rule may look at: nothing from before the day it was told to forget. */
-const history = (data: AppData, rule: PlanRule) => {
-  const since = ruleMark(data, rule)?.since ?? '';
-  return data.body.sessions.filter((s) => s.date >= since);
-};
-const undone = (data: AppData, key: string, today: DayKey, days = Infinity) => marks(data, 'undo').some((m) => m.id === `undo:${key}` && daysBetween(m.date, today) < days);
-export const undoMark = (key: string, today: DayKey): PlanMark => ({ id: `undo:${key}`, kind: 'undo', date: today });
 
 /* The week */
 
@@ -76,6 +47,55 @@ export function weekPlan(data: AppData, today: DayKey): WeekSession[] {
     .sort((a, b) => a.date.localeCompare(b.date) || a.split.time.localeCompare(b.split.time));
 }
 
+const hard = (s: SplitSession) => s.intensity === 'heavy';
+/** Two hard sessions, or two of a kind, do not share a day. */
+const clash = (a: SplitSession, b: SplitSession) => a.type === b.type || (hard(a) && hard(b));
+
+/** The next day this week, today included, that takes the session without a clash. */
+export function freeDay(data: AppData, { split }: WeekSession, today: DayKey): DayKey | null {
+  for (let day = today; weekStart(day) === weekStart(today); day = addDays(day, 1)) {
+    const others = splitFor(data, day).filter((s) => s.id !== split.id);
+    if (others.length < 2 && !others.some((s) => clash(s, split))) return day;
+  }
+  return null;
+}
+
+export const changeMark = ({ split, date }: WeekSession, to: DayKey | null): PlanMark => ({ id: `change:${split.id}:${date}`, kind: 'change', splitId: split.id, date, to });
+
+/*
+ * Parked with part 2 of docs/looks/run-lift/spec-change.md: no screen calls anything below, and nothing here changes a
+ * weight, set or rep. Each change these rules make carries its reason. Numbers marked * are starting values to tune,
+ * not research findings (docs/looks/body/spec-change.md, "Learning").
+ */
+
+const STEP_KG = 2.5; // the smallest plate step
+const RANGE = 2; // reps under the target that still count as in range *
+const SPARE = 8; // effort of 8 or less leaves two reps or more
+const DROP = 0.925; // * between 5 and 10%
+const RECOVERY_HOURS = 72;
+const READY = 0.7; // *
+const FULL_SETS = 6; // * weighted sets that empty a muscle at full effort
+const MANY_OPEN = 3;
+const ASK_AGAIN_DAYS = 28; // * a suggestion turned down stays away this long
+/** Days off, from the longest: how much lighter, how many sets fewer, and whether runs stay easy. * */
+const BREAKS = [
+  { days: 28, factor: 0.7, fewer: 1, easy: true },
+  { days: 14, factor: 0.8, fewer: 1, easy: true },
+  { days: 7, factor: 0.9, fewer: 1, easy: false },
+];
+const WEEK = 7;
+const DAYS_OFF = { week: 0, weeks: 14, months: 28, longer: 28 } as const;
+
+const ruleMark = (data: AppData, rule: PlanRule) => marks(data, 'rule').find((m) => m.rule === rule);
+export const ruleOn = (data: AppData, rule: PlanRule) => !ruleMark(data, rule)?.off;
+/** What a rule may look at: nothing from before the day it was told to forget. */
+const history = (data: AppData, rule: PlanRule) => {
+  const since = ruleMark(data, rule)?.since ?? '';
+  return data.body.sessions.filter((s) => s.date >= since);
+};
+const undone = (data: AppData, key: string, today: DayKey, days = Infinity) => marks(data, 'undo').some((m) => m.id === `undo:${key}` && daysBetween(m.date, today) < days);
+export const undoMark = (key: string, today: DayKey): PlanMark => ({ id: `undo:${key}`, kind: 'undo', date: today });
+
 export interface WeekDay {
   day: DayKey;
   state: SessionState | 'rest';
@@ -107,21 +127,6 @@ export function weekSummary(plan: WeekSession[]): string {
   const total = `${plan.length} ${plan.length === 1 ? 'session' : 'sessions'} this week`;
   return `${total}${parts.length ? `: ${parts.join(', ')}` : ''}.`;
 }
-
-const hard = (s: SplitSession) => s.intensity === 'heavy';
-/** Two hard sessions, or two of a kind, do not share a day. */
-const clash = (a: SplitSession, b: SplitSession) => a.type === b.type || (hard(a) && hard(b));
-
-/** The next day this week, today included, that takes the session without a clash. */
-export function freeDay(data: AppData, { split }: WeekSession, today: DayKey): DayKey | null {
-  for (let day = today; weekStart(day) === weekStart(today); day = addDays(day, 1)) {
-    const others = splitFor(data, day).filter((s) => s.id !== split.id);
-    if (others.length < 2 && !others.some((s) => clash(s, split))) return day;
-  }
-  return null;
-}
-
-export const changeMark = ({ split, date }: WeekSession, to: DayKey | null): PlanMark => ({ id: `change:${split.id}:${date}`, kind: 'change', splitId: split.id, date, to });
 
 /* Coming back after a break */
 
