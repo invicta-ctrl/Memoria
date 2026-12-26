@@ -31,6 +31,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
 | 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
+| 2026-12-26 | The profile looks like a character's profile in a game, with a photo, nickname and a bar for the share of life lived. The dashboard gets a full-body avatar and floating 3D pieces. Neat, few words, no technical details, and no thesis there for now. Pictures and rules: [direction.md](looks/player/direction.md) |
 
 ## Tasks now
 
@@ -42,6 +43,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 5 | Body: Eat, Cook | Not started. The data foundation is merged. Today and Train are on `feat/body-today-train`, not merged | Steps 3 and 4 in [spec-change.md](looks/body/spec-change.md), one pull request each | Food targets, budget, training days, equipment, foods to avoid |
 | 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
+| 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
 
 ## Later
 
