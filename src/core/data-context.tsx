@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
+import { clearDrafts } from './drafts';
 import type { AppData, MemoryEvent } from './types';
 
 interface DataValue {
@@ -46,7 +47,7 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
     [adapter],
   );
   // Stable across data changes, so effects that subscribe do not restart on every change.
-  const reset = useCallback(() => adapter.reset(), [adapter]);
+  const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
   const value = useMemo<DataValue>(() => ({ data, status, failed, dispatch, reset, subscribe }), [data, status, failed, dispatch, reset, subscribe]);
 

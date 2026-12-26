@@ -1,4 +1,5 @@
 // The Notes rules that need no screen: filtering, the timeline, and why a microphone failed.
+import type { Origin } from '../../core/recall';
 import type { IsoDateTime, Note } from '../../core/types';
 
 /** Every tag in use, the most used first. */
@@ -8,11 +9,8 @@ export function allTags(notes: Note[]): string[] {
   return [...count.keys()].sort((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0) || a.localeCompare(b));
 }
 
-/** Notes holding the words (in any version or added thought) and the tag. Empty means no filter. Order is kept. */
-export function filterNotes(notes: Note[], query: string, tag: string): Note[] {
-  const q = query.trim().toLowerCase();
-  return notes.filter((n) => (!tag || n.tags.includes(tag)) && (!q || [n.own, n.derived ?? '', ...n.thoughts.map((t) => t.text)].some((text) => text.toLowerCase().includes(q))));
-}
+/** Said on a search result whose words are not in the note itself. */
+export const FOUND_IN: Record<Origin, string | undefined> = { own: undefined, thought: 'Found in an added thought', derived: 'Only in the derived version' };
 
 export interface TimelineEntry {
   id: string;

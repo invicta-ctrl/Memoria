@@ -74,6 +74,8 @@ test('an unsent thought survives leaving the note and the region', async ({ page
   await page.getByRole('link', { name: 'All notes' }).click();
   await page.getByRole('link', { name: /column interaction/ }).click();
   await expect(box).toHaveValue('Half a thought');
+  await page.reload();
+  await expect(box).toHaveValue('Half a thought');
   await page.evaluate(() => { location.hash = '#/pulse'; });
   await expect(heading(page, 'Pulse')).toBeVisible();
   await page.goBack();
@@ -103,6 +105,54 @@ test('derived is shown only for samples, and added thoughts append to the timeli
 
   await page.reload();
   await expect(entries).toHaveCount(2);
+});
+
+test('an unsent note survives a reload, is the same in the add sheet, and is gone once saved', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  await page.getByRole('button', { name: 'New note' }).click();
+  await sheet(page, 'New note').getByRole('textbox', { name: 'Note' }).fill('Ask about the formwork');
+  // As when the phone closes the app in the background.
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const add = sheet(page, 'Add');
+  await expect(add.getByLabel('Note')).toHaveValue('Ask about the formwork');
+  await add.getByRole('button', { name: 'Save note' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('link', { name: /formwork/ })).toHaveCount(1);
+  await page.reload();
+  await page.getByRole('button', { name: 'New note' }).click();
+  await expect(sheet(page, 'New note').getByRole('textbox', { name: 'Note' })).toHaveValue('');
+  expect(await page.evaluate(() => localStorage.getItem('memoria:drafts'))).toBeNull();
+});
+
+test('search takes words in any order and says when they are not the person’s own', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  const box = page.getByRole('searchbox', { name: 'Search notes' });
+  const rows = page.locator('a.row[href^="#/notes/"]');
+  await box.fill('diagram column');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).not.toContainText('derived');
+  await box.fill('understood');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Only in the derived version');
+  await box.fill('aggregate');
+  await expect(rows).toContainText('Found in an added thought');
+  await check(page);
+});
+
+test('a note shows what it shares with others, and nothing when it shares nothing', async ({ page }) => {
+  await openApp(page, '/#/notes');
+  await page.getByRole('link', { name: /column interaction/ }).click();
+  const related = page.getByRole('region', { name: 'Related notes' });
+  await expect(related.getByRole('link')).toHaveCount(1);
+  await expect(related).toContainText('Shares #cele');
+  await check(page);
+  await related.getByRole('link').click();
+  await expect(page.locator('.notes-entry').first()).toContainText('Study plan');
+  await page.getByRole('link', { name: 'All notes' }).click();
+  await page.getByRole('link', { name: /one screen for open loops/ }).click();
+  await expect(page.locator('.notes-entry')).toHaveCount(1);
+  await expect(related).toHaveCount(0);
 });
 
 test('a note that does not exist says so under the region heading', async ({ page }) => {

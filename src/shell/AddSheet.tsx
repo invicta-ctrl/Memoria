@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, GroupedList, GroupedRow, Sheet, TextArea } from '../components';
 import { BarbellIcon, CrosshairIcon, MealIcon, MicrophoneIcon, MoonIcon, type IconType } from '../components/icons';
 import { useAppData } from '../core/data-context';
+import { useDraft } from '../core/drafts';
 import { href } from '../core/router';
 import type { RegionId } from '../core/types';
 
@@ -15,8 +16,8 @@ const SHORTCUTS: [string, IconType, RegionId, string][] = [
 
 export default function AddSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const { dispatch } = useAppData();
-  // Kept while the app is open, so closing the sheet by mistake loses nothing.
-  const [text, setText] = useState('');
+  // The same unsent note as in Notes, kept until it is saved.
+  const [text, setText] = useDraft('note');
   const [error, setError] = useState('');
   const left = useRef(false);
 
