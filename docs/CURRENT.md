@@ -14,7 +14,7 @@ As of 2026-12-26, 10:05 (Asia/Manila). Branches move faster than this file, so c
 - **Known gaps:**
   - The 3D Body figure is a placeholder built in code; no model files.
   - Network cannot add or edit a person. At 390 px some names in the 3D view overlap, and a ring with more than about a dozen people would crowd. The 3D view keeps drawing while open, and its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
-  - Mind forgets the chosen quality and shape on reload. Small Treemap pillars are drawn larger than their share, as the screen says.
+  - Mind forgets the chosen quality and shape on reload. Its graph forgets hidden pillars, zoom and place when you leave the view. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no editing or deleting of a logged workout, and no custom meal entry. Unsaved run fields are lost on a tab switch. Unsaved lift sets are kept while the app is open; a reload drops them.
   - Every captured note lands in Mind's `mind` pillar, whatever its tags (`note.captured` in `src/core/commands.ts`).
   - The Core sheet's reset deletes all data saved on this device after one confirmation.
@@ -22,6 +22,15 @@ As of 2026-12-26, 10:05 (Asia/Manila). Branches move faster than this file, so c
 - **Known limits:** `/api/*` and `/mcp` answer with the app page until a server exists. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
+
+### `feat/mind-graph`
+
+- **State:** built and pushed; no pull request, not merged. As Earl asked on 2026-12-26, Mind's first tab (now "Graph") has two views: a linked-notes graph at `#/mind`, the default, and the 3D brain at `#/mind/brain`. It starts from `c618330` on `feat/components-rebuild`.
+- **Checks:** on 2026-12-26: typecheck, check:tokens, unit (186), build, budget (first load 90.4 kB of 95 kB JavaScript, 8.0 kB of 12 kB CSS), script tests (29), check-repo and privacy-scan passed. Browser tests: 121 of 122 passed at each of the three sizes, and the update test passed. The one failure, the switch row test in `core-hub.spec.ts`, comes with the starting commit and is fixed by `60d5ac7` on `feat/components-rebuild`.
+- **Not verified:** a real iPhone, iPad or Safari. Touch gestures were driven in Chromium only, and the timing with 500 made-up nodes was headless, so drawing on a real screen is not counted.
+- **Next:** take in `main` and `feat/components-rebuild`, run the checks again, then the design audit and the pull request.
+- **On the laptop:** worktree `Memoria-graph`. Screenshots in `test-results/shots/graph` (ignored by git).
+- **Skills:** none invoked by the integrator; `ponytail` read as guidance. No design audit was run.
 
 ### `feat/shell-redesign`
 

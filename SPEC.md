@@ -26,7 +26,7 @@ Every slice of Phase 0 is built. Nothing is deployed; [docs/CURRENT.md](docs/CUR
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
 | `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Top priority, a Today rail in time order, fuel with one-tap usual meals, open loops grouped by due date with swipe to Done, 14-day strips. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses |
+| `mind` | Mind | violet | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses |
 | `notes` | Notes | ochre | New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts, search with own words first, related notes |
 | `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
 | `rhythm` | Rhythm | teal | Habits done today | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
@@ -139,7 +139,7 @@ personLinks(data): { source, target, kind }[]        // the target is the source
 bloodline(data): Set<personId>                       // you, plus blood relations (BLOOD_KEYS)
 // Mind
 PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
-mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
+mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view, graph chips and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
@@ -226,6 +226,7 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ### 3D
 
+- Mind draws in 3D only on its Brain view. Its graph is a 2D canvas with its own small force layout and loads no 3D library.
 - Load `three`, `react-force-graph-3d` and `three-spritetext` only in the screen that draws with them, with `import()` or from a module that is itself loaded that way (`npm run check:budget`).
 - The security headers allow scripts from this site only: no external URL, no `eval`, no WebAssembly. So no Draco or Meshopt decoder, and keep the graph's default `d3` engine (`ngraph` compiles code at run time).
 - Models are procedural or uncompressed GLB files imported from your folder with `?url`.
@@ -282,4 +283,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, and `tests/e2e/mind.spec.ts` that Mind asks for none until its Brain view is opened.

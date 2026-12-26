@@ -25,6 +25,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Body's Today screen is "Day as a timeline" |
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
 | 2026-12-26 | No Cloudflare for now. The laptop serves Memoria on the home network while it is on |
+| 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
 
 ## Tasks now
 

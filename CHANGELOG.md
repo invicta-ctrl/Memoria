@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a linked-notes graph to Mind as its default view: dots in their pillar color, larger with more links, that pan, zoom and open full screen; pressing one shows its record and can leave only its links; chips hide a pillar or the tags; a search fits its matches. The 3D brainfield stays as the second view, Brain, at `#/mind/brain`, and its library loads only there. The Field tab is now Graph.
 - Redesign Mind: the drawing and its controls are one card, a picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen.
 - Redesign Notes: the count and capture lead the screen, a note opens on your own words with derived ones marked apart, a recording can be discarded, and `#/notes/voice` opens voice capture.
 - Redesign Focus: the next deadline and what follows it lead the screen, each project is one card that says its state in words, a task row opens its task, and `#/focus/new` and `#/focus/task/<id>` open the task sheet.
