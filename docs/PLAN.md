@@ -39,10 +39,8 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | # | Task | Status and branch | Done when | Waits for Earl |
 |---|---|---|---|---|
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
-| 5 | Body: Eat, Cook | Not started. The data foundation, Today and Train are merged | Steps 3 and 4 in [spec-change.md](looks/body/spec-change.md), one pull request each | Food targets, budget, training days, equipment, foods to avoid |
+| 5 | Body: Eat, Cook | Not started. The data foundation is merged. Today and Train are on `feat/body-today-train`, not merged | Steps 3 and 4 in [spec-change.md](looks/body/spec-change.md), one pull request each | Food targets, budget, training days, equipment, foods to avoid |
 | 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
-| 7 | Try it on a real iPhone and iPad | Waits for the live address | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
-| 5 | Body: Today, Train, Eat, Cook | In progress, handed to a cloud session on 2026-12-26. The data foundation is merged (pull request 5). The screens come next, on `Board` and the contract, once `feat/device-storage` is on `main` | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Food targets, budget, training days, equipment, foods to avoid |
 | 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
 
 ## Later
