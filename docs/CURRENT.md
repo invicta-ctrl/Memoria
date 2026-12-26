@@ -23,6 +23,7 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
   - The Core sheet's reset deletes all data saved on this device after one confirmation.
   - A build from before saved data version 2 cannot read upgraded data: it copies that data aside and shows the sample. Close other tabs when updating.
 - **Assumed, for Earl to confirm:** the list in [SPEC.md](../SPEC.md) under "Assumptions to confirm"; a run's aim pace is the last run's pace times the heat factor, never adjusted twice; Body's month picker shows the last three saved months plus this one.
+- **Sign-in and updates:** the offline page leaves sign-in addresses to the server, and a "Sign in" link shows when the sign-in has ended. Tested with made-up answers only, not yet behind the real sign-in or on an iPhone.
 - **Known limits:** `/api/*` and `/mcp` answer with the app page until a server exists. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
@@ -33,11 +34,6 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
 - **Next:** the rest of the shared pieces, then Pulse, Rhythm, Network and the Core sheet, then Focus, Mind and Notes. The branch's own section has the list.
 - **On the laptop:** worktree `Memoria-components`, `E2E_PORT=8791`.
 
-### `fix/sign-in-updates`
-
-- **State:** in progress on 2026-12-26. Change 1 of the second brain changes: the service worker leaves Cloudflare Access sign-in addresses alone, and a quiet sign-in link shows when the Access session has ended. Nothing on Cloudflare is created or deployed by this branch.
-- **Next:** build, check, open the pull request.
-- **On the laptop:** worktree `Memoria-signin`, `E2E_PORT` 8811 to 8813.
 
 ## Skills used
 
@@ -50,6 +46,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | First redesign | None | `ponytail` |
 | Audit of `main`, since 2026-12-26 09:36 | `impeccable` 4.9.2 and `hallmark` 2.0.0, by a separate auditor | No findings reported yet |
 | Body drawings and data foundation (cloud), 2026-12-26 | `claude-api`, for the model prices in the proposal | None |
+| Sign-in and updates (cloud), 2026-12-26 | None | None |
 | Component rebuild | `impeccable` and `hallmark`, only to confirm that they load | |
 | Shell redesign, 2026-12-26 | `hallmark` for the design direction at 09:44, `impeccable` for one audit and polish pass at 09:59 | Results not reported yet |
 | Shell and Home finishing pass, 2026-12-26 | `impeccable` 4.9.2 (`polish`, with its detector) and `ponytail`, by the writer of the change | |
