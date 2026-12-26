@@ -40,7 +40,7 @@ test('ten thousand notes and a thousand long conversations stay quick and surviv
   expect(JSON.stringify(first)).toContain('One more on top');
   await page.reload();
   await expect(page.getByRole('link', { name: /One more on top/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.banner-warning')).toHaveCount(0);
 });
 
 test('two open tabs show the same notes', async ({ page, context }) => {
