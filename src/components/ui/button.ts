@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 
 // `btn` and `btn-<variant>` are hooks for a region's own placement and color.
 export const buttonVariants = cva(
-  'btn inline-flex items-center justify-center gap-2 min-w-(--tap) min-h-(--tap) px-4 py-0 border-0 rounded-full font-[650] no-underline cursor-pointer transition-[opacity,scale] duration-(--dur-slow) ease-(--ease-bounce) active:not-disabled:scale-97 disabled:opacity-45 disabled:cursor-default',
+  'btn inline-flex items-center justify-center gap-2 min-w-(--tap) min-h-(--tap) px-4 py-0 border-0 rounded-full font-[650] no-underline cursor-pointer transition-[scale] duration-(--dur-slow) ease-(--ease-bounce) active:not-disabled:scale-(--press-scale) active:not-disabled:duration-(--dur-press) disabled:opacity-45 disabled:cursor-default',
   {
     variants: {
       variant: {

@@ -44,6 +44,26 @@ test('the agent switches persist, are logged and say they need a server', async 
   await expect(sheet.getByRole('switch', { name: 'Agent Write' })).toBeChecked();
 });
 
+test('one press anywhere on a switch row toggles it exactly once', async ({ page }) => {
+  const sheet = await openCore(page);
+  const read = sheet.getByRole('switch', { name: 'Agent Read' });
+  const row = sheet.locator('.switch-row').filter({ has: page.getByRole('switch', { name: 'Agent Read' }) });
+  await expect(read).toBeChecked();
+
+  // The row's left edge, on neither the words nor the switch. A second toggle would log "turned on" too.
+  const { height } = (await row.boundingBox())!;
+  await row.click({ position: { x: 4, y: height / 2 } });
+  await expect(sheet.getByText('Agent read turned off')).toHaveCount(1);
+  await expect(sheet.getByText('Agent read turned on')).toHaveCount(0);
+  await expect(read).not.toBeChecked();
+
+  // The middle of the row.
+  await row.click();
+  await expect(sheet.getByText('Agent read turned on')).toHaveCount(1);
+  await expect(sheet.getByText('Agent read turned off')).toHaveCount(1);
+  await expect(read).toBeChecked();
+});
+
 test('reset asks first, then restores the sample data', async ({ page }) => {
   const sheet = await openCore(page);
   const read = sheet.getByRole('switch', { name: 'Agent Read' });
@@ -51,10 +71,13 @@ test('reset asks first, then restores the sample data', async ({ page }) => {
   await expect(read).not.toBeChecked();
 
   const reset = sheet.getByRole('button', { name: 'Reset sample data' });
+  const warning = sheet.getByText('It cannot be undone.', { exact: false });
   await reset.click();
+  await expect(warning).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await expect(reset).toBeFocused();
+  await expect(warning).toBeHidden();
   await expect(read).not.toBeChecked();
 
   await reset.click();
@@ -74,6 +97,9 @@ for (const theme of ['dark', 'light'] as const) {
 
     // A switch change adds the widest audit row, and the reset question is the tallest state.
     await sheet.getByRole('switch', { name: 'Agent Write' }).click();
+    // The reset button itself is gone once the question is up, so it is checked first.
+    await page.waitForTimeout(300);
+    await checkAccessibility(page);
     await sheet.getByRole('button', { name: 'Reset sample data' }).click();
     for (const tab of ['Vault', 'Inbox', 'Drive']) {
       await sheet.getByRole('tab', { name: tab }).click();

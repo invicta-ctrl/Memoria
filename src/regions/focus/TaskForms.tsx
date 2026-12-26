@@ -2,6 +2,7 @@ import { PauseIcon, PlayIcon, PlusIcon, TrashIcon } from '../../components/icons
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { PILLAR_LABELS } from '../../core/rules';
 import type { Project, Task } from '../../core/types';
 
 /** The text fields a new task and an edited one share. */
@@ -26,6 +27,8 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
   const [titleError, setTitleError] = useState('');
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const tracks = [...new Set(projects.map((p) => p.track))];
+  const options = (list: Project[]) => list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,8 +50,10 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
   return (
     <form className="focus-form" onSubmit={(e) => void submit(e)} noValidate>
       {projects.length > 1 && (
-        <SelectField label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <SelectField label="Project" value={projectId} onChange={(e) => { setProjectId(e.target.value); setError(''); }}>
+          {tracks.length > 1
+            ? tracks.map((track) => <optgroup key={track} label={PILLAR_LABELS[track]}>{options(projects.filter((p) => p.track === track))}</optgroup>)
+            : options(projects)}
         </SelectField>
       )}
       <TaskFields title={title} onTitle={(v) => { setTitle(v); setTitleError(''); setError(''); }} titleError={titleError} delegateTo={delegateTo} onDelegate={setDelegate} due={due} onDue={setDue} />

@@ -167,7 +167,9 @@ export function recordHref(node: MindNode, mind: MindState): string | null {
       return note?.refId ? href('notes', note.refId) : href('notes');
     }
     case 'person':
-      return node.refId ? href('network', node.refId) : href('network');
+      return node.refId ? href('network', 'person', node.refId) : href('network');
+    case 'task':
+      return node.refId ? href('focus', 'task', node.refId) : href('focus');
     default:
       return href(node.region);
   }

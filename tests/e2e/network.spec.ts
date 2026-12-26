@@ -49,6 +49,75 @@ test('the 3D web draws its links, friction in crimson', async ({ page }) => {
   await expect.poll(() => crimsonRows(page), DRAWN).toBeGreaterThan(90);
 });
 
+/** Counts WebGL draw calls on the page, to see whether the 3D view is drawing. */
+async function countDraws(page: Page) {
+  await page.addInitScript(() => {
+    const counter = window as unknown as { draws: number };
+    counter.draws = 0;
+    for (const name of ['drawArrays', 'drawElements'] as const) {
+      const original = WebGL2RenderingContext.prototype[name] as (...args: unknown[]) => void;
+      WebGL2RenderingContext.prototype[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        counter.draws += 1;
+        original.apply(this, args);
+      };
+    }
+  });
+}
+
+/** Draw calls over a few frames, after giving a pause or a resume time to take hold. */
+const drawing = (page: Page) =>
+  page.evaluate(async () => {
+    const counter = window as unknown as { draws: number };
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i += 1) await new Promise(requestAnimationFrame);
+    };
+    await frames(5);
+    const before = counter.draws;
+    await frames(10);
+    return counter.draws - before;
+  });
+
+test('the 3D web draws only while it can be seen', async ({ page }) => {
+  await countDraws(page);
+  // A short phone, where the map starts below the fold. From 1100 px it is sticky and cannot leave the screen.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openApp(page, '/#/network');
+  const canvas = page.locator('.network-canvas canvas');
+  await expect(canvas).toBeAttached(DRAWN);
+  await expect(canvas).not.toBeInViewport();
+  await expect.poll(() => drawing(page), DRAWN).toBe(0);
+  // It starts drawing the first time it scrolls into view.
+  await canvas.scrollIntoViewIfNeeded();
+  await expect.poll(() => drawing(page), DRAWN).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(canvas).not.toBeInViewport();
+  await expect.poll(() => drawing(page), DRAWN).toBe(0);
+  await canvas.scrollIntoViewIfNeeded();
+  await expect.poll(() => drawing(page), DRAWN).toBeGreaterThan(0);
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await expect.poll(() => drawing(page), DRAWN).toBe(0);
+  await hide(false);
+  await expect.poll(() => drawing(page), DRAWN).toBeGreaterThan(0);
+});
+
+test('below the two-column width, Show map goes to the map', async ({ page }) => {
+  await openApp(page, '/#/network');
+  const button = page.getByRole('button', { name: 'Show map' });
+  if (page.viewportSize()!.width >= 1100) {
+    await expect(button).toBeHidden();
+    return;
+  }
+  await button.click();
+  const map = page.getByRole('heading', { name: 'Map', exact: true });
+  await expect(map).toBeFocused();
+  await expect(map).toBeInViewport();
+});
+
 test('the Bloodlines filter and search narrow the list', async ({ page }) => {
   await openApp(page, '/#/network');
   await page.getByText('Bloodlines', { exact: true }).click();
@@ -68,7 +137,10 @@ test('a profile keeps own and derived facts apart and says it is private', async
   await openApp(page, '/#/network');
   await row(page, 'Ana Example').click();
   const sheet = page.getByRole('dialog', { name: 'Ana Example' });
-  await expect(sheet.getByText('Private', { exact: true })).toBeVisible();
+  const card = sheet.getByRole('region', { name: 'Ana Example' });
+  await expect(card.getByText('Private', { exact: true })).toBeVisible();
+  for (const words of ['AE', 'Best friend', '@ana', 'Groups: school']) await expect(card).toContainText(words);
+  await expect(card.getByRole('meter', { name: 'Closeness' })).toHaveAttribute('aria-valuetext', '9 of 10');
   await expect(sheet.getByRole('region', { name: 'Your own facts' })).toContainText('Studies with me on Saturdays');
   await expect(sheet.getByRole('region', { name: 'Derived facts' })).toContainText('Often appears in study notes');
   await checkAll(page);
@@ -76,6 +148,7 @@ test('a profile keeps own and derived facts apart and says it is private', async
   await checkAccessibility(page);
   await sheet.getByRole('button', { name: /Carlo Example/ }).click();
   await expect(page.getByRole('dialog', { name: 'Carlo Example' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Carlo Example' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -99,8 +172,15 @@ test('without WebGL the flat map and the list still work', async ({ page }) => {
   await expect(page.getByRole('img', { name: /^Flat map/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: '3D' })).toHaveCount(0);
   await row(page, 'Jo Stand-In').click();
-  await expect(page.getByRole('dialog', { name: 'Jo Stand-In' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Jo Stand-In' })).toContainText('With friction. Drawn with a dashed link.');
   await checkAll(page);
+});
+
+test('a profile without a closeness says so instead of drawing a meter', async ({ page }) => {
+  await openApp(page, '/#/network/person/me');
+  const card = page.getByRole('dialog', { name: 'Me' }).getByRole('region', { name: 'Me' });
+  await expect(card).toContainText('Not set');
+  await expect(card.getByRole('meter')).toHaveCount(0);
 });
 
 test('a link opens a profile, and closing it leaves the region address', async ({ page }) => {

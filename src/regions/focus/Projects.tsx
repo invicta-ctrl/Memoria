@@ -1,13 +1,12 @@
 import { CircleIcon, PencilIcon, PlayIcon, PlusIcon } from '../../components/icons';
-import { useState } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, GroupedList, GroupedRow, Meter } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { dayKey } from '../../core/dates';
 import { KAWING_ACTIVE_LIMIT, kawingActiveCount, tasksInTrack } from '../../core/rules';
 import type { AppData, DayKey, Task, Track } from '../../core/types';
-import { byDue, dueLabel, shortDay } from './logic';
+import { byDue, dueLabel, projectState, shortDay } from './logic';
 import { Matrix } from './Matrix';
-import { AddTask } from './TaskForms';
 
 interface Actions {
   today: DayKey;
@@ -51,7 +50,8 @@ function TaskRows({ tasks, today, onEdit, run }: Actions & { tasks: Task[]; run:
           {task.delegateTo && `Delegated to ${task.delegateTo}`}
         </span>
       )}
-      leading={(
+      onClick={() => onEdit(task)}
+      action={(
         <button
           type="button"
           className="focus-icon"
@@ -62,11 +62,6 @@ function TaskRows({ tasks, today, onEdit, run }: Actions & { tasks: Task[]; run:
           }}
         >
           <CircleIcon size={24} />
-        </button>
-      )}
-      trailing={(
-        <button type="button" className="focus-icon" aria-label={`Edit ${task.title}`} aria-haspopup="dialog" onClick={() => onEdit(task)}>
-          <PencilIcon size={18} />
         </button>
       )}
     />
@@ -105,9 +100,24 @@ function SetAside({ tasks, onEdit, run }: { tasks: Task[]; onEdit: (task: Task) 
   );
 }
 
+/** One project: its name, its state in words, then what it holds. */
+function ProjectCard({ name, state, warn, note, children }: { name?: string; state: string; warn: boolean; note?: string; children?: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="card focus-project" aria-labelledby={name ? id : undefined}>
+      <div className="focus-project-head">
+        {name && <h3 id={id}>{name}</h3>}
+        <p className={warn ? 'focus-state focus-overdue' : 'focus-state'}>{state}</p>
+        {note && <p className="focus-about">{note}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 const inTrack = (data: AppData, track: Track) => data.focus.projects.filter((p) => p.track === track);
 
-export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppData; onAdd: () => void }) {
+export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppData; onAdd: (track: Track) => void }) {
   const academic = useNotice();
   const kawing = useNotice();
   const astral = useNotice();
@@ -115,20 +125,28 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
   const academicTasks = tasksInTrack(data, 'academic');
   const kawingTasks = tasksInTrack(data, 'kawing');
   const astralTasks = tasksInTrack(data, 'astral');
+  const astralActive = astralTasks.filter((t) => t.status === 'active');
+  const astralState = projectState(astralTasks, today);
+  const full = count >= KAWING_ACTIVE_LIMIT;
+  const free = KAWING_ACTIVE_LIMIT - count;
 
   return (
     <div className="focus-columns">
       <section className="focus-track" tabIndex={-1} aria-labelledby="focus-academic">
         <div className="focus-heading">
           <h2 id="focus-academic">Academic</h2>
-          <Button icon={PlusIcon} aria-haspopup="dialog" onClick={onAdd}>New task</Button>
+          <Button icon={PlusIcon} aria-haspopup="dialog" onClick={() => onAdd('academic')}>New task</Button>
         </div>
         {academic.notice}
-        {inTrack(data, 'academic').map((project) => (
-          <GroupedList key={project.id} header={project.name} footer={project.description}>
-            <TaskRows tasks={academicTasks.filter((t) => t.projectId === project.id && t.status === 'active')} today={today} onEdit={onEdit} run={academic.run} />
-          </GroupedList>
-        ))}
+        {inTrack(data, 'academic').map((project) => {
+          const tasks = academicTasks.filter((t) => t.projectId === project.id && t.status === 'active');
+          const state = projectState(tasks, today);
+          return (
+            <ProjectCard key={project.id} name={project.name} state={state.text} warn={state.late} note={project.description}>
+              {tasks.length > 0 && <ul className="focus-rows"><TaskRows tasks={tasks} today={today} onEdit={onEdit} run={academic.run} /></ul>}
+            </ProjectCard>
+          );
+        })}
         <Matrix cells={data.focus.thesisMatrix} />
         <SetAside tasks={academicTasks} onEdit={onEdit} run={academic.run} />
       </section>
@@ -137,19 +155,23 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
         <section className="focus-track" tabIndex={-1} aria-labelledby="focus-kawing">
           <div className="focus-heading">
             <h2 id="focus-kawing">Kawing &amp; Co.</h2>
+            <Button icon={PlusIcon} aria-haspopup="dialog" onClick={() => onAdd('kawing')}>New task</Button>
           </div>
-          <Meter label="Active tasks" value={count} max={KAWING_ACTIVE_LIMIT} />
           {kawing.notice}
-          <GroupedList header="Active" footer={`At most ${KAWING_ACTIVE_LIMIT} active tasks. Delegated ones count.`}>
-            <TaskRows tasks={kawingTasks.filter((t) => t.status === 'active')} today={today} onEdit={onEdit} run={kawing.run} />
-          </GroupedList>
-          <section aria-labelledby="focus-kawing-add">
-            <h3 className="group-header" id="focus-kawing-add">Add a task</h3>
-            <div className="focus-panel">
-              {count >= KAWING_ACTIVE_LIMIT && <p className="focus-full">All {KAWING_ACTIVE_LIMIT} places are taken. Finish, park or delete a task to add another.</p>}
-              {inTrack(data, 'kawing').length > 0 && <AddTask projects={inTrack(data, 'kawing')} onAdded={(title) => kawing.say(`Added: ${title}`)} />}
+          {full && <p className="focus-full">All {KAWING_ACTIVE_LIMIT} places are taken. Finish, park or delete a task to add another.</p>}
+          <ProjectCard
+            state={full ? `All ${KAWING_ACTIVE_LIMIT} slots in use` : `${free} ${free === 1 ? 'slot' : 'slots'} free`}
+            warn={full}
+            note={`At most ${KAWING_ACTIVE_LIMIT} active tasks. Delegated ones count.`}
+          >
+            {/* A limit, not progress: the bar is cut into its places. */}
+            <div className="focus-slots" style={{ '--focus-slots': KAWING_ACTIVE_LIMIT } as CSSProperties}>
+              <Meter label="Active tasks" value={count} max={KAWING_ACTIVE_LIMIT} unit="slots" />
             </div>
-          </section>
+            <ul className="focus-rows">
+              <TaskRows tasks={kawingTasks.filter((t) => t.status === 'active')} today={today} onEdit={onEdit} run={kawing.run} />
+            </ul>
+          </ProjectCard>
           <SetAside tasks={kawingTasks} onEdit={onEdit} run={kawing.run} />
         </section>
 
@@ -158,14 +180,13 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
             <h2 id="focus-astral">Astral</h2>
           </div>
           {astral.notice}
-          {astralTasks.some((t) => t.status === 'active') && (
-            <GroupedList header="Tasks">
-              <TaskRows tasks={astralTasks.filter((t) => t.status === 'active')} today={today} onEdit={onEdit} run={astral.run} />
-            </GroupedList>
-          )}
-          <GroupedList header="Pointers">
-            {data.focus.pointers.map((p) => <GroupedRow key={p.id} title={p.title} subtitle={p.note} />)}
-          </GroupedList>
+          <ProjectCard state={astralState.text} warn={astralState.late}>
+            {astralActive.length > 0 && <ul className="focus-rows"><TaskRows tasks={astralActive} today={today} onEdit={onEdit} run={astral.run} /></ul>}
+            <h3 className="focus-subhead">Pointers</h3>
+            <ul className="focus-rows">
+              {data.focus.pointers.map((p) => <GroupedRow key={p.id} title={p.title} subtitle={p.note} />)}
+            </ul>
+          </ProjectCard>
           <SetAside tasks={astralTasks} onEdit={onEdit} run={astral.run} />
         </section>
       </div>

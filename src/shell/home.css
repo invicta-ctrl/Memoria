@@ -61,6 +61,10 @@
 .attention-text span { color: var(--text-3); font-size: var(--text-sm); }
 .attention-all { justify-content: space-between; padding-inline: var(--space-4); color: var(--text-3); }
 .home-quiet { padding: var(--space-4); color: var(--text-2); }
+.home-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); padding-inline: var(--space-3); color: var(--text-2); overflow-wrap: anywhere; }
+.home-done p { flex: 1; min-width: 0; }
+/* The live region stays in the accessibility tree while empty, without taking a gap. */
+.home-done:has(p:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
 .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 .quick > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); min-width: 0; min-height: 84px; padding: var(--space-2) 2px; border: 0; border-radius: var(--radius-lg); background: var(--box-bg); box-shadow: var(--box-shadow); text-decoration: none; cursor: pointer; }
