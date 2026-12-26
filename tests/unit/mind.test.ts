@@ -82,6 +82,13 @@ describe('links', () => {
   it('leads from a node to its record', () => {
     expect(recordHref(find('note:note-1'), mind)).toBe('#/notes/note-1');
     expect(recordHref(find('hub:body'), mind)).toBe('#/body');
+    const task = mind.nodes.find((n) => n.kind === 'task')!;
+    expect(recordHref(task, mind)).toBe(`#/focus/task/${task.refId}`);
+    expect(recordHref({ ...task, refId: undefined }, mind)).toBe('#/focus');
+    const person = mind.nodes.find((n) => n.kind === 'person')!;
+    expect(recordHref(person, mind)).toBe(`#/network/person/${person.refId}`);
+    // A finished workout has no screen of its own: the logger for its split would save a new one.
+    expect(recordHref(mind.nodes.find((n) => n.kind === 'workout')!, mind)).toBe('#/body');
     const thought = mind.nodes.find((n) => n.kind === 'thought')!;
     expect(recordHref(thought, mind)).toMatch(/^#\/notes\/note-\d+$/);
     expect(recordHref(mind.nodes.find((n) => n.kind === 'tag')!, mind)).toBeNull();

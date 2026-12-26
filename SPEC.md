@@ -25,17 +25,17 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
-| `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Top priority, a Today rail in time order, fuel with one-tap usual meals, open loops grouped by due date with swipe to Done, 14-day strips. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses |
-| `notes` | Notes | ochre | New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, own and derived transcript, added thoughts, search with own words first, related notes |
+| `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
+| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen |
+| `notes` | Notes | ochre | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
-| `rhythm` | Rhythm | teal | Habits done today | Ten non-negotiables, 8 h sleep gate, streaks, 7 and 14-day consistency, mental reset timer |
-| `focus` | Focus | blue | Days left to the next deadline | Projects (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline |
-| `network` | Network | pink | Number of people | 3D social web centered on you, a flat 2D view, bloodlines filter, search, person profile with own and derived facts and a private badge. `#/network/person/<id>` opens a profile |
+| `rhythm` | Rhythm | teal | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
+| `focus` | Focus | blue | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
+| `network` | Network | pink | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
 
-Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo; what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
+Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo; what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. A task row opens that task, Log opens that session's logger, and a task finished here can be taken back with Undo until Home is left; the habit tick and Mind memory it made stay. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
 
-The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do. It holds device heartbeats, vault, inbox and drive metadata, telemetry, the agent audit log and the agent read and write switches, plus appearance, sample-data reset and, when a new version is waiting, the Update button. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do and the agent read and write switches, then appearance, the Update button when a new version is waiting and the sample-data reset in its own danger zone. After them come device heartbeats, vault, inbox and drive metadata, telemetry and the agent audit log. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
 
 ## Sign-in and setup
 
@@ -211,16 +211,16 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 | `Input` | A bare text field for a grid that labels itself |
 | `Pill` | `tone` (`neutral`, `accent`, `success`, `warning`, `danger`), children |
 | `GroupedList` | `header`, `footer`, rows as children |
-| `GroupedRow` | `title`, `subtitle`, `leading`, `trailing`, `href` or `onClick`, `disabled`. A row with its own control takes neither `href` nor `onClick` |
+| `GroupedRow` | `title`, `subtitle`, `leading`, `trailing`, `href` or `onClick`, `disabled`, `action`. A second control goes in `action`, beside the row's link or button, never inside it |
 | `SegmentedControl` | `label`, `options` (`value`, `label`), `value`, `onChange`. For filters and view toggles |
 | `SegmentedTabs` | `label`, `tabs` (`value`, `label`, `content`), `value`, `onChange`. Only the chosen panel is mounted |
 | `TextField`, `TextArea`, `SelectField` | `label`, `hint`, `error`, and the control's attributes |
-| `Switch` | `label`, `description`, `checked`, `onCheckedChange`, `disabled` |
+| `Switch` | `label`, `description`, `checked`, `onCheckedChange`, `disabled`. A press anywhere on the row toggles it |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, children. It takes the focus on opening and gives it back on closing |
-| `Board` | `href`, `title`, `area`, `icon`, `level`, `status`, `state` (`attention`, `done`, `empty`), `mission`, `actions`, children. A box that is one way into one place; other controls sit beside its link |
+| `Board` | `href`, `title`, `area`, `icon`, `level`, `status`, `state` (`attention`, `done`, `empty`), `mission`, `actions`, children. A box that is one way into one place; other controls sit beside its link. The link is described by `status`, or by the body when there is none |
 | `ScreenHeader` | `title`, `subtitle`, `actions` |
 | `EmptyState` | `icon`, `title`, `description`, `action` |
-| `Meter` | `label`, `value`, `max`, `unit`. An amount against a target |
+| `Meter` | `label`, `value`, `max`, `unit`, `ring`. An amount against a target, as a bar or a ring, with thousands separators |
 | `DayStrip` | `label`, `days` (`day`, `share` 0 to 1, `text`). The 7 and 14-day strips |
 
 ### Tokens and classes
@@ -237,14 +237,14 @@ Import from `src/components`. Colors come from tokens only. The buttons, sheet, 
 | Shape and layout | `--radius-sm` to `-xl`, `--radius-pill`, `--shadow-1`, `-2`, `--tap`, `--dock-height`, `--header-height`, `--content-max`, `--vv-keyboard-offset`, `--safe-<side>`, the pressable box (`--box-bg`, `--box-press`, `--box-radius`, `--box-pad`, `--box-gap`, `--box-shadow`), and under `data-area` `--area-wash`, `--area-edge`, `--area-track` with `--on-area` |
 | Motion | `--ease-spring`, `--ease-bounce`, `--dur-fast`, `--dur-base`, `--dur-slow`, `--dur-press`, `--dur-enter`, `--press-scale`, `--enter-shift`. A new place settles in; nothing loops |
 
-Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. A screen sets `data-area="<region>"` to color its hero, meters and strips. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
+Global classes: `screen` (the region's wrapper), `num` (numbers and timers), `visually-hidden`, `accent-<region>`, `group-header`, `card`, `head`, `check`, `hero` with `hero-label`, `hero-number`, `hero-title`, `hero-note` and `hero-actions`. A screen sets `data-area="<region>"` to color its hero, meters, strips and primary buttons; sheets keep the accent. Region CSS is unlayered, so it wins over any Tailwind utility; Preflight and Tailwind's palette are left out. A pinned element uses `position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top))`.
 
-Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. From 768 px: a sidebar. The tab bar and sidebar mark the selected area in its color, and More is a grid of tiles.
+Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Below 768 px: a floating tab bar with Home, Pulse, Focus, Body and More (Notes, Rhythm, Mind, Network and Core), and an add button for capture beside it. The Add sheet saves a note or goes straight to voice capture, the meal log, the workouts, the sleep form or a new task. From 768 px: a sidebar. The tab bar and sidebar mark the selected area in its color, and More is a grid of tiles.
 
 ### Design floor
 
 - Warm paper in light and warm dark in dark, following the device unless the person picks one. One persimmon accent and one color per area. Glass only on the top bar, tab bar, sheets and add button.
-- Targets at least 44 by 44 px, visible focus, reduced motion honored (canvas and 3D motion too), never `transition: all`, no `100vw`, no horizontal overflow.
+- Targets at least 44 by 44 px, visible focus, reduced motion honored (canvas and 3D motion too), never `transition: all`, no `100vw`, no horizontal overflow. Text never fades in. Rows, buttons and segments answer a press.
 - No cards inside cards, no emoji as icons, no decorative status dots, no purple-to-blue gradients.
 
 ### 3D
@@ -306,4 +306,4 @@ The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle,
 
 The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list, and that the area tiles are read in the order they are seen.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen.

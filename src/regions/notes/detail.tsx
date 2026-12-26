@@ -1,4 +1,4 @@
-// One note: its versions, its timeline and the box that appends to it.
+// One note: the person's own words first, what was added to them, and the box that appends more.
 import { BackIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
@@ -8,7 +8,7 @@ import { useDraft } from '../../core/drafts';
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
 import type { Note } from '../../core/types';
-import { formatWhen, timeline } from './logic';
+import { formatWhen, noteMarks, timeline } from './logic';
 import { Found, Highlighted } from './parts';
 
 export function BackToNotes() {
@@ -27,6 +27,9 @@ export function NoteDetail({ note }: { note: Note }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const related = relatedNotes(data?.notes ?? [], note);
+  const marks = noteMarks(note, data?.people ?? []);
+  const [captured, ...thoughts] = timeline(note);
+  const derived = version === 'derived' ? note.derived : undefined;
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -42,32 +45,41 @@ export function NoteDetail({ note }: { note: Note }) {
   return (
     <div className="notes-detail">
       <BackToNotes />
-      <div className="notes-meta">
-        <Pill>{note.source === 'voice' ? 'Voice' : 'Text'}</Pill>
-        {note.durationSec !== undefined && <Pill>{formatClock(note.durationSec)}</Pill>}
-        {note.tags.map((tag) => <Pill key={tag} tone="accent">#{tag}</Pill>)}
-      </div>
       {note.derived && (
         <SegmentedControl label="Version" options={[{ value: 'own', label: 'Own words' }, { value: 'derived', label: 'Derived' }]} value={version} onChange={setVersion} />
       )}
-      <section aria-labelledby="notes-timeline">
-        <h2 className="group-header" id="notes-timeline">Timeline</h2>
-        <ol className="group-list">
-          {timeline(note).map((entry) => {
-            const derived = entry.kind === 'captured' && version === 'derived' && note.derived;
-            return (
-              <li key={entry.id} className="notes-entry">
-                <p className="notes-muted num">
-                  {entry.kind === 'captured' ? 'Captured' : 'Added thought'} · <time dateTime={entry.at}>{formatWhen(entry.at)}</time>
-                </p>
-                <p className="notes-text"><Highlighted text={derived || entry.text} /></p>
-                {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
-              </li>
-            );
-          })}
-        </ol>
-        <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
+      {/* The hero is the person's own words; a machine-made version takes a plain dashed card instead. */}
+      <section className={`${derived ? 'card' : 'hero'} notes-entry notes-words`} aria-label={derived ? 'Derived version' : 'Captured words'}>
+        <p className="notes-muted num">
+          {derived ? 'Derived version · not your words' : 'Captured'} · <time dateTime={captured!.at}>{formatWhen(captured!.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
+          {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
+        </p>
+        <p className="notes-text"><Highlighted text={derived ?? captured!.text} /></p>
+        {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
       </section>
+      {marks.length > 0 && (
+        <ul className="notes-meta" aria-label="Tags, people and links">
+          {marks.map((mark) => (
+            <li key={mark.label}>
+              {mark.href ? <a className={buttonVariants({ variant: 'secondary' })} href={mark.href}>{mark.label}</a> : <Pill tone="accent">{mark.label}</Pill>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {thoughts.length > 0 && (
+        <section aria-labelledby="notes-thoughts">
+          <h2 className="group-header" id="notes-thoughts">Added thoughts</h2>
+          <ol className="group-list">
+            {thoughts.map((entry) => (
+              <li key={entry.id} className="notes-entry">
+                <p className="notes-muted num">Added thought · <time dateTime={entry.at}>{formatWhen(entry.at)}</time></p>
+                <p className="notes-text"><Highlighted text={entry.text} /></p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
       {/* Nothing in common, nothing shown. */}
       {related.length > 0 && (
         <GroupedList header="Related notes">

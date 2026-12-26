@@ -8,22 +8,23 @@ const freshUrl = `http://127.0.0.1:${port + 1}`;
 const SIGNED_IN = 'test-results/signed-in.json';
 const size = (width: number, height: number, touch: boolean) => ({ ...devices['Desktop Chrome'], viewport: { width, height }, hasTouch: touch, isMobile: touch });
 const signedIn = <T>(use: T) => ({ ...use, storageState: SIGNED_IN });
-const ALONE = [/update\.spec/, /account\.spec/, /owner\.setup/];
+const ALONE = [/update\.spec/, /account\.spec/];
 const SCREENS = ['iphone', 'ipad', 'desktop'];
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  globalSetup: './tests/e2e/owner.setup.ts',
+  metadata: { url, signedIn: SIGNED_IN },
   outputDir: 'test-results/artifacts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: { baseURL: url, trace: 'off' },
   projects: [
-    { name: 'owner', testMatch: /owner\.setup/ },
     { name: 'account', testMatch: /account\.spec/, use: { ...size(390, 844, true), baseURL: freshUrl } },
-    { name: 'iphone', testIgnore: ALONE, dependencies: ['owner'], use: signedIn(size(390, 844, true)) },
-    { name: 'ipad', testIgnore: ALONE, dependencies: ['owner'], use: signedIn(size(768, 1024, true)) },
-    { name: 'desktop', testIgnore: ALONE, dependencies: ['owner'], use: signedIn(size(1440, 900, false)) },
+    { name: 'iphone', testIgnore: ALONE, use: signedIn(size(390, 844, true)) },
+    { name: 'ipad', testIgnore: ALONE, use: signedIn(size(768, 1024, true)) },
+    { name: 'desktop', testIgnore: ALONE, use: signedIn(size(1440, 900, false)) },
     // Rewrites dist/sw.js to stage a new release, so it runs alone and last.
     { name: 'update', testMatch: /update\.spec/, dependencies: [...SCREENS, 'account'], use: signedIn(size(390, 844, true)) },
   ],

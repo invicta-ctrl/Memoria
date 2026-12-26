@@ -102,51 +102,58 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
           setLayout(next);
         }}
       />
-      <div
-        ref={host}
-        className="mind-canvas"
-        role="img"
-        aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
-        data-tier={tier}
-        onPointerDown={(e) => {
-          press.current = { x: e.clientX, last: e.clientX, moved: false };
-        }}
-        onPointerMove={(e) => {
-          const held = press.current;
-          if (!held || tier === 'flat') return;
-          if (!held.moved && Math.abs(e.clientX - held.x) < 8) return;
-          if (!held.moved) e.currentTarget.setPointerCapture(e.pointerId);
-          held.moved = true;
-          turn((e.clientX - held.last) / 120);
-          held.last = e.clientX;
-        }}
-        onPointerUp={(e) => {
-          if (press.current && !press.current.moved) tap(e.clientX, e.clientY);
-          press.current = null;
-        }}
-        onPointerCancel={() => (press.current = null)}
-      />
-      {layout === 'clusters' && (
-        <ul className="mind-legend" aria-label="Pillar clusters">
-          {PILLARS.map((pillar) => (
-            <li key={pillar}>
-              <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
-              <span>{PILLAR_LABELS[pillar]} <span className="num">{groups[pillar].length}</span></span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {tier !== 'flat' && (
-        <div className="mind-controls">
-          <Button icon={TurnLeftIcon} aria-label="Turn left" onClick={() => turn(-0.4)} />
-          <Button icon={TurnRightIcon} aria-label="Turn right" onClick={() => turn(0.4)} />
-          {swaying && (
-            <Button icon={paused ? PlayIcon : PauseIcon} onClick={() => setPaused(!paused)}>
-              {paused ? 'Play motion' : 'Pause motion'}
-            </Button>
-          )}
-        </div>
-      )}
+      <div className="mind-stage">
+        <div
+          ref={host}
+          className="mind-canvas"
+          role="img"
+          aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
+          data-tier={tier}
+          onPointerDown={(e) => {
+            press.current = { x: e.clientX, last: e.clientX, moved: false };
+          }}
+          onPointerMove={(e) => {
+            const held = press.current;
+            if (!held || tier === 'flat') return;
+            if (!held.moved && Math.abs(e.clientX - held.x) < 8) return;
+            if (!held.moved) e.currentTarget.setPointerCapture(e.pointerId);
+            held.moved = true;
+            turn((e.clientX - held.last) / 120);
+            held.last = e.clientX;
+          }}
+          onPointerUp={(e) => {
+            if (press.current && !press.current.moved) tap(e.clientX, e.clientY);
+            press.current = null;
+          }}
+          onPointerCancel={() => (press.current = null)}
+        />
+        {layout === 'clusters' && (
+          <ul className="mind-legend" aria-label="Pillar clusters">
+            {PILLARS.map((pillar) => (
+              <li key={pillar}>
+                <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
+                <span>{PILLAR_LABELS[pillar]} <span className="num">{groups[pillar].length}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {tier !== 'flat' && (
+          <div className="mind-controls">
+            <Button variant="plain" icon={TurnLeftIcon} aria-label="Turn left" onClick={() => turn(-0.4)} />
+            <Button variant="plain" icon={TurnRightIcon} aria-label="Turn right" onClick={() => turn(0.4)} />
+            {swaying && (
+              <Button variant="plain" icon={paused ? PlayIcon : PauseIcon} onClick={() => setPaused(!paused)}>
+                {paused ? 'Play motion' : 'Pause motion'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {chosen ? (
+        <GroupedList header="Selected node">
+          <NodeRow node={chosen} mind={mind} onTag={onTag} />
+        </GroupedList>
+      ) : <p className="group-footer">Tap or click a dot to see its node. With a keyboard, use All nodes below.</p>}
       <SegmentedControl
         label="Quality"
         options={[{ value: 'auto', label: 'Auto' }, { value: 'full', label: 'Full' }, { value: 'light', label: 'Light' }, { value: 'flat', label: '2D' }]}
@@ -160,11 +167,6 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
       <p className="group-footer" role="status">
         {!webgl && quality !== 'flat' ? '3D is not available here, so this is the 2D map.' : `Showing: ${SHOWING[tier]}${quality === 'auto' ? ', chosen for this device' : ''}.`}
       </p>
-      {chosen && (
-        <GroupedList header="Selected node">
-          <NodeRow node={chosen} mind={mind} onTag={onTag} />
-        </GroupedList>
-      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // The list lenses: every node by pillar, open loops, the pillar treemap and memories by day.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { EmptyState, GroupedList, GroupedRow } from '../../components';
+import { CaretRightIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { mindByDay, mindByPillar, openLoops, PILLAR_LABELS, pillarToken } from '../../core/rules';
 import { href } from '../../core/router';
@@ -31,6 +32,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
               <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
               <span>{PILLAR_LABELS[pillar]}</span>
               <span className="mind-count num">{nodes.length}</span>
+              <CaretRightIcon className="mind-all-caret" size={18} />
             </summary>
             {shown && (nodes.length ? (
               <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}</GroupedList>
@@ -52,7 +54,7 @@ export function OpenLoops({ data, today }: { data: AppData; today: DayKey }) {
           key={loop.id}
           title={loop.title}
           subtitle={loop.id === 'priority' ? "Today's priority" : loop.due ? <span className="num">Due {dayName(loop.due)}{loop.due < today ? ', overdue' : ''}</span> : 'No due date'}
-          href={href(loop.id === 'priority' ? 'pulse' : 'focus')}
+          href={loop.id === 'priority' ? href('pulse') : href('focus', 'task', loop.id)}
         />
       ))}
     </GroupedList>
@@ -64,6 +66,7 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
   const tiles = treemap(PILLARS.map((pillar) => ({ key: pillar, value: groups[pillar].length })));
   const [picked, setPicked] = useState<Pillar | null>(null);
   const chosen = picked && groups[picked].length ? picked : tiles[0]?.key;
+  const list = useRef<HTMLDivElement>(null);
   if (!chosen) return <EmptyState title="Nothing to map yet" description="Notes, workouts and finished tasks fill the map." />;
   return (
     <>
@@ -75,7 +78,11 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
             className="mind-tile"
             aria-pressed={tile.key === chosen}
             style={{ left: `${tile.x}%`, top: `${tile.y}%`, width: `${tile.w}%`, height: `${tile.h}%`, borderTopColor: `var(${pillarToken(tile.key)})` }}
-            onClick={() => setPicked(tile.key)}
+            onClick={() => {
+              setPicked(tile.key);
+              // The list starts below the fold on a phone: bring up its first row, which keeps the map in view.
+              list.current?.querySelector('li')?.scrollIntoView({ block: 'nearest' });
+            }}
           >
             <span>{PILLAR_LABELS[tile.key]}</span>
             <span className="mind-count num">{groups[tile.key].length}</span>
@@ -83,9 +90,12 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
         ))}
       </div>
       <p className="group-footer">Larger areas hold more nodes. Small pillars are drawn larger than their share so they stay easy to tap.</p>
-      <GroupedList header={PILLAR_LABELS[chosen]}>
-        {groups[chosen].map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}
-      </GroupedList>
+      <p className="visually-hidden" role="status">{picked ? `${PILLAR_LABELS[chosen]} selected, ${groups[chosen].length} ${groups[chosen].length === 1 ? 'node' : 'nodes'} listed below` : ''}</p>
+      <div className="mind-treemap-list" ref={list}>
+        <GroupedList header={PILLAR_LABELS[chosen]}>
+          {groups[chosen].map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}
+        </GroupedList>
+      </div>
     </>
   );
 }

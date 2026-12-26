@@ -36,7 +36,7 @@ export function Board({ href, title, area, icon: Icon, level = 3, status, state,
     <article className={cn('board', className)} data-area={area} data-state={state} data-mission={mission ? '' : undefined}>
       <Heading className="board-title">
         {Icon && <Icon size={20} />}
-        <a className="board-link" href={href} aria-describedby={cn(statusId, bodyId) || undefined}>{title}</a>
+        <a className="board-link" href={href} aria-describedby={statusId ?? bodyId}>{title}</a>
       </Heading>
       {status && <p className="board-status" id={statusId}>{status}</p>}
       {children && <div className="board-body" id={bodyId}>{children}</div>}

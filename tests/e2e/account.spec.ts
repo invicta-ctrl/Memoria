@@ -6,6 +6,9 @@ const PASSWORD = 'made up words for a test';
 const step = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const next = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
+// The second test needs a server without an owner, and the third makes one.
+test.describe.configure({ mode: 'serial' });
+
 /** Each step at phone and desktop size, in both themes. */
 async function look(page: Page) {
   for (const [width, height] of [[1440, 900], [320, 640], [390, 844]] as const) {
