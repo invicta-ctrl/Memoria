@@ -47,7 +47,7 @@ test('the agent switches persist, are logged and say they need a server', async 
 test('one press anywhere on a switch row toggles it exactly once', async ({ page }) => {
   const sheet = await openCore(page);
   const read = sheet.getByRole('switch', { name: 'Agent Read' });
-  const row = sheet.locator('.switch-row').filter({ has: read });
+  const row = sheet.locator('.switch-row').filter({ has: page.getByRole('switch', { name: 'Agent Read' }) });
   await expect(read).toBeChecked();
 
   // The row's left edge, on neither the words nor the switch. A second toggle would log "turned on" too.
