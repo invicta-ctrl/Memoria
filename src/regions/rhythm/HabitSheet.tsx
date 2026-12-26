@@ -65,11 +65,13 @@ export function HabitSheet({ data, habit, day, today, onEdit }: { data: AppData;
 
   const main = () => {
     if (state.done) return <p className="hs-main hs-done">Done</p>;
-    if (counts) {
+    if (counts && amount < state.target!) {
       const left = round2(state.target! - amount);
       return <button type="button" className="hs-main" onClick={() => addTo(state.target!)}>+{left} {state.unit && state.unit.length <= 4 ? `${state.unit} ` : ''}to finish</button>;
     }
-    return <button type="button" className="hs-main" onClick={() => void send({ type: 'habit.toggle', ...at }, [{ type: 'habit.toggle', ...at }, ...reskip])}>Mark done</button>;
+    // Undoing a tick clears the amount, so what was there is put back.
+    const back: Command[] = [{ type: 'habit.toggle', ...at }, ...(counts && amount ? [{ type: 'habit.set', amount, ...at } as const] : []), ...reskip];
+    return <button type="button" className="hs-main" onClick={() => void send({ type: 'habit.toggle', ...at }, back)}>Mark done</button>;
   };
 
   const week = lastDays(day, 7).map((d) => ({ day: d, ...habitDay(data, habit, d, today) }));

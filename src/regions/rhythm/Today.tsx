@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
+import { weekStart } from '../../core/dates';
 import type { Command } from '../../core/commands';
 import { fullDayStreak, shownOn } from '../../core/habit-stats';
 import { habitDay, habitStreak, ticksFrom } from '../../core/habits';
@@ -31,7 +32,8 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
   const [archived, setArchived] = useState<Habit | null>(null);
   const reset = useReset();
 
-  const day = picked && picked < today ? picked : today;
+  // A day picked last week is not on screen any more.
+  const day = picked && picked < today && picked >= weekStart(today) ? picked : today;
   const show = (next: View) => { setView(next); setOpen(true); };
   const run = async (command: Command) => {
     setError('');
@@ -67,9 +69,9 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
     const action = (): FillRowProps['action'] => {
       if (state.skipped) return { name: `${habit.label}: skipped, open`, onPress: openHabit };
       if (state.done && (ticks || state.target !== undefined)) return { name: `${habit.label}: done, open`, onPress: openHabit };
-      if (!ticks && state.target !== undefined) {
+      // A target lowered later can leave a past day with enough, yet not marked: the tap then marks it.
+      if (!ticks && state.target !== undefined && amount < state.target) {
         const step = tapStep(habit.step!, amount, state.target);
-        // A done day under a raised target has nothing left to step to.
         return { name: `Add ${step} ${state.unit} to ${habit.label}`, mark: <PlusBoldIcon size={16} />, onPress: () => void run({ type: 'habit.add', by: step, ...at }) };
       }
       if (!ticks) return { name: `Mark ${habit.label} ${state.done ? 'not done' : 'done'}`, onPress: () => void run({ type: 'habit.toggle', ...at }) };
@@ -162,7 +164,7 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
       {data && (
         <Sheet open={open} onOpenChange={setOpen} title={sheetTitle} description={description}>
           {view.kind === 'habit' && habit && <HabitSheet key={`${habit.id}:${day}`} data={data} habit={habit} day={day} today={today} onEdit={() => show({ kind: 'form', id: habit.id })} />}
-          {view.kind === 'form' && <HabitForm key={view.id ?? 'new'} data={data} habit={habit} onSaved={() => setOpen(false)} onArchive={(h) => void archive(h)} />}
+          {view.kind === 'form' && <HabitForm key={view.id ?? 'new'} habit={habit} onSaved={() => setOpen(false)} onArchive={(h) => void archive(h)} />}
           {view.kind === 'edit' && <EditHabits data={data} onEdit={(h) => show({ kind: 'form', id: h.id })} onBack={(h) => void bringBack(h)} />}
         </Sheet>
       )}

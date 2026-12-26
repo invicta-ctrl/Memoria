@@ -29,8 +29,7 @@ export function FillRow({ icon: Icon, title, subtitle, side, share, done, skippe
   const face = (filled: boolean) => (
     <div className={filled ? 'ui-row-face ui-row-fill' : 'ui-row-face'} aria-hidden={filled || undefined}>
       <span className="ui-row-icon"><Icon size={26} filled={filled || done} /></span>
-      {filled ? <span className="ui-row-title">{title}</span>
-        : <button type="button" className="ui-row-title ui-row-open" aria-describedby={`${id}-sub ${id}-state`} onClick={onOpen}>{title}</button>}
+      <span className="ui-row-title" aria-hidden>{title}</span>
       <span className={late && !filled ? 'ui-row-sub ui-row-late' : 'ui-row-sub'} id={filled ? undefined : `${id}-sub`}>{subtitle}</span>
       {side && <span className="ui-row-side num" aria-hidden>{side}</span>}
       <span className="ui-row-end" aria-hidden>
@@ -45,6 +44,8 @@ export function FillRow({ icon: Icon, title, subtitle, side, share, done, skippe
       {face(false)}
       {!done && face(true)}
       <span className="visually-hidden" id={`${id}-state`}>{state}</span>
+      {/* The whole row opens, and is named by its title alone. */}
+      <button type="button" className="ui-row-open" aria-label={title} aria-describedby={`${id}-sub ${id}-state`} onClick={onOpen} />
       <button type="button" className="ui-row-action" aria-label={action.name} onClick={action.onPress} />
     </li>
   );

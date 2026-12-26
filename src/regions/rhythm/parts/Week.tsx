@@ -34,8 +34,9 @@ export function Week({ label, days, today, selected, onSelect }: { label: string
         );
         return (
           <li key={d.day} data-on={picked || undefined} data-today={(d.day === today && !picked) || undefined} data-joined={joined ? (next.day === selected ? 'pill' : 'day') : undefined}>
+            {/* Named by hidden words, not aria-label: the short words on the face are not part of the name. */}
             {d.day <= today
-              ? <button type="button" aria-label={d.name} aria-pressed={picked} onClick={() => onSelect(d.day)}>{face}</button>
+              ? <button type="button" aria-pressed={picked} onClick={() => onSelect(d.day)}><span className="visually-hidden">{d.name}</span>{face}</button>
               : <div><span className="visually-hidden">{d.name}</span>{face}</div>}
           </li>
         );

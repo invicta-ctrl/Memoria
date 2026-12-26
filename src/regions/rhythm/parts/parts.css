@@ -56,11 +56,8 @@
 .ui-row-fill { position: absolute; inset: 0; color: var(--on-accent); background: linear-gradient(90deg, var(--accent-2), var(--accent) var(--share)); clip-path: inset(0 calc(100% - var(--share)) 0 0); pointer-events: none; transition: clip-path var(--dur-slow) var(--ease-spring); }
 .ui-row-icon { display: grid; grid-area: icon; place-items: center; }
 .ui-row-title { grid-area: title; align-self: end; justify-self: start; min-width: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
-.ui-row-open { padding: 0; border: 0; background: none; text-align: start; white-space: normal; cursor: pointer; }
-/* The whole row opens. */
-.ui-row-open::after { content: ""; position: absolute; inset: 0; border-radius: 20px; }
-.ui-row-open:focus-visible { outline: none; }
-.ui-row-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; z-index: 1; }
+.ui-row-open { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 20px; background: transparent; cursor: pointer; }
+.ui-row-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .ui-row-sub { grid-area: sub; align-self: start; color: var(--text-2); font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
 .ui-row-late { color: var(--danger); }
 .ui-row-fill .ui-row-sub { color: color-mix(in oklab, var(--on-accent) 86%, var(--accent)); }

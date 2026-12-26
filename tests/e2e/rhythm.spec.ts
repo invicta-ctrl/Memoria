@@ -91,7 +91,7 @@ test('takes a typed amount and refuses one out of range', async ({ page }) => {
 test('a skip keeps the streak, and a past day can be corrected', async ({ page }) => {
   await open(page);
   const read = habit(page, 'Read');
-  const streak = /(\d+) days? streak/.exec((await page.getByRole('listitem').filter({ has: read }).innerText()).replace(/\n/g, ' '))![1];
+  const streak = /(\d+) days? streak/.exec((await rows(page).filter({ has: page.getByRole('button', { name: 'Read', exact: true }) }).textContent())!)![1];
   await read.click();
   await sheet(page).getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(sheet(page).getByRole('button', { name: 'Don’t skip' })).toBeVisible();
@@ -125,7 +125,7 @@ test('a habit that ticks itself goes to where its tick comes from', async ({ pag
 
 test('says so when the day is all done', async ({ page }) => {
   await open(page);
-  const names = await rows(page).locator('.ui-row-open').allInnerTexts();
+  const names = await rows(page).locator('.ui-row-face:not(.ui-row-fill) .ui-row-title').allInnerTexts();
   for (const name of names) {
     await habit(page, name).click();
     await sheet(page).locator('.hs-main').click();
@@ -153,7 +153,7 @@ test('the sleep habit refuses a blank and ticks the habit only from 8 hours', as
   await hours.fill('8.5');
   await submit.click();
   await expect(at.getByText('Logged 8.5 h.')).toBeVisible();
-  await expect(at.getByText('of 8 h')).toBeVisible();
+  await expect(at.getByText('of 8 h', { exact: true })).toBeVisible();
   await expect(at.locator('.hs-done')).toBeVisible();
   await hours.fill('7');
   await submit.click();
@@ -279,7 +279,7 @@ test('the reset timer follows the clock and records only a finished reset', asyn
   await expect(clock).toHaveCount(0);
   await expect(card).toContainText('No resets yet today');
 
-  await button(page, 'Start a 1 minute reset').click();
+  await button(page, 'Start 1 min reset').click();
   await expect(clock).toHaveText('1:00');
   await page.clock.fastForward(30_000);
   await expect(clock).toHaveText(/^0:(30|2\d)$/);
@@ -291,7 +291,7 @@ test('the reset timer follows the clock and records only a finished reset', asyn
   // The row starts the length picked last.
   await button(page, 'Start a reset for Mental reset').click();
   await expect(clock).toHaveText('1:00');
-  await expect(button(page, 'Start a 5 minute reset')).toHaveCount(0);
+  await expect(button(page, 'Start 5 min reset')).toHaveCount(0);
   await expect(arc).toHaveCSS('transition-duration', '1s');
   await checkNoOverflow(page);
   await checkTapTargets(page);
@@ -316,7 +316,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await habit(page, 'Drink water').click();
     await checkPage(page);
     await closeSheet(page);
-    await button(page, 'Start a 5 minute reset').click();
+    await button(page, 'Start 5 min reset').click();
     // Under reduced motion nothing slides.
     await expect(page.locator('.rhythm-reset .ui-ring-arc')).toHaveCSS('transition-duration', '0s');
     await expect(page.locator('.ui-row-fill').first()).toHaveCSS('transition-duration', '0s');

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { HABIT_ICONS } from '../../core/habit-commands';
-import type { AppData, Habit, HabitIcon } from '../../core/types';
+import type { Habit, HabitIcon } from '../../core/types';
 import { habitIcon } from './icons';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -13,7 +13,7 @@ const KINDS: { value: 'done' | 'amount'; label: string }[] = [
 ];
 
 /** A new habit, or one being edited. Its words stay until it is saved or the sheet is closed. */
-export function HabitForm({ data, habit, onSaved, onArchive }: { data: AppData; habit?: Habit; onSaved: () => void; onArchive: (habit: Habit) => void }) {
+export function HabitForm({ habit, onSaved, onArchive }: { habit?: Habit; onSaved: () => void; onArchive: (habit: Habit) => void }) {
   const { dispatch } = useAppData();
   const [label, setLabel] = useState(habit?.label ?? '');
   const [icon, setIcon] = useState<HabitIcon>(habit?.icon ?? 'star');
@@ -23,7 +23,7 @@ export function HabitForm({ data, habit, onSaved, onArchive }: { data: AppData; 
   const [step, setStep] = useState(String(habit?.step ?? ''));
   const [days, setDays] = useState<number[]>(habit?.days ?? WEEK);
   const [error, setError] = useState('');
-  const ticks = habit !== undefined && data.rhythm.habits.some((h) => h.id === habit.id && h.autoTick.length > 0);
+  const ticks = !!habit?.autoTick.length;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

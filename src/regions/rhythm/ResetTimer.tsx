@@ -65,7 +65,9 @@ export function ResetCard({ reset, resets, today }: { reset: ReturnType<typeof u
       ) : (
         <div className="rhythm-reset-lengths">
           {RESET_MINUTES.map((m) => (
-            <button type="button" key={m} data-on={m === minutes || undefined} aria-label={`Start a ${m} minute reset`} onClick={() => start(m)}>{m} min</button>
+            <button type="button" key={m} data-on={m === minutes || undefined} onClick={() => start(m)}>
+              <span className="visually-hidden">Start </span>{m} min<span className="visually-hidden"> reset</span>
+            </button>
           ))}
         </div>
       )}
