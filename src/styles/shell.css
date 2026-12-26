@@ -192,7 +192,10 @@ main:focus { outline: none; }
 .more-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--area, var(--fill)); color: var(--area, var(--text)); }
 [data-area] > .more-icon { color: var(--on-area); }
 .more-core { grid-column: 1 / -1; }
-.more-core > * { min-height: 0; }
+/* One short row: the icon beside its two lines. */
+.more-grid .more-core > * { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); min-height: 0; }
+.more-core .more-icon { grid-row: span 2; }
+@media (hover: hover) { .more-grid li > *:hover { box-shadow: 0 0 0 1.5px var(--area, var(--line-strong)), var(--shadow-1); } }
 
 @media (min-width: 768px) {
   .dock, .topbar-mark, .core-button { display: none; }
@@ -237,7 +240,8 @@ main:focus { outline: none; }
   .sidebar .sidebar-core { margin-top: auto; flex: none; }
 
   .column { margin-left: var(--sidebar-width); }
-  main { padding: var(--space-2) var(--space-8) var(--space-10); }
+  /* The end of a screen scrolls clear of the floating button. */
+  main { padding: var(--space-2) var(--space-8) calc(var(--dock-height) + var(--space-10)); }
   .fab { right: var(--space-6); bottom: var(--space-6); }
   .toast { bottom: var(--space-6); }
 }

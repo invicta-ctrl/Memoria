@@ -85,6 +85,34 @@ test('every Home box goes into its place, and Reset goes on to the timer', async
   await expect(page.getByRole('heading', { name: 'Mental reset' })).toBeInViewport();
 });
 
+test('the mission can be marked done and undone, and an empty day opens Pulse', async ({ page }) => {
+  await openApp(page);
+  const mission = page.getByRole('region', { name: 'Current mission' });
+  await mission.getByRole('button', { name: /^Mark done: / }).click();
+  await expect(mission.getByText('Today’s one thing, done')).toBeVisible();
+  await mission.getByRole('button', { name: /^Undo done: / }).click();
+  await expect(mission.getByRole('button', { name: /^Mark done: / })).toBeVisible();
+
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('memoria:data')!);
+    stored.data.priority = null;
+    localStorage.setItem('memoria:data', JSON.stringify(stored));
+  });
+  await page.reload();
+  await mission.getByRole('link', { name: 'No mission yet' }).click();
+  await expect(heading(page, 'Pulse')).toBeVisible();
+});
+
+test('completing a task on Home leaves the focus on the list', async ({ page }) => {
+  await openApp(page);
+  const attention = page.getByRole('region', { name: 'Needs attention' });
+  const checks = attention.getByRole('button', { name: /^Mark done: / });
+  const first = await checks.first().getAttribute('aria-label');
+  await checks.first().press('Enter');
+  await expect(attention.getByRole('button', { name: first!, exact: true })).toHaveCount(0);
+  await expect(attention.getByRole('heading', { name: 'Needs attention' })).toBeFocused();
+});
+
 test('navigation is linkable and the back button works', async ({ page }) => {
   await openApp(page);
   await page.locator('.home-grid').getByRole('link', { name: /Body/ }).click();
