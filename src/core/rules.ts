@@ -65,9 +65,9 @@ export function muscleXp(data: AppData): MuscleSets {
   return xp;
 }
 
-/** The most recent earlier session of the same split day, for previous-session recall. */
-export function previousSession(data: AppData, splitId: string, before?: DayKey) {
-  return data.body.sessions.filter((s) => s.splitId === splitId && (!before || s.date < before)).sort((a, b) => b.date.localeCompare(a.date))[0];
+/** The most recent earlier session of the same split day or saved workout, for previous-session recall. */
+export function previousSession(data: AppData, splitId: string, before?: DayKey, workoutId?: string) {
+  return data.body.sessions.filter((s) => (s.splitId === splitId || (workoutId !== undefined && s.workoutId === workoutId)) && (!before || s.date < before)).sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
 /** The sessions planned for a day: its own of the weekly split, without those moved away or let go, and those moved to it. */

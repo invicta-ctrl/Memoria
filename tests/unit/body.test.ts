@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { previousSession } from '../../src/core/rules';
 import { MUSCLE_GROUPS, type SplitSession, type WorkoutSession } from '../../src/core/types';
 import { morphPart, PARTS } from '../../src/regions/body/figure';
-import { doneSets, draftFor, formatPace, formatTime, parseTime, recall, sameRun, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
+import { doneSets, draftFor, formatPace, formatTime, itemLine, lastLine, newItem, parseForm, parseTime, recall, sameRun, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
 import { apply, seed, TODAY } from './helpers';
 
 const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
@@ -10,10 +10,12 @@ const session = (more: Partial<WorkoutSession>): WorkoutSession => ({ id: 's', d
 const bench = (reps: number, loadKg: number) => ({ exerciseId: 'bench', reps, loadKg });
 
 describe('lift draft and recall', () => {
-  it('starts from the plan, or from last time', () => {
+  it('starts with exactly what was written, timed sets and empty weights too', () => {
     expect(draftFor(upper).map((s) => [s.reps, s.loadKg, s.done])).toEqual([['6', '60', false], ['6', '60', false], ['6', '60', false]]);
-    const previous = session({ sets: [bench(6, 62.5), bench(5, 62.5)] });
-    expect(draftFor(upper, previous).map((s) => `${s.reps}@${s.loadKg}`)).toEqual(['6@62.5', '5@62.5', '5@62.5']);
+    const held: SplitSession = { ...upper, exercises: [{ exerciseId: 'plank', sets: 1, reps: 1, seconds: 45 }, { exerciseId: 'pullup', sets: 1, reps: 8 }] };
+    expect(draftFor(held).map((s) => [s.item, s.reps, s.seconds, s.loadKg])).toEqual([[0, '1', '45', '0'], [1, '8', undefined, '0']]);
+    expect(doneSets([{ ...draftFor(held)[0]!, done: true }])).toEqual([{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 45 }]);
+    expect(doneSets([{ ...draftFor(held)[0]!, done: true, seconds: '' }])).toBeNull();
   });
 
   it('keeps only sets marked done, and refuses a blank number', () => {
@@ -29,6 +31,24 @@ describe('lift draft and recall', () => {
     expect(recall(session({ sets: [bench(6, 60), bench(6, 60), bench(5, 60)] }), 'bench')).toBe('2 × 6 at 60 kg, 1 × 5 at 60 kg');
     expect(recall(session({ sets: [{ exerciseId: 'pullup', reps: 8, loadKg: 0 }] }), 'pullup')).toBe('1 × 8');
     expect(recall(undefined, 'bench')).toBe('');
+  });
+
+  it('says last time in one line, and starts a new exercise from it', () => {
+    expect(lastLine([bench(10, 20), bench(10, 20)])).toBe('Last time 20 kg: 10, 10');
+    expect(lastLine([bench(6, 60), bench(5, 62.5)])).toBe('Last time: 60 kg × 6, 62.5 kg × 5');
+    expect(lastLine([{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 45 }])).toBe('Last time: 45 s');
+    expect(lastLine([])).toBe('');
+    expect(newItem('a', 'bench', [])).toEqual({ id: 'a', exerciseId: 'bench', sets: 3, reps: 10 });
+    expect(newItem('a', 'bench', [bench(8, 40), bench(6, 45)])).toEqual({ id: 'a', exerciseId: 'bench', sets: 2, reps: 6, loadKg: 45 });
+    expect(newItem('a', 'plank', [{ exerciseId: 'plank', reps: 1, loadKg: 0, seconds: 3 }])).toEqual({ id: 'a', exerciseId: 'plank', sets: 1, seconds: 5 });
+    expect(itemLine({ id: 'a', exerciseId: 'row', sets: 3, reps: 10, loadKg: 45 }, 90)).toBe('3 × 10 · 45 kg · rest 1:30');
+    expect(itemLine({ id: 'a', exerciseId: 'plank', sets: 2, seconds: 45, restSec: 60 }, 90)).toBe('2 × 45 s · rest 1:00');
+  });
+
+  it('reads back a builder draft, and nothing that is not one', () => {
+    const form = { name: 'Upper', restSec: 90, items: [{ id: 'a', exerciseId: 'bench', sets: 3, reps: 6 }], weekdays: [1] };
+    expect(parseForm(JSON.stringify(form))).toEqual(form);
+    for (const bad of ['', 'x', 'null', '{}', JSON.stringify({ ...form, items: [null] }), JSON.stringify({ ...form, weekdays: ['1'] })]) expect(parseForm(bad)).toBeNull();
   });
 
   it('recalls a workout saved through the command, from the next day on', () => {

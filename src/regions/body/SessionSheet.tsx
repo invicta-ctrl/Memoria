@@ -16,7 +16,7 @@ interface Draft {
   minutes: string;
   effort?: number;
   note: string;
-  sets: { exerciseId: string; reps: string; loadKg: string; rpe?: number }[];
+  sets: { exerciseId: string; reps: string; seconds?: string; loadKg: string; rpe?: number }[];
 }
 
 const draftOf = (today: DayKey, s?: WorkoutSession): Draft => ({
@@ -27,7 +27,7 @@ const draftOf = (today: DayKey, s?: WorkoutSession): Draft => ({
   minutes: s ? String(s.durationMin) : '',
   effort: s?.effort,
   note: s?.note ?? '',
-  sets: (s?.sets ?? []).map((set) => ({ ...set, reps: String(set.reps), loadKg: String(set.loadKg) })),
+  sets: (s?.sets ?? []).map(({ seconds, ...set }) => ({ ...set, reps: String(set.reps), loadKg: String(set.loadKg), ...(seconds === undefined ? {} : { seconds: String(seconds) }) })),
 });
 
 export function SessionSheet({ data, today, session, open, onClose, onSaved }: { data: AppData; today: DayKey; session?: WorkoutSession; open: boolean; onClose: () => void; onSaved: (message: string) => void }) {
@@ -55,7 +55,7 @@ export function SessionSheet({ data, today, session, open, onClose, onSaved }: {
       const same = both || replace ? undefined : sameRun(data, run, draft.date, session?.id);
       if (same) return setTwin(same);
     }
-    const sets = draft.sets.map((s) => ({ ...s, reps: typed(s.reps), loadKg: typed(s.loadKg) }));
+    const sets = draft.sets.map(({ seconds, ...s }) => ({ ...s, reps: typed(s.reps), loadKg: typed(s.loadKg), ...(seconds === undefined ? {} : { seconds: typed(seconds) }) }));
     if (sets.some((s) => !(Number.isInteger(s.reps) && s.reps >= 1 && s.loadKg >= 0))) return setError('Each set needs reps of 1 or more and a load of 0 kg or more.');
     const durationMin = isRun ? Math.round(seconds / 60) : typed(draft.minutes);
     if (!(durationMin >= 0 && durationMin <= 1440)) return setError('Enter the minutes, from 0 to 1440.');
@@ -94,15 +94,16 @@ export function SessionSheet({ data, today, session, open, onClose, onSaved }: {
             {draft.sets.map((set, i) => {
               const name = names.get(set.exerciseId) ?? set.exerciseId;
               const number = draft.sets.slice(0, i + 1).filter((s) => s.exerciseId === set.exerciseId).length;
-              const change = (patch: { reps?: string; loadKg?: string }) => edit({ sets: draft.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+              const timed = set.seconds !== undefined;
+              const change = (patch: { reps?: string; seconds?: string; loadKg?: string }) => edit({ sets: draft.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
               return (
                 <div key={i}>
                   {number === 1 && <p className="body-set-name">{name}</p>}
                   <div className="body-set">
                     <span className="num">{number}</span>
-                    <Input className="num" inputMode="numeric" aria-label={`${name} set ${number} reps`} value={set.reps} onChange={(e) => change({ reps: e.target.value })} />
+                    <Input className="num" inputMode="numeric" aria-label={`${name} set ${number} ${timed ? 'seconds' : 'reps'}`} value={timed ? set.seconds : set.reps} onChange={(e) => change(timed ? { seconds: e.target.value } : { reps: e.target.value })} />
                     <Input className="num" inputMode="decimal" aria-label={`${name} set ${number} load in kg`} value={set.loadKg} onChange={(e) => change({ loadKg: e.target.value })} />
-                    <span className="body-note">kg</span>
+                    <span className="body-note">{timed ? 's, kg' : 'kg'}</span>
                   </div>
                 </div>
               );
