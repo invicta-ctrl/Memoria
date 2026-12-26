@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { previousSession } from '../../src/core/rules';
 import { MUSCLE_GROUPS, type SplitSession, type WorkoutSession } from '../../src/core/types';
 import { morphPart, PARTS } from '../../src/regions/body/figure';
-import { doneSets, doneThisWeek, draftFor, formatPace, recall, targetPace, typed, weekOptions } from '../../src/regions/body/logic';
+import { doneSets, draftFor, formatPace, formatTime, parseTime, recall, sameRun, targetPace, timeline, typed, weekOptions } from '../../src/regions/body/logic';
 import { apply, seed, TODAY } from './helpers';
 
 const upper: SplitSession = { id: 'u', weekday: 1, time: '07:00', type: 'lift', title: 'Upper', exercises: [{ exerciseId: 'bench', sets: 3, reps: 6, loadKg: 60 }], intensity: 'moderate' };
@@ -34,7 +34,7 @@ describe('lift draft and recall', () => {
   it('recalls a workout saved through the command, from the next day on', () => {
     const data = apply(seed(), { type: 'workout.complete', splitId: 'upper-b', sessionType: 'lift', title: 'Upper B', sets: [{ exerciseId: 'press', reps: 4, loadKg: 41 }], durationMin: 50 });
     expect(recall(previousSession(data, 'upper-b', '2026-03-12'), 'press')).toBe('1 × 4 at 41 kg');
-    expect(doneThisWeek(data, TODAY).has('upper-b')).toBe(true);
+    expect(timeline(data, TODAY).map((i) => i.kind)).toContain('done');
   });
 });
 
@@ -44,6 +44,22 @@ describe('run pace', () => {
     expect(formatPace(targetPace(previous, 1.07)!)).toBe('6:25 /km');
     expect(targetPace({ ...previous, run: { ...previous.run!, heatAdjusted: true } }, 1.07)).toBe(360);
     expect(targetPace(undefined, 1.07)).toBeUndefined();
+  });
+});
+
+describe('a typed run', () => {
+  it('reads minutes, min:sec and h:mm:ss, and nothing else', () => {
+    expect(['32', '31:40', '1:02:05'].map(parseTime)).toEqual([1920, 1900, 3725]);
+    expect(['', 'fast', '31:75', '1:2:3:4'].map(parseTime).every(Number.isNaN)).toBe(true);
+    expect([1900, 3725].map(formatTime)).toEqual(['31:40', '1:02:05']);
+  });
+
+  it('finds a likely duplicate by day, distance and start', () => {
+    const run = { distanceKm: 5, durationSec: 1900, heatAdjusted: false, start: '06:40' };
+    const data = apply(seed(), { type: 'workout.complete', sessionType: 'run', title: 'Run', sets: [], run, durationMin: 32, effort: 4 });
+    const found = (more: object, date = TODAY) => sameRun(data, { ...run, ...more }, date) !== undefined;
+    expect(found({ distanceKm: 5.1, start: '06:50' })).toBe(true);
+    expect([found({ distanceKm: 6 }), found({ start: '18:00' }), found({}, '2026-03-08')]).toEqual([false, false, false]);
   });
 });
 
