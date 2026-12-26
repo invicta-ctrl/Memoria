@@ -1,0 +1,24 @@
+// Hands a file to the person: the share sheet on a phone or tablet, where it can go to Files, and a download elsewhere.
+
+/** False when the person closed the share sheet. */
+export async function saveFile(name: string, content: BlobPart, type: string): Promise<boolean> {
+  const file = new File([content], name, { type });
+  // On a computer a download is what people expect, even where sharing exists.
+  if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (error) {
+      if ((error as { name?: string }).name === 'AbortError') return false;
+      // Refused, for example because preparing took too long after the tap. The download still works.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Revoking at once stops the download in some browsers.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return true;
+}

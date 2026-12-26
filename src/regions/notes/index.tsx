@@ -3,24 +3,30 @@ import { useEffect, useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
-import { useDraft } from '../../core/drafts';
+import { returnToDraft, useDraft } from '../../core/drafts';
+import { lead, thoughts } from '../../core/notes';
 import { searchNotes } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
+import { holdKeyboard } from '../../core/viewport';
 import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
 import { allTags, formatWhen, FOUND_IN } from './logic';
 import { Highlighted } from './parts';
 import './notes.css';
 
+/** Rows drawn at once. Thousands of them would make the screen slow to open. */
+const PAGE = 60;
+
 export default function NotesRegion({ path }: RegionProps) {
-  const { data } = useAppData();
+  const { data, dispatch } = useAppData();
   const [sheet, setSheet] = useState<'text' | 'voice' | null>(null);
   const [draft, setDraft] = useDraft('note');
   const [words, setWords] = useDraft('voice');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; text: string; source: 'text' | 'voice' } | null>(null);
+  const [limit, setLimit] = useState(PAGE);
 
   // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
   const asked = path[0] === 'voice';
@@ -36,18 +42,29 @@ export default function NotesRegion({ path }: RegionProps) {
   // The address wins over a sheet that was already open; its unsent words are kept, and Back returns to the list.
   useEffect(() => {
     if (!asked) return;
-    setSaved(false);
+    setSaved(null);
     setSheet(null);
   }, [asked]);
 
   const open = (mode: 'text' | 'voice') => {
-    setSaved(false);
+    setSaved(null);
     setSheet(mode);
+    if (mode === 'text') holdKeyboard();
   };
-  const onSaved = () => {
+  const onSaved = (id: string, text: string) => {
     leave();
     setSheet(null);
-    setSaved(true);
+    setSaved({ id, text, source: mode === 'voice' ? 'voice' : 'text' });
+  };
+  const undo = async () => {
+    if (!saved) return;
+    if (saved.source === 'text') holdKeyboard();
+    const result = await dispatch({ type: 'note.undoCapture', noteId: saved.id });
+    setSaved(null);
+    if (!result.ok) return;
+    // The words go back to the box they came from.
+    returnToDraft(saved.source === 'voice' ? 'voice' : 'note', saved.text);
+    if (saved.source === 'text') setSheet('text');
   };
 
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
@@ -81,7 +98,10 @@ export default function NotesRegion({ path }: RegionProps) {
         </section>
       )}
       {/* Always present, so the message is announced when it appears. */}
-      <p role="status" className="notes-saved">{saved ? 'Note added.' : ''}</p>
+      <div className="notes-saved">
+        <p role="status">{saved ? 'Note added.' : ''}</p>
+        {saved && <Button onClick={() => void undo()}>Undo</Button>}
+      </div>
 
       {!data ? null : id ? (
         note ? <NoteDetail key={note.id} note={note} /> : (
@@ -101,25 +121,28 @@ export default function NotesRegion({ path }: RegionProps) {
           </div>
           <p role="status" className="visually-hidden">{query || activeTag ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
           {shown.length ? (
+            <>
             <GroupedList header={<span className="num">{shown.length === 1 ? '1 note' : `${shown.length} notes`}</span>}>
-              {shown.map(({ note: n, origin }) => (
+              {shown.slice(0, limit).map(({ note: n, origin }) => (
                 <GroupedRow
                   key={n.id}
                   href={href('notes', n.id)}
-                  title={<span className="notes-clamp"><Highlighted text={n.own} /></span>}
+                  title={<span className="notes-clamp"><Highlighted text={lead(n).text} /></span>}
                   subtitle={
                     <>
                       {FOUND_IN[origin] && <span className="notes-origin">{FOUND_IN[origin]}</span>}
                       <span className="num">
                         <time dateTime={n.createdAt}>{formatWhen(n.createdAt)}</time>
                         {n.source === 'voice' && ` · Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`}
-                        {n.thoughts.length > 0 && ` · ${n.thoughts.length} added`}
+                        {thoughts(n).length > 0 && ` · ${thoughts(n).length} added`}
                       </span>
                     </>
                   }
                 />
               ))}
             </GroupedList>
+            {shown.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+            </>
           ) : data.notes.length ? (
             <EmptyState title="No matching notes" description="Every word has to be in the note. Try fewer words." action={<Button onClick={() => { setQuery(''); setTag(''); }}>Clear filters</Button>} />
           ) : (
@@ -130,7 +153,7 @@ export default function NotesRegion({ path }: RegionProps) {
 
       <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) { leave(); setSheet(null); } }} title={kind === 'voice' ? 'Voice note' : 'New note'}>
         {kind === 'voice'
-          ? <VoiceCapture open={mode !== null} words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => { leave(); setSheet('text'); }} />
+          ? <VoiceCapture open={mode !== null} words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => { leave(); open('text'); }} />
           : <TextCapture draft={draft} onDraft={setDraft} onSaved={onSaved} />}
       </Sheet>
     </div>

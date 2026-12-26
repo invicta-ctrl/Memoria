@@ -1,5 +1,5 @@
 // Network: the people around you, drawn as rings with you in the middle, and listed for searching.
-import { LockIcon, SearchNoneIcon } from '../../components/icons';
+import { LockIcon, SearchIcon } from '../../components/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -64,7 +64,7 @@ export default function NetworkRegion({ path }: RegionProps) {
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
             <SegmentedControl label="Show" options={[{ value: 'all', label: 'Everyone' }, { value: 'blood', label: 'Bloodlines' }]} value={filter} onChange={setFilter} />
             <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
-            {found.length === 0 && <EmptyState icon={SearchNoneIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
+            {found.length === 0 && <EmptyState icon={SearchIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
               <GroupedList key={ring} header={RING_LABELS[ring]}>
                 {people.map((person) => (

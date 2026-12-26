@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CoreIcon } from '../components/icons';
+import { CoreIcon, SearchIcon } from '../components/icons';
 import { href, openCore } from '../core/router';
 
 /** The screen's large title, once it has scrolled under the bar. */
@@ -22,7 +22,7 @@ function useCompactTitle(): string {
 }
 
 /** Glass once content scrolls under it. The mark and the Core button are for phones; the sidebar holds both on wide screens. */
-export function TopBar() {
+export function TopBar({ onSearch }: { onSearch: () => void }) {
   const title = useCompactTitle();
   return (
     <header className="topbar" data-scrolled={title ? '' : undefined}>
@@ -33,6 +33,9 @@ export function TopBar() {
         </svg>
       </a>
       {title && <p className="topbar-title" aria-hidden>{title}</p>}
+      <button type="button" className="round search-button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>
+        <SearchIcon size={22} />
+      </button>
       <button type="button" className="round core-button" aria-label="Core" aria-haspopup="dialog" onClick={openCore}>
         <CoreIcon size={22} />
       </button>

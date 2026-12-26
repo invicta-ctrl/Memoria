@@ -24,8 +24,14 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Home is a dashboard: the profile and general information about every area. Pressing a box opens its place, with no "Open in Pulse" button |
 | 2026-12-26 | Body's Today screen is "Day as a timeline" |
 | 2026-12-26 | Runs are a log: read by AI from Runna or Strava screenshots, or typed in |
+| 2026-12-26 | Mind map: "the mindmap should look like mindcorpus or obsidian". Then: "Keep the 3D brain in Mind too, as a second view next to the new Obsidian-style graph, instead of removing it." |
+| 2026-12-26 | The thesis stays out of the app for now. What is saved is kept |
+| 2026-12-26 | Everything on screen is neat and clean, in few words, with no technical details |
+| 2026-12-26 | MindCorpus is not a reference for anything in Memoria. Look at better apps and open-source alternatives instead, and mind their licenses |
 | 2026-12-26 | Memoria is hosted on Cloudflare behind a private sign-in, built and deployed from `main` automatically. This replaces serving it from the laptop |
+| 2026-12-26 | Its own sign-in page with a username and password, and a guided first-time setup with a walkthrough and a profile that is already filled in. Cloudflare's lock stays until Earl says yes |
 | 2026-12-26 | The Body specification change is accepted ([spec-change.md](looks/body/spec-change.md)); reading screenshots still waits for a server |
+| 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
 | 2026-12-26 | The profile looks like a character's profile in a game, with a photo, nickname and a bar for the share of life lived. The dashboard gets a full-body avatar and floating 3D pieces. Neat, few words, no technical details, and no thesis there for now. Pictures and rules: [direction.md](looks/player/direction.md) |
 
 ## Tasks now
@@ -35,9 +41,11 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | # | Task | Status and branch | Done when | Waits for Earl |
 |---|---|---|---|---|
 | 4 | Independent design audit with `impeccable` and `hallmark` | In progress, no branch: it only reports. Not published in the repository yet | A baseline of `main` and a report on tasks 2 and 3, each finding fixed or answered | Nothing |
-| 5 | Body: Today, Train, Eat, Cook | In progress, the Body session, paused. The data foundation is merged (pull request 5) and the screens come next, on `Board` and the contract | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Yes to merge. Food targets, budget, training days, equipment, foods to avoid |
+| 5 | Body: Today, Train, Eat, Cook | In progress, handed to a cloud session on 2026-12-26. The data foundation is merged (pull request 5). Today and Train are written on `feat/body-today-train`, which waits for `feat/device-storage`. That branch's CURRENT.md has the handover | The steps in [spec-change.md](looks/body/spec-change.md), one pull request each. Typed runs first | Food targets, budget, training days, equipment, foods to avoid |
+| 7 | Try it on a real iPhone and iPad | Ready: the address is live | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
+| 8 | Lessons from other second brain apps: sign-in and updates, storage, whose words, copies, fast capture, one search, linked topics, one old note a day | In progress, one branch each, in that order | Each is merged and in SPEC.md | Nothing |
 | 9 | Game-style profile and dashboard, after [Earl's three pictures](looks/player/direction.md) | In progress, `feat/player-look` (cloud) | Both screens follow direction.md on phone and PC, in the checks' three sizes | A look at pictures of both before it replaces today's Home |
-| 7 | Try it on a real iPhone and iPad | Waits for the live address | Each item under "Not verified" in CURRENT.md is tried and written down | Trying it |
+| 10 | Own sign-in and first-time setup | Built, `feat/own-login` | Earl has made the account on the live address and says yes to taking Cloudflare's lock off | Making the account; yes to the lock |
 
 ## Later
 
@@ -45,5 +53,5 @@ Known gaps in CURRENT.md are fixed with the area they belong to, or alone when E
 
 - **Reading run screenshots with AI.** It needs server code, which no accepted specification covers yet. The proposal uses Cloudflare.
 - **Adding and editing a person** in Network. Home's profile card needs it to show real details.
-- **Backend** (Phase 1 in SPEC.md): sign-in, sync, transcription and remote MCP.
+- **Backend** (Phase 1 in SPEC.md): sync, transcription and remote MCP.
 - **Brain, first slice:** a read-only search of Earl's notes that shows Earl's own words first. It is a proposal in the private `Plan/` folder.

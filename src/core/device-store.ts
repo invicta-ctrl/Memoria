@@ -1,0 +1,141 @@
+// The browser's database, as the few steps the adapter needs. Nothing else touches IndexedDB.
+import type { Change, StoredRow } from './rows';
+
+export interface Meta {
+  /** The version of the saved data. 0 while data is being moved in and not yet checked. */
+  version: number;
+  /** Goes up with every save, so a tab can tell that another one saved. */
+  rev: number;
+}
+
+/** A copy of something that was replaced or could not be read. Never deleted by the app. */
+export interface Aside {
+  at: string;
+  reason: 'replaced' | 'upgraded' | 'unreadable' | 'conflict';
+  text: string;
+}
+
+export interface Save extends Change {
+  meta: Meta;
+  /** The save only happens if the data is still at this revision; 0 for none yet. Left out, it always happens. */
+  expected?: number;
+  /** Everything saved before goes first. */
+  clear?: boolean;
+  /** Kept in the same step, so nothing is replaced without its copy. */
+  aside?: Aside;
+}
+
+export interface DeviceStore {
+  read(): Promise<{ meta: Meta | null; rows: StoredRow[] }>;
+  meta(): Promise<Meta | null>;
+  /** All or nothing. False when another tab saved first; then nothing was written. */
+  save(save: Save): Promise<boolean>;
+  setAside(aside: Aside): Promise<void>;
+  /** Called when another tab may have saved. */
+  watch(listener: () => void): void;
+  /** Asks the browser not to clear the data when space runs low. */
+  protect(): Promise<void>;
+  space(): Promise<Space>;
+}
+
+export interface Space {
+  /** null when the browser does not say. */
+  usedBytes: number | null;
+  /** The browser promised not to clear the data by itself. null when it does not say. */
+  kept: boolean | null;
+}
+
+const META = 'now';
+
+const answer = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('The database did not answer.'));
+  });
+
+const finished = (transaction: IDBTransaction): Promise<void> =>
+  new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new DOMException('Stopped', 'AbortError'));
+  });
+
+export function deviceStore(name = 'memoria'): DeviceStore {
+  let opened: Promise<IDBDatabase> | null = null;
+  const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(name);
+
+  const open = () =>
+    (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('rows', { keyPath: ['c', 'p'] });
+        request.result.createObjectStore('meta');
+        request.result.createObjectStore('asides', { autoIncrement: true });
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        const forget = () => { opened = null; };
+        db.onclose = forget;
+        db.onversionchange = () => { db.close(); forget(); };
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Another tab holds the database.'));
+    }).catch((error: unknown) => {
+      opened = null;
+      throw error;
+    }));
+
+  /** A phone can close the database of an app it was not showing, so a step that finds it closed opens it again. */
+  async function step<T>(mode: IDBTransactionMode, work: (transaction: IDBTransaction) => Promise<T>): Promise<T> {
+    let db = await open();
+    let transaction: IDBTransaction;
+    try {
+      transaction = db.transaction(['rows', 'meta', 'asides'], mode, { durability: 'strict' });
+    } catch {
+      opened = null;
+      db = await open();
+      transaction = db.transaction(['rows', 'meta', 'asides'], mode, { durability: 'strict' });
+    }
+    const end = finished(transaction);
+    // The end is what counts; a failed request also ends the transaction, and must not go unhandled.
+    const result = work(transaction);
+    result.catch(() => { try { transaction.abort(); } catch { /* It has ended already. */ } });
+    await end;
+    return result;
+  }
+
+  const readMeta = async (transaction: IDBTransaction) => ((await answer(transaction.objectStore('meta').get(META))) as Meta | undefined) ?? null;
+
+  return {
+    read: () => step('readonly', async (t) => {
+      const rows = answer(t.objectStore('rows').getAll() as IDBRequest<StoredRow[]>);
+      return { meta: await readMeta(t), rows: await rows };
+    }),
+    meta: () => step('readonly', readMeta),
+    save: async ({ puts, gone, meta, expected, clear, aside }) => {
+      const saved = await step('readwrite', async (t) => {
+        if (expected !== undefined && ((await readMeta(t))?.rev ?? 0) !== expected) return false;
+        const rows = t.objectStore('rows');
+        if (clear) rows.clear();
+        for (const key of gone) rows.delete(key);
+        for (const row of puts) rows.put(row);
+        if (aside) t.objectStore('asides').add(aside);
+        t.objectStore('meta').put(meta, META);
+        return true;
+      });
+      if (saved) channel?.postMessage(meta.rev);
+      return saved;
+    },
+    setAside: (aside) => step('readwrite', async (t) => void t.objectStore('asides').add(aside)),
+    protect: async () => void (await navigator.storage?.persist?.()),
+    space: async () => ({
+      usedBytes: (await navigator.storage?.estimate?.())?.usage ?? null,
+      kept: (await navigator.storage?.persisted?.()) ?? null,
+    }),
+    watch: (listener) => {
+      channel?.addEventListener('message', listener);
+      // A phone does not deliver messages to an app it is not showing.
+      globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') listener(); });
+    },
+  };
+}

@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { UNDO_MS, type Command } from '../../src/core/commands';
+import type { AppData } from '../../src/core/types';
+import { apply, NOW, run, seed } from './helpers';
+
+/** One of every command, naming a note wherever a command can. A new command that is not listed fails to compile. */
+const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
+  'priority.set': { type: 'priority.set', title: 'x' },
+  'priority.toggle': { type: 'priority.toggle', done: true },
+  'sleep.log': { type: 'sleep.log', hours: 7, quality: 'ok' },
+  'settings.update': { type: 'settings.update', patch: { theme: 'dark' } },
+  'note.capture': { type: 'note.capture', text: 'new', source: 'text', derived: 'new, cleaned' },
+  // Refused for a note that was not just saved; the one it may take back has its own test below.
+  'note.undoCapture': { type: 'note.undoCapture', noteId: 'note-1' },
+  'note.addThought': { type: 'note.addThought', noteId: 'note-1', text: 'more' },
+  'workout.complete': { type: 'workout.complete', sessionType: 'run', title: 'Run', sets: [], durationMin: 30 },
+  'workout.edit': { type: 'workout.edit', sessionId: 'note-1', title: 'x', sets: [], durationMin: 1 },
+  'workout.remove': { type: 'workout.remove', sessionId: 'note-1' },
+  'exercise.save': { type: 'exercise.save', exercise: { name: 'New', primary: ['core'], secondary: [] } },
+  'exercise.remove': { type: 'exercise.remove', exerciseId: 'note-1' },
+  'meal.log': { type: 'meal.log', name: 'x', kcal: 1, proteinG: 1 },
+  'meal.edit': { type: 'meal.edit', mealId: 'note-1', name: 'x', kcal: 1, proteinG: 1 },
+  'meal.remove': { type: 'meal.remove', mealId: 'note-1' },
+  'fuel.setIntensity': { type: 'fuel.setIntensity', intensity: 'rest' },
+  'body.saveSnapshot': { type: 'body.saveSnapshot', snapshot: seed().body.monthly[0]! },
+  'habit.toggle': { type: 'habit.toggle', habitId: 'habit-train' },
+  'reset.complete': { type: 'reset.complete', minutes: 5 },
+  'task.add': { type: 'task.add', projectId: 'steel', title: 'x' },
+  'task.complete': { type: 'task.complete', taskId: 'task-steel-1' },
+  'task.update': { type: 'task.update', taskId: 'task-steel-1', patch: { title: 'x' } },
+  'task.remove': { type: 'task.remove', taskId: 'task-steel-1' },
+  'matrix.update': { type: 'matrix.update', cellId: 'note-1', status: 'cast' },
+  'person.save': { type: 'person.save', person: { ...seed().people[1]!, name: 'Renamed Fixture' } },
+  'agents.setAccess': { type: 'agents.setAccess', write: true },
+};
+
+const mine = (data: AppData) => data.notes.flatMap((n) => n.blocks.filter((b) => b.by === 'me').map((b) => JSON.stringify([n.id, b])));
+
+describe('the person\u2019s own words', () => {
+  it.each(Object.values(EVERY))('stay exactly as they were through $type', (command) => {
+    const data = apply(seed(), { type: 'agents.setAccess', read: true, write: true });
+    const result = run(data, command);
+    expect(mine(result.ok ? result.data : data)).toEqual(expect.arrayContaining(mine(data)));
+  });
+
+  it('leave with a note only when it is the one just saved', () => {
+    const before = seed();
+    const capture = (data: AppData, text: string, now = NOW) => {
+      const result = run(data, { type: 'note.capture', text, source: 'text' }, now);
+      if (!result.ok) throw new Error('not captured');
+      return { data: result.data, id: result.id! };
+    };
+    const one = capture(before, 'first #brandnewtag');
+    const undone = apply(one.data, { type: 'note.undoCapture', noteId: one.id });
+    expect(undone.notes).toEqual(before.notes);
+    expect(undone.mind).toEqual(before.mind);
+    expect(undone.events).toEqual(before.events);
+
+    const late = new Date(NOW.getTime() + UNDO_MS + 1);
+    expect(run(one.data, { type: 'note.undoCapture', noteId: one.id }, late)).toMatchObject({ ok: false });
+    const two = capture(one.data, 'second #brandnewtag');
+    expect(run(two.data, { type: 'note.undoCapture', noteId: one.id })).toMatchObject({ ok: false });
+    // The tag stays with the first note.
+    expect(apply(two.data, { type: 'note.undoCapture', noteId: two.id }).mind).toEqual(one.data.mind);
+    const added = apply(one.data, { type: 'note.addThought', noteId: one.id, text: 'more' });
+    expect(run(added, { type: 'note.undoCapture', noteId: one.id })).toMatchObject({ ok: false });
+  });
+});

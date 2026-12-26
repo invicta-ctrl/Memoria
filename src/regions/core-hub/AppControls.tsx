@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Button } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { applyUpdate, useUpdateReady } from '../../pwa';
+import { useSaveCopy } from './use-save-copy';
 import './core-hub.css';
 
 export function AppControls() {
   const { status, reset } = useAppData();
   const update = useUpdateReady();
+  const copy = useSaveCopy();
   const [step, setStep] = useState<'idle' | 'confirm' | 'busy' | 'cancelled' | 'done' | 'failed'>('idle');
   const asking = step === 'confirm' || step === 'busy';
 
@@ -33,11 +35,13 @@ export function AppControls() {
         <h3 className="row-title">Danger zone</h3>
         {asking ? (
           <>
-            <p className="core-hub-text" id="core-hub-reset-warning">This deletes your notes, logs and settings on this device and loads sample data. It cannot be undone.</p>
+            <p className="core-hub-text" id="core-hub-reset-warning">This deletes your notes, logs and settings on this device and loads sample data. It cannot be undone, so save a copy first if anything here is yours.</p>
             <div className="core-hub-actions" role="group" aria-labelledby="core-hub-reset-warning">
               <Button autoFocus onClick={() => setStep('cancelled')} disabled={step === 'busy'}>Cancel</Button>
+              <Button onClick={() => void copy.save()} disabled={step === 'busy' || copy.saving}>Save a copy first</Button>
               <Button variant="destructive" onClick={confirm} disabled={step === 'busy'}>Delete and reset</Button>
             </div>
+            <p className={copy.said.bad ? 'core-hub-error' : 'core-hub-text'} role="status">{copy.said.text}</p>
           </>
         ) : (
           // Focus comes back here when the question closes.

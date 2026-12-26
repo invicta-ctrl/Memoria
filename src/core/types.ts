@@ -42,6 +42,8 @@ export interface Settings {
   heatIndexC: number;
   restSeconds: number;
   proteinTargetG: number;
+  /** When a copy was last saved outside the app. */
+  copiedAt?: IsoDateTime;
 }
 
 /* Pulse */
@@ -260,11 +262,27 @@ export interface FocusState {
 
 /* Notes */
 
-/** Added thoughts are appended; the original note is never rewritten. */
-export interface Thought {
+/** Whose words a text is. Every text in a note says so, and nothing may change one of `me`. */
+export type Author = 'me' | 'ai' | 'other';
+
+/** Where words that are not the person's own came from. */
+export interface Source {
+  /** The app or person, as it should be shown. */
+  name?: string;
+  link?: string;
+}
+
+/**
+ * One text of a note. `original` is what was captured: one block, or several in turn for a conversation. `thought`
+ * is what the person added later, and `derived` a machine's cleanup or translation of the original.
+ */
+export interface TextBlock {
   id: string;
-  at: IsoDateTime;
+  kind: 'original' | 'thought' | 'derived';
+  by: Author;
   text: string;
+  at: IsoDateTime;
+  from?: Source;
 }
 
 export interface Note {
@@ -272,12 +290,10 @@ export interface Note {
   createdAt: IsoDateTime;
   date: DayKey;
   source: 'text' | 'voice';
-  /** The person's own words, as typed or spoken. */
-  own: string;
-  /** Machine-made cleanup or translation. Always shown as derived. */
-  derived?: string;
   durationSec?: number;
-  thoughts: Thought[];
+  /** In the order they were added. Blocks are appended and never rewritten. */
+  blocks: TextBlock[];
+  /** From the person's own words only. */
   tags: string[];
   links: string[];
   handles: string[];
@@ -315,6 +331,9 @@ export type Person = {
   private: boolean;
   ring: Ring;
   handle?: string;
+  /** Only on yourself, from the setup: a small square JPEG as a data: address, and the birth date. */
+  picture?: string;
+  birthDate?: DayKey;
   facts: Fact[];
 } & Partial<Record<RelationKey, string[]>>;
 

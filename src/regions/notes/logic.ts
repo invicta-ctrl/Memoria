@@ -11,20 +11,7 @@ export function allTags(notes: Note[]): string[] {
 }
 
 /** Said on a search result whose words are not in the note itself. */
-export const FOUND_IN: Record<Origin, string | undefined> = { own: undefined, thought: 'Found in an added thought', derived: 'Only in the derived version' };
-
-export interface TimelineEntry {
-  id: string;
-  at: IsoDateTime;
-  kind: 'captured' | 'thought';
-  text: string;
-}
-
-/** The capture, then each added thought in the order it was appended. */
-export const timeline = (note: Note): TimelineEntry[] => [
-  { id: note.id, at: note.createdAt, kind: 'captured', text: note.own },
-  ...note.thoughts.map((t) => ({ id: t.id, at: t.at, kind: 'thought' as const, text: t.text })),
-];
+export const FOUND_IN: Record<Origin, string | undefined> = { own: undefined, thought: 'Found in an added thought', other: 'Only in someone else’s words', ai: 'Only in an AI’s words', derived: 'Only in the derived version' };
 
 /** A note's tags, people and links. Only a person has a screen of their own, so only they get an `href`. */
 export function noteMarks(note: Note, people: Person[]): { label: string; href?: string }[] {

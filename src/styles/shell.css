@@ -12,7 +12,7 @@
   top: 0;
   z-index: var(--z-header);
   display: grid;
-  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap) var(--tap);
   align-items: center;
   gap: var(--space-2);
   min-height: calc(var(--header-height) + env(safe-area-inset-top));
@@ -31,7 +31,8 @@
 .topbar-mark { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--accent); }
 .topbar-title { grid-column: 2; overflow: hidden; font-size: var(--text-lg); font-weight: 650; text-align: center; text-overflow: ellipsis; white-space: nowrap; transition: transform var(--dur-slow) var(--ease-spring); }
 @starting-style { .topbar-title { transform: translateY(6px); } }
-.core-button { grid-column: 3; }
+.search-button { grid-column: 3; }
+.core-button { grid-column: 4; }
 .round { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: var(--surface-1); box-shadow: 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1); cursor: pointer; }
 
 main {
@@ -167,17 +168,29 @@ main:focus { outline: none; }
   bottom: calc(var(--dock-height) + env(safe-area-inset-bottom) + var(--space-6));
   left: 50%;
   z-index: var(--z-overlay);
-  padding: var(--space-2) var(--space-5);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-5) var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--text);
   color: var(--bg);
   font-weight: 600;
   white-space: nowrap;
   transform: translateX(-50%);
-  pointer-events: none;
 }
 
-.toast:empty { opacity: 0; }
+/* The live region inside stays in the accessibility tree while there is nothing to say. */
+.toast:not([data-open]) { opacity: 0; pointer-events: none; }
+.toast button { min-width: var(--tap); min-height: var(--tap); padding-inline: var(--space-3); color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Unseen, but large enough in type that an iPhone does not zoom to it. See holdKeyboard. */
+.keyboard-hold { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 1rem; }
+
+/* Search: chips to browse by, then the lines found with the words in them marked. */
+.search-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.search-count { color: var(--text-2); font-size: var(--text-sm); }
+.search-line { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.search-line mark { background: none; color: inherit; font-weight: 750; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
 .add-note { display: flex; flex-direction: column; gap: var(--space-2); }
 .row-tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: color-mix(in oklab, currentColor var(--tile), var(--surface-1)); }

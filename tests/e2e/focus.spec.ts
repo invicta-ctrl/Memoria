@@ -25,18 +25,13 @@ async function checkScreen(page: Page) {
   await checkAccessibility(page);
 }
 
-test('shows the academic projects, the 48-cylinder matrix and the Astral pointers', async ({ page }) => {
+test('shows the academic projects and the Astral pointers, and nothing of the thesis', async ({ page }) => {
   await openApp(page, '/#/focus');
   await expect(heading(page, 'Focus')).toBeVisible();
-  for (const name of ['STEELDES', 'CELE MSTE', 'CELE HGE', 'CELE PSAD', 'RCA Thesis']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  for (const mix of ['0%', '25%', '50%', '75%']) await expect(page.getByRole('rowheader', { name: mix, exact: true })).toBeVisible();
-  for (const age of ['7 days', '14 days', '28 days']) await expect(page.getByRole('columnheader', { name: age, exact: true })).toBeVisible();
-  await expect(page.locator('.focus-cell')).toHaveCount(12);
-  // The four 7-day cells are finished.
-  await expect(page.locator('.focus-cell[data-done]')).toHaveCount(4);
-  await expect(page.getByRole('region', { name: 'RCA Thesis', exact: true })).toContainText('2 active · Due tomorrow');
-  await expect(page.getByRole('meter', { name: 'Cylinders tested' })).toHaveAttribute('aria-valuenow', '16');
+  for (const name of ['STEELDES', 'CELE MSTE', 'CELE HGE', 'CELE PSAD']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'STEELDES', exact: true })).toContainText('2 active');
   await expect(page.getByText('Astral Bridge')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/thesis|cylinder/i);
 });
 
 test('the hero counts down to the next deadline and can finish it', async ({ page }) => {
@@ -53,14 +48,14 @@ test('the next deadline brings up the notes that name it, and only those', async
   await openApp(page, '/#/focus');
   const hero = page.getByRole('region', { name: 'Next due' });
   const notes = page.getByRole('region', { name: 'From your notes' });
-  await expect(hero).toContainText('RCA Thesis');
+  await expect(hero).toContainText('Kawing & Co.');
   await expect(notes.getByRole('link')).toHaveCount(1);
-  await expect(notes).toContainText('#thesis');
+  await expect(notes).toContainText('#kawing');
   await checkScreen(page);
   await hero.getByRole('button', { name: 'Mark done' }).click();
-  await expect(hero).toContainText('Kawing & Co.');
-  await expect(notes).toContainText('#kawing');
-  await expect(notes).not.toContainText('#thesis');
+  await expect(hero).toContainText('STEELDES');
+  await expect(notes).toContainText('STEELDES');
+  await expect(notes).not.toContainText('#kawing');
   await notes.getByRole('link').click();
   await expect(heading(page, 'Notes')).toBeVisible();
 });
@@ -69,8 +64,8 @@ test('"After that" lists the next three deadlines, and a row opens its task', as
   await openApp(page, '/#/focus');
   const later = page.getByRole('region', { name: 'After that' });
   await expect(later.getByRole('button')).toHaveCount(3);
-  await later.getByRole('button', { name: /^Send the sample quotation/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Task', { exact: true })).toHaveValue('Send the sample quotation');
+  await later.getByRole('button', { name: /^Beam design problem set/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Task', { exact: true })).toHaveValue('Beam design problem set');
 });
 
 test('a missed deadline says overdue in the hero, its project and the calendar', async ({ page }) => {
@@ -82,11 +77,11 @@ test('a missed deadline says overdue in the hero, its project and the calendar',
   const hero = page.getByRole('region', { name: 'Next due' });
   await expect(hero.locator('.hero-label')).toHaveText('Overdue');
   await expect(hero).toContainText('2 days late');
-  await expect(page.getByRole('region', { name: 'RCA Thesis', exact: true })).toContainText('2 active · Overdue since');
+  await expect(page.getByRole('region', { name: 'STEELDES', exact: true })).toContainText('2 active · Overdue since');
   await checkScreen(page);
   await page.getByRole('tab', { name: 'Calendar' }).click();
   await page.locator('[data-day="2026-03-12"]').click();
-  await expect(page.getByRole('tabpanel').getByRole('button', { name: /Cure the next cylinder batch/ })).toContainText('Deadline, overdue');
+  await expect(page.getByRole('tabpanel').getByRole('button', { name: /Send the sample quotation/ })).toContainText('Deadline, overdue');
 });
 
 test('Kawing takes a fourth task, refuses the fifth in words and takes it once a place frees up', async ({ page }) => {
@@ -170,23 +165,6 @@ test('an academic task is added from a sheet, which returns focus when closed', 
   await expect(button(page, 'Finish Seepage problem set')).toBeVisible();
 });
 
-test('a tested cylinder records its strength', async ({ page }) => {
-  await openApp(page, '/#/focus');
-  await page.getByRole('button', { name: /^0% RCA at 28 days/ }).click();
-  const sheet = page.getByRole('dialog', { name: '0% RCA, 28 days' });
-  const first = sheet.getByRole('group', { name: 'Specimen 1' });
-  await first.getByLabel('Status').selectOption('tested');
-  await first.getByLabel('Strength, MPa').fill('900');
-  await sheet.getByRole('button', { name: 'Save cylinders' }).click();
-  await expect(sheet.getByRole('alert').filter({ hasText: 'from 0 to 200' })).toBeVisible();
-  await first.getByLabel('Strength, MPa').fill('24.5');
-  await page.waitForTimeout(300);
-  await checkScreen(page);
-  await sheet.getByRole('button', { name: 'Save cylinders' }).click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: /^0% RCA at 28 days: ?1\/4 ?tested, ?24\.5 MPa/ })).toBeVisible();
-});
-
 test('the calendar tab shows a month and an agenda for the chosen day', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
   await openApp(page, '/#/focus');
@@ -200,7 +178,7 @@ test('the calendar tab shows a month and an agenda for the chosen day', async ({
   // Tomorrow holds the deadlines due in one day, and the planned Thursday sessions.
   await page.locator('[data-day="2026-03-12"]').click();
   await expect(page.locator('[data-day="2026-03-12"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /Cure the next cylinder batch/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Send the sample quotation/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Tempo run/ })).toHaveAttribute('href', '#/body');
   await page.locator('[data-day="2026-03-11"]').click();
   // Only today's session that is not logged yet opens its logger.

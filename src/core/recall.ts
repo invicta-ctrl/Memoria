@@ -1,10 +1,12 @@
 // Finding notes again: a search that puts the person's own words first, and the few notes that belong beside
 // something else. No model and no network, so every match can say why it is there.
 import { searchMind } from './rules';
-import type { AppData, MindNode, Note } from './types';
+import type { AppData, MindNode, Note, TextBlock } from './types';
 
-/** Where the words were found, best first: the note itself, an added thought, or only the machine-made version. */
-export type Origin = 'own' | 'thought' | 'derived';
+/** Where the words were found, best first: the person's note, their added thought, then only in others' or an AI's words. */
+export type Origin = 'own' | 'thought' | 'other' | 'ai' | 'derived';
+export const ORIGINS: Origin[] = ['own', 'thought', 'other', 'ai', 'derived'];
+export const originOf = ({ by, kind }: TextBlock): Origin => (by === 'me' ? (kind === 'thought' ? 'thought' : 'own') : kind === 'derived' ? 'derived' : by);
 
 export interface NoteHit {
   note: Note;
@@ -20,23 +22,24 @@ export interface NoteMatch {
 /** A mark on more notes than this says too little about any one of them. */
 export const COMMON_MARK = 10;
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Without accents or capitals. Plain letters, most of what there is, skip the slow part. */
+export const fold = (text: string) => (/^[\x20-\x7e\n]*$/.test(text) ? text : text.normalize('NFD').replace(/\p{M}/gu, '')).toLowerCase();
 
 /** Notes holding every word, in any order and ignoring accents, own words first. Without words the order is kept. */
 export function searchNotes(notes: Note[], query: string): NoteHit[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  const hits: Record<Origin, NoteHit[]> = { own: [], thought: [], derived: [] };
+  const hits: Record<Origin, NoteHit[]> = { own: [], thought: [], other: [], ai: [], derived: [] };
   for (const note of notes) {
     let text = '';
-    const parts: [Origin, string][] = [['own', note.own], ['thought', note.thoughts.map((t) => t.text).join('\n')], ['derived', note.derived ?? '']];
-    for (const [origin, part] of parts) {
-      text += `\n${fold(part)}`;
+    for (const origin of ORIGINS) {
+      for (const block of note.blocks) if (originOf(block) === origin) text += `
+${fold(block.text)}`;
       if (!words.every((word) => text.includes(word))) continue;
       hits[origin].push({ note, origin });
       break;
     }
   }
-  return [...hits.own, ...hits.thought, ...hits.derived];
+  return ORIGINS.flatMap((origin) => hits[origin]);
 }
 
 /** What a note is filed under by its own words, folded, with the label to show. */

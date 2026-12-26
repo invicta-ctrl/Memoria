@@ -5,10 +5,11 @@ import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
+import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } from '../../core/notes';
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
 import type { Note } from '../../core/types';
-import { formatWhen, noteMarks, timeline } from './logic';
+import { formatWhen, noteMarks } from './logic';
 import { Found, Highlighted } from './parts';
 
 export function BackToNotes() {
@@ -28,8 +29,12 @@ export function NoteDetail({ note }: { note: Note }) {
   const [busy, setBusy] = useState(false);
   const related = relatedNotes(data?.notes ?? [], note);
   const marks = noteMarks(note, data?.people ?? []);
-  const [captured, ...thoughts] = timeline(note);
-  const derived = version === 'derived' ? note.derived : undefined;
+  const thoughts = thoughtsOf(note);
+  const machine = derivedVersion(note);
+  const derived = version === 'derived' ? machine : undefined;
+  const words = originals(note);
+  // Someone else's words are in it too, so every turn says whose it is.
+  const mixed = words.some((block) => block.by !== 'me');
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -45,18 +50,20 @@ export function NoteDetail({ note }: { note: Note }) {
   return (
     <div className="notes-detail">
       <BackToNotes />
-      {note.derived && (
+      {machine && (
         <SegmentedControl label="Version" options={[{ value: 'own', label: 'Own words' }, { value: 'derived', label: 'Derived' }]} value={version} onChange={setVersion} />
       )}
-      {/* The hero is the person's own words; a machine-made version takes a plain dashed card instead. */}
-      <section className={`${derived ? 'card' : 'hero'} notes-entry notes-words`} aria-label={derived ? 'Derived version' : 'Captured words'}>
-        <p className="notes-muted num">
-          {derived ? 'Derived version · not your words' : 'Captured'} · <time dateTime={captured!.at}>{formatWhen(captured!.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
-          {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
-        </p>
-        <p className="notes-text"><Highlighted text={derived ?? captured!.text} /></p>
-        {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
-      </section>
+      {/* The hero is the person's own words; words that are not theirs take a plain dashed card instead. */}
+      {(derived ? [derived] : words).map((block) => (
+        <section key={block.id} className={`${block.by === 'me' ? 'hero' : 'card'} notes-entry notes-words`} aria-label={derived ? 'Derived version' : mixed ? authorLabel(block) : 'Captured words'}>
+          <p className="notes-muted num">
+            {derived ? 'Derived version · not your words' : mixed ? authorLabel(block) : 'Captured'} · <time dateTime={block.at}>{formatWhen(block.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
+            {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
+          </p>
+          <p className="notes-text"><Highlighted text={block.text} /></p>
+          {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
+        </section>
+      ))}
       {marks.length > 0 && (
         <ul className="notes-meta" aria-label="Tags, people and links">
           {marks.map((mark) => (
@@ -84,7 +91,7 @@ export function NoteDetail({ note }: { note: Note }) {
       {related.length > 0 && (
         <GroupedList header="Related notes">
           {related.map(({ note: other, shares }) => (
-            <GroupedRow key={other.id} href={href('notes', other.id)} title={<span className="notes-clamp">{other.own}</span>} subtitle={<span className="num">{`Shares ${shares.join(', ')} · ${formatWhen(other.createdAt)}`}</span>} />
+            <GroupedRow key={other.id} href={href('notes', other.id)} title={<span className="notes-clamp">{lead(other).text}</span>} subtitle={<span className="num">{`Shares ${shares.join(', ')} · ${formatWhen(other.createdAt)}`}</span>} />
           ))}
         </GroupedList>
       )}

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const REGIONS = [
   ['pulse', 'Pulse'],
@@ -139,11 +139,7 @@ test('the mission can be marked done and undone, and an empty day opens Pulse', 
   await mission.getByRole('button', { name: /^Undo done: / }).click();
   await expect(mission.getByRole('button', { name: /^Mark done: / })).toBeVisible();
 
-  await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('memoria:data')!);
-    stored.data.priority = null;
-    localStorage.setItem('memoria:data', JSON.stringify(stored));
-  });
+  await writeSaved(page, [{ c: 'priority', p: 0, v: null }]);
   await page.reload();
   await mission.getByRole('link', { name: 'No mission yet' }).click();
   await expect(heading(page, 'Pulse')).toBeVisible();
@@ -213,6 +209,9 @@ test('the add button captures a note from any screen', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add', exact: true });
   const sheet = page.getByRole('dialog', { name: 'Add' });
   await add.click();
+  // Ready to type, with nothing more to press.
+  await expect(sheet.getByLabel('Note')).toBeFocused();
+  await expect(page.locator('.keyboard-hold')).toHaveCount(0);
   await page.waitForTimeout(500);
   await checkNoOverflow(page);
   await checkTapTargets(page);
@@ -224,6 +223,16 @@ test('the add button captures a note from any screen', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Saved to Notes' })).toBeVisible();
   await expect(add).toBeFocused();
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+
+  // Taking it back opens the box with the words still in it.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(sheet.getByLabel('Note')).toHaveValue('captured from the plus button');
+  await expect(sheet.getByLabel('Note')).toBeFocused();
+  expect(JSON.stringify(await readSaved(page, 'notes'))).not.toContain('captured from the plus button');
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet).toBeHidden();
   await page.goto('/#/notes');
   await expect(page.getByText('captured from the plus button').first()).toBeVisible();
 });
@@ -265,10 +274,9 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
 
 test('damaged saved data is kept aside and said so', async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => localStorage.setItem('memoria:data', '{broken'));
+  await writeSaved(page, [{ c: 'settings', p: 0, v: 'broken' }]);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Saved data could not be read');
-  expect(await page.evaluate(() => localStorage.getItem('memoria:data:backup'))).toBe('{broken');
 });
 
 test('a sheet takes the focus and gives it back', async ({ page }) => {

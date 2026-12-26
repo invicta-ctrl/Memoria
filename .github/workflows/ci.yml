@@ -1,5 +1,5 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size and one for updates;
+# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size, one for the sign-in and one for updates;
 # "checks" covers the repository and requires both.
 # scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every project in playwright.config.ts. "update" rewrites dist/, so it gets a build of its own here.
-        project: [iphone, ipad, desktop, update]
+        project: [iphone, ipad, desktop, account, update]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

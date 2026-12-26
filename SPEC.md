@@ -1,12 +1,12 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend with no backend. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its only server part is the owner's sign-in and profile. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
 
 ## Scope
 
-In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, and static hosting config for Cloudflare Workers.
+In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, the owner's sign-in with a first-time setup, and hosting on Cloudflare Workers.
 
-Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcription, real devices or vault access, and deployment. Earl has chosen to host it on Cloudflare behind a private sign-in, built and deployed from `main`; that setup is under way and adds no server code.
+Not in Phase 0: a server for the app's data, more than one account, sync, an offline outbox, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
 
 ## Slices
 
@@ -17,7 +17,7 @@ Not in Phase 0: a server, accounts, sync, an offline outbox, real AI or transcri
 | S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
 | S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
 
-Every slice of Phase 0 is built. It is not live yet; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
+Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
 
 ## Regions
 
@@ -26,7 +26,7 @@ Every slice of Phase 0 is built. It is not live yet; [docs/CURRENT.md](docs/CURR
 | Id | Name | Color | Hero | What it holds |
 |---|---|---|---|---|
 | `pulse` | Pulse | crimson | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
-| `mind` | Mind | violet | Node count, region hubs left out | 3D brainfield in three quality tiers with a 2D canvas fallback, pillar cluster view, a search that looks inside notes, Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen |
+| `mind` | Mind | violet | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
 | `notes` | Notes | ochre | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | green | Time of today's next session on Train, calories left on Fuel | Train (split, previous-session recall, pinned rest timer, heat adjust), Fuel (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), 3D Body (muscle heatmap, week scrubber, neglected alerts, monthly morph, muscle XP) |
 | `rhythm` | Rhythm | teal | A ring of habits done today, with what is left and the best current streak | Ten non-negotiables, each row its own toggle, the 8 h sleep habit, streaks, 7 and 14-day consistency, mental reset timer |
@@ -36,6 +36,29 @@ Every slice of Phase 0 is built. It is not live yet; [docs/CURRENT.md](docs/CURR
 Home (`#/`) is a player hub, and every box on it goes straight to its place. In order: a greeting without a name and the date; the person's own card (initials, name, groups) with sleep, what is due by tomorrow and habits done; the current mission, today's priority, with Mark done and Undo; what needs attention, with Log and Mark done beside each row; quick actions (New note, Voice note, Log meal, Reset); and one board for each area with its live status, its number and, where there is a real target, a meter. From 1100 px the boards sit in a second column. A task row opens that task, Log opens that session's logger, and a task finished here can be taken back with Undo until Home is left; the habit tick and Mind memory it made stay. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The layout and rules are in [docs/redesign/contract.md](docs/redesign/contract.md).
 
 The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do and the agent read and write switches, then appearance, the Update button when a new version is waiting and the sample-data reset in its own danger zone. After them come device heartbeats, vault, inbox and drive metadata, telemetry and the agent audit log. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+
+## Sign-in and setup
+
+One person owns a Memoria. `worker/index.ts` sees every request first (`run_worker_first`). Without a session it serves only `/signin`, the files that page names, the manifest and the icons; a page is sent to `/signin`, and anything else gets 401, so a service worker can never save the sign-in page as the app. `/api/*` and `/mcp` are answered by the Worker, never with the app page.
+
+| Route | What it does |
+|---|---|
+| `GET /api/account` | Whether there is an owner, whether this device is signed in, and the salt |
+| `POST /api/account` | Creates the owner, once. Answers with the recovery code |
+| `HEAD /api/session` | 200 while this device is signed in, else 401 |
+| `POST /api/session`, `DELETE /api/session` | Signs in and out |
+| `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
+| `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
+
+- **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
+- **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
+- **Session:** a random token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Lax), stored as a hash, for 30 days on each device.
+- **Wrong tries:** 5 in 15 minutes from one address, 60 an hour from everywhere; then even the right password waits. Writes from another site are refused by their `Origin`.
+- **First-time setup:** whoever opens it first becomes the owner, so a Memoria without an owner must stay behind another lock (Cloudflare Access). It closes for good once an owner exists.
+- **Setup steps** (`src/setup`): welcome, username, password, recovery code on `/signin`; then in the app at `#/setup` the picture, nickname and birth date, the facts, today's one thing, a first thought, the areas, done. Each can be skipped. `#/setup/profile` opens the profile alone, from the Core sheet.
+- **Profile** (`src/core/profile.ts`): nickname, picture (a square JPEG of 384 px as a `data:` address), birth date, groups and facts `{ "text": "...", "guess": true }`. A fact is a guess unless it says `false`. A prepared one comes from the Worker secret `PROFILE_DRAFT` until the owner has saved a profile; it never enters Git or the build. Once checked, it becomes the `is_self` person on each device, with `picture` and `birthDate`; what is still a guess is stored as a derived fact.
+- **Offline:** the saved app opens without a connection, also when the session has ended meanwhile. After signing out it does not. Signing out leaves the data on the device.
+- **Older releases:** a browser that has never signed in gets a `/sw.js` that removes the old service worker and its caches, since that one would never show the sign-in.
 
 ## Contracts for region writers
 
@@ -85,6 +108,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
 | `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
 | `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
+| `note.undoCapture` | `noteId` | Not the note saved last, older than two minutes, or added to since. Never offered to AI tools |
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `run?`, `date?` | Unknown exercise, reps or load out of range, run without a positive distance and time |
 | `meal.log`, `meal.remove` | `name`, `kcal`, `proteinG`, `usualId?`, `date?`; `mealId` | No name, values out of range |
@@ -139,12 +163,13 @@ personLinks(data): { source, target, kind }[]        // the target is the source
 bloodline(data): Set<personId>                       // you, plus blood relations (BLOOD_KEYS)
 // Mind
 PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
-mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view and Treemap; no hubs
+mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view, graph chips and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
-searchNotes(notes, query): { note, origin }[]        // every word, any order; origin 'own', 'thought' or 'derived', in that order
+searchNotes(notes, query): { note, origin }[]        // every word, any order; origin 'own', 'thought', 'other', 'ai' or 'derived', in that order
 searchMemories(data, query): MindNode[]              // whole notes first, then searchMind
+searchAll(data, query, now): { found, total, words, when?, close }  // src/core/search.ts: everything, best first; `close` when no result has every word
 relatedNotes(notes, note): { note, shares }[]        // up to 3 that share a tag, person or link; rare ones first
 notesAbout(notes, text): { note, shares }[]          // up to 2 whose tag or link is named in the text
 ```
@@ -227,6 +252,7 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ### 3D
 
+- Mind draws in 3D only on its Brain view. Its graph is a 2D canvas with its own small force layout and loads no 3D library.
 - Load `three`, `react-force-graph-3d` and `three-spritetext` only in the screen that draws with them, with `import()` or from a module that is itself loaded that way (`npm run check:budget`).
 - The security headers allow scripts from this site only: no external URL, no `eval`, no WebAssembly. So no Draco or Meshopt decoder, and keep the graph's default `d3` engine (`ngraph` compiles code at run time).
 - Models are procedural or uncompressed GLB files imported from your folder with `?url`.
@@ -236,7 +262,7 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ### Tests
 
-- Unit: `tests/unit/<id>*.test.ts`, in Node without a DOM, so test the logic. `tests/unit/helpers.ts` has `seed()`, `apply()`, `run()`, `NOW`, `TODAY` and `MemoryStorage`. Run yours: `npx vitest run tests/unit/<id>`.
+- Unit: `tests/unit/<id>*.test.ts`, in Node without a DOM, so test the logic. `tests/unit/helpers.ts` has `seed()`, `apply()`, `run()`, `NOW`, `TODAY`, `MemoryStorage` and `MemoryStore`. Run yours: `npx vitest run tests/unit/<id>`.
 - Browser: `tests/e2e/<id>*.spec.ts`, importing `test`, `expect`, `openApp`, `heading` and the checks from `./support`; any console error fails the test. Run yours: `npx vite build && npx playwright test tests/e2e/<id> --trace off`.
 - The shared tests already check each region's first screen for overflow, target size and WCAG 2.2 AA in both themes at three sizes. Add the same checks for your sheets and sub-screens.
 - Writers working at the same time each use their own checkout (`dist/` and the test results are per folder) and set their own `E2E_PORT`.
@@ -245,19 +271,27 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 `src/core/seed-data.ts` builds everything from today's date, and all of it is made up. It is loaded on first run and after a reset.
 
+A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `derived`, `by` of `me`, `ai` or `other`). Read it with `src/core/notes.ts`: `originals(note)`, `thoughts(note)`, `derivedVersion(note)`, `lead(note)`, `noteTitle(note)` and `authorLabel(by)`.
+
 ## Decisions
 
 1. **Commands, not per-screen methods.** One `dispatch` keeps rules in one place and maps to one server endpoint later.
 2. **Kawing limit in core.** Adding, or reactivating, a fifth active task is refused by `applyCommand`, so no screen can bypass it.
 3. **Hash router.** Deep links and back work with no server rules and no dependency.
-4. **Storage.** One versioned JSON value. Unreadable or newer data is copied to `memoria:data:backup` before anything writes over it, whether it was found at load or saved by another tab. An earlier copy is never replaced; later ones go to `memoria:data:backup:2` and on. A full or blocked store keeps the app running in memory and says so. Data from an earlier version is upgraded, and the old value is copied aside first. The `DataAdapter` also writes a backup in the same format and restores one, keeping a copy of what it replaces.
-5. **Offline outbox deferred.** IndexedDB and a sync queue come in Phase 1, when there is a server to sync to.
-6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*`, `/mcp`, `/cdn-cgi/*` and `/signin` are never intercepted, so a sign-in always reaches the server. Every other navigation gets the saved page, so Phase 1 must add any other live route to `isLiveOnly` in `src/core/sw-routes.ts`. On opening, on return and on reconnecting, `src/session.ts` sends an uncached `HEAD /api/session` without following redirects: a redirect, 401 or 403 means signed out and shows one "Sign in" link to `/signin`; an unclear answer changes nothing, and saved data stays usable. A server that adds its own login must answer signed-out requests for files, `/sw.js` included, with 401 and never with a login page, or that page would be saved as the app. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
+4. **Storage.** The browser's database (IndexedDB), one row for each record, so saving a note writes that note and not everything. `src/core/device-store.ts` is the database, `src/core/rows.ts` turns data into rows and back, and `DeviceAdapter` sits on both. Every save checks in the same transaction that no other tab saved first; if one did, the command runs again on top of it. Data that cannot be read, is upgraded, is replaced by a backup or no longer fits is copied aside in the database first. A full or refused database keeps the app running in memory and says so, and data from a later version is left alone. The old `memoria:data` value moves in once, is read back and compared, and stays where it was for now. Only the theme is kept in small storage, for the first paint. Backups keep one versioned JSON format, and older ones are upgraded when restored.
+5. **Offline outbox deferred.** A sync queue comes in Phase 1, when there is a server to sync to.
+6. **Service worker.** The shell and small chunks are saved on install, large lazy chunks on first use. `/api/*`, `/mcp`, `/cdn-cgi/*` and `/signin` are never intercepted, so a sign-in always reaches the server. Every other navigation gets the saved page, so Phase 1 must add any other live route to `isLiveOnly` in `src/core/sw-routes.ts`. On opening, on return and on reconnecting, `src/session.ts` sends an uncached `HEAD /api/session` without following redirects: a redirect, 401 or 403 means signed out and shows one "Sign in" link to `/signin`; an unclear answer changes nothing, and saved data stays usable. When Memoria's own sign-in has ended, opening the app goes to `/signin` instead. The Worker answers signed-out requests for files, `/sw.js` included, with 401 and never with the sign-in page, which would otherwise be saved as the app. A new version waits until the person presses Update, and the previous release's cache is kept for tabs that have not reloaded yet.
 7. **Security headers.** `public/_headers` allows scripts from this site only. `style-src` also allows `'unsafe-inline'` because the sheet and scroll-lock libraries add style elements at run time. A later need such as a WebAssembly model decoder must be added there on purpose.
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
 9. **shadcn/ui.** The shared controls are shadcn/ui components on Radix and vaul, with Tailwind v4. Their color names are mapped to the tokens in `theme.css`. `cn` is `clsx` without `tailwind-merge`, because overrides here are plain CSS that already wins.
 10. **Unsent words.** They are not app data, so they do not go through `DataAdapter`: `src/core/drafts.ts` keeps them under `memoria:drafts` until they are saved or the data is reset. A phone closes a web app it is not showing, and a lost thought is worse than one more key. Screens still never touch storage.
 11. **Quiet by default.** Related notes need a shared tag, person or link, and a mark on more than ten notes does not count. No filler takes their place.
+12. **Whose words.** Each piece of a note's text is a block that says who wrote it: `me`, `ai` or `other`. Your own words are never changed by a command, and leave only when a note just saved is undone, and `tests/unit/own-words.test.ts` checks every command for it. Notes saved before this count as yours, and their transcripts as a machine's.
+13. **Rules after opening.** `commands.ts` loads just after the first data, to keep the first load small. A change made before then waits for it.
+14. **Copies.** Core saves everything as one JSON file, which restores, and the notes as a zip of Markdown files with their date, tags, links and whose words each part is (`src/core/export.ts`). A phone gets the share sheet, a computer a download (`src/core/save-file.ts`). Restoring shows what the copy holds first and can be undone until the sheet is left. `settings.copiedAt` is when the last copy was saved.
+15. **Writing within the tap.** An iPhone opens its keyboard only for a focus inside the tap, so `holdKeyboard()` in `src/core/viewport.ts` focuses an unseen box first, and a sheet moves the focus to its `data-first-focus` box. The Add sheet's code loads shortly after opening.
+16. **One search.** `searchAll` runs on the device. Your own words count most, then others', then an AI's. A word that is nowhere is tried with one letter changed, a time such as "last night" (six to six) or "dec 12" narrows it, and question words are left out. `tests/unit/search.test.ts` asks 30 everyday questions, and at least 27 must be answered in the first three results.
+17. **Sign-in state** is not app data either: screens call `src/core/account.ts` for it, never the network.
 
 ## Assumptions to confirm
 
@@ -265,7 +299,7 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens.
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
 - Primus is a PC and Omnitrix a phone.
 - The six Mind pillars: academic, kawing, astral, body, mind, people.
 - A week is neglected for a muscle below 4 weighted sets.
@@ -275,12 +309,12 @@ These were not specified and are placeholders:
 
 ## Phase 1
 
-The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, owner sign-in, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
 
 ## Verification
 
-`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Workers asset server at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes (a target under the floating tab bar is checked again scrolled to the middle), routing, offline use and updating. One test narrows the window to 320 px for the dock.
+`node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, then `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget` and `test:e2e`. The browser tests run the built app on the local Worker, signed in as a throwaway owner (`owner.setup.ts`; `account.spec.ts` has a second server with no owner), at 390x844, 768x1024 and 1440x900 and check overflow, console errors, WCAG 2.2 AA, target sizes (a target under the floating tab bar is checked again scrolled to the middle), routing, offline use and updating. One test narrows the window to 320 px for the dock.
 
-Phase 1 must answer unknown `/api/*` and `/mcp` paths itself; today the asset server answers them with the app page. The privacy scan reads the current files only, not Git history.
+The privacy scan reads the current files only, not Git history.
 
-`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen.
+`tests/e2e/neural-bus.spec.ts` checks that logging a workout updates Rhythm, the Body heatmap and the Mind node count, on the navigation and on the Mind screen. `tests/e2e/shell.spec.ts` checks that Home and Pulse ask for no 3D library, that Home's mission can be marked done and undone and has an empty state, and that completing a task there keeps the focus on the list and can be undone, that the Add sheet's shortcuts land on their control without asking for the microphone, and that the area tiles are read in the order they are seen. `tests/e2e/mind.spec.ts` checks that Mind asks for no 3D library until its Brain view is opened.

@@ -6,6 +6,6 @@
     "types": ["vite/client"],
     "tsBuildInfoFile": "node_modules/.tmp/app.tsbuildinfo"
   },
-  "include": ["src", "tests/unit"],
+  "include": ["src", "tests/unit", "worker/owner.ts"],
   "exclude": ["src/sw.ts"]
 }
