@@ -193,6 +193,7 @@ function buildSessions(today: DayKey): WorkoutSession[] {
         title: plan.title,
         sets,
         ...(plan.run ? { run: { distanceKm: plan.run.distanceKm, durationSec: plan.run.distanceKm * 390, heatAdjusted: false } } : {}),
+        effort: plan.type === 'bjj' ? 8 : plan.run?.kind === 'easy' ? 4 : 7,
         durationMin: plan.type === 'bjj' ? 120 : plan.type === 'run' ? Math.round((plan.run?.distanceKm ?? 5) * 6.5) : 60,
       };
       sessions.push({ ...done, ...sessionLoad(done, { exercises: EXERCISES, split: SPLIT }) });
@@ -354,6 +355,7 @@ export function createSeed(now: Date): AppData {
     body: {
       exercises: EXERCISES,
       split: SPLIT,
+      plan: [],
       sessions,
       usuals: USUALS,
       ...buildFuel(today, sessions, now),

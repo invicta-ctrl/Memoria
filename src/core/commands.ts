@@ -1,11 +1,11 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
-import { dayKey, isDayKey } from './dates';
+import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
 import { applyMemoryEvent, fuelDay, personNode, tickDay, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, RunLog, SessionType, SetLog, Settings, SleepLog, Task, TaskStatus, TextBlock, Track, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -15,8 +15,13 @@ export type Command =
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
-  | { type: 'workout.complete'; splitId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; date?: DayKey }
-  | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; date?: DayKey }
+  | { type: 'plan.start'; setup: Extract<PlanMark, { kind: 'setup' }>; split: SplitSession[]; exercises: Exercise[] }
+  | { type: 'plan.mark'; mark: PlanMark }
+  | { type: 'plan.unmark'; markId: string }
+  /** Moves a session of the weekly split for good, or takes it out when `slot` is null. */
+  | { type: 'plan.slot'; splitId: string; slot: { weekday: number; time: string } | null }
+  | { type: 'workout.complete'; splitId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
+  | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
   | { type: 'exercise.remove'; exerciseId: string }
@@ -64,6 +69,7 @@ const trackOf = (data: AppData, projectId: string): Track | undefined => data.fo
 const overLimit = (data: AppData, projectId: string) => trackOf(data, projectId) === 'kawing' && kawingActiveCount(data) >= KAWING_ACTIVE_LIMIT;
 const between = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max;
 const optional = <K extends string, V>(key: K, value: V | undefined) => (value ? ({ [key]: value } as Record<K, V>) : ({} as Partial<Record<K, V>>));
+const isTime = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
 const badDue = 'The due date must be written as YYYY-MM-DD.';
 
 /** How long a note just saved can be taken back. */
@@ -79,13 +85,18 @@ const SETTING_OK: { [K in keyof Required<Settings>]: (value: Required<Settings>[
 };
 const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);
 
+/** Moved and skipped days are kept for the patterns, which look back four weeks. */
+const PLAN_KEEP_DAYS = 60;
+const slotOk = ({ weekday: day, time }: { weekday: number; time: string }) => Number.isInteger(day) && between(day, 0, 6) && isTime(time);
+
 /** Why a workout cannot be saved, or null when it can. */
-function workoutProblem(data: AppData, { title, sets, run, durationMin }: { title: string; sets: SetLog[]; run?: RunLog; durationMin: number }): string | null {
+function workoutProblem(data: AppData, { title, sets, run, durationMin, effort }: { title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number }): string | null {
   if (!title.trim()) return 'Name the workout.';
   if (sets.some((s) => !between(s.reps, 1, 1000) || !between(s.loadKg, 0, 1000))) return 'Each set needs reps of at least 1 and a load of 0 kg or more.';
   if (!between(durationMin, 0, 1440)) return 'The duration is not valid.';
+  if (effort !== undefined && !(Number.isInteger(effort) && between(effort, 1, 10))) return 'Effort goes from 1 to 10.';
   if (sets.some((s) => !data.body.exercises.some((e) => e.id === s.exerciseId))) return 'That exercise is not on the list.';
-  if (run && !(between(run.distanceKm, 0.01, 500) && between(run.durationSec, 1, 172_800))) return 'A run needs a distance and a time.';
+  if (run && !(between(run.distanceKm, 0.01, 500) && between(run.durationSec, 1, 172_800) && (run.start === undefined || isTime(run.start)))) return 'A run needs a distance and a time.';
   return null;
 }
 
@@ -161,12 +172,43 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
     }
+    case 'plan.start': {
+      const { setup, split, exercises } = command;
+      if (data.body.split.length) return fail('invalid', 'There is a training plan already.');
+      if (!split.length || !(Number.isInteger(setup.daysPerWeek) && between(setup.daysPerWeek, 1, 7))) return fail('invalid', 'Pick the days and what you can use.');
+      const added = exercises.filter((e) => !data.body.exercises.some((known) => known.id === e.id));
+      const known = [...data.body.exercises, ...added];
+      if (split.some((s) => !slotOk(s) || s.exercises.some((e) => !known.some((k) => k.id === e.exerciseId)))) return fail('invalid', 'That plan is not complete.');
+      return done({ ...data, body: { ...data.body, exercises: known, split, plan: [...data.body.plan.filter((m) => m.kind !== 'setup'), { ...setup, id: 'setup', date: today }] } });
+    }
+    case 'plan.mark': {
+      const { mark } = command;
+      if (!isDayKey(mark.date)) return fail('invalid', 'That day is not valid.');
+      if (mark.kind === 'change') {
+        const session = data.body.split.find((s) => s.id === mark.splitId);
+        if (!session) return fail('not_found', 'That session is no longer in the plan.');
+        // Inside its own week, so that it is never counted in two.
+        if (weekday(mark.date) !== session.weekday || (mark.to !== null && !(isDayKey(mark.to) && weekStart(mark.to) === weekStart(mark.date)))) return fail('invalid', 'Pick a day in the same week.');
+      }
+      const kept = data.body.plan.filter((m) => m.id !== mark.id && !(m.kind === 'change' && m.date < addDays(today, -PLAN_KEEP_DAYS)));
+      return done({ ...data, body: { ...data.body, plan: mark.kind === 'change' && mark.to === mark.date ? kept : [...kept, mark] } }, [], mark.id);
+    }
+    case 'plan.unmark':
+      return done({ ...data, body: { ...data.body, plan: data.body.plan.filter((m) => m.id !== command.markId) } });
+    case 'plan.slot': {
+      const { splitId, slot } = command;
+      if (!data.body.split.some((s) => s.id === splitId)) return fail('not_found', 'That session is no longer in the plan.');
+      if (slot && !slotOk(slot)) return fail('invalid', 'Pick a day and a time.');
+      const split = slot ? data.body.split.map((s) => (s.id === splitId ? { ...s, ...slot } : s)) : data.body.split.filter((s) => s.id !== splitId);
+      // The changes to its old days no longer point anywhere.
+      return done({ ...data, body: { ...data.body, split, plan: data.body.plan.filter((m) => !(m.kind === 'change' && m.splitId === splitId)) } }, [], splitId);
+    }
     case 'workout.complete': {
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
       const id = ctx.newId('session');
       const date = command.date ?? today;
-      const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run) };
+      const logged = { id, date, completedAt: at, type: command.sessionType, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('splitId', command.splitId), ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...logged, ...sessionLoad(logged, data.body) };
       const events = [event({ kind: 'workout.completed', region: 'body', refId: id, title: session.title, pillar: 'body', muscles: session.muscles, intensity: session.intensity, day: date })];
       return done({ ...data, body: { ...data.body, sessions: [...data.body.sessions, session] } }, events, id);
@@ -177,8 +219,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (!before) return fail('not_found', 'That workout no longer exists.');
       const problem = workoutProblem(data, command);
       if (problem) return fail('invalid', problem);
-      const { run: _, ...kept } = before;
-      const edited = { ...kept, date: command.date ?? before.date, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('run', command.run) };
+      const { run: _, effort: _effort, note: _note, ...kept } = before;
+      const edited = { ...kept, date: command.date ?? before.date, title: command.title.trim(), sets: command.sets, durationMin: command.durationMin, ...optional('run', command.run), ...optional('effort', command.effort), ...optional('note', command.note?.trim()) };
       const session: WorkoutSession = { ...edited, ...sessionLoad(edited, data.body) };
       // Taken out and put back in its place, so the week, the day's target, Mind and Rhythm all follow.
       const cleared = withoutWorkout(data, before);

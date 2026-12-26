@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rebuild Body as Today, Train, Eat and Progress. Today is the day in time order with what is left to eat, what the plan changed and why, and recovery. Train is the week, the next session with last time's numbers, runs typed in with a duplicate check, and every earlier workout to change or delete. Sessions move, are let go, or change for good; loads, long runs, breaks and missed slots follow plain rules that can each be undone or turned off; and first use asks three questions. Saved data moves to version 4.
 - Give Memoria its own sign-in: a page for a username and password, a recovery code, sign-out in the Core sheet and a wait after wrong tries. A small Worker checks every request before it serves a file, and one free SQLite Durable Object holds the account. Deploys no longer get preview addresses.
 - Add the first-time setup: make the account, add a picture, nickname and birth date to a profile that is already filled in (guesses marked, never in the repository or the build), pick today's one thing, save a first thought and meet the areas. The profile follows the owner to other devices.
 - One search for everything from any screen (Ctrl or Cmd K on a PC): notes, tasks, people and workouts, with the line it was found in, one wrong letter forgiven, and times such as "last night".

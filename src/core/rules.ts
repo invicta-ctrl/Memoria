@@ -3,7 +3,7 @@ import { addDays, dayKey, lastDays, weekday, weekStart } from './dates';
 import { noteTitle } from './notes';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, Task, WorkoutSession } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, SplitSession, Task, WorkoutSession } from './types';
 
 /** Kawing & Co. may hold at most this many active tasks. Delegated ones count. */
 export const KAWING_ACTIVE_LIMIT = 4;
@@ -70,7 +70,13 @@ export function previousSession(data: AppData, splitId: string, before?: DayKey)
   return data.body.sessions.filter((s) => s.splitId === splitId && (!before || s.date < before)).sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
-export const splitFor = (data: AppData, day: DayKey) => data.body.split.filter((s) => s.weekday === weekday(day)).sort((a, b) => a.time.localeCompare(b.time));
+/** The sessions planned for a day: its own of the weekly split, without those moved away or let go, and those moved to it. */
+export function splitFor(data: AppData, day: DayKey): SplitSession[] {
+  const changes = data.body.plan.filter((m) => m.kind === 'change');
+  return data.body.split
+    .filter((s) => (s.weekday === weekday(day) && !changes.some((c) => c.splitId === s.id && c.date === day)) || changes.some((c) => c.splitId === s.id && c.to === day))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
 
 export const fuelTarget = (data: AppData, day: DayKey): FuelTarget => data.body.fuelDays.find((f) => f.date === day)?.targetKcal ?? FUEL_TARGETS.rest;
 

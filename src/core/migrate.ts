@@ -33,8 +33,11 @@ function toVersion3(data: AppData): AppData {
   return { ...data, notes };
 }
 
+/** Version 4 keeps what the person decided about the training plan. */
+const toVersion4 = (data: AppData): AppData => ({ ...data, body: { ...data.body, plan: [] } });
+
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3];
+const STEPS = [toVersion2, toVersion3, toVersion4];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

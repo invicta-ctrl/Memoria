@@ -82,6 +82,8 @@ export interface RunLog {
   distanceKm: number;
   durationSec: number;
   heatAdjusted: boolean;
+  /** HH:MM, when the person gave it. */
+  start?: string;
 }
 
 export interface WorkoutSession {
@@ -94,6 +96,9 @@ export interface WorkoutSession {
   sets: SetLog[];
   run?: RunLog;
   durationMin: number;
+  /** How hard it was, 1 to 10, as the person judged it. */
+  effort?: number;
+  note?: string;
   /** What it added to its week and how hard it made its day, kept so that an edit or a delete can take it back. */
   muscles: Partial<MuscleSets>;
   intensity: DayIntensity;
@@ -149,9 +154,38 @@ export interface BodySnapshot {
   morph: BodyMorph;
 }
 
+/** Muscles as the recovery estimate groups them. */
+export const RECOVERY_AREAS = ['legs', 'chest', 'back', 'shoulders', 'arms', 'core'] as const;
+export type RecoveryArea = (typeof RECOVERY_AREAS)[number];
+
+export const EQUIPMENT = ['gym', 'dumbbells', 'bar', 'none', 'mat', 'road'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+/** Time since the last regular training, as first use asks it. */
+export type LastTrained = 'week' | 'weeks' | 'months' | 'longer';
+
+/** The patterns that change a suggestion. Each can be switched off. */
+export const PLAN_RULES = ['load', 'longrun', 'break', 'slot', 'size'] as const;
+export type PlanRule = (typeof PLAN_RULES)[number];
+
+/** What the person decided about the plan, one row each. The weekly split itself stays in `split`. */
+export type PlanMark = { id: string; date: DayKey } & (
+  /** One planned session of one day: done on another day, or let go when `to` is null. `date` is the day it was planned for. */
+  | { kind: 'change'; splitId: string; to: DayKey | null }
+  | { kind: 'setup'; daysPerWeek: number; equipment: Equipment[]; last: LastTrained }
+  /** How to come back after a break. */
+  | { kind: 'restart'; mode: 'repeat' | 'ahead' | 'ease' }
+  /** A suggestion turned down or taken back. The id holds which. */
+  | { kind: 'undo' }
+  /** `since` forgets what came before that day. */
+  | { kind: 'rule'; rule: PlanRule; off: boolean; wrong?: boolean; since?: DayKey }
+  /** The person's own word on a muscle, for one day. */
+  | { kind: 'recovery'; area: RecoveryArea; ready: boolean }
+);
+
 export interface BodyState {
   exercises: Exercise[];
   split: SplitSession[];
+  plan: PlanMark[];
   sessions: WorkoutSession[];
   usuals: MealUsual[];
   meals: MealEntry[];

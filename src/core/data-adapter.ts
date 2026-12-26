@@ -70,6 +70,7 @@ const ROWS: Record<string, string> = {
   events: 'id:string day:string kind:string refId:string',
   'body.exercises': 'id:string name:string primary:array secondary:array',
   'body.split': 'id:string weekday:number time:string type:string title:string exercises:array',
+  'body.plan': 'id:string kind:string date:string',
   'body.sessions': 'id:string date:string type:string title:string sets:array muscles:object intensity:string',
   'body.usuals': 'id:string name:string kcal:number proteinG:number',
   'body.meals': 'id:string date:string name:string kcal:number proteinG:number',
