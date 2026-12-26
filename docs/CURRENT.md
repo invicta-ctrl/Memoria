@@ -1,5 +1,13 @@
 # Current state
 
+## Redesign round two: shell and Home (branch `feat/shell-redesign`)
+
+Built to [the contract](redesign/contract.md), with `Board` taken from `feat/components-rebuild` (67c00d7). No pull request; not merged or deployed.
+
+- **Done:** tokens, Home, dock, sidebar, More sheet, top bar title.
+- **Left:** Impeccable audit and polish pass (not run: usage limit); Meter `ring` in `Board` tiles once Components builds it; "Voice note" needs `#/notes/voice` in Notes; the "Voice note", "Log sleep" and "New task" shortcuts in `src/shell/AddSheet.tsx` open an area, not the control (untouched because `feat/quieter-brain` edits that file); update `SPEC.md`; try on a real iPhone.
+- **Next command:** `E2E_PORT=8790 npm run test:e2e`
+
 ## Redesign (branch `feat/redesign`)
 
 Every step of the approved redesign ([decisions](looks/home-pulse/decisions.md), shots in `looks/home-pulse/shots/`) is built, committed and pushed: theme, icons, navigation, shadcn/ui shared controls (`src/components/ui`), Home, Pulse, a hero for each area and the Core sheet. [SPEC.md](../SPEC.md) describes the result.

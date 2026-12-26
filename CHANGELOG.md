@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Redesign, shell and Home (branch `feat/shell-redesign`, not merged): Home is a player hub with a profile card, a current mission, needs attention, quick actions and an area board for each area; every box goes straight to its place; the tab bar and sidebar wear the selected area's color; More is a grid of tiles; new tokens per `docs/redesign/contract.md`.
 - Redesign (in progress): warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.
 - Base the shared buttons, sheet, tabs, segmented controls, switches, badges and fields on shadcn/ui with Tailwind, in the same look; `check:tokens` also refuses Tailwind palette classes.
 - Give each area its color and one hero: Focus the days to the next deadline, Body the next session or the calories left, Notes a large New note button, Rhythm the habits done, Mind the node count, Network the number of people and the Core sheet what agents can do.
