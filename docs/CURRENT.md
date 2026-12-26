@@ -34,17 +34,21 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
-### `feat/live-figure`: the moving 3D figure
+### `feat/live-figure`: the moving 3D figure, paused
 
-Two writers share the branch and the worktree `worktrees/figure3d` on the laptop: one makes the model and its motion (`scripts/figure/`, `src/figure/live.glb`), one the view in the app. Nothing merges before Earl has seen it.
+**Paused on 2026-12-27:** Earl put Notes and Mind first. Nothing merges before Earl has seen it. Two writers shared the branch and the worktree `worktrees/figure3d` on the laptop: one made the model and its motion (`scripts/figure/`, `src/figure/live.glb`), one the view in the app.
 
-- **Built, the view:** `src/figure/live.ts`, `LiveFigure.tsx` and `motions.ts`, on the workout detail screen. The still picture shows first and the 3D body takes its place. The camera fits what each clip does; arm work is cropped at the thighs. three.js and the model load only there, and the model is not precached.
-- **Built, the model:** `stand`, `squat` and `curl`. The other motions, and the bench, bar and cable, are not made.
+- **Built:** on the workout detail screen, the still picture gives way to a 3D body doing the chosen exercise, with the worked muscles lit, barbell or dumbbells, one row of turn, play or pause, Front and Back, and a warm backlight in dark. The camera fits what each clip does; arm work is cropped at the thighs. A long workout name takes two lines, and the "saved." line no longer follows onto that screen.
+- **In the committed model:** `stand`, `squat` and `curl`. Other exercises stand, empty-handed, with their muscles lit.
 - **Relied on in `live.glb`:** meshes `body` and `shorts`; clips named by motion; local x of `grip.L` and `grip.R` along the handle; fibres in the green of the occlusion texture.
-- **Checks:** typecheck, unit tests, tokens, build and budget pass (first load 94.7 of 95 kB); `figure.spec.ts` and `body.spec.ts` at three sizes. The full browser suite has not run.
+- **Film:** `motion-light-390` and `motion-dark-390` (`.mp4` and `.gif`) in the worktree's `test-results/figure/app/`, made with the committed model. They are not in Git.
+- **Checks:** on 2026-12-27, typecheck, unit tests, tokens, build and budget pass (first load 94.7 of 95 kB), and `figure.spec.ts` with `body.spec.ts` passed 153 of 153 at three sizes. The full browser suite has not run.
 - **Not verified:** no real phone or Safari; offline reload of the model; how lying motions are framed; no separate design audit. On a phone under 740 px tall the figure is small, because Start stays above the tab bar.
+- **Left, the model:** the other eleven motions; the newer model that was still uncommitted in the worktree when work paused (keep it, do not discard it).
+- **Left, the view:** the bench, bar and cable props; recheck framing and light with each new model.
+- **Left, set by set on a phone (not started):** at 390x844 the floating bar covers Weight and Reps, and Done is below the fold during a rest. Merge `origin/main` first (pull request 27, `dd2f097`, changes `Lift.tsx`). Then hide the floating bar and add button while a lift session is open, on phone sizes only, and keep Weight, Reps and Done on screen, resting or not; if it is still too tall, shorten the figure's part, not the controls. Show pictures in light and dark.
 - **Skills, the view:** `impeccable` invoked (context, craft floor, detector; no `PRODUCT.md`, so the accepted studio direction was kept) and `ponytail`.
-- **Next:** Earl judges the recordings of the motion.
+- **Next step when resumed:** Earl watches the film. Then the set-by-set fix above.
 
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 
