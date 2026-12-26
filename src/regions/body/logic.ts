@@ -34,6 +34,9 @@ export function worked(data: AppData, items: { exerciseId: string; sets: number 
   return { sets, muscles, primary: muscles.filter((m) => main.has(m)), lit };
 }
 
+/** The height of each muscle's middle on the figure, as a share of the picture (src/figure/README.md), to crop to it. */
+export const SPOT: Record<MuscleGroup, number> = { chest: 0.24, back: 0.28, shoulders: 0.22, biceps: 0.3, triceps: 0.28, forearms: 0.37, core: 0.36, glutes: 0.47, quads: 0.6, hamstrings: 0.6, calves: 0.77 };
+
 /** The address Start goes to: today's row of the plan, or the next one, so that the week counts it. */
 export function startOf(data: AppData, workout: Workout, today: DayKey): string {
   const left = weekPlan(data, today).filter((s) => s.split.workoutId === workout.id && s.state !== 'done');

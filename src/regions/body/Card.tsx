@@ -1,21 +1,21 @@
 // A workout or a run as a tall card, for Train and Today, and the small picture of what one exercise works.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { buttonVariants } from '../../components';
 import { PlayIcon, TimerIcon } from '../../components/icons';
 import { useThemeName } from '../../core/theme';
-import type { AppData, Exercise, SplitSession, Workout } from '../../core/types';
+import type { AppData, Exercise, MuscleGroup, SplitSession, Workout } from '../../core/types';
 import { Figure } from '../../figure/Figure';
 import { bestView, type Lit } from '../../figure/layers';
 import runDark from '../../figure/still/run-dark.webp?no-inline';
 import runLight from '../../figure/still/run-light.webp?no-inline';
-import { groupOf, minutesLabel, MUSCLE_LABELS, worked } from './logic';
+import { groupOf, minutesLabel, MUSCLE_LABELS, SPOT, worked } from './logic';
 
 /** What a card shows of the thing it stands for. */
 export interface CardFace {
   tag?: string;
   lit: Lit;
   view: 'front' | 'back';
-  /** Only the lower body works, so the legs are what is shown. */
+  /** Only the lower body works, so the figure is shown from head to shins rather than to the waist. */
   legs?: boolean;
   run?: boolean;
   time?: string;
@@ -51,17 +51,19 @@ export function WorkoutCard({ face, title, href, start, main, quiet, mark, child
       <div className="wcard-art" data-legs={face.legs || undefined} aria-hidden>
         {face.run
           ? <img src={theme === 'light' ? runLight : runDark} alt="" width={760} height={980} loading="lazy" decoding="async" />
-          : <Figure view={face.view} lit={face.lit} crop={face.legs ? 'legs' : 'full'} alt="Body figure." />}
+          : <Figure view={face.view} lit={face.lit} alt="Body figure." />}
       </div>
       <div className="wcard-text">
-        {(face.tag || mark) && <p className="wcard-tags">{face.tag && <span className="wcard-tag">{face.tag}</span>}{mark}</p>}
-        <h3><a className="wcard-link" href={href}><span>{title}</span></a></h3>
-        {(face.time || face.note) && (
-          <p className="wcard-facts num">
-            {face.time && <span><TimerIcon size={16} />{face.time}</span>}
-            {face.note && <span>{face.note}</span>}
-          </p>
-        )}
+        <div className="wcard-words">
+          {(face.tag || mark) && <p className="wcard-tags">{face.tag && <span className="wcard-tag">{face.tag}</span>}{mark}</p>}
+          <h3><a className="wcard-link" href={href}><span>{title}</span></a></h3>
+          {(face.time || face.note) && (
+            <p className="wcard-facts num">
+              {face.time && <span><TimerIcon size={16} />{face.time}</span>}
+              {face.note && <span>{face.note}</span>}
+            </p>
+          )}
+        </div>
         <div className="wcard-actions">
           {/* Only drawn: a press on it falls through to the card's own link. */}
           {href !== start && <span className="wcard-details" aria-hidden>Details</span>}
@@ -75,14 +77,16 @@ export function WorkoutCard({ face, title, href, start, main, quiet, mark, child
   );
 }
 
+/** Where to crop the figure: the height of the first muscle named, or the chest. */
+export const spotOf = (muscles: readonly MuscleGroup[]) => ({ '--spot': SPOT[muscles[0] ?? 'chest'] }) as CSSProperties;
+
 /** A figure cut close to what one exercise works. The button around it says which exercise. */
 export function MuscleThumb({ exercise }: { exercise?: Exercise }) {
   const primary = exercise?.primary ?? [];
   const lit: Lit = Object.fromEntries([...(exercise?.secondary ?? []).map((m) => [m, 0.4]), ...primary.map((m) => [m, 1])]);
-  const legs = groupOf(Object.fromEntries(primary.map((m) => [m, 1]))) === 'Lower body';
   return (
-    <span className="thumb" aria-hidden>
-      <Figure view={bestView(primary)} lit={lit} crop={legs ? 'legs' : 'torso'} alt="Body figure." />
+    <span className="thumb" style={spotOf(primary)} aria-hidden>
+      <Figure view={bestView(primary)} lit={lit} alt="Body figure." />
     </span>
   );
 }

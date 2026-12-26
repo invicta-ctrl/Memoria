@@ -1,7 +1,8 @@
 // The Train tab: the saved workouts and the weekly runs as cards, then what is still open, runs, earlier workouts and the rest of the week's plan.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill } from '../../components';
-import { PlusIcon, RunIcon } from '../../components/icons';
+import walk from '@phosphor-icons/core/assets/regular/person-simple-walk.svg?raw';
+import { BarbellIcon, CircleIcon, PlusIcon, RunIcon, UserIcon } from '../../components/icons';
 import { weekday } from '../../core/dates';
 import { useDraft } from '../../core/drafts';
 import { href } from '../../core/router';
@@ -18,6 +19,14 @@ import { ICONS } from './Today';
 
 const EARLIER = 6;
 const GROUPS: (Group | 'Runs')[] = ['Upper body', 'Lower body', 'Full body', 'Core', 'Runs'];
+// The legs have no icon among the shared ones; the file is our own dependency, bundled at build time.
+const PILL_ICONS: Record<Group | 'Runs', ReactNode> = {
+  'Upper body': <UserIcon size={18} />,
+  'Lower body': <i aria-hidden dangerouslySetInnerHTML={{ __html: walk }} />,
+  'Full body': <BarbellIcon size={18} />,
+  Core: <CircleIcon size={18} />,
+  Runs: <RunIcon size={18} />,
+};
 
 /** How this week's session of a workout or of the plan stands, when it is not simply still to come. */
 const mark = (s?: WeekSession) => (s?.state === 'done' ? <Pill tone="success">Done</Pill> : s?.state === 'moved' ? <Pill>{dayName(s.on!)}</Pill> : s?.state === 'skipped' ? <Pill>Let go</Pill> : null);
@@ -83,7 +92,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
       <ContinueSession />
       {groups.length > 1 && (
         <div className="body-filters">
-          <Choices label="Show" options={[{ value: 'All', label: 'All workouts' }, ...groups.map((g) => ({ value: g, label: g }))]} picked={[picked]} onPick={([next]) => setFilter(next as typeof filter)} />
+          <Choices label="Show" options={[{ value: 'All', label: 'All workouts' }, ...groups.map((g) => ({ value: g, label: <><span className="body-pill-icon">{PILL_ICONS[g]}</span>{g}</> }))]} picked={[picked]} onPick={([next]) => setFilter(next as typeof filter)} />
         </div>
       )}
       <section className="body-column body-tight" aria-labelledby="body-workouts">

@@ -1,7 +1,7 @@
 // A lift, set by set with rest, then the finish screen. Everything but what is being announced is in the draft.
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Sheet } from '../../components';
-import { CheckIcon, PlayIcon } from '../../components/icons';
+import { BackIcon, CheckIcon, PlayIcon } from '../../components/icons';
 import { formatClock, secondsLeft } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { addDays, dayKey, daysBetween } from '../../core/dates';
@@ -10,9 +10,9 @@ import { href, navigate } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import { Figure } from '../../figure/Figure';
 import { bestView } from '../../figure/layers';
-import { MuscleThumb } from './Card';
+import { MuscleThumb, spotOf } from './Card';
 import { anyDone, badSet, doneLogs, finish, goTo, isLeft, lastDoneAt, markDone, minutes, nextPlace, openLift, parseLift, refresh, restsAfter, SESSION_DRAFT, shiftRest, skipSet, typeSet, undoSet, written, type Lift, type LiftItem } from './session';
-import { amount, detail, groupOf, lastLine, lastSession, MUSCLE_LABELS, worked } from './logic';
+import { amount, detail, lastLine, lastSession, MUSCLE_LABELS, SPOT, worked } from './logic';
 import { dayName, nextPlanned, weekPlan, weeksInARow } from './plan';
 import { Choices } from './send';
 import { Stepper } from './Stepper';
@@ -151,8 +151,7 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
   const others = lift.items.map((_, k) => (lift.item + k) % lift.items.length).filter((i) => i !== lift.item && lift.items[i]!.sets.some(isLeft));
   const place = `${lift.item}:${lift.set}`;
   // The figure shows only what the exercise on screen works.
-  const { sets: muscleCount, muscles, primary, lit } = worked(data, [{ exerciseId: item.exerciseId, sets: 1 }]);
-  const legs = groupOf(muscleCount) === 'Lower body';
+  const { muscles, primary, lit } = worked(data, [{ exerciseId: item.exerciseId, sets: 1 }]);
   const all = lift.items.flatMap((i) => i.sets);
   const sofar = all.filter((s) => s.at !== undefined).length;
 
@@ -187,17 +186,16 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
 
   return (
     <div className="body-lift">
-      <header className="body-lift-head">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>{lift.title}</h1>
-          <p className="body-note num">Exercise {lift.item + 1} of {lift.items.length}</p>
-        </div>
-        <Button onClick={onEnd}>End</Button>
+      {/* Back leaves the session open: Train and Today then say Continue. */}
+      <header className="page-bar">
+        <a className="round" href={href('body', 'train')} aria-label="Back to Train"><BackIcon size={22} /></a>
+        <h1 ref={heading} tabIndex={-1} className="page-bar-title">{lift.title}</h1>
+        <span className="page-bar-end"><Button onClick={onEnd}>End</Button></span>
       </header>
       <p className="body-note" role="status">{edited ? 'The workout changed. Done sets are kept.' : ''}</p>
 
-      <div className="body-stage" data-legs={legs || undefined}>
-        <Figure view={bestView(primary)} lit={lit} crop={legs ? 'legs' : 'torso'} alt={muscles.length ? `Body figure. ${name} works ${muscles.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(', ')}.` : 'Body figure.'} />
+      <div className="body-stage" data-legs={(SPOT[primary[0] ?? 'chest'] > 0.45) || undefined} style={spotOf(primary)}>
+        <Figure view={bestView(primary)} lit={lit} alt={muscles.length ? `Body figure. ${name} works ${muscles.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(', ')}.` : 'Body figure.'} />
       </div>
 
       <section className="body-frost body-deck" aria-label="This exercise">
@@ -239,7 +237,10 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
       </section>
 
       <div className="body-exercise">
-        <h2 className="body-title">{name}</h2>
+        <div>
+          <h2 className="body-title">{name}</h2>
+          <p className="body-note num">Exercise {lift.item + 1} of {lift.items.length}</p>
+        </div>
         {last && <p className="body-note num">{last}</p>}
       </div>
 
@@ -313,6 +314,10 @@ function Arc({ value, max }: { value: number; max: number }) {
   return (
     <div className="card body-arc" role="meter" aria-label="This week" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value} of ${max}`}>
       <svg viewBox="0 0 200 110" aria-hidden>
+        <linearGradient id="body-amber" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0">
+          <stop offset="0" style={{ stopColor: 'var(--accent-2)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--accent)' }} />
+        </linearGradient>
         <path className="body-arc-track" d={half(92)} strokeWidth={3} />
         <path className="body-arc-track" d={half(70)} strokeWidth={24} />
         {share > 0 && <path className="body-arc-fill" d={half(92)} strokeWidth={3} pathLength={100} strokeDasharray={`${share * 100} 100`} />}

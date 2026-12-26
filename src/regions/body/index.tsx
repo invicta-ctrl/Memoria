@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScreenHeader, SegmentedTabs } from '../../components';
 import { useAppData } from '../../core/data-context';
+import type { AppData, DayKey } from '../../core/types';
 import { useDraft } from '../../core/drafts';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
@@ -10,6 +11,7 @@ import { Builder } from './Builder';
 import { Detail } from './Detail';
 import { FuelPanel } from './FuelPanel';
 import { LiftScreen } from './Lift';
+import { timeline } from './logic';
 import { parseLift, SESSION_DRAFT, written } from './session';
 import { ModelPanel } from './ModelPanel';
 import { Logger } from './Logger';
@@ -21,6 +23,16 @@ import './body.css';
 type Tab = 'today' | 'train' | 'fuel' | '3d';
 /** The addresses that belong to Train without naming it: a run to add and a workout to change. */
 const TRAIN = ['train', 'run', 'session'];
+
+const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The bold second line under the area's name on Today and Train: something true, in a few words. */
+function headline(data: AppData, today: DayKey, tab: 'today' | 'train'): string {
+  if (!data.body.workouts.length && (tab === 'train' || !data.body.split.length)) return 'No workouts yet';
+  if (tab === 'train') return counted(data.body.workouts.length, 'workout');
+  const sessions = timeline(data, today).filter((item) => item.kind !== 'meals').length;
+  return sessions ? `${counted(sessions, 'session')} today` : 'Rest day';
+}
 
 export default function BodyRegion({ path }: RegionProps) {
   const { data } = useAppData();
@@ -55,7 +67,9 @@ export default function BodyRegion({ path }: RegionProps) {
 
   return (
     <div className="screen" data-area="body">
-      {!alone && <ScreenHeader title="Body" subtitle={new Date(`${today}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} />}
+      {!alone && (tab === 'today' || tab === 'train'
+        ? <header className="body-head"><h1>Body</h1>{data && <p>{headline(data, today, tab)}</p>}</header>
+        : <ScreenHeader title="Body" subtitle={new Date(`${today}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} />)}
       {!data && <p className="loading">Opening your saved plan.</p>}
       {/* Outside what changes below, so that a message set on the way out of a screen is announced. */}
       <p className="body-note" role="status">{saved}</p>

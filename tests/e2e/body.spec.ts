@@ -47,6 +47,7 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');
   await tab(page, 'Train').click();
   await expect(page).toHaveURL(/#\/body\/train$/);
+  await expect(page.getByText('5 workouts', { exact: true })).toBeVisible();
   for (const name of ['Upper A', 'Upper B', 'Upper C', 'Lower A', 'Lower B', 'Easy run', 'Tempo run', 'Interval run', 'Long run']) await expect(workoutRow(page, name).getByRole('link', { name: `Start ${name}` })).toBeVisible();
   await expect(workoutRow(page, 'Upper B')).toContainText(/\d+ min\s*Wed/);
   await expect(workoutRow(page, 'Easy run')).toContainText('5 km, Tue 06:00');
@@ -99,6 +100,19 @@ test('the filters show only the groups that are there, and a card opens its work
   await expect(page).toHaveURL(/#\/body\/train$/);
 });
 
+test('on a phone, Start and Done stand clear of the tab bar without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const clear = async (name: string | RegExp, role: 'link' | 'button') => {
+    const [control, bar] = [await page.getByRole(role, { name }).boundingBox(), await page.locator('.dock').boundingBox()];
+    expect(control!.y + control!.height).toBeLessThanOrEqual(bar!.y);
+  };
+  await openApp(page, '/#/body/workout/workout-upper-a/details');
+  await clear('Start Upper A', 'link');
+  await openApp(page, '/#/body/train/upper-a');
+  await expect(page.getByRole('link', { name: 'Back to Train' })).toBeVisible();
+  await clear(/^Done/, 'button');
+});
+
 const todays = (page: Page) => page.getByRole('region', { name: 'Today' });
 const yourDay = (page: Page) => page.getByRole('region', { name: 'Your day' }).getByRole('listitem');
 const strip = (page: Page) => page.getByRole('list', { name: 'This week' }).getByRole('listitem');
@@ -112,6 +126,7 @@ test('Today starts the next session, then opens what was done', async ({ page })
   await expect(spoken(page, 2)).toHaveText('Wednesday 11, today, Upper B, to do, BJJ, 6 to 8 PM, to do');
   await expect(strip(page).nth(2)).toHaveAttribute('aria-current', 'date');
   await expect(todays(page)).toContainText('0 of 2 done');
+  await expect(page.getByText('2 sessions today', { exact: true })).toBeVisible();
   await expect(todays(page)).toContainText(/\d+ min\s*4 exercises/);
   await expect(todays(page).getByRole('link', { name: 'Upper B', exact: true })).toHaveAttribute('href', '#/body/workout/workout-upper-b/details');
   await expect(todays(page).getByRole('link', { name: /BJJ/ })).toHaveAttribute('href', '#/body/train/bjj-wed');
