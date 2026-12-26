@@ -169,6 +169,53 @@ button.row { white-space: normal; }
 .hero-actions .btn-primary { flex: 1; max-width: 20rem; background: var(--area, var(--accent)); color: var(--surface-1); }
 .hero-actions .btn-secondary { background: var(--surface-1); }
 
+/* The pressable board: the link's ::after covers the box, and actions sit above it.
+   The var() fallbacks are the redesign contract's values for tokens theme.css does not have yet. */
+.board {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--box-gap, var(--space-3));
+  min-width: 0;
+  padding: var(--box-pad, var(--space-4));
+  border-radius: var(--box-radius, var(--radius-xl));
+  background: var(--box-bg, var(--surface-1));
+  box-shadow: var(--box-shadow, 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-1));
+  color: var(--text);
+  overflow-wrap: anywhere;
+  transition: scale var(--dur-slow) var(--ease-bounce), background-color var(--dur-slow) var(--ease-spring);
+}
+/* The link row is a full target tall, so it is pulled into the padding to sit where the words look right. */
+.board-title { display: flex; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0; color: var(--area, var(--text)); font-size: var(--text-md); }
+.board-title svg { flex: none; }
+.board-link { display: flex; flex: 1; align-items: center; min-width: var(--tap); min-height: var(--tap); color: inherit; text-decoration: none; }
+.board-link::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+.board-link:focus-visible { outline: none; }
+.board:has(.board-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.board-status { margin-top: calc(-1 * var(--box-gap, var(--space-3))); color: var(--text-2); font-size: var(--text-sm); }
+.board-body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.board-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.board-actions > * { position: relative; z-index: 1; }
+.board[data-area] .board-actions .btn-primary { background: var(--area); color: var(--on-area, var(--surface-1)); }
+.board[data-state="attention"] { box-shadow: 0 0 0 1.5px var(--warning), var(--shadow-1); }
+.board[data-state="done"] { box-shadow: 0 0 0 1.5px var(--success), var(--shadow-1); }
+.board[data-state="attention"] .board-status { color: var(--warning); font-weight: 600; }
+.board[data-state="done"] .board-status { color: var(--success); font-weight: 600; }
+/* The only filled block, so its own colors come after the area and state ones. */
+.board[data-mission] { background: linear-gradient(165deg, var(--hero), var(--hero-2)); color: var(--on-hero-2); }
+.board[data-mission] .board-title { color: var(--on-hero); font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.board[data-mission] .board-status { margin-top: 0; color: var(--on-hero-2); }
+.board[data-mission] .board-actions .btn-primary { flex: 1; background: var(--on-hero); color: var(--hero-button-ink); }
+.board[data-mission] .board-actions .btn-secondary { background: transparent; box-shadow: inset 0 0 0 1.5px var(--on-hero-fill); color: var(--on-hero); }
+.board[data-mission] .board-actions :focus-visible { outline-color: var(--on-hero); }
+/* Only the link presses the board; an action leaves it still. The mission keeps its fill, which its text needs. */
+.board:has(.board-link:active) { scale: var(--press-scale, 0.98); transition-duration: var(--dur-press, var(--dur-fast)); }
+.board:not([data-mission]):has(.board-link:active) { background: var(--box-press, var(--surface-2)); }
+@media (prefers-reduced-motion: reduce) {
+  .board:has(.board-link:active) { scale: var(--press-scale, 1); }
+}
+
 /* The one-tap round check */
 .check { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform var(--dur-slow) var(--ease-bounce); }
 .check i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--line-strong); border-radius: 50%; color: transparent; }
