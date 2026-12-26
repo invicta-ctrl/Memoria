@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test, writeSaved } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const REGIONS = [
   ['pulse', 'Pulse'],
@@ -209,6 +209,9 @@ test('the add button captures a note from any screen', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add', exact: true });
   const sheet = page.getByRole('dialog', { name: 'Add' });
   await add.click();
+  // Ready to type, with nothing more to press.
+  await expect(sheet.getByLabel('Note')).toBeFocused();
+  await expect(page.locator('.keyboard-hold')).toHaveCount(0);
   await page.waitForTimeout(500);
   await checkNoOverflow(page);
   await checkTapTargets(page);
@@ -220,6 +223,16 @@ test('the add button captures a note from any screen', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Saved to Notes' })).toBeVisible();
   await expect(add).toBeFocused();
+  await checkTapTargets(page);
+  await checkAccessibility(page);
+
+  // Taking it back opens the box with the words still in it.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(sheet.getByLabel('Note')).toHaveValue('captured from the plus button');
+  await expect(sheet.getByLabel('Note')).toBeFocused();
+  expect(JSON.stringify(await readSaved(page, 'notes'))).not.toContain('captured from the plus button');
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet).toBeHidden();
   await page.goto('/#/notes');
   await expect(page.getByText('captured from the plus button').first()).toBeVisible();
 });

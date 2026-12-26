@@ -12,11 +12,11 @@ const HINT = 'Use #tag, [[link]] and @handle.';
 interface FormProps {
   draft: string;
   onDraft: (text: string) => void;
-  onSaved: () => void;
+  onSaved: (id: string, text: string) => void;
 }
 
 /** Saves a note and keeps the words in the box until the save really happened. */
-function useCapture(draft: string, onDraft: (text: string) => void, onSaved: () => void) {
+function useCapture(draft: string, onDraft: (text: string) => void, onSaved: FormProps['onSaved']) {
   const { dispatch } = useAppData();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ function useCapture(draft: string, onDraft: (text: string) => void, onSaved: () 
     if (!result.ok) return setError(result.error.message);
     setError('');
     onDraft('');
-    onSaved();
+    onSaved(result.id ?? '', draft);
   };
   return { save, error, busy };
 }
@@ -48,7 +48,7 @@ export function TextCapture({ draft, onDraft, onSaved }: FormProps) {
   };
   return (
     <form className="notes-form" onSubmit={submit}>
-      <TextArea ref={box} label="Note" hint={HINT} error={error} value={draft} onChange={(e) => onDraft(e.target.value)} />
+      <TextArea ref={box} data-first-focus label="Note" hint={HINT} error={error} value={draft} onChange={(e) => onDraft(e.target.value)} />
       {/* Save stays right under the box; what the parser finds grows below it and never pushes it away. */}
       <Button type="submit" variant="primary" block disabled={busy}>Save note</Button>
       <Found text={draft} people={data?.people ?? []} />
@@ -61,7 +61,7 @@ interface VoiceProps {
   open: boolean;
   words: string;
   onWords: (text: string) => void;
-  onSaved: () => void;
+  onSaved: FormProps['onSaved'];
   onWriteInstead: () => void;
 }
 
@@ -102,7 +102,13 @@ export function VoiceCapture({ open, words, onWords, onSaved, onWriteInstead }: 
 
   return (
     <div className="notes-form" data-area="notes">
-      <p className="notes-muted">Nothing is transcribed. After recording, type what you said. The note keeps your words and the length; the audio is not saved, and closing discards it. Typed words are kept for your next recording.</p>
+      {(phase === 'idle' || phase === 'requesting') && (
+        <>
+          <p className="notes-muted">To turn speech into words, use the mic on your keyboard.</p>
+          <Button variant="primary" onClick={onWriteInstead} block>Speak with the keyboard</Button>
+          <p className="notes-muted">Or record, then type what you said. The sound itself is not kept.</p>
+        </>
+      )}
       <div className="notes-state" data-phase={phase}>
         <p role="status" className={phase === 'denied' || phase === 'failed' || phase === 'unsupported' ? 'notes-problem' : undefined}>{status}</p>
         {phase === 'recording' && <p className="notes-timer num" role="timer" aria-label="Recorded time">{formatClock(elapsed)}</p>}
@@ -117,7 +123,7 @@ export function VoiceCapture({ open, words, onWords, onSaved, onWriteInstead }: 
         <Button
           ref={record}
           className="notes-record"
-          variant={phase === 'recorded' ? 'secondary' : 'primary'}
+          variant={phase === 'recording' ? 'primary' : 'secondary'}
           icon={phase === 'recording' ? StopIcon : MicrophoneIcon}
           aria-disabled={phase === 'requesting'}
           onClick={() => { if (phase === 'recording') stop(); else if (phase !== 'requesting') void start(); }}

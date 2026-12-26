@@ -38,6 +38,9 @@ export function writeDraft(key: string, text: string): void {
   keep(text ? { ...others, [key]: text } : others);
 }
 
+/** Puts words back in their box, above anything typed there since. */
+export const returnToDraft = (key: string, text: string): void => writeDraft(key, [text, readDraft(key)].filter(Boolean).join('\n'));
+
 export const clearDrafts = (): void => keep({});
 
 /** Forgets what is in memory and reads the device again. For tests. */

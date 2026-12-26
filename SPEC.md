@@ -85,6 +85,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
 | `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
 | `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
+| `note.undoCapture` | `noteId` | Not the note saved last, older than two minutes, or added to since. Never offered to AI tools |
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `run?`, `date?` | Unknown exercise, reps or load out of range, run without a positive distance and time |
 | `meal.log`, `meal.remove` | `name`, `kcal`, `proteinG`, `usualId?`, `date?`; `mealId` | No name, values out of range |
@@ -262,9 +263,10 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 10. **Unsent words.** They are not app data, so they do not go through `DataAdapter`: `src/core/drafts.ts` keeps them under `memoria:drafts` until they are saved or the data is reset. A phone closes a web app it is not showing, and a lost thought is worse than one more key. Screens still never touch storage.
 11. **Quiet by default.** Related notes need a shared tag, person or link, and a mark on more than ten notes does not count. No filler takes their place.
 
-12. **Whose words.** Each piece of a note's text is a block that says who wrote it: `me`, `ai` or `other`. Your own words are never changed by a command, and `tests/unit/own-words.test.ts` checks every command for it. Notes saved before this count as yours, and their transcripts as a machine's.
+12. **Whose words.** Each piece of a note's text is a block that says who wrote it: `me`, `ai` or `other`. Your own words are never changed by a command, and leave only when a note just saved is undone, and `tests/unit/own-words.test.ts` checks every command for it. Notes saved before this count as yours, and their transcripts as a machine's.
 13. **Rules after opening.** `commands.ts` loads just after the first data, to keep the first load small. A change made before then waits for it.
 14. **Copies.** Core saves everything as one JSON file, which restores, and the notes as a zip of Markdown files with their date, tags, links and whose words each part is (`src/core/export.ts`). A phone gets the share sheet, a computer a download (`src/core/save-file.ts`). Restoring shows what the copy holds first and can be undone until the sheet is left. `settings.copiedAt` is when the last copy was saved.
+15. **Writing within the tap.** An iPhone opens its keyboard only for a focus inside the tap, so `holdKeyboard()` in `src/core/viewport.ts` focuses an unseen box first, and a sheet moves the focus to its `data-first-focus` box. The Add sheet's code loads shortly after opening.
 
 ## Assumptions to confirm
 
