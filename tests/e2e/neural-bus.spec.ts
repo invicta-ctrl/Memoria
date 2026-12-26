@@ -5,8 +5,7 @@ import { expect, openApp, test } from './support';
 /** The Mind count as Home's Mind board shows it. */
 async function mindNodes(page: Page) {
   await page.goto('/#/');
-  const board = page.locator('.home-grid .board[data-area="mind"]');
-  return Number(/(\d+) nodes/.exec(await board.innerText())?.[1]);
+  return Number(await page.locator('.home-grid .board[data-area="mind"] .area-big').innerText());
 }
 
 /** The Mind count as the Mind screen itself shows it. */
