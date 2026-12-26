@@ -33,6 +33,12 @@ As of 2026-12-26, 10:15 (Asia/Manila). Branches move faster than this file, so c
 - **Next:** the rest of the shared pieces, then Pulse, Rhythm, Network and the Core sheet, then Focus, Mind and Notes. The branch's own section has the list.
 - **On the laptop:** worktree `Memoria-components`, `E2E_PORT=8791`.
 
+### `fix/sign-in-updates`
+
+- **State:** in progress on 2026-12-26. Change 1 of the second brain changes: the service worker leaves Cloudflare Access sign-in addresses alone, and a quiet sign-in link shows when the Access session has ended. Nothing on Cloudflare is created or deployed by this branch.
+- **Next:** build, check, open the pull request.
+- **On the laptop:** worktree `Memoria-signin`, `E2E_PORT` 8811 to 8813.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.
