@@ -167,17 +167,23 @@ main:focus { outline: none; }
   bottom: calc(var(--dock-height) + env(safe-area-inset-bottom) + var(--space-6));
   left: 50%;
   z-index: var(--z-overlay);
-  padding: var(--space-2) var(--space-5);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-5) var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--text);
   color: var(--bg);
   font-weight: 600;
   white-space: nowrap;
   transform: translateX(-50%);
-  pointer-events: none;
 }
 
-.toast:empty { opacity: 0; }
+/* The live region inside stays in the accessibility tree while there is nothing to say. */
+.toast:not([data-open]) { opacity: 0; pointer-events: none; }
+.toast button { min-width: var(--tap); min-height: var(--tap); padding-inline: var(--space-3); color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Unseen, but large enough in type that an iPhone does not zoom to it. See holdKeyboard. */
+.keyboard-hold { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 1rem; }
 
 .add-note { display: flex; flex-direction: column; gap: var(--space-2); }
 .row-tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: color-mix(in oklab, currentColor var(--tile), var(--surface-1)); }
