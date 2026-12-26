@@ -3,6 +3,17 @@
 ## Unreleased
 
 - Keep sign-in and updates working in the installed app: the offline page no longer answers for sign-in addresses, one quiet link shows when the sign-in has ended, and the app's manifest is asked for with the sign-in.
+- CI drives each screen size, and the update test, in its own job. The one job that ran them all reached its 15-minute limit.
+- Connect Home and the Add sheet to the areas: Voice note, Log sleep and New task land on their control, a due session's Log opens its logger, a task row opens its task, and a task finished on Home can be undone. The manifest is fetched with cookies, so the app can still be installed behind a sign-in.
+- Redesign Mind: the drawing and its controls are one card, a picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the field cannot be seen.
+- Redesign Notes: the count and capture lead the screen, a note opens on your own words with derived ones marked apart, a recording can be discarded, and `#/notes/voice` opens voice capture.
+- Redesign Focus: the next deadline and what follows it lead the screen, each project is one card that says its state in words, a task row opens its task, Kawing adds from the same sheet as Academic, and `#/focus/new` and `#/focus/task/<id>` open the task sheet.
+- Redesign Network: search and the list come first on a phone, with Show map to reach the map; 3D names keep off each other; the map draws only while it can be seen; a profile opens on a compact card with derived facts marked apart.
+- Redesign the Core sheet: what can be acted on comes first and the sample lists follow, a low battery says so, and the reset sits in its own danger zone.
+- Shared pieces for the area redesign: a `Meter` can be a ring, a list row can carry its own action beside its link, a switch row toggles wherever it is pressed, rows, buttons and segments answer a press, and a board is described by its status.
+- Redesign Pulse: sleep, the current mission and today come as clear boxes, every rail row goes to its place with Log beside it, the last 14 days are one link to Rhythm, and `#/pulse/sleep` opens the sleep form.
+- Redesign Rhythm: a ring for today, the habits left and the best current streak, each habit row is its toggle and says Done or Not done, the sleep form folds away once logged, and the reset timer has a ring.
+- Add `Board`, the shared box that opens its place wherever it is pressed, with any other action beside the link and never inside it. Home uses it.
 - Redesign, shell and Home: Home is a player hub with a profile card, a current mission with Mark done and Undo, needs attention, quick actions and a board for each area with its live status and numbers; every box goes straight to its place; the tab bar and sidebar wear the selected area's color; More is a grid of tiles; new tokens per `docs/redesign/contract.md`.
 - Make the repository ready for any agent to continue: `AGENTS.md` is the entry point (reading order, claiming and handing over a task, which skill for which job), `docs/PLAN.md` replaces `docs/ROADMAP.md` and holds the decisions and tasks, and `docs/CURRENT.md` gives each open branch its own section and lists the skills that were really used.
 - Add the data foundation for the Body rebuild, with no screen for it yet: saved data moves to version 2 and older data is upgraded with a copy kept; backup to a file's text and restore; rules to edit and delete logged workouts and meals; and rules to add, rename and remove exercises.

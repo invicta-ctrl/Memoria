@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGraph, byRing, isFriction, matches, radiusOf, RING_LEVEL, visibleIds } from '../../src/regions/network/model';
+import { buildGraph, byRing, dotBox, isFriction, labelBox, matches, overlaps, radiusOf, RING_LEVEL, visibleIds } from '../../src/regions/network/model';
 import { seed } from './helpers';
 
 const data = seed();
@@ -16,6 +16,20 @@ describe('network graph', () => {
 
   it('keeps the sample people apart enough to tap', () => {
     for (const a of graph.nodes) for (const b of graph.nodes) if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} and ${b.id}`).toBeGreaterThanOrEqual(30);
+  });
+
+  it('keeps every 3D name off the other names and dots in the opening view', () => {
+    for (const { nodes } of [graph, buildGraph(data, visibleIds(data, 'blood'))]) {
+      for (const a of nodes) {
+        for (const b of nodes) {
+          if (a === b) continue;
+          expect(overlaps(labelBox(a), labelBox(b)), `${a.id} name on ${b.id} name`).toBe(false);
+          expect(overlaps(labelBox(a), dotBox(b)), `${a.id} name on ${b.id} dot`).toBe(false);
+        }
+      }
+    }
+    // Some name has to go over its dot, so the check above is not passing by luck of the layout.
+    expect(graph.nodes.some((n) => n.above)).toBe(true);
   });
 
   it('draws one spoke per person, friction ones marked, and no pair twice', () => {

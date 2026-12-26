@@ -86,10 +86,10 @@ interface BoardProps {
 - Focus on the link rings the whole box (`.board:has(.board-link:focus-visible)`); each action keeps its own ring.
 - Pressing the box scales it by `--press-scale` and shows `--box-press`; pressing an action does neither.
 - Every board has the area icon, title and status at the top, one big number or line, then its progress. `attention` edges it in `--warning`, `done` in `--success`, `empty` says what to do first. Never color alone.
-- Progress is `Meter` inside the body. Components adds `ring?: boolean` to it: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
+- Progress is `Meter` inside the body. `ring` draws it as a ring: same `role="meter"` and text, drawn round in `--area` over `--area-track`. No ring without a real target.
 - A box with nowhere to go is not a board: use `.card`.
 - In areas: `<Board area="body" title="Fuel" href={href('body', 'fuel')}>…</Board>`. Do not restyle it.
-- A list row that needs both a target and an action follows the same rules. `GroupedRow` cannot do that today: a control in `trailing` of a linked row is nested inside the link.
+- A list row that needs both a target and an action follows the same rules. `GroupedRow` takes it as `action`; a control in `trailing` of a linked row would be nested inside the link.
 
 ## File ownership
 

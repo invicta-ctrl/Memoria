@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CheckIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import { href } from '../../core/router';
@@ -7,15 +7,16 @@ import { dueLabel, loopGroups } from './logic';
 import { Panel } from './Panel';
 
 /** A row that slides left to show Done. The circle does the same without a swipe. */
-function Loop({ title, note, onDone, onOpen }: { title: string; note: string; onDone: () => void; onOpen?: () => void }) {
+function Loop({ title, note, onDone, to, onOpen }: { title: string; note: ReactNode; onDone: () => void; to?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const start = useRef<number | null>(null);
   const swiped = useRef(false);
   const end = (event: PointerEvent) => {
     if (start.current !== null) {
       const moved = event.clientX - start.current;
-      swiped.current = Math.abs(moved) > 40;
-      if (swiped.current) setOpen(moved < 0);
+      // A drag too short to open the row is still not a press.
+      swiped.current = Math.abs(moved) > 10;
+      if (Math.abs(moved) > 40) setOpen(moved < 0);
     }
     start.current = null;
   };
@@ -29,7 +30,7 @@ function Loop({ title, note, onDone, onOpen }: { title: string; note: string; on
         <button type="button" className="check" aria-pressed="false" aria-label={`Mark done: ${title}`} onClick={onDone}><i><CheckIcon size={16} /></i></button>
         {onOpen
           ? <button type="button" className="pulse-loop-text" onClick={onOpen}>{text}</button>
-          : <a className="pulse-loop-text" href={href('focus')} draggable={false}>{text}</a>}
+          : <a className="pulse-loop-text" href={to} draggable={false}>{text}</a>}
       </div>
     </li>
   );
@@ -48,11 +49,13 @@ export function Loops({ data, today, loops, open, narrow }: { data: AppData; tod
               {group.loops.map((loop) => {
                 const task = data.focus.tasks.find((t) => t.id === loop.id);
                 const project = data.focus.projects.find((p) => p.id === task?.projectId)?.name;
-                const note = [project, loop.due && dueLabel(loop.due, today)].filter(Boolean).join(' · ');
+                const due = loop.due && dueLabel(loop.due, today);
+                // By tomorrow says so on the row itself, in heavier words as well as color.
+                const note = <>{project}{project && due && ' · '}{group.label === 'By tomorrow' ? <b>{due}</b> : due}</>;
                 // The only loop with no task behind it is the priority, which lives on this screen.
                 return task
-                  ? <Loop key={loop.id} title={loop.title} note={note} onDone={() => void dispatch({ type: 'task.complete', taskId: task.id })} />
-                  : <Loop key={loop.id} title={loop.title} note="Today's priority" onDone={() => void dispatch({ type: 'priority.toggle', done: true })} onOpen={() => document.querySelector<HTMLElement>('.pulse-title')?.focus()} />;
+                  ? <Loop key={loop.id} title={loop.title} note={note} to={href('focus', 'task', task.id)} onDone={() => void dispatch({ type: 'task.complete', taskId: task.id })} />
+                  : <Loop key={loop.id} title={loop.title} note="Today's priority" onDone={() => void dispatch({ type: 'priority.toggle', done: true })} onOpen={() => document.querySelector<HTMLElement>('.pulse-title, .pulse-priority input')?.focus()} />;
               })}
             </ul>
           </div>

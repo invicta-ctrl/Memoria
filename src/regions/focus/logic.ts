@@ -26,6 +26,14 @@ export function nextDue(tasks: Task[], today: DayKey): { task: Task; days: numbe
   return task && { task, days: daysBetween(today, task.due!) };
 }
 
+/** A project's state in words, from its active tasks. `late` says one of them is overdue. */
+export function projectState(tasks: Task[], today: DayKey): { text: string; late: boolean } {
+  const active = byDue(tasks.filter((t) => t.status === 'active'));
+  if (!active.length) return { text: 'No active tasks', late: false };
+  const due = active[0]?.due;
+  return { text: `${active.length} active · ${due ? dueLabel(due, today) : 'No due date'}`, late: due !== undefined && due < today };
+}
+
 /** The cells of a Monday-first month view: null pads the first and last week. */
 export function monthGrid(month: string): (DayKey | null)[] {
   const first = `${month}-01`;

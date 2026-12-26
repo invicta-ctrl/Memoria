@@ -1,6 +1,6 @@
 // The player hub: who and how today stands, the one mission, what needs attention, quick actions, then one tile per area.
 // Every box goes straight to its place. Other actions are siblings of the box's link, never inside it.
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Board, Button, buttonVariants, Meter } from '../components';
 import { BarbellIcon, BrainIcon, CaretRightIcon, CheckIcon, CrosshairIcon, HeartbeatIcon, MealIcon, MicrophoneIcon, NetworkIcon, NotePencilIcon, RepeatIcon, RunIcon, type IconType } from '../components/icons';
 import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/dates';
@@ -126,6 +126,22 @@ function Attention({ data, today }: { data: AppData; today: string }) {
   const priority = data.priority?.date === today ? data.priority : undefined;
   const planned = splitFor(data, today).filter((s) => !data.body.sessions.some((w) => w.date === today && w.splitId === s.id));
   const soon = loops.filter((l) => l.due && l.due <= addDays(today, 1) && l.id !== priority?.taskId && l.id !== 'priority').slice(0, 3);
+  // The task just finished here, so it can be taken back. The list's heading takes the focus of whatever row or button goes.
+  const [finished, setFinished] = useState<{ id: string; title: string }>();
+  const [error, setError] = useState('');
+  const keepFocus = () => document.getElementById('home-attention')?.focus();
+  const finish = async (id: string, title: string) => {
+    keepFocus();
+    const result = await dispatch({ type: 'task.complete', taskId: id });
+    setError(result.ok ? '' : result.error.message);
+    if (result.ok) setFinished({ id, title });
+  };
+  const undo = async (id: string) => {
+    keepFocus();
+    const result = await dispatch({ type: 'task.update', taskId: id, patch: { status: 'active' } });
+    setError(result.ok ? '' : result.error.message);
+    if (result.ok) setFinished(undefined);
+  };
 
   return (
     <section aria-labelledby="home-attention">
@@ -135,18 +151,14 @@ function Attention({ data, today }: { data: AppData; today: string }) {
           <li key={s.id} className="attention-row box accent-body">
             <span className="row-tile">{s.type === 'run' ? <RunIcon size={22} /> : <BarbellIcon size={22} />}</span>
             <a className="attention-text stretch" href={href('body')}><b>{s.title}</b><span>Set for {s.time}, not logged</span></a>
-            <a className={buttonVariants({ className: 'attention-log' })} href={s.type === 'lift' ? href('body', 'train', s.id) : href('body')} aria-label={`Log ${s.title}`}>Log</a>
+            <a className={buttonVariants({ className: 'attention-log' })} href={href('body', 'train', s.id)} aria-label={`Log ${s.title}`}>Log</a>
           </li>
         ))}
         {soon.map((task) => (
           <li key={task.id} className="attention-row box accent-focus">
             <span className="row-tile"><CrosshairIcon size={22} /></span>
-            <a className="attention-text stretch" href={href('focus')}><b>{task.title}</b><span>{dueWords(task.due!, today)}</span></a>
-            <button type="button" className="check" aria-pressed="false" aria-label={`Mark done: ${task.title}`} onClick={() => {
-              // The row is about to go, so the focus moves to the list's heading instead of being lost.
-              document.getElementById('home-attention')?.focus();
-              void dispatch({ type: 'task.complete', taskId: task.id });
-            }}><i><CheckIcon size={16} /></i></button>
+            <a className="attention-text stretch" href={href('focus', 'task', task.id)}><b>{task.title}</b><span>{dueWords(task.due!, today)}</span></a>
+            <button type="button" className="check" aria-pressed="false" aria-label={`Mark done: ${task.title}`} onClick={() => void finish(task.id, task.title)}><i><CheckIcon size={16} /></i></button>
           </li>
         ))}
         {!planned.length && !soon.length && <li className="home-quiet">Nothing else needs you right now.</li>}
@@ -157,6 +169,11 @@ function Attention({ data, today }: { data: AppData; today: string }) {
           </li>
         )}
       </ul>
+      <div className="home-done">
+        <p role="status">{finished && `Finished: ${finished.title}`}</p>
+        {finished && <Button variant="plain" aria-label={`Undo: ${finished.title}`} onClick={() => void undo(finished.id)}>Undo</Button>}
+      </div>
+      {error && <p className="field-error" role="alert">{error}</p>}
     </section>
   );
 }
@@ -172,7 +189,7 @@ function Overview({ data, today, onAdd }: { data: AppData; today: string; onAdd:
           <div className="head"><h2 id="home-quick">Quick actions</h2></div>
           <div className="quick">
             <button type="button" className="accent-notes" aria-haspopup="dialog" onClick={onAdd}><NotePencilIcon size={28} /><span>New note</span></button>
-            <a className="accent-notes" href={href('notes')}><MicrophoneIcon size={28} /><span>Voice note</span></a>
+            <a className="accent-notes" href={href('notes', 'voice')}><MicrophoneIcon size={28} /><span>Voice note</span></a>
             <a className="accent-body" href={href('body', 'fuel')}><MealIcon size={28} /><span>Log meal</span></a>
             <a className="accent-rhythm" href={href('rhythm')} onClick={() => reveal('rhythm-reset')}><RepeatIcon size={28} /><span>Reset</span></a>
           </div>

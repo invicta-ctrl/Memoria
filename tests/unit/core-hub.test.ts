@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DeviceAdapter } from '../../src/core/data-adapter';
-import { ago, formatSize, newestFirst } from '../../src/regions/core-hub/logic';
+import { ago, batteryLow, formatSize, newestFirst } from '../../src/regions/core-hub/logic';
 import { MemoryStore, NOW, seed } from './helpers';
 
 const before = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -14,6 +14,10 @@ describe('core-hub formatting', () => {
     expect(ago(before(72 * 3_600_000), NOW)).toBe('3 days ago');
     // A clock that runs behind must not show a time in the future.
     expect(ago(before(-60_000), NOW)).toBe('just now');
+  });
+
+  it('calls a battery low at 20 % and under', () => {
+    expect([0, 20, 21, 100].map(batteryLow)).toEqual([true, true, false, false]);
   });
 
   it('writes sizes in the largest unit that fits', () => {

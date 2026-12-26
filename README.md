@@ -2,7 +2,7 @@
 
 A personal second brain that installs like an app. Phase 0 is the launcher: it runs entirely in the browser with made-up sample data. The brain comes after the launcher is hardened.
 
-All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. Nothing is deployed, and nothing has been tried on a physical phone.
+All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. It is not live yet, and nothing has been tried on a physical phone.
 
 See the [specification](SPEC.md), the [plan](docs/PLAN.md) and the [current state](docs/CURRENT.md).
 
@@ -42,7 +42,7 @@ App icons are rendered from `public/icons/mark.svg` with `node scripts/make-icon
 
 ## Hosting
 
-`wrangler.jsonc` describes a Cloudflare Workers Static Assets site. Nothing deploys automatically.
+`wrangler.jsonc` describes a Cloudflare Workers Static Assets site. Earl has chosen to build and deploy it from `main` behind a private sign-in; that setup is under way.
 
 ## License
 

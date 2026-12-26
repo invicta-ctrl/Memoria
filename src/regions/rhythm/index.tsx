@@ -1,13 +1,15 @@
 import { CircleIcon, CheckCircleIcon } from '../../components/icons';
 import { useState } from 'react';
-import { DayStrip, GroupedList, GroupedRow, Meter, ScreenHeader } from '../../components';
+import { DayStrip, GroupedList, Meter, ScreenHeader } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { habitsDoneOn, streak } from '../../core/rules';
 import { useToday } from '../../core/use-today';
-import { strip } from './logic';
+import { bestStreak, strip } from './logic';
 import { ResetTimer } from './ResetTimer';
 import { SleepGate } from './SleepGate';
 import './rhythm.css';
+
+const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 export default function RhythmRegion() {
   const { data, dispatch } = useAppData();
@@ -20,13 +22,21 @@ export default function RhythmRegion() {
     if (!result.ok) setError(result.error.message);
   };
 
+  const habits = data?.rhythm.habits.map((habit) => ({ ...habit, done: habit.history.includes(today), days: streak(habit.history, today) })) ?? [];
+  const done = data ? habitsDoneOn(data, today) : 0;
+  const left = habits.length - done;
+  const best = bestStreak(habits);
+
   return (
     <div className="screen" data-area="rhythm">
       <ScreenHeader title="Rhythm" />
       {data && (
-        <section className="hero" aria-label="Habits today">
-          <p className="hero-number" aria-hidden>{habitsDoneOn(data, today)}<small>/{data.rhythm.habits.length}</small></p>
-          <Meter label="Done today" value={habitsDoneOn(data, today)} max={data.rhythm.habits.length} />
+        <section className="hero rhythm-hero" aria-label="Habits today">
+          <Meter ring label="Done today" value={done} max={habits.length} />
+          <div className="rhythm-hero-words">
+            <p className="hero-title">{left ? `${left} ${left === 1 ? 'habit' : 'habits'} left` : 'All done today'}</p>
+            <p className="hero-note">{best ? `Best current streak: ${dayCount(best.days)}, ${best.label}` : 'No streak yet'}</p>
+          </div>
         </section>
       )}
       {data && (
@@ -34,22 +44,25 @@ export default function RhythmRegion() {
           <div className="rhythm-column">
             <p className="rhythm-error" role="alert">{error}</p>
             <GroupedList header="Non-negotiables" footer="Some also tick themselves when you log sleep, a workout, a meal, a note, a finished task or a mental reset.">
-              {data.rhythm.habits.map((habit) => {
-                const done = habit.history.includes(today);
-                const days = streak(habit.history, today);
-                const Icon = done ? CheckCircleIcon : CircleIcon;
+              {habits.map((habit) => {
+                const Icon = habit.done ? CheckCircleIcon : CircleIcon;
+                const detailId = `rhythm-${habit.id}-detail`;
+                const stateId = `rhythm-${habit.id}-state`;
                 return (
-                  <GroupedRow
-                    key={habit.id}
-                    title={habit.label}
-                    subtitle={habit.detail}
-                    leading={
-                      <button type="button" className="rhythm-toggle" aria-pressed={done} aria-label={habit.label} onClick={() => void toggle(habit.id)}>
-                        <Icon size={26} />
-                      </button>
-                    }
-                    trailing={<span className="rhythm-streak num">{days} {days === 1 ? 'day' : 'days'}<span className="visually-hidden"> streak</span></span>}
-                  />
+                  // Not a GroupedRow: the toggle's ::after covers the row, and its name is the habit alone.
+                  <li className="row-item" key={habit.id}>
+                    <div className="row rhythm-row" data-done={habit.done ? '' : undefined}>
+                      <span className="row-leading"><Icon size={26} /></span>
+                      <span className="row-text">
+                        <button type="button" className="row-title rhythm-toggle" aria-pressed={habit.done} aria-describedby={`${detailId} ${stateId}`} onClick={() => void toggle(habit.id)}>{habit.label}</button>
+                        <span className="row-subtitle" id={detailId}>{habit.detail}</span>
+                      </span>
+                      <span className="row-trailing rhythm-state" id={stateId}>
+                        <span className="rhythm-done">{habit.done ? 'Done' : 'Not done'}</span>
+                        <span className="rhythm-streak num">{dayCount(habit.days)}<span className="visually-hidden"> streak</span></span>
+                      </span>
+                    </div>
+                  </li>
                 );
               })}
             </GroupedList>

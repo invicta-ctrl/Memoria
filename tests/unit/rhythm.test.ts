@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHours, resetsOn, strip } from '../../src/regions/rhythm/logic';
+import { bestStreak, parseHours, resetsOn, resetsText, strip } from '../../src/regions/rhythm/logic';
 import { apply, NOW, seed, TODAY } from './helpers';
 
 describe('rhythm logic', () => {
@@ -33,5 +33,19 @@ describe('rhythm logic', () => {
     const after = apply(before, { type: 'reset.complete', minutes: 3 }, NOW);
     expect(resetsOn(after.rhythm.resets, TODAY)).toBe(resetsOn(before.rhythm.resets, TODAY) + 1);
     expect(resetsOn(after.rhythm.resets, '2000-01-01')).toBe(0);
+  });
+
+  it('says how many resets there were in words', () => {
+    expect(resetsText(0)).toBe('No resets yet today.');
+    expect(resetsText(1)).toBe('1 reset today.');
+    expect(resetsText(2)).toBe('2 resets today.');
+  });
+
+  it('picks the longest streak, the first habit in a tie, and nothing without one', () => {
+    const habit = (label: string, days: number) => ({ label, days });
+    expect(bestStreak([habit('a', 2), habit('b', 5), habit('c', 3)])?.label).toBe('b');
+    expect(bestStreak([habit('a', 4), habit('b', 4)])?.label).toBe('a');
+    expect(bestStreak([habit('a', 0), habit('b', 0)])).toBeUndefined();
+    expect(bestStreak([])).toBeUndefined();
   });
 });

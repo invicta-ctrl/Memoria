@@ -23,9 +23,11 @@ interface RowProps {
   /** Makes the row a button. Do not put another control in such a row. */
   onClick?: () => void;
   disabled?: boolean;
+  /** A control beside the row's link or button, never inside it. Its name says what it acts on. */
+  action?: ReactNode;
 }
 
-export function GroupedRow({ title, subtitle, leading, trailing, href, onClick, disabled }: RowProps) {
+export function GroupedRow({ title, subtitle, leading, trailing, href, onClick, disabled, action }: RowProps) {
   const content = (
     <>
       {leading && <span className="row-leading">{leading}</span>}
@@ -38,10 +40,11 @@ export function GroupedRow({ title, subtitle, leading, trailing, href, onClick, 
     </>
   );
   return (
-    <li className="row-item">
+    <li className={action ? 'row-item row-split' : 'row-item'}>
       {href ? <a className="row row-press" href={href}>{content}</a>
         : onClick ? <button type="button" className="row row-press" onClick={onClick} disabled={disabled}>{content}</button>
           : <div className="row">{content}</div>}
+      {action && <span className="row-action">{action}</span>}
     </li>
   );
 }
