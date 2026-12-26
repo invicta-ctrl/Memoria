@@ -1,6 +1,6 @@
-// Mind: search, then the brainfield or one of the list lenses. It only reads: the Neural Bus feeds it.
+// Mind: search, then the graph, the brain or one of the list lenses. It only reads: the Neural Bus feeds it.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedTabs, TextField } from '../../components';
+import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
@@ -9,7 +9,8 @@ import { memoryNodes } from '../../core/rules';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
-import { lensOf } from './logic';
+import { isBrain, lensOf } from './logic';
+import { MindGraph } from './MindGraph';
 import { NodeRow } from './NodeRow';
 import './mind.css';
 
@@ -38,6 +39,8 @@ export default function MindRegion({ path }: RegionProps) {
   };
   const tags = mind.nodes.filter((n) => n.kind === 'tag').slice(0, 3);
   const lit = searching ? new Set(found.map((n) => n.id)) : null;
+  const brain = isBrain(path);
+  const Field = brain ? Brainfield : MindGraph;
 
   return (
     <div className="screen mind-screen" data-area="mind">
@@ -70,7 +73,18 @@ export default function MindRegion({ path }: RegionProps) {
         value={lensOf(path)}
         onChange={(next) => navigate(next === 'field' ? href('mind') : href('mind', next))}
         tabs={[
-          { value: 'field', label: 'Field', content: <div className="mind-stack"><Brainfield mind={mind} lit={lit} onTag={tag} /><AllNodes mind={mind} onTag={tag} /></div> },
+          { value: 'field', label: 'Graph', content: (
+            <div className="mind-stack">
+              <SegmentedControl
+                label="View"
+                options={[{ value: 'graph', label: 'Graph' }, { value: 'brain', label: 'Brain' }]}
+                value={brain ? 'brain' : 'graph'}
+                onChange={(next) => navigate(next === 'brain' ? href('mind', 'brain') : href('mind'))}
+              />
+              <Field mind={mind} lit={lit} onTag={tag} />
+              <AllNodes mind={mind} onTag={tag} />
+            </div>
+          ) },
           { value: 'loops', label: 'Open Loops', content: <OpenLoops data={data} today={today} /> },
           { value: 'treemap', label: 'Treemap', content: <div className="mind-stack"><Treemap mind={mind} onTag={tag} /></div> },
           { value: 'days', label: 'Days', content: <div className="mind-stack"><Days mind={mind} onTag={tag} /></div> },
