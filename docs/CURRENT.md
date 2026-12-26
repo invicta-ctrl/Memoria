@@ -6,7 +6,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 **Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
 
-**In code,** the game-style Home and profile (`feat/player-look`) and the workout screens (task 11: next is the new Today) are taken. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
+**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next is the new Today) and Rhythm and Focus (task 13) are taken. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
