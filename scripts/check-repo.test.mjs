@@ -4,7 +4,7 @@ import { problems } from './check-repo.mjs';
 
 const CI = '.github/workflows/ci.yml';
 const good = () => new Map([
-  ...['README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/CURRENT.md', 'docs/ROADMAP.md', '.github/pull_request_template.md'].map((p) => [p, 'text\n']),
+  ...['README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/CURRENT.md', 'docs/PLAN.md', '.github/pull_request_template.md'].map((p) => [p, 'text\n']),
   ...[CI, '.github/workflows/prune-branches.yml'].map((p) => [p, `permissions:\n  contents: read\n    - uses: a/b@${'a'.repeat(40)} # v1\n`]),
 ]);
 const withFile = (path, body) => problems(good().set(path, body)).join('\n');

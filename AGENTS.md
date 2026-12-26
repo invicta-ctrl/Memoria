@@ -1,61 +1,73 @@
-# Memoria workflow
+# Memoria: start here
 
-For people and agents. Earl owns the project, and Earl's latest instruction wins over this file.
+For people and agents. Earl owns the project, and Earl's latest instruction wins over this file. A proposal, a draft or an unmerged document is not a decision.
 
-## Order of work
+## Read, in this order
 
-Build the launcher first and harden it. Start the brain only after that. [docs/ROADMAP.md](docs/ROADMAP.md) tracks the stages.
+1. This file: the rules.
+2. [docs/CURRENT.md](docs/CURRENT.md): what is true now, who is working where, the next step.
+3. Your task's row in [docs/PLAN.md](docs/PLAN.md): what done means and what waits for Earl.
+4. Only what the task needs: the matching headings of [SPEC.md](SPEC.md) (the accepted specification, long), and the drawings in `docs/looks/`.
 
-## Every change
+Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 
-1. Update `main`, then create a short-lived branch: `feat/`, `fix/`, `chore/` or `docs/` plus a few words. One branch holds one change.
-2. Add a [CHANGELOG.md](CHANGELOG.md) entry. Update [docs/CURRENT.md](docs/CURRENT.md) when the state or the next step changes.
-3. Run the checks in the [README](README.md), push the branch and open a pull request into `main`.
-4. Wait until the `checks` job is green on the latest commit. Fix a failure at its cause. Never skip a test or weaken a check to get green.
-5. Merge with a merge commit once Earl gives the go-ahead for that pull request.
-6. Confirm that the merged branch is gone, along with any additional branch whose work went in with it.
+## Where things are
 
-Never push to `main` directly. GitHub does not block that for this repository on its current plan, so the `.githooks/pre-push` hook and this rule do.
+- **GitHub:** `invicta-ctrl/Memoria`, private. Everything needed to continue is here. Setup and commands are in the [README](README.md).
+- **Earl's laptop (Makina):** the main checkout is `D:\Documents\Projects\Memoria`. A preview of `main` is served from its `dist/` on `127.0.0.1:8788`, so do not build, switch branches or stop anything there. Work in your own worktree beside it, with its own `npm ci` and its own `E2E_PORT` (8788, 8790 and 8791 are taken).
+- **`Plan/`** in that checkout is Earl's private planning folder. It never enters Git. If a task needs it and you only have GitHub, ask Earl.
 
-## Pruning
+## A task, from start to finish
 
-The [prune workflow](.github/workflows/prune-branches.yml) runs after each merge into `main` and every Monday. It deletes a branch when its latest commit is part of a pull request that was merged into `main`. It keeps:
+1. **Check it is free.** `git fetch --prune`, then look at the remote branches and open pull requests. A task marked In progress belongs to another session: take it over only when Earl says so. At most three writers work at the same time, across all branches.
+2. **Claim it.** Update `main`, create one short-lived branch per change (`feat/`, `fix/`, `chore/` or `docs/` plus a few words), add your section to docs/CURRENT.md, and push. The pushed branch is the claim.
+3. **Work** in small commits and push often. Never edit, clean or remove another session's branch or worktree. While building, run only the check that answers the question in front of you.
+4. **Finish.** Add a [CHANGELOG.md](CHANGELOG.md) entry, update your section and your row in PLAN.md, run the whole check set, push, and open a pull request into `main`.
+5. **Wait** until the `checks` job is green on the latest commit. Fix a failure at its cause. Never skip a test or weaken a check to get green.
+6. **Merge** with a merge commit once Earl gives the go-ahead for that pull request. Never push to `main` directly: GitHub does not block it on the current plan, so the `.githooks/pre-push` hook and this rule do.
+7. **Clean up:** confirm the merged branch is gone, then `git switch main && git pull --prune` in your own clone and `git branch -d <branch>`.
 
-- `main` and protected branches
-- branches that an open pull request uses
-- branches with commits added after the merge, or whose pull request was closed without merging
-- new branches with no commits of their own
+**Handing over, at any point:** commit and push everything, then make your section say what is built, which checks really passed, what is unverified and the exact next step. Unpushed work does not exist for the next agent. When account usage reaches 95%, stop and do this first.
 
-To see what it would delete, run it by hand from the Actions tab with `dry_run` on. Clean up your own clone after a merge:
+## Who edits docs/CURRENT.md
 
-```sh
-git switch main && git pull --prune
-git branch -d <branch>
-```
+- Each branch has one section under "Open branches". Only the session working on that branch edits it, on that branch: when claiming, when the state or next step changes, and before stopping.
+- In its last commit before merging, a branch moves its lasting facts into "On `main`" and deletes its section.
+- In a merge conflict there or in CHANGELOG.md, keep both sides' lines and the layout on `main`.
+
+## Skills
+
+Use a skill when its job comes up, not all of them. All of these are installed on the laptop for Claude Code and Antigravity (checked 2026-12-26). They are not in Codex or in cloud sessions: use the last column there.
+
+| Job | Skill | Without it |
+|---|---|---|
+| Any code | `ponytail` | Reuse what the code has, make the smallest complete change, leave one test for new logic |
+| Build or change a screen | `impeccable`, `make-interfaces-feel-better` | SPEC.md "Design floor" and "Tokens and classes" |
+| Motion or glass | `motion-foundations`, `liquid-glass-design` | SPEC.md "Tokens and classes"; honor reduced motion |
+| Accessibility | `frontend-a11y` | The axe, target-size and overflow checks in `tests/e2e/support.ts`, plus a keyboard pass |
+| First load or 3D | `react-performance` | `npm run check:budget` and SPEC.md "3D" |
+| Tests | `e2e-testing` | Copy the pattern in `tests/e2e/support.ts` and `tests/unit/helpers.ts` |
+| A bug | `systematic-debugging` | Reproduce it, write the failing test, then fix the cause |
+| Review before a pull request | `gstack-review` | Reread the whole diff against SPEC.md and the invariants below |
+| Design audit | `impeccable` and `hallmark`, audit mode only, by a session that built none of it | Write "not run". Your own review is not a substitute |
+| Security review (stage 2) | `security-review` | Check `public/_headers`, storage and dependencies by hand |
+
+Log a skill in docs/CURRENT.md only if you ran it: who, on what, and the result. Reading its file counts as "read", not "invoked". Say so when one could not run.
 
 ## Checks
 
-The `checks` job in [CI](.github/workflows/ci.yml) tests the repository scripts, then looks for missing core files, secrets, personal data, merge conflicts, oversized files, broken Markdown links, unpinned actions and a missing changelog entry. The `app` job typechecks, tests, builds and drives the launcher in a browser, and `checks` needs it. CI fails if app code has no `app` job.
+The whole set, once per finished change and again after a fix: `node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget`, `test:e2e`. A change to documents only needs the first three; [CI](.github/workflows/ci.yml) runs everything on the pull request.
 
-## Keep it simple
+CI also refuses a missing changelog entry, broken Markdown links, secrets, personal data, unpinned actions and app code without an `app` job. The [prune workflow](.github/workflows/prune-branches.yml) deletes merged branches after each merge and every Monday, and keeps any branch with an open or unmerged pull request or newer commits.
 
-Use the smallest solution that meets the need. Add a dependency, a folder or a document only when something uses it. Never commit secrets or personal data.
-
-## Lean Governance v2.0
-
-[SPEC.md](SPEC.md) is the accepted specification for Phase 0.
-
-### Completion-only testing
-
-While building a slice, run only the check that answers the question in front of you. Run the whole set once, when the slice is complete: `node --test scripts/*.test.mjs`, `node scripts/check-repo.mjs`, `node scripts/privacy-scan.mjs`, `npm run typecheck`, `check:tokens`, `test`, `build`, `check:budget`, `test:e2e`. After a fix, run it again before calling the slice done.
-
-### Hard invariants
+## Hard invariants
 
 1. All state goes through `DataAdapter` and its commands. Screens do not touch storage or the network.
 2. No raw color outside `src/styles/theme.css`.
 3. Kawing & Co. never gets a fifth active task.
-4. Sample data is made up. No real person, note or number enters Git, and `Plan/` stays untracked.
+4. Sample data is made up. No real person, note, number, weight, food target, location or screenshot enters Git, and `Plan/` stays untracked.
 5. The 3D libraries stay out of the first load.
 6. The service worker never caches `/api/*` or `/mcp`.
 7. No sideways overflow, no console errors, WCAG 2.2 AA, targets of 44 px.
 8. Nothing is deployed, and no Cloudflare resource is written, without Earl's go-ahead for that action.
+9. Never commit secrets. Add a dependency, a folder or a document only when something uses it.

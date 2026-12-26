@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Redesign (in progress): warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.
+- Make the repository ready for any agent to continue: `AGENTS.md` is the entry point (reading order, claiming and handing over a task, which skill for which job), `docs/PLAN.md` replaces `docs/ROADMAP.md` and holds the decisions and tasks, and `docs/CURRENT.md` gives each open branch its own section and lists the skills that were really used.
+- Redesign: warm paper theme with area colors, Phosphor icons, four phone tabs plus More and a sidebar, a Home overview, and a new Pulse screen with a sleep-gate hero, a Today rail, one-tap usual meals and swipeable open loops. Marking a linked priority done now finishes its Focus task.
 - Base the shared buttons, sheet, tabs, segmented controls, switches, badges and fields on shadcn/ui with Tailwind, in the same look; `check:tokens` also refuses Tailwind palette classes.
 - Give each area its color and one hero: Focus the days to the next deadline, Body the next session or the calories left, Notes a large New note button, Rhythm the habits done, Mind the node count, Network the number of people and the Core sheet what agents can do.
 - Fix the Mind screen: a change of quality from Light to Full no longer leaves the removed 3D scene drawing for good; All nodes counts hubs apart, so a pillar shows one number everywhere; a long Treemap name wraps instead of being cut off.
