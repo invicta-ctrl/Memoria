@@ -27,6 +27,13 @@ function versionOne(change: (data: AppData) => void = () => {}): string {
     version: 1,
     data: {
       ...data,
+      // The sample conversation came later, and could not have been told apart.
+      notes: data.notes.filter((n) => n.id !== 'note-chat').map(({ blocks, ...n }) => ({
+        ...n,
+        own: blocks[0]!.text,
+        ...(blocks.some((b) => b.kind === 'derived') ? { derived: blocks.find((b) => b.kind === 'derived')!.text } : {}),
+        thoughts: blocks.filter((b) => b.kind === 'thought').map(({ id, at, text }) => ({ id, at, text })),
+      })),
       body: {
         ...data.body,
         sessions: data.body.sessions.map(({ muscles: _, intensity: __, ...session }) => session),
@@ -44,7 +51,8 @@ describe('upgrading version 1 data', () => {
     const old = JSON.parse(raw).data as AppData;
     expect(data.body.sessions.map((s) => s.id)).toEqual(old.body.sessions.map((s) => s.id));
     expect(data.body.meals).toEqual(old.body.meals);
-    expect(data.notes.map((n) => n.id)).toEqual(old.notes.map((n) => n.id));
+    // Every note there was is the person's, and a machine's version is marked as one.
+    expect(data.notes).toEqual(seed().notes.filter((n) => n.id !== 'note-chat'));
     expect(data.body.sessions).toEqual(seed().body.sessions);
   });
 
@@ -60,7 +68,9 @@ describe('upgrading version 1 data', () => {
     const store = new MemoryStore();
     await open(store).load();
     const old = JSON.parse(versionOne()).data as AppData;
-    [...store.rows].filter(([, r]) => r.c === 'body.sessions').forEach(([key, r], i) => store.rows.set(key, { ...r, v: old.body.sessions[i] }));
+    for (const [list, rows] of [['body.sessions', old.body.sessions], ['notes', old.notes]] as const) {
+      [...store.rows].filter(([, r]) => r.c === list).forEach(([key, r], i) => (rows[i] ? store.rows.set(key, { ...r, v: rows[i] }) : store.rows.delete(key)));
+    }
     store.now = { version: 1, rev: 1 };
     const { data, status } = await open(store).load();
     expect(status).toEqual({ state: 'ok' });
@@ -82,7 +92,7 @@ describe('backup and restore', () => {
     await adapter.reset();
     const replaced = await adapter.backup();
     expect(await adapter.restore(file)).toEqual({ ok: true, events: [] });
-    expect((await open(store).load()).data.notes[0]?.own).toBe('only mine');
+    expect((await open(store).load()).data.notes[0]?.blocks[0]?.text).toBe('only mine');
     expect(store.asides).toMatchObject([{ reason: 'replaced', text: replaced }]);
   });
 
@@ -116,7 +126,7 @@ describe('backup and restore', () => {
     await adapter.dispatch({ ...mine, text: 'later' });
     store.quota = true;
     expect(await adapter.restore(file)).toMatchObject({ ok: false, error: { code: 'unavailable' } });
-    expect((await adapter.load()).data.notes[0]?.own).toBe('later');
+    expect((await adapter.load()).data.notes[0]?.blocks[0]?.text).toBe('later');
   });
 });
 

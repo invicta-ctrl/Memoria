@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { derivedVersion, thoughts } from '../../src/core/notes';
 import { isAppData } from '../../src/core/data-adapter';
 import { dayKey, weekStart } from '../../src/core/dates';
 import { calendarItems, consistency, kawingActiveCount, neglectedMuscles, splitFor, weekSets } from '../../src/core/rules';
@@ -16,8 +17,8 @@ describe('the sample data', () => {
     expect(data.focus.thesisMatrix).toHaveLength(48);
     expect(kawingActiveCount(data)).toBe(3);
     expect(data.notes.length).toBeGreaterThanOrEqual(8);
-    expect(data.notes.some((n) => n.source === 'voice' && n.derived)).toBe(true);
-    expect(data.notes.some((n) => n.thoughts.length > 0)).toBe(true);
+    expect(data.notes.some((n) => n.source === 'voice' && derivedVersion(n))).toBe(true);
+    expect(data.notes.some((n) => thoughts(n).length > 0)).toBe(true);
     expect(data.body.weekly.length).toBeGreaterThanOrEqual(4);
     expect(data.body.monthly).toHaveLength(3);
     expect(data.sleep.at(-1)).toMatchObject({ date: TODAY, hours: 7.5, quality: 'sharp' });

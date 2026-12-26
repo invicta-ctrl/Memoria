@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { lead } from '../../src/core/notes';
 import { COMMON_MARK, notesAbout, relatedNotes, searchMemories, searchNotes } from '../../src/core/recall';
 import type { AppData } from '../../src/core/types';
 import { apply, seed } from './helpers';
 
 const capture = (data: AppData, text: string) => apply(data, { type: 'note.capture', text, source: 'text' });
-const words = (data: AppData, query: string) => searchNotes(data.notes, query).map((h) => h.note.own);
+const words = (data: AppData, query: string) => searchNotes(data.notes, query).map((h) => lead(h.note).text);
 
 describe('note search', () => {
   it('finds words in any order, ignoring case and accents', () => {

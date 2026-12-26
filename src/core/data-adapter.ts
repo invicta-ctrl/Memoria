@@ -61,7 +61,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** What each row of each list must carry for a screen to draw it without crashing, as field:typeof. */
 const ROWS: Record<string, string> = {
   sleep: 'date:string hours:number quality:string',
-  notes: 'id:string createdAt:string date:string own:string thoughts:array tags:array links:array handles:array',
+  notes: 'id:string createdAt:string date:string blocks:array tags:array links:array handles:array',
   people: 'id:string name:string ring:string tags:array groups:array facts:array',
   events: 'id:string day:string kind:string refId:string',
   'body.exercises': 'id:string name:string primary:array secondary:array',
@@ -107,7 +107,8 @@ export function isAppData(value: unknown): value is AppData {
     Object.entries(ROWS).every(([path, fields]) => {
       const list = at(path);
       return Array.isArray(list) && list.every((row) => hasFields(row, fields));
-    })
+    }) &&
+    (value.notes as { blocks: unknown[] }[]).every(({ blocks }) => blocks.length > 0 && blocks.every((block) => hasFields(block, 'id:string kind:string by:string text:string at:string')))
   );
 }
 

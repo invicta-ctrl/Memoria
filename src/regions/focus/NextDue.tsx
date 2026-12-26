@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, GroupedList, GroupedRow } from '../../components';
 import { CheckIcon, FlagIcon, PencilIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
+import { lead } from '../../core/notes';
 import { notesAbout } from '../../core/recall';
 import { href } from '../../core/router';
 import type { AppData, DayKey, Task } from '../../core/types';
@@ -73,7 +74,7 @@ export function FromNotes({ data, today }: { data: AppData; today: DayKey }) {
   return (
     <GroupedList header="From your notes">
       {found.map(({ note, shares }) => (
-        <GroupedRow key={note.id} href={href('notes', note.id)} title={<span className="focus-clamp">{note.own}</span>} subtitle={<span className="num">{`${shares.join(', ')} · ${shortDay(note.date)}`}</span>} />
+        <GroupedRow key={note.id} href={href('notes', note.id)} title={<span className="focus-clamp">{lead(note).text}</span>} subtitle={<span className="num">{`${shares.join(', ')} · ${shortDay(note.date)}`}</span>} />
       ))}
     </GroupedList>
   );

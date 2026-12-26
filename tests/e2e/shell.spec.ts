@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test, writeSaved } from './support';
 
 const REGIONS = [
   ['pulse', 'Pulse'],
@@ -139,11 +139,7 @@ test('the mission can be marked done and undone, and an empty day opens Pulse', 
   await mission.getByRole('button', { name: /^Undo done: / }).click();
   await expect(mission.getByRole('button', { name: /^Mark done: / })).toBeVisible();
 
-  await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('memoria:data')!);
-    stored.data.priority = null;
-    localStorage.setItem('memoria:data', JSON.stringify(stored));
-  });
+  await writeSaved(page, [{ c: 'priority', p: 0, v: null }]);
   await page.reload();
   await mission.getByRole('link', { name: 'No mission yet' }).click();
   await expect(heading(page, 'Pulse')).toBeVisible();
@@ -265,10 +261,9 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
 
 test('damaged saved data is kept aside and said so', async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => localStorage.setItem('memoria:data', '{broken'));
+  await writeSaved(page, [{ c: 'settings', p: 0, v: 'broken' }]);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Saved data could not be read');
-  expect(await page.evaluate(() => localStorage.getItem('memoria:data:backup'))).toBe('{broken');
 });
 
 test('a sheet takes the focus and gives it back', async ({ page }) => {

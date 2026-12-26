@@ -79,3 +79,31 @@ export async function checkAccessibility(page: Page) {
   }
   expect(violations.filter((v) => v.nodes.length).map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${n.failureSummary})`).join('; ')}`)).toEqual([]);
 }
+
+export interface SavedRow { c: string; p: number; v: unknown }
+
+/** The rows of some lists in the app's database, or of all. */
+export const readSaved = (page: Page, ...lists: string[]) =>
+  page.evaluate((wanted) => new Promise<SavedRow[]>((resolve, reject) => {
+    const open = indexedDB.open('memoria', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('rows').objectStore('rows').getAll();
+      all.onsuccess = () => { open.result.close(); resolve((all.result as SavedRow[]).filter((r) => !wanted.length || wanted.includes(r.c))); };
+    };
+  }), lists);
+
+/** Writes rows as another tab would. Reload to see them. */
+export const writeSaved = (page: Page, rows: SavedRow[]) =>
+  page.evaluate((added) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('memoria', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const t = open.result.transaction(['rows', 'meta'], 'readwrite');
+      for (const row of added) t.objectStore('rows').put(row);
+      const meta = t.objectStore('meta').get('now');
+      meta.onsuccess = () => t.objectStore('meta').put({ ...meta.result, rev: meta.result.rev + 1 }, 'now');
+      t.oncomplete = () => { open.result.close(); resolve(); };
+      t.onabort = () => reject(t.error);
+    };
+  }), rows);

@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { lead } from '../../src/core/notes';
 import { DeviceAdapter, isAppData, LEGACY_KEY, peekTheme, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { createSeed } from '../../src/core/seed-data';
-import type { AppData, Habit } from '../../src/core/types';
+import type { AppData, Habit, Note } from '../../src/core/types';
 import { apply, MemoryStorage, MemoryStore, NOW, seed } from './helpers';
 
 const open = (store: MemoryStore, small: MemoryStorage | null = null, now = () => NOW) => new DeviceAdapter({ store, seed, small, now });
 const note = (text: string) => ({ type: 'note.capture', text, source: 'text' }) as const;
-const own = (data: AppData, count = 2) => data.notes.slice(0, count).map((n) => n.own);
+const own = (data: AppData, count = 2) => data.notes.slice(0, count).map((n) => lead(n).text);
 const plain = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('saving on the device', () => {
@@ -165,7 +166,7 @@ describe('data that cannot be used as it is', () => {
     const store = new MemoryStore();
     const adapter = open(store);
     await adapter.dispatch(note('mine'));
-    const key = [...store.rows].find(([, r]) => r.c === 'notes' && (r.v as { own: string }).own === 'mine')![0];
+    const key = [...store.rows].find(([, r]) => r.c === 'notes' && lead(r.v as Note).text === 'mine')![0];
     store.rows.set('settings|0', { c: 'settings', p: 0, v: 'broken' });
     expect(store.rows.has(key)).toBe(true);
     expect((await open(store).load()).status).toEqual({ state: 'recovered' });
