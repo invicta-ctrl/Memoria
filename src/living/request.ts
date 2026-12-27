@@ -1,7 +1,7 @@
 // What is sent to have a page rewritten for one new passage: the page's name, its lines, what they rest on and the new
 // passage. Never the whole record, and never a private note.
 import { related } from './match';
-import { PASSAGE_CHARS } from './sources';
+import { hash, PASSAGE_CHARS } from './sources';
 import { MAX_LINES, type Line, type LivingPage, type Passage } from './types';
 import { MAX_OLD, MAX_OLD_CHARS, type ReviseRequest, type SentLine } from './wire';
 
@@ -17,14 +17,20 @@ export interface Built {
 export const sendable = (lines: Line[], isPrivate: (source: string) => boolean): Line[] =>
   lines.filter((line) => !line.removed && !line.held && !line.quotes.some((q) => isPrivate(q.source)));
 
-/** The oldest new passage, with the ones after it from the same note and writer while together they stay short. */
-function next(fresh: Passage[]): Passage[] {
+/** Whether Earl said to use this passage, in exactly these words. A changed one is checked again. */
+const isTrusted = (page: LivingPage, passage: Passage) => Boolean(page.trusted?.includes(hash(passage.text)));
+
+/**
+ * The oldest new passage, with the ones after it from the same note and writer while together they stay short. One
+ * Earl approved is never joined with one he did not, which would carry it past the check.
+ */
+function next(fresh: Passage[], page: LivingPage): Passage[] {
   const [first, ...rest] = fresh;
   if (!first) return [];
   const together = [first];
   let size = first.text.length;
   for (const passage of rest) {
-    if (passage.source !== first.source || passage.by !== first.by || size + passage.text.length > PASSAGE_CHARS) break;
+    if (passage.source !== first.source || passage.by !== first.by || isTrusted(page, passage) !== isTrusted(page, first) || size + passage.text.length > PASSAGE_CHARS) break;
     together.push(passage);
     size += passage.text.length;
   }
@@ -33,7 +39,7 @@ function next(fresh: Passage[]): Passage[] {
 
 /** null when there is nothing new to send. `fresh` is what the page has not read yet, oldest first. */
 export function buildRequest(page: LivingPage, lines: Line[], fresh: Passage[], isPrivate: (source: string) => boolean): Built | null {
-  const news = next(fresh.filter((p) => !isPrivate(p.source)));
+  const news = next(fresh.filter((p) => !isPrivate(p.source)), page);
   if (!news.length) return null;
   const text = news.map((p) => p.text).join('\n\n');
   const mine = sendable(lines.filter((line) => line.pageId === page.id), isPrivate).slice(0, MAX_LINES);
@@ -66,7 +72,7 @@ export function buildRequest(page: LivingPage, lines: Line[], fresh: Passage[], 
     lineIds.set(id, line.id);
     return { id, section: line.section, text: line.text, passages: under.get(line.id) ?? [] };
   });
-  const trusted = news.some((p) => page.trusted?.includes(p.id));
+  const trusted = news.every((p) => isTrusted(page, p));
   return {
     request: { title: page.title, lines: sent, old, new: { date: news.at(-1)!.date, by: news[0]!.by, text }, ...(trusted ? { trusted: true as const } : {}) },
     lines: lineIds,

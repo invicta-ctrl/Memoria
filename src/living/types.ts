@@ -24,7 +24,7 @@ export interface LivingPage {
   read: string[];
   /** Passages left out because they tell an AI what to do. Earl sees each with its note and can say "Use it". */
   aside?: Passage[];
-  /** Ids Earl said to use. */
+  /** Hashes of the exact words of passages Earl said to use. */
   trusted?: string[];
 }
 

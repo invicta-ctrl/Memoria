@@ -2,7 +2,7 @@
 // held here again, because a page may have changed while the model was writing.
 import { extract, type Extracted } from './extract';
 import { unsupported } from './facts';
-import { textKey } from './sources';
+import { hash, textKey } from './sources';
 import { MAX_CHANGES, MAX_COPIED, MAX_LINES, MAX_QUOTES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
 
 export interface Ctx {
@@ -218,7 +218,8 @@ export const useAside = (living: LivingState, pageId: string, passageId: string)
   change(living, pageId, (page) => ({
     ...page,
     aside: page.aside?.filter((a) => a.id !== passageId),
-    trusted: [...(page.trusted ?? []), passageId],
+    // The exact words he read, so an edited passage is asked about again.
+    trusted: [...(page.trusted ?? []), ...(page.aside?.filter((a) => a.id === passageId).map((a) => hash(a.text)) ?? [])],
     read: page.read.filter((id) => id !== passageId),
   }));
 
