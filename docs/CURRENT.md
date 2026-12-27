@@ -52,6 +52,13 @@ Built on `feat/design-tokens`, in `D:\Documents\Projects\Memoria-look`. This is 
 - **Skills:** `impeccable` and `ponytail` were asked for in the writer's brief; its report was not in when this was written, so nothing is claimed. The figure was made with Blender 5.3 as a Python package, by the lead.
 - **Next step:** Home and the profile, wave 1 in the handoff. Their pictures need Earl's yes before the merge.
 
+### `fix/mind-daily`: Mind fast with thousands of notes, Back keeps your place, one search
+
+Built on `feat/linked-notes` at `4d2295a`, in `worktrees/review`; it merges after that branch.
+
+- **Claimed:** 2026-12-27. Faults found by `tests/e2e/notes-mind-daily.spec.ts`, which this branch carries.
+- **Next step:** profile Mind with 2,000 notes, then the three fixes, one commit each.
+
 Each branch adds its own section, on that branch. The one here is work that no branch has taken yet.
 
 ### Body's workouts in the studio look (task 11): the next step, not started
