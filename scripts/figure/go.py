@@ -10,5 +10,5 @@ if os.name=='nt':
     k.SetProcessAffinityMask.argtypes=[ctypes.c_void_p,ctypes.c_size_t]; k.SetProcessAffinityMask(k.GetCurrentProcess(),0xFF)
 os.makedirs(TOOLS+'/work',exist_ok=True); os.chdir(TOOLS+'/work')
 sys.argv=sys.argv[1:]; T=time.time()
-runpy.run_path(HERE+sys.argv[0],init_globals={'HERE':HERE,'TOOLS':TOOLS},run_name='__main__')
+runpy.run_path(os.path.join(HERE,sys.argv[0]),init_globals={'HERE':HERE,'TOOLS':TOOLS},run_name='__main__')
 print(f'{sys.argv[0]}: {time.time()-T:.0f} s')

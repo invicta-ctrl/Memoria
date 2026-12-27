@@ -30,6 +30,19 @@ The middle of each group in the still figures, as a share of the width and heigh
 | hamstrings | | 0.39, 0.61 |
 | calves | 0.36, 0.78 | 0.37, 0.77 |
 
+## The live figure: `live.glb`
+
+The body that moves, for the live view: metres, +y up, facing +z, feet on y = 0, 1.78 m tall. `scripts/figure/live.py` writes it; motions are keys of joint angles in that script.
+
+- Meshes `body` and `shorts`, skinned to one skeleton of 39 joints with four weights a point. The skin well under the shorts is left out, so do not draw the body without them.
+- Clips `stand`, `squat`, `curl`: one repetition each, the last frame the same as the first. Each clip also drives eight corrective morph targets (hip, knee, elbow and shoulder, left and right) on both meshes, so keep morphs on.
+- Joints `grip.L` and `grip.R` sit in the closed fists; their local x runs along the handle. Three.js drops the dot from a node's name (`gripL`).
+- `COLOR_0` on both meshes is data, as for `figure.glb`: red is the muscle number, green how deep inside it. Move it off `color`, or the loader tints the skin with it, and pick the muscle at each point, not each pixel: blending two numbers passes through others.
+- A normal map with the muscle relief and skin grain, and one more picture on the occlusion slot: red is cavity shading, green the muscle fibres.
+- It needs `KHR_mesh_quantization` and `EXT_texture_webp`, which three's `GLTFLoader` reads without any WebAssembly.
+
+The front of the thigh and the belly each light as one muscle; the other groups follow the sculpt. The fibres, like the muscles, are drawn by our own scripts from noise. Nothing comes from Z-Anatomy or another licensed model.
+
 ## Where it comes from
 
-The body starts from the MakeHuman base mesh and its shape targets, public domain under CC0 1.0, as shipped in the Python package `anny` 0.6.2 (`anny/data/mpfb2`, with its `LICENSE.md`). The plain head, muscles, fibres, shorts, poses, light and pictures are Memoria's own, made with Blender 5.3 (`bpy` 5.3.1 from PyPI) by the scripts in `scripts/figure/`. It is a drawing of which muscles a set trains, not a medical model.
+The body starts from the MakeHuman base mesh, its shape targets and its bone weights, public domain under CC0 1.0, as shipped in the Python package `anny` 0.6.2 (`anny/data/mpfb2`, with its `LICENSE.md`). The plain head, muscles, fibres, shorts, poses, motions, light and pictures are Memoria's own, made by the scripts in `scripts/figure/` with Blender as a Python package: 5.3 (`bpy` 5.3.1) for the stills and `figure.glb`, 4.5.18 LTS for `live.glb`. It is a drawing of which muscles a set trains, not a medical model.
