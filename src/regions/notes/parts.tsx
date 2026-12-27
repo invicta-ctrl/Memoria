@@ -1,11 +1,14 @@
+import { useEffect, useState } from 'react';
 import { buttonVariants, GroupedRow, Pill } from '../../components';
 import { BackIcon } from '../../components/icons';
 import { formatClock } from '../../core/countdown';
 import { lead, thoughts } from '../../core/notes';
 import { parseInput } from '../../core/parse-input';
 import type { Origin } from '../../core/recall';
+import type { Recording } from '../../core/recordings';
 import { href } from '../../core/router';
 import type { Note, Person } from '../../core/types';
+import { useWords } from '../../core/words';
 import { formatWhen, FOUND_IN } from './logic';
 
 export function BackToNotes() {
@@ -17,13 +20,23 @@ export function BackToNotes() {
   );
 }
 
+/** What a private recording says where its words would be. */
+export const PRIVATE_WORDS = 'Kept private, no words made';
+
+/** Stands where a recording's words will be. */
+export function NoWords({ note, silent = 'Nothing was heard' }: { note: Note; silent?: string }) {
+  const state = useWords(note.id);
+  return <>{note.private || state === 'private' ? PRIVATE_WORDS : state === 'silent' ? silent : 'Waiting for words'}</>;
+}
+
 /** A note in a list: its first words, when it was saved and what it holds. `origin` says where a search found it. */
 export function NoteRow({ note, origin }: { note: Note; origin?: Origin }) {
-  const found = origin && FOUND_IN[origin];
+  // Not said when the words shown are the ones that matched.
+  const found = origin && !(origin === 'derived' && lead(note).kind === 'derived') && FOUND_IN[origin];
   return (
     <GroupedRow
       href={href('notes', note.id)}
-      title={<span className="notes-clamp"><Highlighted text={lead(note).text} /></span>}
+      title={<span className="notes-clamp">{lead(note).text ? <Highlighted text={lead(note).text} /> : <NoWords note={note} />}</span>}
       subtitle={
         <>
           {found && <span className="notes-origin">{found}</span>}
@@ -64,4 +77,15 @@ export function Found({ text, people }: { text: string; people: Person[] }) {
       ))}
     </div>
   );
+}
+
+/** A recording, played from memory. */
+export function Playback({ recording }: { recording: Recording }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const made = URL.createObjectURL(new Blob([recording.sound], { type: recording.type }));
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [recording]);
+  return url ? <audio className="notes-player" controls src={url} aria-label="Your recording" /> : null;
 }

@@ -120,6 +120,15 @@ Each branch adds its own section, on that branch. The one here is work that no b
 - **Next step:** hand back; the lead runs the complete local check on the final commit.
 - **Skills:** `ponytail` (invoked). `security-review`, `ecc/regex-vs-llm-structured-text`, `ecc/cost-aware-llm-pipeline` and `accessibility-engineering` (read through the Astral Router). `impeccable` (invoked: context and craft floor, with its write hook and detector, no findings; no separate design audit).
 
+### `feat/voice-to-words`: a recording's words, by Workers AI
+
+In `D:\Documents\Projects\Memoria\worktrees\ai`, `E2E_PORT` 8861. No pull request yet.
+
+- **Built, part 1:** record, stop, saved, and the words appear; a sheet closed while recording keeps it as unsaved ([SPEC.md](../SPEC.md), "AI"). `worker/ai.ts` holds the named daily allowances (voice, living notes, meaning search) and what a model's error means; `feat/living-notes` reuses it. `worker/transcribe.ts` answers `POST /api/transcribe` inside the Durable Object. In core: `recordings.ts` and `words.ts` are new; `commands.ts` takes a recording with no words and has `note.addWords`; `notes.ts`, `export.ts`, `search.ts`, `owner-check.ts` and a comment in `types.ts` changed a little. No change to the saved data's version.
+- **Not built:** part 2, search by meaning.
+- **Not verified:** the model itself. No test reaches Cloudflare and nothing was deployed, so the request's shape rests on Cloudflare's published schema. Also: real CPU time on the free plan, and everything on a real iPhone (recording as audio/mp4, the bit rate it keeps to, playing it back, sending after the app was in the background).
+- **Next step:** Earl or the lead tries one mixed English and Tagalog recording on the live address, then part 2.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.
@@ -150,5 +159,7 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Design tokens for the studio look (laptop), 2026-12-26 | `impeccable` 4.9.2 (context, craft floor, detector) and `ponytail`, by the Sonnet 5.6 writer. No design audit of the result yet | |
 | Fixes after the review of Body's workout screens (laptop) | `ponytail`, by the Sonnet 5.6 writer; each test was written first and seen to fail. No separate design audit | |
 | Linked notes and topics (laptop), 2026-12-27 | `ponytail` and `impeccable` 4.9.2 (context, craft floor, detector), by the Sonnet 5.6 writer. No separate design audit | From the Astral Router: `ecc/regex-vs-llm-structured-text`, `ecc/react-performance`, `ecc/e2e-testing`, `accessibility-engineering` |
+
+| Voice to words (laptop) | `ponytail`; Astral Router's `security-review`, `api-design` and `cost-aware-llm-pipeline`; `impeccable` 4.9.2 (`harden`, its context and detector, no findings); the built-in security review's categories applied by hand, because it could not start its own sub-tasks. All by the Sonnet 5.6 writer. No separate design audit | |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

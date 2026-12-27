@@ -5,6 +5,7 @@ import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance, type Model } from './ai';
 import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
 import { revise } from './revise';
+import { transcribe } from './transcribe';
 
 interface Env {
   ASSETS: Fetcher;
@@ -26,8 +27,11 @@ export class OwnerObject extends DurableObject<Env> {
   private readonly owner = new Owner(this.ctx.storage.kv);
   private readonly allowance = new Allowance(this.ctx.storage.kv);
 
-  /** Only a living page's new passage comes here, after the Worker has checked who sends it. */
-  override fetch(request: Request) { return revise(request, this.env.AI as Model | undefined, this.allowance); }
+  /** Only the two uses of AI come here, after the Worker has checked who sends them: told apart by their path. */
+  override fetch(request: Request) {
+    const work = new URL(request.url).pathname === '/api/transcribe' ? transcribe : revise;
+    return work(request, this.env.AI as Model | undefined, this.allowance);
+  }
 
   state(session: string | null) {
     const account = this.owner.account;
@@ -129,7 +133,7 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
   // The app asks with HEAD whether its sign-in still holds.
   if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
   // Passed on unread: reading it is the work the Durable Object has the time for.
-  if (route === 'POST /api/revise') return owner.fetch(request);
+  if (route === 'POST /api/revise' || route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'DELETE /api/session') {
     await owner.signOut(session);
     return json({}, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });

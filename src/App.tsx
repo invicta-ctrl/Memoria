@@ -61,7 +61,7 @@ type Shown = 'add' | 'more' | 'search';
 
 export function App() {
   const route = useRoute();
-  const { data, dispatch, subscribe } = useAppData();
+  const { data, dispatch, subscribe, read } = useAppData();
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
@@ -89,8 +89,8 @@ export function App() {
   useEffect(() => {
     if (!data || checked.current) return;
     checked.current = true;
-    void import('./core/owner-check').then(({ checkOwner }) => checkOwner(data, dispatch), () => undefined);
-  }, [data, dispatch]);
+    void import('./core/owner-check').then(({ checkOwner }) => checkOwner(data, dispatch, read), () => undefined);
+  }, [data, dispatch, read]);
 
   // Which of the two shell sheets is showing, and which have been asked for at least once.
   const [sheet, setSheet] = useState<Shown | null>(null);

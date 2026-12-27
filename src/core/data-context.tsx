@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
 import { clearDrafts } from './drafts';
@@ -13,6 +13,8 @@ interface DataValue {
   failed: boolean;
   dispatch: (command: Command) => Promise<DispatchResult>;
   reset: () => Promise<void>;
+  /** Everything saved, as it is at this moment, for work that outlives a render. null until the first load. */
+  read: () => AppData | null;
   subscribe: DataAdapter['subscribe'];
   backup: DataAdapter['backup'];
   restore: DataAdapter['restore'];
@@ -26,16 +28,20 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   const [data, setData] = useState<AppData | null>(null);
   const [status, setStatus] = useState<StorageStatus>({ state: 'ok' });
   const [failed, setFailed] = useState(false);
+  // Set as soon as a change is saved, ahead of the render that shows it.
+  const latest = useRef<AppData | null>(null);
 
   useEffect(() => {
     let live = true;
     const unsubscribe = adapter.subscribe((state) => {
+      latest.current = state.data;
       setData(state.data);
       setStatus(state.status);
     });
     adapter.load().then(
       (state) => {
         if (!live) return;
+        latest.current ??= state.data;
         setData(state.data);
         setStatus(state.status);
       },
@@ -53,9 +59,10 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   );
   // Stable across data changes, so effects that subscribe do not restart on every change.
   const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
+  const read = useCallback(() => latest.current, []);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
   const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => adapter.restore(text), space: () => adapter.space() }), [adapter]);
-  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
+  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, read, subscribe, ...files }), [data, status, failed, dispatch, reset, read, subscribe, files]);
 
   return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;
 }

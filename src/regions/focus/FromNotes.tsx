@@ -15,7 +15,7 @@ export function FromNotes({ data, today }: { data: AppData; today: DayKey }) {
   return (
     <GroupedList header="From your notes">
       {found.map(({ note, shares }) => (
-        <GroupedRow key={note.id} href={href('notes', note.id)} title={<span className="focus-clamp">{lead(note).text}</span>} subtitle={<span className="num">{`${shares.join(', ')} · ${shortDay(note.date)}`}</span>} />
+        <GroupedRow key={note.id} href={href('notes', note.id)} title={<span className="focus-clamp">{lead(note).text || 'Voice note'}</span>} subtitle={<span className="num">{`${shares.join(', ')} · ${shortDay(note.date)}`}</span>} />
       ))}
     </GroupedList>
   );

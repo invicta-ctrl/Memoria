@@ -26,6 +26,7 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'living.use': { type: 'living.use', pageId: 'note-1', passageId: 'note:note-1:x' },
   'living.refresh': { type: 'living.refresh', pageId: 'note-1', passages: [], gone: [] },
   'living.apply': { type: 'living.apply', pageId: 'note-1', steps: [], read: [] },
+  'note.addWords': { type: 'note.addWords', noteId: 'note-1', text: 'heard', by: 'ai' },
   'plan.start': { type: 'plan.start', setup: { id: 'setup', kind: 'setup', date: '2026-03-11', daysPerWeek: 3, equipment: ['none'], last: 'week' }, split: [], exercises: [] },
   'plan.mark': { type: 'plan.mark', mark: { id: 'undo:note-1', kind: 'undo', date: '2026-03-11' } },
   'plan.unmark': { type: 'plan.unmark', markId: 'note-1' },
@@ -83,6 +84,14 @@ describe('the person\u2019s own words', () => {
     const data = apply(seed(), { type: 'agents.setAccess', read: true, write: true });
     const result = run(data, command);
     expect(mine(result.ok ? result.data : data)).toEqual(expect.arrayContaining(mine(data)));
+  });
+
+  it.each(['ai', 'me'] as const)('stay when words by %s are added to a recording', (by) => {
+    const recorded = apply(seed(), { type: 'note.capture', text: '', source: 'voice', durationSec: 3 });
+    const noteId = recorded.notes[0]!.id;
+    const typed = apply(recorded, { type: 'note.addWords', noteId, text: 'my own', by: 'me' });
+    const after = apply(typed, { type: 'note.addWords', noteId, text: 'more', by });
+    expect(mine(after)).toEqual(expect.arrayContaining(mine(typed)));
   });
 
   it('leave with a note only when it is the one just saved', () => {

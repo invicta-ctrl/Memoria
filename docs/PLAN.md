@@ -38,6 +38,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | The profile has a photo, nickname and a bar for the share of life lived. Neat, few words, no technical details, and no thesis there for now ([direction.md](looks/player/direction.md)). The game-style look first chosen with it, with an avatar and floating 3D pieces, was dropped the same day |
 | 2026-12-26 | The whole app gets a formal, modern look: "Use a more photorealistic anatomy natural and realistic. More formal and modern", "palantir/anduril design langiage mixed with Apple HIG", and, with six pictures, "For the workout app and the launcher theme i want this exact look and feel of UI/UX". Rules: [studio/direction.md](looks/studio/direction.md) |
 | 2026-12-27 | The brain and notes come first, and no AI organises notes: they organise themselves by plain rules, and Earl decides |
+| 2026-12-27 | "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". So AI turns speech into words and helps find notes; it never files, tags, links, summarises or changes one |
 
 ## Tasks now
 
@@ -61,5 +62,5 @@ Known gaps in CURRENT.md are fixed with the area they belong to, or alone when E
 
 - **Reading run screenshots with AI.** It needs server code, which no accepted specification covers yet. The proposal uses Cloudflare.
 - **Adding and editing a person** in Network. Home's profile card needs it to show real details.
-- **Backend** (Phase 1 in SPEC.md): sync, transcription and remote MCP.
+- **Backend** (Phase 1 in SPEC.md): sync and remote MCP.
 - **Brain, first slice:** a read-only search of Earl's notes that shows Earl's own words first. It is a proposal in the private `Plan/` folder.

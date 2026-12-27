@@ -381,7 +381,7 @@ export interface Note {
   blocks: TextBlock[];
   /** Never sent to a model, and no living note reads it. */
   private?: boolean;
-  /** From the person's own words only. */
+  /** From the person's words only: typed, or written down from their voice. */
   tags: string[];
   links: string[];
   handles: string[];

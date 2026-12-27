@@ -7,7 +7,9 @@ import { goToSignIn } from './signed-out';
 import type { AppData } from './types';
 
 /** Offline, or without a server, the app simply stays open with what this device has. */
-export async function checkOwner(data: AppData, dispatch: ReturnType<typeof useAppData>['dispatch']): Promise<void> {
+export async function checkOwner(data: AppData, dispatch: ReturnType<typeof useAppData>['dispatch'], read: ReturnType<typeof useAppData>['read']): Promise<void> {
+  // A voice note still without words sends itself. It waits for nothing below, which needs a connection.
+  if (data.notes.some((n) => n.source === 'voice' && !n.private && !n.blocks[0]?.text && !n.blocks.some((b) => b.kind === 'derived'))) void import('./words').then((w) => w.sendWords(dispatch, read), () => undefined);
   const account = await getAccount();
   if (!account.ok) return;
   if (!account.value.signedIn) return goToSignIn();

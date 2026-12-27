@@ -61,7 +61,7 @@ export function SubjectPage({ part }: { part: string }) {
       <Decide
         key={key}
         heading="Also mention it"
-        items={mentions.slice(0, PAGE).map((note) => ({ noteId: note.id, to: key, why: `Names “${thing.title}”`, title: lead(note).text, subtitle: formatWhen(note.createdAt), href: href('notes', note.id) }))}
+        items={mentions.slice(0, PAGE).map((note) => ({ noteId: note.id, to: key, why: `Names “${thing.title}”`, title: lead(note).text || 'Voice note', subtitle: formatWhen(note.createdAt), href: href('notes', note.id) }))}
       />
       {topic && (
         <Sheet open={editing} onOpenChange={setEditing} title="Edit topic">
