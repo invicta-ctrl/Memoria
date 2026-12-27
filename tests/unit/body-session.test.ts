@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isAppData, readBackup, SCHEMA_VERSION } from '../../src/core/data-adapter';
+import { readBackup } from '../../src/core/backup';
+import { isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { splitFor } from '../../src/core/rules';
 import type { AppData, SplitSession, WorkoutSession } from '../../src/core/types';
 import { badSet, doneLogs, finish, goTo, markDone, minutes, openLift, parseLift, refresh, restsAfter, shiftRest, skipSet, typeSet, undoSet, written, type Lift } from '../../src/regions/body/session';

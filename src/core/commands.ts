@@ -5,8 +5,11 @@ import { changeHabits, type HabitCommand } from './habit-commands';
 import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
+import { withMap } from './mind-map';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
+import { changeTopics, retarget, type TopicCommand } from './topic-commands';
+import { foldName, topicNames } from './topics';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
 import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, Me, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
@@ -42,6 +45,7 @@ export type Command =
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
   | HabitCommand
+  | TopicCommand
   | { type: 'reset.complete'; minutes: number }
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
   | { type: 'task.complete'; taskId: string }
@@ -191,7 +195,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const derived = command.derived?.trim();
       const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
       const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
-      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
+      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'none', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
     case 'note.undoCapture': {
@@ -211,7 +215,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const parsed = parseInput(text);
       const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
       const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
-      const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
+      const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'none', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
     }
     case 'plan.start': {
@@ -380,6 +384,16 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
       return done({ ...data, body: { ...data.body, monthly } });
     }
+    case 'topic.rename':
+    case 'topic.addName':
+    case 'topic.removeName':
+    case 'topic.merge':
+    case 'link.accept':
+    case 'link.dismiss':
+    case 'link.undo': {
+      const result = changeTopics(data, command, at);
+      return 'message' in result ? fail(result.code, result.message) : done(withMap(result.data), [], result.id);
+    }
     case 'habit.toggle':
     case 'habit.add':
     case 'habit.set':
@@ -464,6 +478,10 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       else delete person.handle;
 
       const before = data.people.find((p) => p.id === id);
+      // A topic with the person's name was this person all along.
+      const same = data.topics.find((t) => topicNames(t).some((n) => foldName(n) === foldName(name)));
+      const also = [...new Set([...(before?.also ?? []), ...(before ? [before.name] : []), ...(same ? topicNames(same) : [])])].filter((n) => foldName(n) !== foldName(name));
+      if (also.length) person.also = also;
       // A rename carries over to everyone whose relations name this person.
       const relink = (other: Person): Person => {
         if (!before || before.name === name) return other;
@@ -479,7 +497,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const known = data.mind.nodes.some((n) => n.id === node.id);
       const nodes = known ? data.mind.nodes.map((n) => (n.id === node.id ? { ...node, createdAt: n.createdAt } : n)) : [...data.mind.nodes, node];
       const edges = known ? data.mind.edges : [...data.mind.edges, { id: `${node.id}>hub:network`, source: node.id, target: 'hub:network', kind: 'belongs' as const }];
-      return done({ ...data, people, mind: { nodes, edges } }, [], id);
+      const topics = same ? data.topics.filter((t) => t !== same) : data.topics;
+      const noteLinks = same ? retarget(data.noteLinks, `topic:${same.id}`, node.id) : data.noteLinks;
+      return done(withMap({ ...data, people, topics, noteLinks, mind: { nodes, edges } }), [], id);
     }
     case 'agents.setAccess': {
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };

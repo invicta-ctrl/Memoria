@@ -1,7 +1,8 @@
 // Domain types for every region. Everything here is plain JSON so the Phase 1 API can carry it unchanged.
 import type { HABIT_ICONS } from './habit-commands';
 
-export type RegionId = 'pulse' | 'mind' | 'notes' | 'body' | 'rhythm' | 'focus' | 'network';
+export const REGION_IDS = ['pulse', 'mind', 'notes', 'body', 'rhythm', 'focus', 'network'] as const;
+export type RegionId = (typeof REGION_IDS)[number];
 /** Local calendar day, YYYY-MM-DD. */
 export type DayKey = string;
 export type IsoDateTime = string;
@@ -377,6 +378,29 @@ export interface Note {
   handles: string[];
 }
 
+/** A thing notes link to by name that is not a person or a project: made by the first [[link]] that names it. */
+export interface Topic {
+  id: string;
+  name: string;
+  /** Other names for the same thing, old ones included. A link by any of them finds it. */
+  also: string[];
+  createdAt: IsoDateTime;
+}
+
+/** What the person decided about one suggested link. The note's own text is never touched. */
+export interface NoteLink {
+  /** Made from the pair, so the same pair decided on two devices is one record. */
+  id: string;
+  noteId: string;
+  /** 'topic:<id>', 'tag:<tag>', 'person:<id>', 'project:<id>' or 'note:<id>', as the Mind names its nodes. */
+  to: string;
+  state: 'linked' | 'dismissed';
+  /** Who suggested it. Only rules do. */
+  by: 'rule';
+  why: string;
+  at: IsoDateTime;
+}
+
 /* Network */
 
 /** Ego-centered rings, nearest first. Tension and enemy are drawn dashed. */
@@ -413,13 +437,16 @@ export type Person = {
   picture?: string;
   birthDate?: DayKey;
   facts: Fact[];
+  /** Earlier names, so that a [[link]] written with one still finds them. */
+  also?: string[];
 } & Partial<Record<RelationKey, string[]>>;
 
 /* Mind */
 
-export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person';
+export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person' | 'topic' | 'project';
 /** Life pillar for the Pillar Cluster morph. */
-export const PILLARS = ['academic', 'kawing', 'astral', 'body', 'mind', 'people'] as const;
+/** 'none' is shown as "Not sorted": nothing says where it belongs. */
+export const PILLARS = ['academic', 'kawing', 'astral', 'body', 'mind', 'people', 'none'] as const;
 export type Pillar = (typeof PILLARS)[number];
 
 export interface MindNode {
@@ -519,6 +546,8 @@ export interface AppData {
   rhythm: RhythmState;
   focus: FocusState;
   notes: Note[];
+  topics: Topic[];
+  noteLinks: NoteLink[];
   people: Person[];
   mind: MindState;
   core: CoreState;

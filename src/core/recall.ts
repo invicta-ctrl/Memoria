@@ -81,5 +81,9 @@ export function searchMemories(data: AppData, query: string): MindNode[] {
   // An added thought is part of its note, so it is not listed a second time.
   const listed = new Set(notes.map((n) => n.id));
   const inside = new Set(data.mind.edges.filter((e) => e.kind === 'adds' && listed.has(e.target)).map((e) => e.source));
-  return [...notes, ...searchMind(data.mind, query).filter((n) => !listed.has(n.id) && !inside.has(n.id))];
+  const rest = searchMind(data.mind, query).filter((n) => !listed.has(n.id) && !inside.has(n.id));
+  // A topic is also found by its other names, so an old one still works.
+  const word = fold(query.trim());
+  const known = new Set(data.topics.filter((t) => t.also.some((name) => fold(name).includes(word))).map((t) => `topic:${t.id}`));
+  return [...notes, ...rest, ...data.mind.nodes.filter((n) => known.has(n.id) && !rest.includes(n))];
 }
