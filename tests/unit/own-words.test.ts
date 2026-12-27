@@ -13,6 +13,7 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   // Refused for a note that was not just saved; the one it may take back has its own test below.
   'note.undoCapture': { type: 'note.undoCapture', noteId: 'note-1' },
   'note.addThought': { type: 'note.addThought', noteId: 'note-1', text: 'more' },
+  'note.addWords': { type: 'note.addWords', noteId: 'note-1', text: 'heard', by: 'ai' },
   'plan.start': { type: 'plan.start', setup: { id: 'setup', kind: 'setup', date: '2026-03-11', daysPerWeek: 3, equipment: ['none'], last: 'week' }, split: [], exercises: [] },
   'plan.mark': { type: 'plan.mark', mark: { id: 'undo:note-1', kind: 'undo', date: '2026-03-11' } },
   'plan.unmark': { type: 'plan.unmark', markId: 'note-1' },
@@ -38,21 +39,46 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'reset.complete': { type: 'reset.complete', minutes: 5 },
   'task.add': { type: 'task.add', projectId: 'steel', title: 'x' },
   'task.complete': { type: 'task.complete', taskId: 'task-steel-1' },
+  'task.progress': { type: 'task.progress', taskId: 'task-steel-1', by: 1 },
   'task.update': { type: 'task.update', taskId: 'task-steel-1', patch: { title: 'x' } },
   'task.remove': { type: 'task.remove', taskId: 'task-steel-1' },
   'matrix.update': { type: 'matrix.update', cellId: 'note-1', status: 'cast' },
   'me.save': { type: 'me.save', me: { nickname: 'x' } },
   'person.save': { type: 'person.save', person: { ...seed().people[1]!, name: 'Renamed Fixture' } },
   'agents.setAccess': { type: 'agents.setAccess', write: true },
+  'topic.rename': { type: 'topic.rename', topicId: 'topic-price-sheet', name: 'Prices' },
+  'topic.addName': { type: 'topic.addName', topicId: 'topic-price-sheet', name: 'Price list' },
+  'topic.removeName': { type: 'topic.removeName', topicId: 'topic-price-sheet', name: 'Price sheet' },
+  'topic.merge': { type: 'topic.merge', topicId: 'topic-price-sheet', intoId: 'topic-rca-thesis-matrix' },
+  'link.accept': { type: 'link.accept', noteId: 'note-1', to: 'topic:topic-price-sheet', why: 'x' },
+  'link.dismiss': { type: 'link.dismiss', noteId: 'note-1', to: 'note:note-2', why: 'x' },
+  'link.undo': { type: 'link.undo', linkId: 'link:note-1>topic:topic-price-sheet' },
 };
 
 const mine = (data: AppData) => data.notes.flatMap((n) => n.blocks.filter((b) => b.by === 'me').map((b) => JSON.stringify([n.id, b])));
+
+describe('topics and suggested links', () => {
+  it('change no note at all', () => {
+    const before = seed();
+    let data = before;
+    for (const type of ['link.accept', 'link.dismiss', 'link.undo', 'topic.addName', 'topic.rename', 'topic.merge'] as const) data = apply(data, EVERY[type]);
+    expect(data.notes).toEqual(before.notes);
+  });
+});
 
 describe('the person\u2019s own words', () => {
   it.each(Object.values(EVERY))('stay exactly as they were through $type', (command) => {
     const data = apply(seed(), { type: 'agents.setAccess', read: true, write: true });
     const result = run(data, command);
     expect(mine(result.ok ? result.data : data)).toEqual(expect.arrayContaining(mine(data)));
+  });
+
+  it.each(['ai', 'me'] as const)('stay when words by %s are added to a recording', (by) => {
+    const recorded = apply(seed(), { type: 'note.capture', text: '', source: 'voice', durationSec: 3 });
+    const noteId = recorded.notes[0]!.id;
+    const typed = apply(recorded, { type: 'note.addWords', noteId, text: 'my own', by: 'me' });
+    const after = apply(typed, { type: 'note.addWords', noteId, text: 'more', by });
+    expect(mine(after)).toEqual(expect.arrayContaining(mine(typed)));
   });
 
   it('leave with a note only when it is the one just saved', () => {

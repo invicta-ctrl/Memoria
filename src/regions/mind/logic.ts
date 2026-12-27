@@ -60,8 +60,8 @@ export function silhouette(count: number): Vec[] {
   });
 }
 
-/** Cluster centres, three across and two down, in PILLARS order so a three column legend matches. */
-export const clusterCentre = (index: number): Vec => [((index % 3) - 1) * 1.3, index < 3 ? 0.62 : -0.62, 0];
+/** Cluster centres, three across and two down, in PILLARS order so a three column legend matches. The last one, not sorted, sits in front of the middle. */
+export const clusterCentre = (index: number): Vec => (index === 6 ? [0, 0, 0.9] : [((index % 3) - 1) * 1.3, index < 3 ? 0.62 : -0.62, 0]);
 
 export function positions(nodes: MindNode[], layout: Layout): Map<string, Vec> {
   if (layout === 'cortex') return new Map(nodes.map((n) => [n.id, cortexPoint(hash(n.id, 1), hash(n.id, 2))]));
@@ -169,10 +169,14 @@ export function recordHref(node: MindNode, mind: MindState): string | null {
       const note = mind.nodes.find((n) => n.id === edge?.target);
       return note?.refId ? href('notes', note.refId) : href('notes');
     }
+    case 'topic':
+      return node.refId ? href('notes', 'topic', node.refId) : href('notes');
     case 'person':
       return node.refId ? href('network', 'person', node.refId) : href('network');
     case 'task':
       return node.refId ? href('focus', 'task', node.refId) : href('focus');
+    case 'project':
+      return href('focus');
     default:
       return href(node.region);
   }

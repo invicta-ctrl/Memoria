@@ -1,6 +1,5 @@
-// One note: the person's own words first, what was added to them, and the box that appends more.
-import { BackIcon } from '../../components/icons';
-import { useState, type FormEvent } from 'react';
+// One note: the person's own words first, what it is joined to, what was added, and the box that appends more.
+import { useMemo, useState, type FormEvent } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
@@ -8,18 +7,14 @@ import { useDraft } from '../../core/drafts';
 import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } from '../../core/notes';
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
+import { suggestionsFor } from '../../core/suggest';
+import { noteKeys } from '../../core/topics';
 import type { Note } from '../../core/types';
-import { formatWhen, noteMarks } from './logic';
-import { Found, Highlighted } from './parts';
-
-export function BackToNotes() {
-  return (
-    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={href('notes')}>
-      <BackIcon size={18} />
-      All notes
-    </a>
-  );
-}
+import { Decide } from './decide';
+import { formatWhen, noteMarks, subjectHref } from './logic';
+import { NoteMap } from './map';
+import { BackToNotes, Found, Highlighted, NoWords } from './parts';
+import { VoiceNote } from './voice';
 
 export function NoteDetail({ note }: { note: Note }) {
   const { data, dispatch } = useAppData();
@@ -27,14 +22,24 @@ export function NoteDetail({ note }: { note: Note }) {
   const [thought, setThought] = useDraft(`thought:${note.id}`);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const related = relatedNotes(data?.notes ?? [], note);
-  const marks = noteMarks(note, data?.people ?? []);
+  const all = data!;
+  const marks = useMemo(() => noteMarks(note, all), [note, all]);
+  const suggested = useMemo(() => suggestionsFor(all, note), [all, note]);
+  // A note already linked or suggested above is not listed a second time.
+  const related = useMemo(() => {
+    const shown = new Set([...noteKeys(all).get(note.id)!, ...suggested.map((s) => s.to)]);
+    return relatedNotes(all.notes, note).filter((r) => !shown.has(`note:${r.note.id}`));
+  }, [all, note, suggested]);
   const thoughts = thoughtsOf(note);
   const machine = derivedVersion(note);
-  const derived = version === 'derived' ? machine : undefined;
-  const words = originals(note);
+  // A recording starts with no words of the person's, and may have only the machine's.
+  const words = originals(note).filter((block) => block.text);
+  const derived = version === 'derived' || !words.length ? machine : undefined;
   // Someone else's words are in it too, so every turn says whose it is.
   const mixed = words.some((block) => block.by !== 'me');
+  const spoken = machine?.from?.name === 'your voice';
+  // Only a note that was saved as a recording; one saved with typed words stays as it was.
+  const recorded = note.source === 'voice' && !note.blocks[0]?.text;
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,32 +52,44 @@ export function NoteDetail({ note }: { note: Note }) {
     setThought('');
   };
 
+  const meta = (who: string, at: string) => (
+    <p className="notes-muted num">
+      {who} · <time dateTime={at}>{formatWhen(at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
+      {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
+    </p>
+  );
+
   return (
     <div className="notes-detail">
       <BackToNotes />
-      {machine && (
-        <SegmentedControl label="Version" options={[{ value: 'own', label: 'Own words' }, { value: 'derived', label: 'Derived' }]} value={version} onChange={setVersion} />
+      {machine && words.length > 0 && (
+        <SegmentedControl label="Version" options={[{ value: 'own', label: 'Own words' }, { value: 'derived', label: spoken ? 'From your voice' : 'Derived' }]} value={version} onChange={setVersion} />
       )}
       {/* The hero is the person's own words; words that are not theirs take a plain dashed card instead. */}
       {(derived ? [derived] : words).map((block) => (
-        <section key={block.id} className={`${block.by === 'me' ? 'hero' : 'card'} notes-entry notes-words`} aria-label={derived ? 'Derived version' : mixed ? authorLabel(block) : 'Captured words'}>
-          <p className="notes-muted num">
-            {derived ? 'Derived version · not your words' : mixed ? authorLabel(block) : 'Captured'} · <time dateTime={block.at}>{formatWhen(block.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
-            {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
-          </p>
+        <section key={block.id} className={`${block.by === 'me' ? 'hero' : 'card'} notes-entry notes-words`} aria-label={derived ? (spoken ? 'Words from your voice' : 'Derived version') : mixed ? authorLabel(block) : 'Captured words'}>
+          {meta(derived ? (spoken ? authorLabel(block) : 'Derived version · not your words') : mixed ? authorLabel(block) : recorded ? 'You' : 'Captured', block.at)}
           <p className="notes-text"><Highlighted text={block.text} /></p>
-          {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
+          {derived && !spoken && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
         </section>
       ))}
+      {!words.length && !machine && (
+        <section className="card notes-entry notes-words" aria-label="Recording">
+          {meta('You', note.createdAt)}
+          <p className="notes-text"><NoWords noteId={note.id} silent="No words" /></p>
+        </section>
+      )}
+      {recorded && <VoiceNote note={note} />}
       {marks.length > 0 && (
         <ul className="notes-meta" aria-label="Tags, people and links">
           {marks.map((mark) => (
-            <li key={mark.label}>
+            <li key={mark.href ?? mark.label}>
               {mark.href ? <a className={buttonVariants({ variant: 'secondary' })} href={mark.href}>{mark.label}</a> : <Pill tone="accent">{mark.label}</Pill>}
             </li>
           ))}
         </ul>
       )}
+      <NoteMap noteId={note.id} />
       {thoughts.length > 0 && (
         <section aria-labelledby="notes-thoughts">
           <h2 className="group-header" id="notes-thoughts">Added thoughts</h2>
@@ -87,6 +104,22 @@ export function NoteDetail({ note }: { note: Note }) {
         </section>
       )}
       <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
+      <form className="notes-composer" onSubmit={add}>
+        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
+        <Found text={thought} people={all.people} />
+        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
+      </form>
+      <Decide
+        heading="Suggested links"
+        items={suggested.map(({ to, title, why }) => ({
+          noteId: note.id,
+          to,
+          why,
+          title,
+          subtitle: why,
+          href: to.startsWith('note:') ? href('notes', to.slice(5)) : subjectHref(to),
+        }))}
+      />
       {/* Nothing in common, nothing shown. */}
       {related.length > 0 && (
         <GroupedList header="Related notes">
@@ -95,11 +128,6 @@ export function NoteDetail({ note }: { note: Note }) {
           ))}
         </GroupedList>
       )}
-      <form className="notes-composer" onSubmit={add}>
-        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
-        <Found text={thought} people={data?.people ?? []} />
-        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
-      </form>
     </div>
   );
 }

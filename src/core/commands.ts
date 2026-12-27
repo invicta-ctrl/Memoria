@@ -1,12 +1,16 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
 import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
-import { changeHabits, type HabitCommand } from './habit-commands';
+import { changeHabits, cleanAmount, MOST, round2, type HabitCommand } from './habit-commands';
 import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
+import { withMap } from './mind-map';
+import { derivedVersion } from './notes';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
+import { changeTopics, retarget, type TopicCommand } from './topic-commands';
+import { foldName, topicNames } from './topics';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
 import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, Me, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
@@ -21,6 +25,8 @@ export type Command =
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
+  /** The words of a voice note: a machine's from the recording, once, or the person's own writing of them. */
+  | { type: 'note.addWords'; noteId: string; text: string; by: 'ai' | 'me' }
   | { type: 'plan.start'; setup: Extract<PlanMark, { kind: 'setup' }>; split: SplitSession[]; exercises: Exercise[] }
   | { type: 'plan.mark'; mark: PlanMark }
   | { type: 'plan.unmark'; markId: string }
@@ -42,10 +48,15 @@ export type Command =
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
   | HabitCommand
+  | TopicCommand
   | { type: 'reset.complete'; minutes: number }
-  | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
+  /** `target`, `unit` and `step` are all there or all left out: the amount to reach. */
+  | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string; target?: number; unit?: string; step?: number }
   | { type: 'task.complete'; taskId: string }
-  | { type: 'task.update'; taskId: string; patch: { title?: string; due?: DayKey | null; delegateTo?: string | null; status?: Exclude<TaskStatus, 'done'> } }
+  /** `target`, `unit` and `step` change together; all three null takes the amount away. */
+  | { type: 'task.update'; taskId: string; patch: { title?: string; due?: DayKey | null; delegateTo?: string | null; status?: Exclude<TaskStatus, 'done'>; target?: number | null; unit?: string | null; step?: number | null } }
+  /** Adds `by` to the amount (or takes it away, down to 0), or sets it to `amount`. At the target the task is finished. */
+  | { type: 'task.progress'; taskId: string; by?: number; amount?: number }
   | { type: 'task.remove'; taskId: string }
   | { type: 'matrix.update'; cellId: string; status: MatrixCell['status']; strengthMpa?: number }
   | { type: 'person.save'; person: Omit<Person, 'id'> & { id?: string } }
@@ -151,6 +162,13 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
   const event = (fields: Omit<MemoryEvent, 'id' | 'at' | 'day'> & { day?: DayKey }): MemoryEvent => ({ id: ctx.newId('evt'), at, day: today, ...fields });
   const tasks = (next: Task[]): AppData => ({ ...data, focus: { ...data.focus, tasks: next } });
   const findTask = (id: string) => data.focus.tasks.find((t) => t.id === id);
+  const putTask = (task: Task) => tasks(data.focus.tasks.map((t) => (t.id === task.id ? task : t)));
+  // The one way a task is finished, so the Mind node, the deep work tick and a linked priority always follow.
+  const finish = (task: Task): CommandResult => {
+    const track = trackOf(data, task.projectId);
+    const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? TRACK_PILLAR[track] : 'mind' })];
+    return done(putTask({ ...task, status: 'done', completedAt: at }), events, task.id);
+  };
 
   // Every `date` records something that happened, so it cannot be malformed or still to come.
   if ('date' in command && command.date !== undefined && !(isDayKey(command.date) && command.date <= today)) return fail('invalid', 'The date must be today or earlier.');
@@ -184,21 +202,22 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
 
     case 'note.capture': {
       const own = command.text.trim();
-      if (!own) return fail('invalid', 'The note is empty.');
+      // A recording is a note before it has words.
+      if (!own && !(command.source === 'voice' && command.durationSec)) return fail('invalid', 'The note is empty.');
       const id = ctx.newId('note');
       const { tags, links, handles } = parseInput(own);
       const date = command.date ?? today;
       const derived = command.derived?.trim();
       const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
       const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
-      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
+      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60) || 'Voice note', pillar: 'none', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
     case 'note.undoCapture': {
       // The one way a note leaves: taking back what was saved a moment ago. AI tools do not get it.
       const note = data.notes.find((n) => n.id === command.noteId);
       if (!note) return fail('not_found', 'That note no longer exists.');
-      const untouched = note.blocks.every((b) => b.kind !== 'thought');
+      const untouched = note.blocks.every((b) => b.kind !== 'thought') && note.blocks.filter((b) => b.by === 'me').length < 2;
       if (!untouched || note !== data.notes[0] || ctx.now.getTime() - Date.parse(note.createdAt) > UNDO_MS) return fail('invalid', 'That note is no longer the one just saved, so it stays.');
       return done(withoutNote(data, note));
     }
@@ -211,8 +230,24 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const parsed = parseInput(text);
       const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
       const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
-      const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
+      const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'none', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
+    }
+    case 'note.addWords': {
+      const note = data.notes.find((n) => n.id === command.noteId);
+      if (!note || note.source !== 'voice') return fail('not_found', 'That voice note no longer exists.');
+      const text = command.text.trim();
+      if (!text) return fail('invalid', 'Write the words first.');
+      const machine = command.by === 'ai';
+      if (machine && derivedVersion(note)) return fail('invalid', 'That note has its words already.');
+      const id = ctx.newId('words');
+      const block: TextBlock = machine ? { id, kind: 'derived', by: 'ai', text, at, from: { name: 'your voice' } } : { id, kind: 'original', by: 'me', text, at };
+      // What was said counts like what was typed: the same plain rules read its tags, people and links. No model files anything.
+      const parsed = parseInput(text);
+      const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+      const next: Note = { ...note, blocks: [...note.blocks, block], tags: merge(note.tags, parsed.tags), links: merge(note.links, parsed.links), handles: merge(note.handles, parsed.handles) };
+      // Nothing else happened, so no event is kept and no habit is ticked; the map follows from the saved note.
+      return done(withMap({ ...data, notes: data.notes.map((n) => (n.id === note.id ? next : n)) }), [], id);
     }
     case 'plan.start': {
       const { setup, split, exercises } = command;
@@ -380,6 +415,16 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const monthly = [...data.body.monthly.filter((m) => m.month !== snapshot.month), snapshot].sort((a, b) => a.month.localeCompare(b.month));
       return done({ ...data, body: { ...data.body, monthly } });
     }
+    case 'topic.rename':
+    case 'topic.addName':
+    case 'topic.removeName':
+    case 'topic.merge':
+    case 'link.accept':
+    case 'link.dismiss':
+    case 'link.undo': {
+      const result = changeTopics(data, command, at);
+      return 'message' in result ? fail(result.code, result.message) : done(withMap(result.data), [], result.id);
+    }
     case 'habit.toggle':
     case 'habit.add':
     case 'habit.set':
@@ -401,18 +446,17 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (!trackOf(data, command.projectId)) return fail('not_found', 'That project does not exist.');
       if (command.due && !isDayKey(command.due)) return fail('invalid', badDue);
       if (overLimit(data, command.projectId)) return fail('task_limit', limitMessage);
+      const { target, unit, step } = command;
+      const amount = target === undefined && unit === undefined && step === undefined ? {} : cleanAmount(target, unit, step);
+      if (typeof amount === 'string') return fail('invalid', amount);
       const id = ctx.newId('task');
-      const task: Task = { id, projectId: command.projectId, title, status: 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()) };
+      const task: Task = { id, projectId: command.projectId, title, status: 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()), ...amount };
       return done(tasks([...data.focus.tasks, task]), [], id);
     }
     case 'task.complete': {
       const task = findTask(command.taskId);
       if (!task) return fail('not_found', 'That task no longer exists.');
-      if (task.status === 'done') return done(data);
-      const next = data.focus.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' as const, completedAt: at } : t));
-      const track = trackOf(data, task.projectId);
-      const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? TRACK_PILLAR[track] : 'mind' })];
-      return done(tasks(next), events, task.id);
+      return task.status === 'done' ? done(data) : finish(task);
     }
     case 'task.update': {
       const task = findTask(command.taskId);
@@ -426,7 +470,33 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (patch.due !== undefined) { if (patch.due) updated.due = patch.due; else delete updated.due; }
       if (patch.delegateTo !== undefined) { if (patch.delegateTo?.trim()) updated.delegateTo = patch.delegateTo.trim(); else delete updated.delegateTo; }
       if (patch.status !== undefined) { updated.status = patch.status; delete updated.completedAt; }
-      return done(tasks(data.focus.tasks.map((t) => (t.id === task.id ? updated : t))), [], task.id);
+      const { target, unit, step } = patch;
+      if (target === null && unit === null && step === null) {
+        delete updated.target;
+        delete updated.unit;
+        delete updated.step;
+        delete updated.amount;
+      } else if (target !== undefined || unit !== undefined || step !== undefined) {
+        const amount = cleanAmount(target ?? undefined, unit ?? undefined, step ?? undefined);
+        if (typeof amount === 'string') return fail('invalid', amount);
+        Object.assign(updated, amount);
+      }
+      // A target lowered to what is already done is reached, so the task finishes as an amount would finish it.
+      const reached = updated.status === 'active' && updated.target !== undefined && updated.target < (task.target ?? 0) && (updated.amount ?? 0) >= updated.target;
+      return reached ? finish(updated) : done(putTask(updated), [], task.id);
+    }
+    case 'task.progress': {
+      const task = findTask(command.taskId);
+      if (!task) return fail('not_found', 'That task no longer exists.');
+      if (task.status !== 'active') return fail('invalid', 'That task is not open.');
+      if (task.target === undefined) return fail('invalid', 'That task has no amount to count.');
+      const { by, amount: set } = command;
+      if ((by === undefined) === (set === undefined) || (by !== undefined && !(Number.isFinite(by) && by !== 0))) return fail('invalid', 'Enter an amount to add or take away.');
+      if (set !== undefined && !between(set, 0, MOST)) return fail('invalid', 'Enter an amount from 0 to 100,000.');
+      const next = round2(set ?? Math.min(MOST, Math.max(0, (task.amount ?? 0) + by!)));
+      const { amount: _, ...rest } = task;
+      const moved: Task = next ? { ...rest, amount: next } : rest;
+      return next >= task.target ? finish(moved) : done(putTask(moved), [], task.id);
     }
     case 'task.remove': {
       if (!findTask(command.taskId)) return fail('not_found', 'That task no longer exists.');
@@ -464,6 +534,10 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       else delete person.handle;
 
       const before = data.people.find((p) => p.id === id);
+      // A topic with the person's name was this person all along.
+      const same = data.topics.find((t) => topicNames(t).some((n) => foldName(n) === foldName(name)));
+      const also = [...new Set([...(before?.also ?? []), ...(before ? [before.name] : []), ...(same ? topicNames(same) : [])])].filter((n) => foldName(n) !== foldName(name));
+      if (also.length) person.also = also;
       // A rename carries over to everyone whose relations name this person.
       const relink = (other: Person): Person => {
         if (!before || before.name === name) return other;
@@ -479,7 +553,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const known = data.mind.nodes.some((n) => n.id === node.id);
       const nodes = known ? data.mind.nodes.map((n) => (n.id === node.id ? { ...node, createdAt: n.createdAt } : n)) : [...data.mind.nodes, node];
       const edges = known ? data.mind.edges : [...data.mind.edges, { id: `${node.id}>hub:network`, source: node.id, target: 'hub:network', kind: 'belongs' as const }];
-      return done({ ...data, people, mind: { nodes, edges } }, [], id);
+      const topics = same ? data.topics.filter((t) => t !== same) : data.topics;
+      const noteLinks = same ? retarget(data.noteLinks, `topic:${same.id}`, node.id) : data.noteLinks;
+      return done(withMap({ ...data, people, topics, noteLinks, mind: { nodes, edges } }), [], id);
     }
     case 'agents.setAccess': {
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };

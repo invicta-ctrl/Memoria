@@ -4,6 +4,70 @@
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Checkpoint, 2026-12-27, 21:00 (Asia/Manila)
+
+This section is newer than everything below it, and wins over it. Below it, the parts about the figure, Focus, sync being next and the folders beside this one are out of date.
+
+**In `main` and live:** Focus as rows (pull request 28), topics with suggested links (29), voice into words through Workers AI (30).
+
+### What Earl asked for on 2026-12-27
+
+- "do not focus too much on the 3d figure, focus on the brain, notes, no ai organising of notes, setup cloudflare workers ai, and make sure that the notes, brain, is all working and are a priority"
+- Self-updating notes: accepted, "Yes, build it so". Rules: `docs/living/spec.md` on its branch. AI writes separate pages only, never his notes.
+- "make sure to reset and strip the app clean so that it will be started from scratch and set up like how a new app is downloaded and everything". This ends "Retain the sample data for now". Earl presses the erase himself; no session erases the live data.
+- Only two folders of notes are to be connected. He connects them himself in the app; their names and paths stay out of this repository.
+- "Merge all and finish the work now" and "finish open pr, merge, and delete additional branches now".
+- "utilize multiple and appropriate skills from astral router"
+
+### GitHub cannot run its checks
+
+Its answer: "recent account payments have failed or your spending limit needs to be increased". Until Earl settles that, a pull request is merged on a complete local run of its last commit: typecheck, tokens, unit, build, budget, script tests, check-repo, privacy scan and all five browser projects, with the results and the commit id in its text. Look first whether GitHub runs again.
+
+At most two browser projects at a time on this PC, each with its own `E2E_PORT` (two apart), signed-in file and output folder; `update` alone and last.
+
+### Open work, in this order
+
+| Branch | State | Next |
+|---|---|---|
+| `fix/mind-daily` | Mind with thousands of notes, Back keeps your place, other word endings in search. Complete; its last full run was going when this was written | If its pull request is open and its text shows a full green run on its last commit, merge it. Then delete it and `test/notes-mind`, which it contains |
+| `feat/living-notes` (`9813a4e`) | Self-updating notes, joined with voice, saved data version 9. Typecheck and 693 unit tests pass; not opened in a browser since the join | The list below |
+| `feat/living-sources` (`64ca6d2`) | Folders and imported files. Its own tests passed | Is merged into `feat/living-notes`, not into `main` |
+| `feat/fresh-start` (`53efc32`) | Empty start: sample data moved to test fixtures, empty screens part way, unfinished commit | Finish the empty screens; the guided first run; "Start from scratch" in Core; the safe erase on the server; then main, full run |
+| `feat/device-sync` (`2ba90c9`) | Plan only, in `docs/sync/` | Last, because it needs a rule for every command the others add |
+| `feat/live-figure` (`05dfe2d`) | Moving 3D body, paused by Earl. Its newest model is not reviewed | Nothing until Earl says so |
+
+**`feat/living-notes`, what is left:**
+
+1. Merge `fix/mind-daily`, then `main`.
+2. Merge `feat/living-sources`. A file passage opens at `href('notes', 'file', passage.source.slice(5), textKey(passage.id))`.
+3. Removed means removed: words of a removed or switched-off source, and of a note made private, also leave a page's History, the saved data and later backups. Today they stay in History.
+4. Matching a page against a large folder takes 0.7 s in one piece. Match once for each changed source. No block over 0.2 s at 4x slowdown with 3,000 files.
+5. The folder watcher loads late and only when a source exists; at least 1 kB of the 95 kB first load to spare.
+6. Browser tests: a private recording is never sent; nothing of a switched-off source is in a request to `/api/revise`; both AI routes answer "off" on the test server.
+7. Search finds living pages, after Earl's own notes; backup and restore carry them, never the text of files.
+8. The page: Now, Decided and Open come right after the title, "1 note left out" after them; Delete is a plain button that asks and can be undone.
+9. Full local run, pictures looked at, pull request.
+
+What the models really did is in `docs/living/model-tests.md`: every model obeyed an instruction planted in a note, so the checks around the model must stay. They were fitted on 28 made-up notes: the first real pages are a trial.
+
+### Later
+
+- Search by meaning (part 2 of the Workers AI work): 8-bit vectors on the device, only when the ordinary search finds fewer than two good results, off until Earl switches it on.
+- One old note a day on Home, with the reason, without AI (change 8 of the second-brain research).
+- Small faults seen in topics: a refused suggestion can return after another name is removed; a web address with an unusual ending can give a suggestion; a person and a project can share a name.
+
+### Asked, not answered
+
+- Should Earl be able to edit and delete his own notes, with undo and the old version kept?
+- Is the chat archive inside one of his two folders to be left out? (Suggested: yes.)
+- Does "private" also mean that a note is never copied to the server by sync, or only never sent to AI?
+- Labels under the icons of the bottom bar.
+
+### On the laptop
+
+- `D:\Documents\Projects\Memoria-archive\2026-12-27` has every branch as of that evening (`all-branches.bundle`), and the pictures, briefs and tools of the folders that were removed, `Memoria-handoff` and its `shoot.mjs` among them.
+- Worktrees are in `Memoria\worktrees`: `review` (Mind), `living`, `folders`, `fresh`, `sync`, `figure3d`, and `figure-tools`, which is not a worktree. `.claude\worktrees\shell-redesign` is merged and can go once nothing holds it open. The empty `Memoria-*` folders can go after a restart.
+
 ## Where it stands, 2026-12-26, 18:15 (Asia/Manila)
 
 This section is newer than everything below it, and wins over it.

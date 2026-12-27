@@ -1,5 +1,5 @@
 // One node as a list row: the way into every node that does not need the canvas.
-import { CircleIcon, BarbellIcon, HashIcon, CommentIcon, NotePencilIcon, CheckSquareIcon, UserIcon, type IconType } from '../../components/icons';
+import { CircleIcon, BarbellIcon, HashIcon, CommentIcon, NotePencilIcon, CheckSquareIcon, UserIcon, NetworkIcon, CrosshairIcon, type IconType } from '../../components/icons';
 import { GroupedRow, Pill } from '../../components';
 import { PILLAR_LABELS, pillarToken } from '../../core/rules';
 import type { MindNode, MindNodeKind, MindState } from '../../core/types';
@@ -13,6 +13,8 @@ const KINDS: Record<MindNodeKind, [IconType, string]> = {
   task: [CheckSquareIcon, 'Finished task'],
   tag: [HashIcon, 'Tag'],
   person: [UserIcon, 'Person'],
+  topic: [NetworkIcon, 'Topic'],
+  project: [CrosshairIcon, 'Project'],
 };
 
 export function NodeRow({ node, mind, onTag }: { node: MindNode; mind: MindState; onTag: (label: string) => void }) {

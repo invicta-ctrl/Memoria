@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { clearRecordings } from '../../core/recordings';
 import { applyUpdate, useUpdateReady } from '../../pwa';
 import { useSaveCopy } from './use-save-copy';
 import './core-hub.css';
@@ -14,7 +15,7 @@ export function AppControls() {
 
   const confirm = () => {
     setStep('busy');
-    reset().then(() => setStep('done'), () => setStep('failed'));
+    reset().then(clearRecordings).then(() => setStep('done'), () => setStep('failed'));
   };
   // Read after the reset has rendered, so a save that failed is never reported as done.
   const message = step === 'failed' ? 'The reset did not work. Try again.'

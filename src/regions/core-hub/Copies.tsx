@@ -1,7 +1,7 @@
 // Copies of everything: save one outside the app, bring one back, and see how safely this device keeps the data.
 import { useEffect, useRef, useState } from 'react';
 import { Button, GroupedList, GroupedRow } from '../../components';
-import { readBackup } from '../../core/data-adapter';
+import { readBackup } from '../../core/backup';
 import { useAppData } from '../../core/data-context';
 import { dayKey } from '../../core/dates';
 import type { Space } from '../../core/device-store';
@@ -63,7 +63,7 @@ export function Copies() {
     try {
       const [{ noteFiles }, { zip }, { saveFile }] = await Promise.all([import('../../core/export'), import('../../core/zip'), import('../../core/save-file')]);
       const now = new Date();
-      if (await saveFile(`memoria-notes-${dayKey(now)}.zip`, zip(noteFiles(data.notes), now), 'application/zip')) setMessage({ text: 'Notes saved, one file each.' });
+      if (await saveFile(`memoria-notes-${dayKey(now)}.zip`, zip(noteFiles(data.notes, data), now), 'application/zip')) setMessage({ text: 'Notes saved, one file each.' });
     } catch {
       setMessage({ text: 'The notes could not be saved as files. Try again.', bad: true });
     }

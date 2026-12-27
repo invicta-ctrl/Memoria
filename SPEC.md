@@ -1,12 +1,12 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend. Its server part is the owner's sign-in and profile, and the shared copy that keeps the owner's devices the same ("Sync"). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds the rest of a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its server parts are the owner's sign-in and profile, the shared copy that keeps the owner's devices the same ("Sync"), and turning a recording into words ([AI](#ai)). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds the rest of a Cloudflare backend under the same screens.
 
 ## Scope
 
 In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, the owner's sign-in with a first-time setup, and hosting on Cloudflare Workers.
 
-Not in Phase 0: more than one account, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
+Not in Phase 0: more than one account, any AI beyond what [AI](#ai) says, and real devices or vault access. Cloudflare deploys every push to `main`.
 
 ## Slices
 
@@ -26,11 +26,11 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 | Id | Name | Hero | What it holds |
 |---|---|---|---|
 | `pulse` | Pulse | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
-| `mind` | Mind | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
-| `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
+| `mind` | Mind | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links, and a Show suggestions switch, off at first, that draws the names notes use without a link as dashed lines that count as nothing), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Topics and linked projects are nodes of their own kinds. A No links yet button shows the notes that nothing is linked to. Then a search that looks inside notes and finds a topic by any of its names, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, topics, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
+| `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a machine's version marked apart, added thoughts, search with own words first, related notes. Stopping a recording saves it, closing the sheet keeps it unsaved and only Discard throws it away; its words arrive by themselves ([AI](#ai)), and it plays from the note. `#/notes/voice` opens voice capture without asking for the microphone before a press. A note lists what it is joined to, draws it as a small still map, and offers suggested links below the box for a new thought, which stays in view only while in use. Beside the list, All, Topics, People and Dates (`#/notes/topics`, `/people`, `/dates`) with their counts, and No links yet. A thing's page is `#/notes/topic/<id>`, or `tag:`, `person:` or `project:` and its id: its notes by date, newest first, then Also mention it. See "Topics and suggested links" |
 | `body` | Body | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the week as tall pills, today in orange, with a tick for done, a ring for still to do and "rest" on an empty day; today's sessions with how many are done, the next one with Start and Change and the others as rows that open it or what was logged; "A rest day." with a way to start a workout; then kcal and protein left, opening Eat; then Your day, what was logged and what is still planned in time order, with Log food and Add a run; with no workout and no plan, one line and New workout), Train (pill filters by the groups the workouts really have, then a card for each saved workout and weekly run with its worked muscles, time, days, Start and Change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), a workout's detail at `#/body/workout/<id>/details` (figure front or back, sets, minutes, exercises, muscles, the exercise list, Start and Edit), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
 | `rhythm` | Rhythm | How many of today's habits are left, the week, and a row for each habit that fills with its progress | A sheet for each habit (amount, skip, undo, last 7 days, sleep form), new, edit and archive, mental reset timer. `#/rhythm/statistics` and `#/rhythm/statistics/<habit id>` show the month, four numbers, the week and the year |
-| `focus` | Focus | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
+| `focus` | Focus | How many tasks due today are left, the week, and a row for each task that fills when it has an amount | Today: overdue first, then by due date, then what was finished today; a row's round button adds a step or finishes, and a finish can be undone. Then Kawing & Co.'s four places, three projects and the notes that name the next deadline. A sheet for each task (amount, move, undo, due and with; its form parks, deletes and keeps every field). `#/focus/projects` fills each project by tasks finished out of all but parked, holds the Astral pointers, and `#/focus/projects/<id>` lists one with its parked and finished ones. `#/focus/calendar` is the month grid and the day's agenda. `#/focus/statistics` and `#/focus/statistics/<project id>` show the month, four numbers (finished, on time, days in a row with something finished, overdue), the week by project and the year by month. `#/focus/new` and `#/focus/task/<id>` open the add form and the task's sheet |
 | `network` | Network | Number of people | Search and the list first, then the 3D social web centered on you or a flat 2D view (Show map goes to it), bloodlines filter, person profile with own and derived facts kept apart and a private badge. The map draws only while it can be seen. `#/network/person/<id>` opens a profile |
 
 **A lift, set by set.** The tabs are hidden. In order: Back, the workout's name and End; the figure with the current exercise's muscles lit; a smoked panel with one muscle picture for each exercise to jump between, a line of sets done with the elapsed time, the rest with 15 seconds less, Skip rest and 15 more, the exercise with last time's sets, its sets, weight and reps or seconds, typed or stepped, Done with that exercise's rest, and Skip this set; then what is next, openable in any order.
@@ -59,6 +59,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 | `POST /api/session`, `DELETE /api/session` | Signs in and out |
 | `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
 | `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
+| `POST /api/transcribe` | A recording in, its words out. See [AI](#ai) |
 
 - **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
 - **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
@@ -94,6 +95,37 @@ Earl's word of 2026-12-26: "I want them to all sync and share data right now". *
 |---|---|
 | `POST /api/sync` | Takes a device's changes if it has seen everything, and answers with what it missed, in pages |
 | `GET /api/sync/live` | A WebSocket that only says that something changed. Checks the session and the `Origin` |
+
+## AI
+
+Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". AI turns speech into words. It never files, tags, links, summarises or changes a note, and the app works without it.
+
+**A voice note.** Record, stop, and it is saved: the note at once, with its sound kept on the device. Then the sound goes to `POST /api/transcribe` and the words come back.
+
+**A sheet closed while recording** (X, swipe, Back, Escape, a tap outside) keeps what was said as the one unsaved recording, also over a reload. Opening voice again shows it with Save and Discard, and nothing else can be recorded until one of the two is pressed. Only Discard, or a reset, throws it away. A reload or a closed app **while the recorder is still running** loses that recording: nothing is written until it stops.
+
+**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, on "Delete and reset" in Core, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words and is not stored there. After words, silence or "could not be read" it is sent again only when "Try again" is pressed. One that got no answer, or was told full, busy, off or signed out, goes again the next time the app asks, and not a second time for the same press.
+
+- The words are a `derived` block by `ai`, "from your voice", labelled "Made by AI from your voice". A correction is a new block by `me`; neither replaces the other, and no command changes a `me` block. A correction starts from the machine's words and cannot be saved unchanged.
+- Tags, links and `@handles` in the words are read by the same plain rules as in typed text. No model reads a note for filing.
+- A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, off, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
+- Silence gets no words: an answer with under one second of speech, or fewer than two letters or numbers, adds nothing.
+- Suggested links read only the person’s own words ([Topics and suggested links](#topics-and-suggested-links)), so a machine’s words suggest none.
+- Saved data is version 8: a voice note may have no words yet. The upgrade changes nothing saved before. A build from before version 8 sets such data aside instead of writing over it.
+
+**The server** (`worker/transcribe.ts`). The same sign-in and `Origin` checks as other writes, then the request goes unread to the Durable Object, which may use 30 s of CPU where a free Worker has 10 ms. It takes `audio/webm` or `audio/mp4` whose first bytes agree, at most 10 minutes and 10 MiB, and asks `@cf/openai/whisper-large-v3-turbo` to transcribe, never translate, with no language named (one sentence may mix English and Tagalog), the voice-activity filter on. Nothing is stored or logged, neither sound nor words; Cloudflare lists the model as keeping no data. The app shows the words as text only.
+
+**Limits** (`worker/ai.ts`), our own, per UTC day, whatever the account's plan:
+
+| Use | A day |
+|---|---|
+| Voice to words | 60 minutes of audio (about 2,800 of the account's 10,000 free neurons, which another app shares) |
+| Living notes (not built yet) | 1,500 neurons |
+| Search by meaning (not built yet) | 500 neurons |
+
+A recording is counted before the model runs, by the claimed length or what its size shows, whichever is more, then put right to the model's own length. A model that fails counts nothing, except one that ran out of time. Answers: 429 full for today, 503 busy (both with `Retry-After`), 501 off (no model behind the binding, as in local development), 502 could not, 400, 413 or 415 refused. A client that lied about a length could pass the limit by one recording, once.
+
+**Local development** runs Wrangler with `--local`, under which the `AI` binding has no model behind it: neither a test nor a preview reaches the real account or needs a Cloudflare sign-in. A deploy needs nothing for AI beyond the `ai` binding in `wrangler.jsonc`.
 
 ## Contracts for region writers
 
@@ -142,9 +174,15 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `priority.toggle` | `done` | No priority. Marking a linked priority done also completes its Focus task; undoing leaves the task done |
 | `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
 | `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
-| `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
+| `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text, unless it is a recording (`voice` with `durationSec`), which starts with an empty block of the person's |
 | `note.undoCapture` | `noteId` | Not the note saved last, older than two minutes, or added to since. Never offered to AI tools |
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
+| `note.addWords` | `noteId`, `text`, `by` (`ai` or `me`) | Not a voice note, empty text, a second machine version. It keeps no event |
+| `topic.rename`, `topic.addName` | `topicId`, `name` | Gone topic; a name that is empty, over 80 characters, holds `[ ] \|`, or belongs to another topic, a person or a project. A rename keeps the old name as another name |
+| `topic.removeName` | `topicId`, `name` | Gone topic, not one of its other names. If notes still link by it, it becomes a topic again |
+| `topic.merge` | `topicId`, `intoId` | A gone topic, or the same one twice. `intoId` keeps every name and accepted link |
+| `link.accept`, `link.dismiss` | `noteId`, `to` (a key, see below), `why` | Unknown note or target, a note to itself. Deciding the same pair again replaces the record |
+| `link.undo` | `linkId` | No such decision |
 | `routine.save` | `workout` (`name`, `restSec`, `items`; with `id` to edit), `weekdays` | No name or exercise, unknown exercise, both or neither of reps and seconds, a number out of range (sets 1 to 20, reps 1 to 1000, seconds 5 to 3600, rest 0 to 900, load 0 to 1000), a day twice or not 0 to 6, a gone workout. It writes one row of the weekly split for each weekday; a row that stays keeps its id and time |
 | `routine.delete` | `workoutId` | Gone workout. Its rows of the split go, logged sessions stay |
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `workoutId?`, `run?`, `date?`, `key?` (one finished session: sent again, it is saved once; what differs changes the saved one as `workout.edit` does, the one with more sets winning, and no set of either is lost) | Unknown exercise, reps, seconds or load out of range, run without a positive distance and time |
@@ -163,16 +201,17 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `habit.save` | `habit` (`label`, `detail?`, `icon?`, `target?`, `unit?`, `step?`, `days?`; with `id` to edit) | No name or over 60 characters, a name twice, an unknown icon, target, unit and step not all there or out of range (target to 100,000, step to the target, unit 1 to 12 characters), days empty, twice or not 0 to 6, a target on one that ticks itself |
 | `habit.archive` | `habitId`, `archived` | Unknown habit |
 | `reset.complete` | `minutes` | Outside 1 to 240 |
-| `task.add` | `projectId`, `title`, `due?`, `delegateTo?` | Fifth active Kawing task (`task_limit`) |
+| `task.add` | `projectId`, `title`, `due?`, `delegateTo?`, `target?`, `unit?`, `step?` | Fifth active Kawing task (`task_limit`); target, unit and step not all there or out of range (a habit's limits) |
 | `task.complete`, `task.remove` | `taskId` | Unknown task |
-| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`) | The Kawing limit |
+| `task.update` | `taskId`, `patch` (`title`, `due`, `delegateTo`, `status` of `active` or `parked`, `target`, `unit`, `step`) | The Kawing limit; an amount not all there or out of range. All three null take the amount away. A target lowered to or below the amount finishes an active task as `task.complete` does it |
+| `task.progress` | `taskId`, and `by` or `amount` | No target, a task that is not active, both or neither, `by` of 0, an amount outside 0 to 100,000. `by` adds or takes away down to 0; at the target the task is finished as `task.complete` does it |
 | `matrix.update` | `cellId`, `status`, `strengthMpa?` | Unknown cylinder, strength outside 0 to 200 |
-| `person.save` | `person` (with `id` to edit) | Name empty, taken or holding `[ ] \|`; handle taken; bad ring or closeness |
+| `person.save` | `person` (with `id` to edit) | Name empty, taken or holding `[ ] \|`; handle taken; bad ring or closeness. A rename keeps the old name in `also`, and a topic with the person's name goes into the person |
 | `agents.setAccess` | `read?`, `write?` | |
 
 A `date` is `YYYY-MM-DD`, today or earlier; it defaults to today. A `due` date may be ahead. Error codes are `invalid`, `not_found`, `task_limit` and `unavailable`, and each message is written to be shown.
 
-- A voice note keeps the words and the length, not the audio. Phase 0 has no transcription, so the person types what they said.
+- A voice note keeps its words and length in the saved data, and its audio on the device that recorded it, with no time limit, outside the saved data ([AI](#ai) says where and until when). `src/core/words.ts` sends what waits and `src/core/recordings.ts` keeps it; screens call those, never the network or storage.
 - A priority belongs to its `date`. Show it only when that is today.
 
 ### Derived values
@@ -194,7 +233,14 @@ habitStart(data, habit): DayKey | undefined
 habitStreak(data, habit, today), habitBest(data, habit, today, since?): number
 fullDay(data, day, today?): boolean; fullDayStreak(data, today), fullDayBest(data, today, since?): number
 successRate(data, today, days | null, habitId?): { done, planned, percent }
-// Focus
+// Focus. core/focus.ts takes the tasks to count
+dayShare(tasks, day): { done, due, share }           // due that day and finished by the end of it; the last saved due date counts
+projectShare(tasks): { done, total, share }          // finished out of all but parked
+overdue(tasks, today), finishedBetween(tasks, from?, to?): Task[]
+onTime(finished): percent | null                     // of those that had a due date
+finishingStreak(tasks, today): number                // today does not break it while it is open
+finishedByMonth(tasks, year, today): (number | null)[]  // null before the first finish and after this month
+sampleThesis(data): { project, tasks } | null        // read through useSaved; see "Sample data"
 tasksInTrack(data, track): Task[]
 kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT
 calendarItems(data, from, to, today): { id, date, kind: 'deadline' | 'workout' | 'planned' | 'note', title }[]
@@ -222,6 +268,15 @@ PILLARS (types.ts), PILLAR_LABELS, pillarToken(pillar)
 mindByPillar(data.mind): Record<Pillar, MindNode[]>  // cluster view, graph chips and Treemap; no hubs
 mindByDay(data.mind): { day, nodes }[]               // Days lens, newest first
 searchMind(data.mind, query): MindNode[]             // labels and tags
+// src/core/topics.ts: the names things go by and the notes under one. A key is 'topic:', 'tag:', 'person:' or 'project:' and an id
+topicNames(topic): string[]                          // its name, then its other names
+foldName(name), linkNames(data)                      // what a [[link]] names: a person, then a project, then a topic
+noteKeys(data): Map<noteId, Set<key>>                // tags, people, links and accepted links; a linked note is 'note:<id>'
+notesIn(data, key): Note[]                           // newest first
+subject(data, key), subjects(data), unlinkedNotes(data)
+// src/core/names.ts and suggest.ts: names in plain words, and the suggestions made from them
+textWords(text), nameIndex([[name, key]]), findNames(words, index): Map<key, name>
+suggestionsFor(data, note), mentionsOf(data, key), namedEverywhere(data)
 // src/core/recall.ts: finding notes again. A match always says why, and an empty list means show nothing
 searchNotes(notes, query): { note, origin }[]        // every word, any order; origin 'own', 'thought', 'other', 'ai' or 'derived', in that order
 searchMemories(data, query): MindNode[]              // whole notes first, then searchMind
@@ -253,11 +308,21 @@ A command that records something emits a `MemoryEvent`, and `applyMemoryEvent` (
 | Event | Mind | Rhythm habit ticked | Also |
 |---|---|---|---|
 | Workout completed | Node and edge to Body | Train | Week's muscle sets and the day's fuel target |
-| Note captured or thought added | Node and edge, plus tags and mentioned people | Capture one note | |
+| Note captured or thought added | The note side of the map, rebuilt from the records | Capture one note | A topic for each new [[link]] |
 | Task completed | Node and edge to Focus | One deep work block | Marks a matching priority done |
 | Meal logged | | Fuel to target, once the day's calories reach the target | Removing that meal takes the tick back |
 | Sleep logged | | Sleep 8 hours, from 8 h only | |
 | Mental reset | | Mental reset | |
+
+### Topics and suggested links
+
+Notes organise themselves by plain rules, and the person decides. No AI files, tags, links or moves anything, and no command here touches a note.
+
+- **Topics.** A `[[link]]` that names no person or project makes a topic (`data.topics`: name, other names), found again whatever the case, accents and extra spaces. A link that names a person or a project goes to it.
+- **Suggestions.** A note whose own words name a topic, person or project without linking it, or that shares two rare marks (on ten notes or fewer) with another note. At most three on a note, each with its reason. Names are whole words, the longest first, never inside a `[[link]]` or a web address. A name of one or two letters, or one everyday word, is not looked for. A person also goes by their handle, and by their first name when nobody else has it.
+- **Decisions.** Link and Not related save one record each (`data.noteLinks`: note, target, state, `rule`, why, when), with Undo right there. A refused pair does not return. Nothing is shown when nothing fits.
+- **The map.** `src/core/mind-map.ts` builds the note side of Mind (notes, thoughts, tags, topics, projects and their edges) from the saved records after every change and in the upgrade. Run twice it gives the same nodes and edges, and unchanged ones keep their objects, so a save writes only what changed. Workout, task, person and hub nodes stay as saved.
+- **Pillars.** A note takes the pillar of the project it links (`people` for a person), else the one its tags and topics' other notes agree on, else `none`, shown as Not sorted. A note is never `mind` by default.
 
 ### Components
 
@@ -327,6 +392,8 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 `src/core/seed-data.ts` builds everything from today's date, and all of it is made up. It is loaded on first run and after a reset.
 
+**The thesis is set aside** (`src/core/visible.ts`): saved, and shown nowhere, with one exception. Focus shows the RCA Thesis as a row, and its read-only numbers, from the sample records alone (`sampleThesis` in `src/core/focus.ts`): while `task-rca-1` and `task-rca-2` are there, and every task in the project still has the sample's title, status and days from creation to due, no one it was handed to and no amount. Anything added, renamed, moved, handed over or finished by the person leaves the whole row out. The counts of all projects together never include it. Data sampled before `task-rca-3` existed shows none of its two tasks finished.
+
 A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `derived`, `by` of `me`, `ai` or `other`). Read it with `src/core/notes.ts`: `originals(note)`, `thoughts(note)`, `derivedVersion(note)`, `lead(note)`, `noteTitle(note)` and `authorLabel(by)`.
 
 ## Decisions
@@ -341,13 +408,15 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 8. **Dependencies.** The libraries the later slices need are installed now so that parallel slices do not edit `package.json`.
 9. **shadcn/ui.** The shared controls are shadcn/ui components on Radix and vaul, with Tailwind v4. Their color names are mapped to the tokens in `theme.css`. `cn` is `clsx` without `tailwind-merge`, because overrides here are plain CSS that already wins.
 10. **Unsent words.** They are not app data, so they do not go through `DataAdapter`: `src/core/drafts.ts` keeps them under `memoria:drafts` until they are saved or the data is reset, and reads them again when another tab writes. The open lift session is kept the same way, until it is finished or discarded. A phone closes a web app it is not showing, and a lost thought is worse than one more key. Screens still never touch storage.
-11. **Quiet by default.** Related notes need a shared tag, person or link, and a mark on more than ten notes does not count. No filler takes their place.
+11. **Quiet by default.** Related notes and suggested links need a shared tag, person or link, or a name in the words, and a mark on more than ten notes does not count. No filler takes their place.
 12. **Whose words.** Each piece of a note's text is a block that says who wrote it: `me`, `ai` or `other`. Your own words are never changed by a command, and leave only when a note just saved is undone, and `tests/unit/own-words.test.ts` checks every command for it. Notes saved before this count as yours, and their transcripts as a machine's.
 13. **Rules after opening.** `commands.ts` loads just after the first data, to keep the first load small. A change made before then waits for it.
 14. **Copies.** Core saves everything as one JSON file, which restores, and the notes as a zip of Markdown files with their date, tags, links and whose words each part is (`src/core/export.ts`). A phone gets the share sheet, a computer a download (`src/core/save-file.ts`). Restoring shows what the copy holds first and can be undone until the sheet is left. `settings.copiedAt` is when the last copy was saved.
 15. **Writing within the tap.** An iPhone opens its keyboard only for a focus inside the tap, so `holdKeyboard()` in `src/core/viewport.ts` focuses an unseen box first, and a sheet moves the focus to its `data-first-focus` box. The Add sheet's code loads shortly after opening.
 16. **One search.** `searchAll` runs on the device. Your own words count most, then others', then an AI's. A word that is nowhere is tried with one letter changed, a time such as "last night" (six to six) or "dec 12" narrows it, and question words are left out. `tests/unit/search.test.ts` asks 30 everyday questions, and at least 27 must be answered in the first three results.
 17. **Sign-in state** is not app data either: screens call `src/core/account.ts` for it, never the network.
+18. **Rules organise, the person decides.** Topics, suggestions and pillars are plain rules over the saved records; a suggestion is a link only once accepted, and its record is separate from the note. New records are small and flat with their own ids, made from the names or the pair, so that two devices make the same ones.
+19. **Upgrades load when needed.** `migrate.ts` and `backup.ts` load only for old data, a legacy value or a backup file, which keeps them out of the first load. `SCHEMA_VERSION` in `data-adapter.ts` is checked against `CURRENT_VERSION` by a test.
 
 ## Assumptions to confirm
 
@@ -355,9 +424,10 @@ These were not specified and are placeholders:
 
 - The ten non-negotiables in the sample data.
 - Which days the runs and lifts fall on, and the exercises in each.
-- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and shown nowhere (`src/core/visible.ts`).
+- The thesis matrix as 4 mixes by 3 curing ages (7, 14 and 28 days) by 4 specimens. It is set aside for now: saved, and its cylinders shown nowhere.
 - Primus is a PC and Omnitrix a phone.
-- The six Mind pillars: academic, kawing, astral, body, mind, people.
+- The Mind pillars: academic, kawing, astral, body, mind, people, and Not sorted for what nothing places.
+- A person's first name suggests them when nobody else has it. The everyday words that suggest nothing are the list in `src/core/names.ts`, in English and Tagalog.
 - A week is neglected for a muscle below 4 weighted sets.
 - "Fuel to target" is met when the day's logged calories reach the day's target.
 - Heat adjust slows a run's pace 1% for each degree of heat index above 27 C, to at most 15%.
@@ -365,7 +435,7 @@ These were not specified and are placeholders:
 
 ## Phase 1
 
-The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, linking, remote MCP, push reminders and the link to the PC's vault. Each needs its own accepted specification.
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, linking, remote MCP, push reminders and the link to the PC's vault. Each needs its own accepted specification.
 
 ## Verification
 
