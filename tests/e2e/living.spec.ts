@@ -240,9 +240,8 @@ test('two tabs send each passage once', async ({ page, context }) => {
 
 test('a project and a person keep a living note from their own screens, and a page can be paused and deleted', async ({ page }) => {
   await fake(page);
-  await openApp(page, '/#/focus');
-  const first = page.getByRole('link', { name: /^Keep a living note/ }).first();
-  await first.click();
+  await openApp(page, '/#/focus/projects/steeldes');
+  await page.getByRole('link', { name: /^Keep a living note/ }).click();
   await expect(page.locator('#living-title')).toBeVisible();
   await expect(page.getByText(/open task/)).toBeVisible();
   await check(page);
@@ -284,6 +283,39 @@ test('keyboard alone makes a page, and it reads well in the dark', async ({ page
   await expect(line(page, 'We decided zanzibar stays.')).toBeFocused();
   await page.setViewportSize({ width: 320, height: 700 });
   await check(page);
+});
+
+test('a topic\u2019s page offers a living note, which reads the notes that link it', async ({ page }) => {
+  await fake(page);
+  await openApp(page, '/#/notes');
+  await note(page, 'Planning the [[Zanzibar trip]] today');
+  await go(page, '#/notes/topics');
+  await page.getByRole('link', { name: /^Zanzibar trip/ }).click();
+  await check(page);
+  await page.getByRole('link', { name: 'Keep a living note' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Zanzibar trip' })).toBeVisible();
+  // The updater's code is fetched with the first page, and its quiet wait starts once it is here.
+  await settle(page);
+  await quiet(page);
+  await expect(line(page, 'Planning the [[Zanzibar trip]] today')).toBeVisible();
+  await check(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await go(page, '#/notes/living');
+  await check(page);
+});
+
+// The real Worker. Only bodies that are refused before any model is asked: local Wrangler may still hold an AI binding.
+test('the route takes only the signed-in owner, on this site, and only a request of its shape', async ({ request, baseURL, playwright }) => {
+  const own = { Origin: baseURL! };
+  const data = { title: 'x' };
+  const stranger = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  expect((await stranger.post('/api/revise', { headers: own, data })).status()).toBe(401);
+  await stranger.dispose();
+  expect((await request.post('/api/revise', { headers: { Origin: 'https://elsewhere.example' }, data })).status()).toBe(403);
+  expect((await request.post('/api/revise', { data })).status()).toBe(403);
+  expect((await request.get('/api/revise')).status()).toBe(404);
+  expect((await request.post('/api/revise', { headers: own, data })).status()).toBe(400);
+  expect((await request.post('/api/revise', { headers: own, data: { title: 'x'.repeat(50 * 1024) } })).status()).toBe(400);
 });
 
 // Pictures to look at, on request: PICTURES=1 npx playwright test living --project=iphone --project=desktop -g pictures
