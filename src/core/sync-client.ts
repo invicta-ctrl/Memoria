@@ -2,6 +2,7 @@
 // screen is told. Loaded with import(), after the first data and with the Core sheet, never in the first load.
 import { useSyncExternalStore } from 'react';
 import type { DataAdapter } from './data-adapter';
+import { deviceKind } from './device-kind';
 import type { SyncAnswer } from './shared';
 import { pushOf, round, type Exchange, type LocalSync } from './sync';
 import { onSyncChoice, syncChosen } from './sync-choice';
@@ -120,7 +121,7 @@ export function startSync(adapter: DataAdapter): () => void {
     const current = () => mine === generation && syncChosen();
     const exchange: Exchange = async (request) => {
       if (!current()) throw new Failed('off');
-      const response = await post(JSON.stringify(request), { signal: abort.signal });
+      const response = await post(JSON.stringify({ ...request, kind: deviceKind() }), { signal: abort.signal });
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new Failed('signed-out');
       if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused');
       const answer = (await response.json()) as SyncAnswer;
@@ -243,7 +244,7 @@ export function startSync(adapter: DataAdapter): () => void {
       const held = await local.peek();
       const request = held && pushOf(held);
       if (!request || !syncChosen()) return;
-      const body = JSON.stringify(request);
+      const body = JSON.stringify({ ...request, kind: deviceKind() });
       if (new TextEncoder().encode(body).length < KEEPALIVE) await post(body, { keepalive: true });
     });
   }

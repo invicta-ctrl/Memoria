@@ -1,3 +1,4 @@
+import type { Store } from '../../worker/owner';
 import { vi } from 'vitest';
 import type { Sql } from '../../worker/sync';
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
@@ -41,6 +42,18 @@ interface Database {
 }
 // Imported this way because the app's type check does not know Node's modules.
 const { DatabaseSync } = await vi.importActual<{ DatabaseSync: new (path: string) => Database }>('node:sqlite');
+
+/** The Durable Object's small storage, as worker/owner.ts needs it. */
+export function memory(): Store & { map: Map<string, unknown> } {
+  const map = new Map<string, unknown>();
+  return {
+    map,
+    get: <T>(key: string) => map.get(key) as T | undefined,
+    put: (key, value) => void map.set(key, value),
+    delete: (key) => map.delete(key),
+    list: <T>({ prefix }: { prefix: string }) => [...map].filter(([key]) => key.startsWith(prefix)) as [string, T][],
+  };
+}
 
 /** The SQLite of the Durable Object, as Node's own: what worker/sync.ts needs of it. */
 export function sqlite(): Sql {

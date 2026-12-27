@@ -11,7 +11,10 @@ export interface Store {
 }
 
 interface Account {
+  /** The older way to sign in by name; empty for an account made with an email address. */
   username: string;
+  /** Verified by a code. */
+  email?: string;
   /** For the browser's slow hash of the password. Not a secret. */
   salt: string;
   /** SHA-256 of what the browser made from the password. Neither can be sent back in its place. */
@@ -37,35 +40,58 @@ export const LIMITS = { address: { tries: 5, window: 15 * MINUTE }, all: { tries
 export class Owner {
   constructor(private readonly store: Store, private readonly now: () => number = Date.now) {}
 
-  get account(): { username: string; salt: string } | null {
+  get account(): { username: string; email: string | null; salt: string } | null {
     const account = this.store.get<Account>('account');
-    return account ? { username: account.username, salt: account.salt } : null;
+    return account ? { username: account.username, email: account.email ?? null, salt: account.salt } : null;
   }
 
   /** Works once. After that there is an account, and only its owner gets in. */
-  create(username: string, key: NewKey, session: string): Outcome {
+  create(username: string, key: NewKey, session: string, email?: string): Outcome {
     if (this.store.get('account')) return { ok: false, reason: 'exists' };
-    this.store.put<Account>('account', { username, ...key });
+    this.store.put<Account>('account', { username, ...(email ? { email } : {}), ...key });
     this.open(session);
     return { ok: true };
   }
 
-  signIn(username: string, keyHash: string, session: string, address: string): Outcome {
+  /** `name` is the verified address or the older username. */
+  signIn(name: string, keyHash: string, session: string, address: string): Outcome {
     const account = this.store.get<Account>('account');
     if (!account) return { ok: false, reason: 'none' };
-    const right = account.username === username && account.keyHash === keyHash;
+    const right = () => name !== '' && (account.username === name || account.email === name) && account.keyHash === keyHash;
     return this.attempt(right, address, () => this.open(session));
+  }
+
+  /** With an emailed code in place of the password. `proof` uses the code up, and runs only if no wait is due. */
+  signInByCode(email: string, proof: () => boolean, session: string, address: string): Outcome {
+    const account = this.store.get<Account>('account');
+    if (!account) return { ok: false, reason: 'none' };
+    return this.attempt(() => proof() && account.email === email, address, () => this.open(session));
   }
 
   /** A new password with the recovery code. Every device has to sign in again, and the code is replaced. */
   recover(recoveryHash: string, key: NewKey, session: string, address: string): Outcome {
     const account = this.store.get<Account>('account');
     if (!account) return { ok: false, reason: 'none' };
-    return this.attempt(account.recoveryHash === recoveryHash, address, () => {
-      for (const [id] of [...this.store.list({ prefix: 'session:' })]) this.store.delete(id);
-      this.store.put<Account>('account', { username: account.username, ...key });
-      this.open(session);
-    });
+    return this.attempt(() => account.recoveryHash === recoveryHash, address, () => this.replaceKey(account, key, session));
+  }
+
+  /** The same with an emailed code. */
+  recoverByCode(email: string, proof: () => boolean, key: NewKey, session: string, address: string): Outcome {
+    const account = this.store.get<Account>('account');
+    if (!account) return { ok: false, reason: 'none' };
+    return this.attempt(() => proof() && account.email === email, address, () => this.replaceKey(account, key, session));
+  }
+
+  /** A signed-in owner's new address, proved by a code sent to it. */
+  setEmail(email: string, proof: () => boolean, address: string): Outcome {
+    const account = this.store.get<Account>('account');
+    if (!account) return { ok: false, reason: 'none' };
+    return this.attempt(proof, address, () => this.store.put<Account>('account', { ...account, email }));
+  }
+
+  /** Any other code. A wrong one counts with the sign-in's wrong tries. */
+  tried(proof: () => boolean, address: string, enter: () => void): Outcome {
+    return this.attempt(proof, address, enter);
   }
 
   isSignedIn(session: string): boolean {
@@ -89,13 +115,19 @@ export class Owner {
     this.store.put(`session:${session}`, this.now() + SESSION_MS);
   }
 
-  private attempt(right: boolean, address: string, enter: () => void): Outcome {
+  private replaceKey(account: Account, key: NewKey, session: string): void {
+    for (const [id] of [...this.store.list({ prefix: 'session:' })]) this.store.delete(id);
+    this.store.put<Account>('account', { ...account, ...key });
+    this.open(session);
+  }
+
+  private attempt(right: () => boolean, address: string, enter: () => void): Outcome {
     const mine = this.recent(`wrong:${address}`, LIMITS.address.window);
     const all = this.recent('wrong-all', LIMITS.all.window);
     // A right password also waits, or the wait would tell a guesser which one was right.
     const wait = Math.max(this.waitFor(mine, LIMITS.address), this.waitFor(all, LIMITS.all));
     if (wait > 0) return { ok: false, reason: 'wait', seconds: Math.ceil(wait / 1000) };
-    if (right) {
+    if (right()) {
       this.store.delete(`wrong:${address}`);
       enter();
       return { ok: true };
