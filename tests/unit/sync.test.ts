@@ -266,7 +266,8 @@ describe('changes made apart', () => {
     await two.run(retitle('task-mste', 'the later'));
     hub.now += 10 * MINUTE;
     const order = first ? [two, one] : [one, two];
-    for (const d of order) await d.sync();
+    const results = [await order[0]!.sync(), await order[1]!.sync()];
+    expect(results).toMatchObject([{ ok: true, lost: 0 }, { ok: true, lost: 1 }]);
     const shared = await level(hub, one, two);
     expect(task(shared, 'task-mste')!.title).toBe('the later');
     // The one that lost is copied aside on the device that found out.
@@ -417,6 +418,43 @@ describe('changes made apart', () => {
     expect((await level(hub, one, two)).priority).toMatchObject({ title: 'set afterwards', done: false });
   });
 
+  it('keeps what was done, by the rules for a change that runs again', async () => {
+    const { hub, one, two } = await pair();
+    const spoken: Command = { type: 'note.capture', text: '', source: 'voice', durationSec: 5 };
+    const [first, second] = [await one.run(spoken), await one.run(spoken)];
+    await one.sync();
+    await two.sync();
+    // Taken back here, while the other device writes down their words.
+    await one.run({ type: 'note.undoCapture', noteId: second });
+    await one.sync();
+    await one.run({ type: 'note.addWords', noteId: first, text: 'by a machine', by: 'ai' });
+    await one.sync();
+    await two.run({ type: 'note.addWords', noteId: second, text: 'my own words for it', by: 'me' });
+    await two.run({ type: 'note.addWords', noteId: first, text: 'a second machine', by: 'ai' });
+    // A fifth open Kawing task by way of an edit keeps the rest of the edit.
+    await one.run(addTask('fourth', 'kawing'));
+    await two.run({ type: 'task.update', taskId: 'task-kawing-4', patch: { status: 'active', title: 'opened again' } });
+    for (const d of [one, two]) await d.run({ type: 'habit.save', habit: { label: 'Stretch' } });
+    await one.sync();
+    const shared = await level(hub, one, two);
+    expect([counted(shared, 'my own words for it'), counted(shared, 'by a machine'), counted(shared, 'a second machine')]).toEqual([1, 1, 0]);
+    expect(shared.notes.some((n) => n.id === second)).toBe(false);
+    expect(task(shared, 'task-kawing-4')).toMatchObject({ title: 'opened again', status: 'done' });
+    expect(shared.rhythm.habits.filter((h) => h.label === 'Stretch')).toHaveLength(2);
+    expect(aside(two, 'conflict')).toBe('');
+  });
+
+  it('takes back a capture that another device’s note has come before', async () => {
+    const { hub, one, two } = await pair();
+    const id = await one.run(note('sent, then taken back'));
+    await one.sync();
+    await two.run(note('theirs, sent later'));
+    await two.sync();
+    await one.run({ type: 'note.undoCapture', noteId: id });
+    const shared = await level(hub, one, two);
+    expect([counted(shared, 'sent, then taken back'), counted(shared, 'theirs, sent later')]).toEqual([0, 1]);
+  });
+
   it('keeps both names of a topic renamed twice, and merges with the rest', async () => {
     const { hub, one, two } = await pair();
     await one.run(note('about [[Garden]]'));
@@ -468,6 +506,20 @@ describe('when the way is cut', () => {
     const shared = await level(hub, one, two);
     expect(counted(shared, 'brought by two')).toBe(1);
     expect(shared.notes).toHaveLength(createSeed(NOW).notes.length + 701);
+  });
+
+  it('does not double a later push in parts whose answer was lost', async () => {
+    const { hub, one, two } = await pair();
+    for (let i = 0; i < 350; i += 1) await one.run({ type: 'reset.complete', minutes: 1 });
+    const before = (await one.data()).rhythm.resets.length;
+    hub.requests.length = 0;
+    loseNextTaken(hub);
+    await expect(one.sync()).rejects.toThrow('lost');
+    expect(hub.requests.filter((r) => r.push?.part).length).toBeGreaterThan(1);
+    const head = hub.head();
+    const shared = await level(hub, one, two);
+    expect(hub.head()).toBe(head);
+    expect(shared.rhythm.resets).toHaveLength(before);
   });
 
   it('does not take its own lost push for another device’s change, even with a slow clock', async () => {
