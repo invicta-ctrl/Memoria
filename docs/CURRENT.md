@@ -113,9 +113,10 @@ Each branch adds its own section, on that branch. The one here is work that no b
 
 ### Sync, from `feat/device-sync`
 
-- **Holds:** one set of data on every signed-in device (SPEC.md, "Sync"). The rules are `worker/sync.ts` and `src/core/sync.ts`, the connection is `src/core/sync-client.ts`, and Core has the row and the switch. The briefs it was built from stay in [docs/sync](sync/step-1-data.md).
+- **Holds:** one set of data on every device where automatic sync is on (SPEC.md, "Sync"). It is off on every device until it is turned on there in Core. The rules are `worker/sync.ts` and `src/core/sync.ts`, the connection is `src/core/sync-client.ts`, and Core has the row and the switch. The briefs it was built from stay in [docs/sync](sync/step-1-data.md).
 - **Measured** on a local server, from pressing Save to seeing it on the other device, ten times: median 0.41 s, worst 0.43 s.
-- **Tested** with made-up data: 97 tests of the rules, 20 random runs with three devices among them; the connection's timing; and ten browser tests with two devices. By hand once: the release before sync opens a synced device's data and saves to it, and this one takes that up again.
+- **Tested** with made-up data: 97 tests of the rules, 20 random runs with three devices among them; the connection's timing; and eleven browser tests with two devices. By hand once: the release before sync opens a synced device's data and saves to it, and this one takes that up again.
+- **Before turning it on for real:** the empty start has to be on `main` first, because the first device to turn it on also sends its sample data.
 - **Not verified:** a real iPhone, iPad or Safari, above all the live connection and sending as the app is hidden. The real Cloudflare account's limits.
 - **Known gaps:**
   - A first upload of more than 12,000 records does not go at all, and one record over 1.5 MB stops the changes of its device. Both keep everything on the device.
