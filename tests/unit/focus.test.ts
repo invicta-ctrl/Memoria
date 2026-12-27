@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cylinderSummary, dayInMonth, dueLabel, itemsByDay, monthGrid, nextDue, parseStrength, projectState } from '../../src/regions/focus/logic';
+import { cylinderSummary, dayInMonth, dayWord, dueSentence, itemsByDay, monthGrid, nextDue, parseStrength, sideDue, taskLine, todayList, unitFor } from '../../src/regions/focus/logic';
 import { calendarItems, kawingActiveCount } from '../../src/core/rules';
 import { apply, run, seed, TODAY } from './helpers';
 
@@ -13,14 +13,54 @@ describe('next due', () => {
   });
 });
 
-it('words a project by its active tasks, flagging an overdue one', () => {
+describe('the words', () => {
   const [task] = seed().focus.tasks.filter((t) => t.status === 'active');
-  const later = { ...task!, due: '2026-03-20' };
-  expect(projectState([later, { ...task!, due: TODAY }], TODAY)).toEqual({ text: '2 active · Due today', late: false });
-  expect(projectState([{ ...task!, due: '2026-03-09' }], TODAY)).toMatchObject({ text: expect.stringContaining('Overdue since'), late: true });
-  const { due: _, ...undated } = task!;
-  expect(projectState([undated], TODAY)).toEqual({ text: '1 active · No due date', late: false });
-  expect(projectState([{ ...task!, status: 'parked' }], TODAY)).toEqual({ text: 'No active tasks', late: false });
+  const due = (day: string) => ({ ...task!, due: day, target: undefined, amount: undefined });
+
+  it('says a day from today: near days by name, far ones by date', () => {
+    expect(['2026-03-11', '2026-03-12', '2026-03-10', '2026-03-16', '2026-03-06', '2026-03-18', '2026-03-04'].map((d) => dayWord(d, TODAY))).toEqual(['today', 'tomorrow', 'yesterday', 'Monday', 'Friday', '18 Mar', '4 Mar']);
+  });
+
+  it('puts who, when and how far under a task, and flags an overdue one', () => {
+    expect(taskLine({ ...due('2026-03-16'), target: 8, amount: 3 }, 'STEELDES', TODAY)).toEqual({ text: 'STEELDES, Monday, 3 of 8', late: false });
+    expect(taskLine(due('2026-03-09'), 'STEELDES', TODAY)).toEqual({ text: 'STEELDES, was due Monday', late: true });
+    expect(taskLine({ ...due('2026-03-12'), delegateTo: 'Ana Example' }, 'Kawing & Co.', TODAY).text).toBe('With Ana Example, tomorrow');
+    const { due: _, ...undated } = due(TODAY);
+    expect(taskLine(undated, 'CELE HGE', TODAY).text).toBe('CELE HGE');
+    expect(taskLine({ ...undated, status: 'parked' }, 'CELE HGE', TODAY).text).toBe('CELE HGE, parked');
+    const at = new Date(2026, 2, 11, 9, 40).toISOString();
+    expect(taskLine({ ...due(TODAY), status: 'done', completedAt: at }, 'Kawing & Co.', TODAY).text.replace(/\s/g, ' ')).toBe('Kawing & Co., finished 9:40 AM');
+    expect(taskLine({ ...due(TODAY), status: 'done', completedAt: at }, 'Kawing & Co.', '2026-03-12').text).toBe('Kawing & Co., finished yesterday');
+  });
+
+  it('says one of a unit in the singular', () => {
+    expect(['problems', 'batches', 'boxes', 'classes', 'pages', 'glass', 'min', 'L'].map((u) => unitFor(u, 1))).toEqual(['problem', 'batch', 'box', 'class', 'page', 'glass', 'min', 'L']);
+    expect(unitFor('problems', 2)).toBe('problems');
+  });
+
+  it('counts the days under a task’s own title and at a project’s side', () => {
+    expect(dueSentence(due('2026-03-13'), TODAY)).toBe('due Friday, in 2 days');
+    expect(dueSentence(due('2026-03-12'), TODAY)).toBe('due tomorrow');
+    expect(dueSentence(due('2026-03-09'), TODAY)).toBe('was due Monday, 2 days ago');
+    expect(sideDue([due('2026-03-20'), due(TODAY)], TODAY)).toBe('Due today');
+    expect(sideDue([due('2026-03-16')], TODAY)).toBe('Mon');
+    expect(sideDue([due('2026-03-09')], TODAY)).toBe('Overdue');
+    // A missed day does not hide what comes next.
+    expect(sideDue([due('2026-03-09'), due('2026-03-16')], TODAY)).toBe('Mon');
+    expect(sideDue([{ ...due(TODAY), status: 'parked' }], TODAY)).toBeUndefined();
+  });
+
+  it('lists the open tasks by due date, undated last, then what was finished today', () => {
+    const list = todayList([
+      { ...due('2026-03-12'), id: 'next' },
+      { ...task!, id: 'undated', due: undefined },
+      { ...due('2026-03-09'), id: 'late' },
+      { ...task!, id: 'just', status: 'done', completedAt: new Date(2026, 2, 11, 9).toISOString() },
+      { ...task!, id: 'before', status: 'done', completedAt: new Date(2026, 2, 10, 9).toISOString() },
+      { ...task!, id: 'parked', status: 'parked' },
+    ], TODAY);
+    expect(list.map((t) => t.id)).toEqual(['late', 'next', 'undated', 'just']);
+  });
 });
 
 describe('month grid', () => {
@@ -39,12 +79,6 @@ describe('month grid', () => {
     expect(dayInMonth('2026-02-01', 1, TODAY)).toBe(TODAY);
     expect(dayInMonth('2026-12-15', 1, TODAY)).toBe('2027-01-01');
   });
-});
-
-it('words a due date against today', () => {
-  expect(dueLabel(TODAY, TODAY)).toBe('Due today');
-  expect(dueLabel('2026-03-12', TODAY)).toBe('Due tomorrow');
-  expect(dueLabel('2026-03-09', TODAY)).toMatch(/^Overdue since /);
 });
 
 describe('thesis matrix', () => {

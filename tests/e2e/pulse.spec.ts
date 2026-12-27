@@ -166,7 +166,8 @@ test('open loops say what is due by tomorrow and link to their region', async ({
   const title = await first.locator('strong').innerText();
   await first.click();
   await expect(page).toHaveURL(/#\/focus\/task\/[^/]+$/);
-  await expect(page.getByRole('dialog', { name: 'Edit task' }).getByLabel('Task', { exact: true })).toHaveValue(title);
+  // The task's own sheet, named by the task.
+  await expect(page.getByRole('dialog', { name: title, exact: true })).toBeVisible();
 });
 
 test('marking the priority done finishes its task, and a usual meal logs in one tap', async ({ page }) => {

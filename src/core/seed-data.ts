@@ -98,9 +98,9 @@ const PROJECTS: Project[] = [
   { id: 'astral', track: 'astral', name: 'Astral', description: 'Pointers to the suite' },
 ];
 
-// id, project, title, days from today until due (null for none), status, delegate
-const TASKS: [string, string, string, number | null, Task['status'], string?][] = [
-  ['task-steel-1', 'steeldes', 'Beam design problem set', 2, 'active'],
+// id, project, title, days from today until due (null for none), status, delegate, amount
+const TASKS: [string, string, string, number | null, Task['status'], string?, Partial<Task>?][] = [
+  ['task-steel-1', 'steeldes', 'Beam design problem set', 2, 'active', undefined, { target: 8, unit: 'problems', step: 1, amount: 3 }],
   ['task-steel-2', 'steeldes', 'Read the connections chapter', 6, 'active'],
   ['task-mste', 'cele-mste', 'Surveying mock exam', 4, 'active'],
   ['task-hge', 'cele-hge', 'Open channel flow drill', 9, 'active'],
@@ -111,6 +111,8 @@ const TASKS: [string, string, string, number | null, Task['status'], string?][] 
   ['task-kawing-2', 'kawing', 'Photograph the sample stock', 5, 'active', 'Ben Sample-Cruz'],
   ['task-kawing-3', 'kawing', 'Update the price sheet', 8, 'active'],
   ['task-kawing-4', 'kawing', 'File last month receipts', null, 'done'],
+  // Focus's thesis row is drawn from the sample thesis records alone; core/focus.ts knows them by id.
+  ['task-rca-3', 'rca-thesis', 'Prepare the cylinder moulds', -2, 'done'],
 ];
 
 // name, ring, closeness, handle, groups
@@ -288,7 +290,7 @@ export function createSeed(now: Date): AppData {
   const logs = buildHabitLogs(today);
   const projects = PROJECTS.map((p) => ({ ...p }));
 
-  const tasks: Task[] = TASKS.map(([id, projectId, title, due, status, delegateTo], i) => ({
+  const tasks: Task[] = TASKS.map(([id, projectId, title, due, status, delegateTo, amount], i) => ({
     id,
     projectId,
     title,
@@ -297,6 +299,7 @@ export function createSeed(now: Date): AppData {
     ...(due === null ? {} : { due: addDays(today, due) }),
     ...(delegateTo ? { delegateTo } : {}),
     ...(status === 'done' ? { completedAt: at(addDays(today, -2), 16) } : {}),
+    ...amount,
   }));
 
   const notes: Note[] = NOTES.map(([ago, hour, source, own, derived, thoughts = []], i) => {
@@ -352,7 +355,8 @@ export function createSeed(now: Date): AppData {
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
   const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
-  for (const task of tasks.filter((t) => t.status === 'done')) {
+  // The set-aside thesis leaves no memory behind it.
+  for (const task of tasks.filter((t) => t.status === 'done' && t.projectId !== 'rca-thesis')) {
     const track = projects.find((p) => p.id === task.projectId)?.track ?? 'academic';
     event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: pillarOf[track], at: task.completedAt ?? createdAt, day: dayKey(new Date(task.completedAt ?? createdAt)) });
   }

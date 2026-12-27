@@ -40,7 +40,10 @@ test('the app reloads without a connection and never caches the API', async ({ p
   // saved on first use, so offline their screens fall back to 2D.
   await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Focus/ }).click();
   await expect(heading(page, 'Focus')).toBeVisible();
-  await page.getByRole('button', { name: 'Core' }).click();
+  // On a phone Focus has its own top row, so Core is under More.
+  const more = page.locator('.dock').getByRole('button', { name: 'More' });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole('button', { name: /^Core/ }).click();
   await expect(page.getByRole('dialog', { name: 'Core' })).toBeVisible();
   expect(errors).toEqual([]);
 
