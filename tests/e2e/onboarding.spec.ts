@@ -91,7 +91,7 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await page.getByLabel('Email').press('Enter');
   await expect(page.getByRole('alert').filter({ hasText: 'Check the email address.' })).toBeVisible();
   await look(page, '02-email');
-  await page.getByLabel('Email').fill(' Sam@Example.com ');
+  await page.getByLabel('Email').fill(' SAM@example.com ');
   await page.getByLabel('Email').press('Enter');
 
   await expect(title(page, 'Check your email')).toBeFocused();
