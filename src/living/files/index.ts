@@ -5,7 +5,10 @@ import { createLibrary } from './library';
 export const EVERY_MS = 5 * 60_000;
 
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('memoria-files');
-export const library = createLibrary(filesDb(), { told: () => channel?.postMessage(1) });
+export const library = createLibrary(filesDb(), {
+  told: () => channel?.postMessage(1),
+  alone: async (work) => (navigator.locks ? await navigator.locks.request('memoria:files', work) : await work()),
+});
 // Another tab switched something off or removed it: this one must know before it sends anything.
 channel?.addEventListener('message', () => void library.refresh().catch(() => undefined));
 

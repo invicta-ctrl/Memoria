@@ -1,8 +1,11 @@
 // What of a folder or an import may be read, and how a file's bytes become the words that are quoted.
 
 export const MAX_FILE = 1024 * 1024;
-export const MAX_FILES = 2000;
-export const MAX_BYTES = 20 * 1024 * 1024;
+export const MAX_FILES = 5000;
+export const MAX_BYTES = 60 * 1024 * 1024;
+
+/** The folder directly inside the connected one that a file is under, or '' for a file at the top. */
+export const topOf = (path: string): string => path.slice(0, Math.max(0, path.indexOf('/')));
 
 export const isTextName = (name: string): boolean => /\.(md|markdown|txt)$/i.test(name);
 

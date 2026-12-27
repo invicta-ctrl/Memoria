@@ -86,7 +86,7 @@ test('Core leads to Sources, and a folder is connected, looked at again and remo
   // Nothing is chosen for him, and reading is off.
   await expect(sheet.getByRole('switch', { name: 'May be read by AI' })).not.toBeChecked();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(sheet.getByRole('alert')).toHaveText('Choose whose words these are.');
+  await expect(sheet.getByRole('alert').filter({ hasText: 'Choose whose words these are.' })).toBeVisible();
   await check(page);
   await sayWhose(page);
   await expect(connect).toBeFocused();
@@ -136,6 +136,73 @@ test('Core leads to Sources, and a folder is connected, looked at again and remo
   await expect(page.getByText('No sources yet')).toBeVisible();
   await expect(page.locator('#main')).toBeFocused();
   expect((await kept(page)).files).toEqual([]);
+});
+
+test('folders inside are shown with their counts before anything is read, and can be left out or ticked later', async ({ page }) => {
+  await fakePicker(page);
+  await openApp(page, '/#/notes/sources');
+  await writeFiles(page, { 'top.md': 'At the top.', 'Chats/one.md': 'Said by a machine.', 'Chats/old/two.md': 'Also said by it.', 'Journal/day.md': 'My day.', 'Drafts/x.md': 'A draft.', '.trash/no.md': 'never' });
+  await page.getByRole('button', { name: 'Connect a folder' }).click();
+  const sheet = addSheet(page);
+  await expect(sheet.getByRole('checkbox')).toHaveCount(3);
+  for (const box of await sheet.getByRole('checkbox').all()) await expect(box).toBeChecked();
+  await expect(sheet.getByText('1 file outside these folders, always read.')).toBeVisible();
+  await expect(sheet.locator('li').filter({ hasText: 'Chats' }).getByText('2 files')).toBeVisible();
+  // Nothing is read or kept while he chooses.
+  expect((await kept(page)).files).toEqual([]);
+  await sheet.getByRole('checkbox', { name: /^Drafts/ }).focus();
+  await page.keyboard.press('Space');
+  await sheet.getByLabel('Whose words in Chats').selectOption({ label: 'An AI’s' });
+  await check(page);
+  await sayWhose(page, 'Mine', true);
+
+  const folder = card(page, 'Harbor notes');
+  await expect(folder.getByText(/^Folder · 4 files · looked /)).toBeVisible();
+  await expect(folder.getByText('Your words · Chats: An AI’s words')).toBeVisible();
+  await expect(folder.getByText('1 folder left out')).toBeVisible();
+  expect((await kept(page)).files.map((f) => f.path).sort()).toEqual(['Chats/old/two.md', 'Chats/one.md', 'Journal/day.md', 'top.md']);
+
+  const open = folder.getByRole('button', { name: /^Folders inside/ });
+  await open.click();
+  const later = page.getByRole('dialog', { name: 'Folders inside' });
+  await expect(later.getByRole('checkbox', { name: /^Drafts/ })).not.toBeChecked();
+  await expect(later.getByLabel('Whose words in Chats')).toHaveValue('ai');
+  await later.getByRole('checkbox', { name: /^Chats/ }).click();
+  await later.getByRole('checkbox', { name: /^Drafts/ }).click();
+  await check(page);
+  await later.getByRole('button', { name: 'Save' }).click();
+  await expect(later).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(folder.getByText(/^Folder · 3 files · /)).toBeVisible();
+  await expect.poll(async () => (await kept(page)).files.map((f) => f.path).sort()).toEqual(['Drafts/x.md', 'Journal/day.md', 'top.md']);
+});
+
+test('a first look that is closed half way shows how far it was and goes on', async ({ page }) => {
+  // Slow enough to be caught in the middle.
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function (this: File) {
+      await new Promise((done) => setTimeout(done, 10));
+      return read.call(this);
+    };
+  });
+  await fakePicker(page);
+  await openApp(page, '/#/notes/sources');
+  await writeFiles(page, Object.fromEntries(Array.from({ length: 350 }, (_, i) => [`n${String(i).padStart(3, '0')}.md`, `Line ${i}.`])));
+  await page.getByRole('button', { name: 'Connect a folder' }).click();
+  await sayWhose(page);
+  const folder = card(page, 'Harbor notes');
+  // The sheet is gone and the screen answers while it reads.
+  await expect(folder.getByRole('progressbar', { name: 'Reading Harbor notes' })).toBeVisible();
+  await expect(folder.getByText(/^Reading [12]00 of 350 files/)).toBeVisible();
+  await expect(folder.getByText('Folder not connected')).toHaveCount(0);
+  await check(page);
+  await page.reload();
+  const half = (await kept(page)).files.length;
+  expect(half).toBeGreaterThanOrEqual(100);
+  expect(half).toBeLessThan(350);
+  await expect(folder.getByText(/^Folder · 350 files · looked /)).toBeVisible({ timeout: 30_000 });
+  await expect(folder.getByRole('progressbar')).toHaveCount(0);
 });
 
 test('files are imported by picking and by dropping, with the unreadable ones named', async ({ page }) => {
@@ -231,8 +298,9 @@ test('pictures of Sources', async ({ page }, info) => {
   test.skip(info.project.name === 'ipad', 'phone and desktop only');
   await fakePicker(page);
   await openApp(page, '/#/notes/sources');
-  await writeFiles(page, { 'a.md': 'Harbor fee is 40.', 'b.md': 'Curing is 7 days.' });
+  await writeFiles(page, { 'a.md': 'Harbor fee is 40.', 'Chats/b.md': 'Curing is 7 days.', 'Journal/c.md': 'A day.' });
   await page.getByRole('button', { name: 'Connect a folder' }).click();
+  await addSheet(page).getByLabel('Whose words in Chats').selectOption('ai');
   await sayWhose(page, 'Mine', true);
   await writeFiles(page, { 'x.md': 'Old.' }, 'Old drive');
   await pick(page, { 'Pulong sa Sabado.md': '## Decisions\n\nDesisyon: bukas ang tindahan sa Linggo. #bigasan\n\nThe supplier moved the payment to the twenty-first.' });
@@ -255,6 +323,17 @@ test('pictures of Sources', async ({ page }, info) => {
     await shot('add');
     await page.keyboard.press('Escape');
     await expect(addSheet(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Connect a folder' }).click();
+    await expect(addSheet(page).getByRole('checkbox')).toHaveCount(2);
+    await shot('add-folder');
+    await page.keyboard.press('Escape');
+    await expect(addSheet(page)).toBeHidden();
+    await page.getByRole('button', { name: /^Folders inside/ }).click();
+    const inside = page.getByRole('dialog', { name: 'Folders inside' });
+    await expect(inside.getByRole('checkbox')).toHaveCount(2);
+    await shot('folders');
+    await page.keyboard.press('Escape');
+    await expect(inside).toBeHidden();
     await page.goto(`/#/notes/file/${encodeURIComponent(`${imported}/Pulong sa Sabado.md`)}/${key}`);
     await expect(page.locator('.sources-quoted')).toBeVisible();
     await shot('file');
@@ -266,4 +345,60 @@ test('pictures of Sources', async ({ page }, info) => {
   await pick(page, { 'new.md': 'New.' });
   await expect(addSheet(page)).toBeVisible();
   await check(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Folders inside/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Folders inside' }).getByRole('checkbox')).toHaveCount(2);
+  await check(page);
+});
+
+// Run by hand, on the desktop size: MEASURE=1. 3,000 made-up files of about 14 kB, some 43 MB.
+test('measures a first look at 3,000 files', async ({ page }, info) => {
+  test.skip(!process.env.MEASURE || info.project.name !== 'desktop', 'a measurement, not a check');
+  test.setTimeout(600_000);
+  await page.addInitScript(() => {
+    const long: number[] = [];
+    (window as { long?: number[] }).long = long;
+    new PerformanceObserver((list) => long.push(...list.getEntries().map((e) => e.duration))).observe({ entryTypes: ['longtask'] });
+  });
+  await fakePicker(page);
+  await openApp(page, '/#/notes/sources');
+  await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Harbor notes', { create: true });
+    const words = 'the harbor fee is due and the supplier moved it again #harbor [[Old Plan]] ';
+    for (let f = 0; f < 10; f += 1) {
+      const dir = await root.getDirectoryHandle(`part${f}`, { create: true });
+      for (let i = 0; i < 300; i += 1) {
+        const out = await (await dir.getFileHandle(`n${i}.md`, { create: true })).createWritable();
+        await out.write(Array.from({ length: 36 }, (_, p) => `## Part ${p}\n\nFile ${f}-${i}, line ${p}. ${words.repeat(5)}`).join('\n\n'));
+        await out.close();
+      }
+    }
+  });
+  const longest = () => page.evaluate(() => (window as unknown as { long: number[] }).long.splice(0).reduce((max, d) => Math.max(max, d), 0));
+  const folder = card(page, 'Harbor notes');
+  // The control: a task blocked on purpose is seen, so that a 0 below means something.
+  await longest();
+  await page.evaluate(() => new Promise<void>((done) => setTimeout(() => {
+    const until = performance.now() + 150;
+    while (performance.now() < until);
+    setTimeout(done, 100);
+  })));
+  console.log(`control, 150 ms blocked on purpose: ${Math.round(await longest())} ms seen`);
+  let from = Date.now();
+  await page.getByRole('button', { name: 'Connect a folder' }).click();
+  await expect(addSheet(page).getByRole('checkbox')).toHaveCount(10, { timeout: 120_000 });
+  console.log(`count names: ${Date.now() - from} ms`);
+  await longest();
+  from = Date.now();
+  await sayWhose(page, 'Mine', true);
+  await expect(folder.getByText(/^Folder · 3,000 files · looked /)).toBeVisible({ timeout: 300_000 });
+  console.log(`first look: ${Date.now() - from} ms, longest task ${Math.round(await longest())} ms`);
+  from = Date.now();
+  await page.reload();
+  await expect(folder.getByText(/3,000 files/)).toBeVisible({ timeout: 120_000 });
+  console.log(`open again, files shown: ${Date.now() - from} ms`);
+  await page.waitForTimeout(8000);
+  console.log(`longest task while opening and looking again: ${Math.round(await longest())} ms`);
+  const bytes = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
+  console.log(`storage used: ${Math.round(bytes! / 1024 / 1024)} MB`);
 });

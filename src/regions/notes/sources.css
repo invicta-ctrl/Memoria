@@ -18,3 +18,12 @@
 .sources-quoted { padding: var(--space-3) var(--space-4); border: 2px solid var(--tint); border-radius: var(--radius-md); background: var(--accent-soft); }
 /* It is focused when the page opens, and its edge already shows where that is. */
 .sources-quoted:focus-visible { outline: none; }
+/* The folders inside: each a full row that can be pressed, and under it whose words it holds. */
+.sources-inside { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sources-inside legend { padding: 0 0 var(--space-1); font-weight: 600; }
+.sources-inside ul { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-2) 0; padding: 0; list-style: none; }
+.sources-tick { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); cursor: pointer; }
+.sources-tick input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--tint); }
+.sources-tick-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.sources-reading { align-self: stretch; }
+.sources-reading progress { width: 100%; height: 8px; accent-color: var(--accent); }

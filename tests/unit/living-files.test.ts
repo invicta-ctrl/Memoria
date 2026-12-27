@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeviceAdapter } from '../../src/core/data-adapter';
 import type { AppData } from '../../src/core/types';
 import { readSources } from '../../src/living/engine';
-import { changes, type FilesDb, type FileSource, type SourceRecord } from '../../src/living/files/db';
+import { passagesFor } from '../../src/living/match';
+import { readAll } from '../../src/living/sources';
+import { allowed, changes, type FilesDb, type FileSource, type SourceRecord } from '../../src/living/files/db';
 import { createLibrary, fileSourceId, quotedFrom } from '../../src/living/files/library';
 import type { FileHandle, FileText, FolderHandle } from '../../src/living/files/look';
 import { clean, decodeText, isKeptOut, MAX_FILE } from '../../src/living/files/rules';
@@ -93,11 +95,14 @@ function memoryDb() {
     },
     update: async (id, patch, puts = [], removed = []) => {
       const before = sources.get(id);
-      if (!before || 'removed' in before) return;
+      if (!before || 'removed' in before) return null;
+      const was = rev;
+      const kept = allowed(before, patch, puts);
       sources.set(id, { ...before, ...patch });
-      puts.forEach(put);
+      kept.forEach(put);
       for (const path of removed) files.delete(JSON.stringify([id, path]));
-      if (changes(before, patch, puts, removed)) rev += 1;
+      if (changes(before, patch, kept, removed)) rev += 1;
+      return { was, is: rev };
     },
     remove: async (id) => {
       sources.set(id, { id, removed: true });
@@ -128,6 +133,8 @@ async function reading(lib: Lib) {
 async function connected(root: Dir, readable = true, by: FileSource['by'] = 'me') {
   const lib = library();
   const id = (await lib.addFolder(root, by, readable))!;
+  // The first look goes on after the folder is added.
+  await lib.look();
   return { lib, id };
 }
 
@@ -235,7 +242,7 @@ describe('looking again', () => {
       await lib.look();
       expect((await reading(lib)).paths).toEqual(['a.md', 'b.md', 'sub/c.md']);
       expect(lib.store.knows(source)).toBe(false);
-      expect(lib.sources()[0]).toMatchObject({ connected: false, files: 3 });
+      expect(lib.sources()[0]).toMatchObject({ lost: true, files: 3 });
     }
   });
 
@@ -244,7 +251,7 @@ describe('looking again', () => {
     const { lib, id } = await connected(root);
     root.items = [];
     await lib.look();
-    expect(lib.sources()[0]).toMatchObject({ connected: true, files: 0 });
+    expect(lib.sources()[0]).toMatchObject({ lost: false, files: 0 });
     expect(lib.store.knows(fileSourceId(id, 'a.md'))).toBe(true);
     expect((await reading(lib)).paths).toEqual([]);
   });
@@ -257,7 +264,7 @@ describe('looking again', () => {
     root.remove('a.md');
     await lib.look();
     expect((await reading(lib)).paths).toEqual(['b.md', 'sub/c.md']);
-    expect(lib.sources()[0]!.connected).toBe(true);
+    expect(lib.sources()[0]!.lost).toBe(false);
   });
 
   it('keeps the earlier words of a file that changed while it was read, and reads it next time', async () => {
@@ -286,24 +293,53 @@ describe('looking again', () => {
     expect((await reading(lib)).paths).toContain('new.md');
   });
 
-  it('stops at 2,000 files and says so, without pushing out a file it had', async () => {
-    const root = new Dir('Many', ...Array.from({ length: 2000 }, (_, i) => new Fake(`m${String(i).padStart(4, '0')}.md`, `file ${i}`)));
+  it('stops at 5,000 files and says so, without pushing out a file it had', async () => {
+    const root = new Dir('Many', ...Array.from({ length: 5000 }, (_, i) => new Fake(`m${String(i).padStart(4, '0')}.md`, `file ${i}`)));
     const { lib } = await connected(root);
-    expect(lib.sources()[0]).toMatchObject({ files: 2000, limited: false });
+    expect(lib.sources()[0]).toMatchObject({ files: 5000, limited: false });
     root.items.unshift(new Fake('a-new-one.md', 'first by name'));
     await lib.look();
     const { paths } = await reading(lib);
-    expect([paths.length, paths.includes('a-new-one.md'), paths.includes('m1999.md')]).toEqual([2000, false, true]);
+    expect([paths.length, paths.includes('a-new-one.md'), paths.includes('m4999.md')]).toEqual([5000, false, true]);
     expect(lib.sources()[0]!.limited).toBe(true);
     root.remove('m0000.md');
     await lib.look();
     expect((await reading(lib)).paths).toContain('a-new-one.md');
-  });
+  }, 30_000);
 
-  it('stops at 20 MB and says so', async () => {
+  it('stops at 60 MB and says so', async () => {
     const mb = new Uint8Array(MAX_FILE).fill(97);
-    const { lib } = await connected(new Dir('Heavy', ...Array.from({ length: 22 }, (_, i) => new Fake(`h${String(i).padStart(2, '0')}.txt`, mb))));
-    expect(lib.sources()[0]).toMatchObject({ files: 20, limited: true });
+    const { lib } = await connected(new Dir('Heavy', ...Array.from({ length: 62 }, (_, i) => new Fake(`h${String(i).padStart(2, '0')}.txt`, mb))));
+    expect(lib.sources()[0]).toMatchObject({ files: 60, limited: true });
+  }, 30_000);
+
+  it('saves a little at a time, says how far it is, and goes on where it was closed', async () => {
+    const many = Array.from({ length: 350 }, (_, i) => new Fake(`n${String(i).padStart(3, '0')}.md`, `file ${i}`));
+    const root = new Dir('Many', ...many);
+    // The browser is closed while the 251st file is being asked for.
+    many[250]!.fails = refused;
+    const first = library();
+    const seen: string[] = [];
+    first.subscribe(() => {
+      const at = first.sources()[0]?.reading;
+      if (at) seen.push(`${at.done}/${at.total}`);
+    });
+    const id = (await first.addFolder(root, 'me', true))!;
+    await first.look();
+    expect([...new Set(seen)]).toEqual(['100/350', '200/350']);
+    expect(first.mem.files.size).toBe(200);
+    expect(first.sources()[0]).toMatchObject({ lost: true, files: 200 });
+    expect(first.sources()[0]!.lookedAt).toBeUndefined();
+    expect(first.store.knows(fileSourceId(id, 'n000.md'))).toBe(false);
+
+    many[250]!.fails = undefined;
+    const second = library(first.mem);
+    await second.look();
+    expect(second.sources()[0]).toMatchObject({ lost: false, files: 350, reading: undefined });
+    expect((await reading(second)).paths).toHaveLength(350);
+    // What was saved is not read again.
+    expect(many.slice(0, 200).every((f) => f.reads === 1)).toBe(true);
+    expect(many[349]!.reads).toBe(1);
   });
 
   it('does not go round a shortcut that leads back', async () => {
@@ -323,6 +359,86 @@ describe('looking again', () => {
     };
     const other = await connected(endless());
     expect((await reading(other.lib)).paths.length).toBeLessThanOrEqual(25);
+  });
+});
+
+describe('the folders inside', () => {
+  const vault = () =>
+    new Dir(
+      'Vault',
+      new Fake('top.md', 'top'),
+      new Dir('Chats', new Fake('c1.md', 'chat one'), new Dir('old', new Fake('c2.md', 'chat two')), new Fake('token.md', 'no')),
+      new Dir('Journal', new Fake('j.md', 'journal')),
+      new Dir('Empty'),
+      new Dir('.trash', new Fake('t.md', 'no')),
+      new Dir('secrets', new Fake('s.md', 'no')),
+    );
+  const all = (dir: Dir): Fake[] => dir.items.flatMap((i) => (i instanceof Dir ? all(i) : [i]));
+  const folder = (root: Dir, name: string) => root.items.find((i) => i.name === name) as Dir;
+
+  it('are counted by name before anything is opened', async () => {
+    const root = vault();
+    expect(await library().inside(root)).toEqual({ top: 1, folders: [{ name: 'Chats', files: 2 }, { name: 'Empty', files: 0 }, { name: 'Journal', files: 1 }] });
+    expect(all(root).every((f) => f.reads === 0)).toBe(true);
+  });
+
+  it('are never read when left out, and may hold another writer’s words', async () => {
+    const root = vault();
+    const lib = library();
+    const id = (await lib.addFolder(root, 'me', true, { out: ['Journal'], whose: { Chats: 'ai' } }))!;
+    await lib.look();
+    const { paths, passages } = await reading(lib);
+    expect(paths).toEqual(['Chats/c1.md', 'Chats/old/c2.md', 'top.md']);
+    expect(all(folder(root, 'Journal')).every((f) => f.reads === 0)).toBe(true);
+    expect(passages.map((p) => `${p.by} ${p.text}`).sort()).toEqual(['ai chat one', 'ai chat two', 'me top']);
+    expect((await lib.file(id, 'Chats/c1.md'))!.source.by).toBe('ai');
+  });
+
+  it('can be changed later: what is left out is deleted at once, and what is ticked again is read', async () => {
+    const root = vault();
+    const { lib, id } = await connected(root);
+    const chat = await lib.store.read(fileSourceId(id, 'Chats/c1.md'));
+    await reading(lib);
+    const held = await lib.store.read(fileSourceId(id, 'Chats/c1.md'));
+    expect(held).toHaveLength(1);
+    root.permission = 'prompt';
+    await lib.setInside(id, { out: ['Chats'] });
+    await lib.look();
+    // Also while the folder cannot be read: nothing of it stays, and what was quoted from it goes.
+    expect(held).toEqual([]);
+    expect(chat).toEqual([]);
+    expect([...lib.mem.files.values()].map((f) => f.path).sort()).toEqual(['Journal/j.md', 'top.md']);
+    expect(lib.store.knows(fileSourceId(id, 'Chats/c1.md'))).toBe(true);
+    expect(lib.store.knows(fileSourceId(id, 'Journal/j.md'))).toBe(false);
+
+    root.permission = 'granted';
+    await lib.setInside(id, { whose: { Journal: 'other' } });
+    await lib.look();
+    const { passages } = await reading(lib);
+    expect(passages.map((p) => `${p.by} ${p.text}`).sort()).toEqual(['me chat one', 'me chat two', 'me top', 'other journal']);
+  });
+
+  it('a look that was under way does not bring a folder back once it is left out', async () => {
+    const root = vault();
+    const { lib, id } = await connected(root);
+    const chat = folder(root, 'Chats').file('c1.md');
+    chat.write('chat one, changed');
+    chat.during = () => {
+      chat.during = undefined;
+      void lib.setInside(id, { out: ['Chats'] });
+    };
+    await lib.look();
+    await lib.look();
+    expect([...lib.mem.files.values()].filter((f) => f.path.startsWith('Chats/'))).toEqual([]);
+    expect((await reading(lib)).paths).toEqual(['Journal/j.md', 'top.md']);
+  });
+
+  it('names the quoted passages of the folders left out, and no others', async () => {
+    const { lib, id } = await connected(vault());
+    const { passages } = await reading(lib);
+    const living = { ...emptyLiving(), lines: passages.map((p, i) => ({ id: `l${i}`, pageId: 'p', section: 'now' as const, text: p.text, by: 'ai' as const, changedAt: '', quotes: [p] })) };
+    expect(quotedFrom(living, id, ['Chats']).map((q) => q.split(':')[1]).sort()).toEqual([`${id}/Chats/c1.md`, `${id}/Chats/old/c2.md`]);
+    expect(quotedFrom(living, id)).toHaveLength(4);
   });
 });
 
@@ -366,11 +482,11 @@ describe('the switch, Remove and Connect again', () => {
     root.permission = 'prompt';
     const { lib, id } = await connected(root);
     await lib.look();
-    expect([root.asked, lib.sources()[0]!.connected]).toEqual([0, false]);
+    expect([root.asked, lib.sources()[0]!.lost]).toEqual([0, true]);
     expect(await lib.connect(id)).toBe(false);
     root.permission = 'granted';
     expect(await lib.connect(id)).toBe(true);
-    expect(lib.sources()[0]).toMatchObject({ connected: true, files: 1 });
+    expect(lib.sources()[0]).toMatchObject({ lost: false, files: 1 });
   });
 
   it('does not connect one folder twice, nor one named as secret', async () => {
@@ -387,7 +503,7 @@ describe('the switch, Remove and Connect again', () => {
     const added = await lib.addImport([file('a.md', 'one'), file('a.md', 'two'), file('.env', 'no'), file('passwords.txt', 'no'), file('photo.jpg', 'no'), file('big.txt', new Uint8Array(MAX_FILE + 1))], 'ai', true);
     expect(added.skipped).toEqual(['.env', 'passwords.txt', 'photo.jpg', 'big.txt']);
     expect((await reading(lib)).paths).toEqual(['a (2).md', 'a.md']);
-    expect(lib.sources()[0]).toMatchObject({ kind: 'import', name: 'a.md and 1 more', by: 'ai', files: 2, connected: true });
+    expect(lib.sources()[0]).toMatchObject({ kind: 'import', name: 'a.md and 1 more', by: 'ai', files: 2, lost: false });
     expect(await lib.addImport([file('x.png', 'no')], 'me', false)).toEqual({ skipped: ['x.png'], limited: false });
     expect(lib.sources()).toHaveLength(1);
     await lib.forgetAll();
@@ -484,6 +600,31 @@ describe('with the engine', () => {
     expect(sent).toHaveLength(1);
     updater.stop();
   });
+});
+
+// Run by hand: MEASURE=1. What the updater and a living page pay for 3,000 files of about 14 kB.
+describe.skipIf(!import.meta.env.MEASURE)('measured', () => {
+  it('3,000 files', async () => {
+    const words = 'the harbor fee is due and the supplier moved it again #harbor [[Old Plan]] ';
+    const body = (i: number) => Array.from({ length: 36 }, (_, p) => `## Part ${p}\n\nFile ${i}, line ${p}. ${words.repeat(5)}`).join('\n\n');
+    const root = new Dir('Many', ...Array.from({ length: 3000 }, (_, i) => new Fake(`n${i}.md`, body(i))));
+    let from = performance.now();
+    const step = (name: string) => {
+      console.log(`${name}: ${Math.round(performance.now() - from)} ms`);
+      from = performance.now();
+    };
+    const { lib } = await connected(root);
+    step('first look');
+    await lib.look();
+    step('look with nothing changed');
+    const sources = await readAll([lib.store]);
+    step('list and read, first time');
+    await readAll([lib.store]);
+    step('list and read, again');
+    const found = passagesFor({ id: 'p', kind: 'topic', title: 'Zanzibar', names: [], createdAt: '', read: [] }, sources);
+    step('matching one page against them (engine)');
+    console.log(`passages: ${sources.reduce((n, s) => n + s.passages.length, 0)}, matched: ${found.length}`);
+  }, 300_000);
 });
 
 describe('nothing writes', () => {

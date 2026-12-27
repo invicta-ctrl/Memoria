@@ -1,6 +1,7 @@
 // The files' own database, apart from the saved data: no backup, copy or sync ever reads it.
 import type { Author, IsoDateTime } from '../../core/types';
 import type { FileText, FolderHandle } from './look';
+import { topOf } from './rules';
 
 export interface FileSource {
   id: string;
@@ -14,6 +15,10 @@ export interface FileSource {
   /** The last look that went all the way through. */
   lookedAt?: IsoDateTime;
   handle?: FolderHandle;
+  /** Folders directly inside it that are not read. */
+  out?: string[];
+  /** Whose words one of those holds, where that differs from the whole. */
+  whose?: Record<string, Author>;
   limited?: boolean;
   skipped?: number;
 }
@@ -32,15 +37,24 @@ export interface FilesDb {
   rev(): Promise<number>;
   load(): Promise<Stored>;
   add(source: FileSource, files: FileText[]): Promise<void>;
-  /** Only while the source is there, so a look that ends late never brings a removed one back. */
-  update(id: string, patch: Partial<FileSource>, puts?: FileText[], gone?: string[]): Promise<void>;
+  /**
+   * Only while the source is there, so a look that ends late never brings a removed one back, nor a file of a folder
+   * that was left out meanwhile. Answers with the revision it found and the one it left, or null when the source is gone.
+   */
+  update(id: string, patch: Partial<FileSource>, puts?: FileText[], gone?: string[]): Promise<{ was: number; is: number } | null>;
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
 }
 
 /** Whether an update changes what may be read, and not only when it was last looked at. */
 export const changes = (before: FileSource, patch: Partial<FileSource>, puts: FileText[], gone: string[]) =>
-  puts.length > 0 || gone.length > 0 || (['readable', 'limited', 'skipped'] as const).some((key) => key in patch && patch[key] !== before[key]);
+  puts.length > 0 || gone.length > 0 || 'out' in patch || 'whose' in patch || (['readable', 'limited', 'skipped'] as const).some((key) => key in patch && patch[key] !== before[key]);
+
+/** The files of an update that the source, as it will be, still reads. */
+export const allowed = (before: FileSource, patch: Partial<FileSource>, puts: FileText[]) => {
+  const out = new Set({ ...before, ...patch }.out);
+  return puts.filter((file) => !out.has(topOf(file.path)));
+};
 
 export function filesDb(name = 'memoria-files'): FilesDb {
   let opened: Promise<IDBDatabase> | null = null;
@@ -115,16 +129,22 @@ export function filesDb(name = 'memoria-files'): FilesDb {
     update: (id, patch, puts = [], gone = []) =>
       step('readwrite', (t) => {
         const sources = t.objectStore('sources');
+        const meta = t.objectStore('meta');
+        let done: { was: number; is: number } | null = null;
+        const revision = meta.get('rev');
         const at = sources.get(id);
         at.onsuccess = () => {
+          const was = (revision.result as number | undefined) ?? 0;
           const before = at.result as SourceRecord | undefined;
           if (!before || 'removed' in before) return;
+          const kept = allowed(before, patch, puts);
           sources.put({ ...before, ...patch });
-          for (const file of puts) t.objectStore('files').put(file);
+          for (const file of kept) t.objectStore('files').put(file);
           for (const path of gone) t.objectStore('files').delete([id, path]);
-          if (changes(before, patch, puts, gone)) bump(t);
+          done = { was, is: was };
+          if (changes(before, patch, kept, gone)) meta.put((done.is += 1), 'rev');
         };
-        return () => undefined;
+        return () => done;
       }),
     remove: (id) =>
       step('readwrite', (t) => {
