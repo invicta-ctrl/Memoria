@@ -1,0 +1,64 @@
+// What the sign-in, the first-time setup and the Worker say to each other. Types and limits only: it imports nothing
+// that runs, so the app, the sign-in page and the Worker can all use it. Every error answer is { message } in words
+// for the person. Nothing here says whether an address belongs to the owner.
+
+export type DeviceKind = 'pc' | 'phone' | 'tablet';
+/** What a device says of itself when it signs in, for the list of devices and the "new device" email. */
+export interface DeviceInfo { kind: DeviceKind; name: string }
+
+/** GET /api/account, open to anyone. */
+export interface AccountState {
+  /** Someone owns this Memoria already. */
+  setUp: boolean;
+  signedIn: boolean;
+  /** For hashPassword. null until there is an account. */
+  salt: string | null;
+  /** Only told to someone signed in. */
+  username: string | null;
+  /** Only told to someone signed in: the verified address. */
+  email: string | null;
+  /** A PC has signed in and synced once. The phone's first setup waits for it. */
+  pcReady: boolean;
+  /** Whether this server can send codes at all. Without it, a passphrase and a recovery code do. */
+  emailOn: boolean;
+}
+
+/** create: before the account. signin and recover: for the owner. add: a signed-in owner's new address. */
+export type CodeUse = 'create' | 'signin' | 'recover' | 'add';
+
+/**
+ * POST /api/email/code { email, use }: 200 CodeSent, the same whether or not the address is the owner's.
+ * 429 too many (Retry-After), 501 email is off, 503 could not be sent, try again. 'add' needs a session, else 401.
+ */
+export interface CodeSent { state: 'SENT'; /** Seconds until another may be asked for. */ again: number }
+
+/** POST /api/email/verify { email, code, use: 'create' }: 200 { ticket }, one use, 15 minutes. 401 wrong, old or used. */
+export interface Ticket { ticket: string }
+
+/**
+ * POST /api/account { email, ticket, key, salt, device } or, only while email is off, { username, key, salt, device }:
+ * 200 { recovery }.
+ * POST /api/session { username, key, device }, where username is the address or the older username; or { email, code, device }:
+ * 200 {}. 401 wrong, 429 wait.
+ * POST /api/recover { code, key, salt } with the recovery code, or { email, code, key, salt } with an emailed one: 200 { recovery }.
+ * PUT /api/email { email, code }: a signed-in owner adds or changes the address. 200 {}.
+ * The three that sign in set the cookie. With the header X-Memoria-Client: desktop and no browser Origin they set none
+ * and answer { token } as well, which the desktop app sends back as Authorization: Bearer.
+ */
+export const CODE = /^\d{6}$/;
+export const EMAIL = /^[^\s@<>"(),;:\\[\]]{1,64}@[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,24}$/;
+export const tidyEmail = (text: string): string => text.trim().toLowerCase();
+export const LIMITS = {
+  codeMinutes: 10,
+  ticketMinutes: 15,
+  /** Wrong tries of one code before it is dead. */
+  codeTries: 5,
+  /** Seconds between two codes, and codes in a UTC day for all uses together. */
+  codeAgain: 60,
+  codesADay: 20,
+  /** Emails of every kind. Resend's free plan stops at 100 a day and 3,000 a month; these stay under it. */
+  emailsADay: 90,
+  emailsAMonth: 2_800,
+} as const;
+/** The only code of mock mode, which works on this machine alone and never where a Resend key is set. */
+export const MOCK_CODE = '424242';
