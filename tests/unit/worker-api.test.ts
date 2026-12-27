@@ -585,3 +585,59 @@ describe('a stranger', () => {
     expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY } })).status).toBe(200);
   });
 });
+
+describe('a flood from many addresses', () => {
+  /** Every row written, deleted or listed, as the free plan counts them. */
+  function counting(app: ReturnType<typeof memoria>) {
+    const used = { written: 0, listed: 0 };
+    const { put: write, delete: drop, list } = app.kv;
+    Object.assign(app.kv, {
+      put: (key: string, value: unknown) => (used.written++, write(key, value)),
+      delete: (key: string) => (used.written++, drop(key)),
+      list: (options: { prefix: string }) => {
+        const rows = [...list(options)];
+        used.listed += rows.length;
+        return rows;
+      },
+    });
+    return used;
+  }
+  const at = (i: number) => ({ headers: { 'CF-Connecting-IP': `10.${i >> 16}.${(i >> 8) & 255}.${i & 255}` } });
+
+  it('writes and lists only a bounded number of rows, and leaves the owner the passphrase and a new address', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const used = counting(app);
+    for (let i = 0; i < 10_000; i += 1) {
+      await app.code(`someone${i}@example.com`, 'signin', at(i));
+      await app.ask('/api/session', { body: { username: EMAIL, key: 'x'.repeat(43) }, ...at(i) });
+    }
+    expect(used.written).toBeLessThan(1_500);
+    expect(used.listed).toBeLessThan(1_000);
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:')).length).toBeLessThanOrEqual(301);
+    // A request that is refused writes nothing.
+    const before = used.written;
+    for (let i = 0; i < 100; i += 1) {
+      expect((await app.code(OTHER, 'signin', at(20_000 + i))).status).toBe(429);
+      expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(20_000 + i) })).status).toBe(429);
+    }
+    expect(used.written).toBe(before);
+    // A signed-in owner can still have a code for a new address, from a connection never seen before.
+    expect((await app.code('new@example.com', 'add', { cookie, ...at(30_000) })).status).toBe(200);
+    expect(app.kv.map.has('code:add:new@example.com')).toBe(true);
+    later(3600);
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(30_001) })).status).toBe(200);
+  }, 60_000);
+
+  it('cleans old rows once a day, not on every request', async () => {
+    const app = memoria();
+    for (let i = 0; i < 20; i += 1) await app.code(EMAIL, 'signin', at(i));
+    later(86_400);
+    const used = counting(app);
+    await app.code(EMAIL, 'signin', at(100));
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:'))).toHaveLength(1);
+    const listed = used.listed;
+    for (let i = 101; i < 120; i += 1) await app.code(EMAIL, 'signin', at(i));
+    expect(used.listed).toBe(listed);
+  });
+});

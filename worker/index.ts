@@ -121,12 +121,10 @@ export class OwnerObject extends DurableObject<Env> {
     if (use === 'add' && !this.owner.isSignedIn(session)) return { state: 'signed-out' };
     const account = this.owner.account;
     if (use === 'create' && account) return { state: 'exists' };
-    const seconds = this.codes.ask(client);
+    const seconds = this.codes.ask(client, use);
     if (seconds) return { state: 'wait', seconds };
     const secret = use === 'signin' || use === 'recover';
     const room = this.codes.room(use);
-    // A full day is said only where the address is no secret.
-    if (!room && !secret) return { state: 'wait', seconds: this.codes.untilTomorrow() };
     const send = room && (!secret || account?.email === email) && !this.codes.onItsWay(use, email, session);
     if (send) {
       this.codes.keep(use, email, salt, hash, session);
