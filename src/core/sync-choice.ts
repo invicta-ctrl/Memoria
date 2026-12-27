@@ -1,4 +1,4 @@
-// Whether this device syncs: on unless it was turned off here. Small and apart from the connection, because a reset
+// Whether this device syncs by itself: off until it is turned on here. Small and apart from the connection, because a reset
 // and a restore turn it off and are part of the first load.
 export const SYNC_KEY = 'memoria:sync';
 
@@ -8,17 +8,17 @@ let kept: string | null = null;
 
 export function syncChosen(): boolean {
   try {
-    return localStorage.getItem(SYNC_KEY) !== 'off';
+    return localStorage.getItem(SYNC_KEY) === 'on';
   } catch {
-    return kept !== 'off';
+    return kept === 'on';
   }
 }
 
 export function setSync(on: boolean): void {
-  kept = on ? null : 'off';
+  kept = on ? 'on' : null;
   try {
-    if (on) localStorage.removeItem(SYNC_KEY);
-    else localStorage.setItem(SYNC_KEY, 'off');
+    if (on) localStorage.setItem(SYNC_KEY, 'on');
+    else localStorage.removeItem(SYNC_KEY);
   } catch {
     // Held until the app closes.
   }

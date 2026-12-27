@@ -41,9 +41,9 @@ function write(file: string, value: unknown) {
 
 export default async function owner({ metadata }: FullConfig) {
   const { url, signedIn, syncUrl, syncOwner } = metadata as { url: string; signedIn: string; syncUrl: string; syncOwner: string };
-  // The screens' tests run side by side on one server, so they keep their data to themselves.
+  // The screens' tests run side by side on one server, so they keep their data to themselves: automatic sync is off until it is turned on.
   const { cookies } = await makeOwner(url);
-  write(signedIn, { cookies, origins: [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'off' }] }] });
+  write(signedIn, { cookies, origins: [] });
   // The sync tests share a server on purpose, and each of their devices signs in for itself.
   const { key } = await makeOwner(syncUrl);
   write(syncOwner, { username: EMAIL, key });

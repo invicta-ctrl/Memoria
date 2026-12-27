@@ -49,7 +49,7 @@ export function Sync() {
       <GroupedList header="Sync" footer={<>People stay on each device.<span className="core-hub-lost" role="status">{lostLine(status.lost)}</span><span className="core-hub-lost" role="status">{pausedLine(status.paused)}</span></>}>
         <GroupedRow title="Your devices" subtitle={<span className="num">{text}</span>} />
         <li className="row-item core-hub-switch">
-          <Switch label="Sync this device" description="Same notes, tasks and logs on every device you sign in to" checked={chosen} onCheckedChange={setSync} />
+          <Switch label="Automatic sync" description="Same notes, tasks and logs on every device where this is on" checked={chosen} onCheckedChange={setSync} />
         </li>
       </GroupedList>
       <p className="visually-hidden" role="status">{said}</p>

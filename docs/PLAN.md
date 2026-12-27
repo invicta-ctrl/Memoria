@@ -42,6 +42,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-27 | The brain and notes come first, and no AI organises notes: they organise themselves by plain rules, and Earl decides |
 | 2026-12-27 | Four parts, each its own repository under `D:\Documents\Projects\Astral`: Memoria, Cortex, Router and Bridge. Heavy memory work on the PC is Cortex's and is not built again in Memoria's server |
 | 2026-12-27 | Order: finish the launcher's checks, then sync between devices, then the connection to Cortex |
+| 2026-12-28 | Automatic sync has a switch, and is off on each device until it is turned on there: "i want a button to turn on automatic syncing on and off. Just like how apple photos do it" |
 
 ## Tasks now
 
