@@ -59,6 +59,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 | `POST /api/session`, `DELETE /api/session` | Signs in and out |
 | `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
 | `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
+| `POST /api/revise` | One new passage of a living note: checked, written and checked again by Workers AI, within a daily limit ([living notes](docs/living/spec.md)) |
 
 - **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
 - **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.

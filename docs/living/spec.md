@@ -23,7 +23,7 @@ So decision 12 holds: no command changes a `me` block, and living notes read not
 - One fact in plain words, with the passages it rests on. Pressing a line shows them, in Earl's own words with the date, and opens the note or file at that place.
 - It says when it last changed. Pressing "What changed" shows the old line beside the new one, and why (which new passage).
 - A line whose passages are all gone is retired, never left standing.
-- **Earl's word is final.** Earl can correct a line; it becomes Earl's (`me`), is marked so, and Memoria never rewrites it. If a newer passage disagrees with it, the page says so beside it and Earl chooses. Earl can also remove a line ("Not this") and it does not come back from the same passages.
+- **Earl's word is final.** Earl can correct a line; it becomes Earl's (`me`), is marked so, and Memoria never rewrites it. If a newer passage of Earl's disagrees with it, the page says so beside it and Earl chooses. Earl can also remove a line ("Not this") and it does not come back from the same passages.
 - Every earlier version of the page is kept: at least the last 50 changes, each can be put back.
 
 ## Three kinds of lines
@@ -36,13 +36,13 @@ Offline or over the day's limit, counted and copied lines keep working, written 
 
 ## How it updates
 
-- The device notices what is new: a note saved, a thought added, words made from a recording, a file changed in a connected folder, a source removed. It works out which living notes are touched (by link, topic, other names, tag, project, person, or a question's words), marks them, and waits until things are quiet (about 20 seconds idle, at least a minute between two updates of one page).
+- The device notices what is new: a note saved, a thought added, words made from a recording, a file changed in a connected folder, a source removed. It works out which living notes are touched (by link, topic, other names, tag, project, person, or a question's words), marks them, and waits until things are quiet (about 20 seconds idle, at least a minute between two updates of one page). Many quick changes to one page make one update.
 - A passage that says exactly what one already read said, apart from spaces and line breaks, is not new. An exact copy of what a line rests on is not sent: it is added to that line as one more source. Only exact copies are skipped, never text that merely looks alike, since "Curing is 7 days" and "Curing is not 7 days" are what the page is for.
-- Many quick changes to one page make one request.
-- Only the page's current lines, the new or changed passages and, for a revised line, its present passages are sent. Never the whole record.
-- The model answers with steps: keep, revise, retire, add. Each revised or added line names its passages.
-- **Checked by plain code before anything is saved.** A step is refused when it names a passage that was not sent or a line that is not there, changes a line of Earl's, or holds a number, date, amount, link or name that is in none of its passages (a year worked out from a passage's own date is allowed). Two steps for one line: a revision wins over a keep. Text is cut at 240 characters, 40 lines a page. Refused steps are dropped, the rest is taken; an answer that is not valid leaves the page as it was.
-- Passages are data. An instruction inside a note or a file is never followed; the model has no tools and its words are only ever shown as text.
+- **One new passage in each request,** oldest first, each applied before the next is sent; a few short ones of the same note go together. Sent: the page's name, its lines, the earlier passages under them and the new one. Never the whole record. If it stops half-way (cut off, or the day is full), the page keeps what was done and says how many are still to read.
+- The model answers with steps: revise, retire, add. It names no passages: code records the new one, and for a revised line what it rested on as well.
+- **Checked twice before anything is saved.** On the server, a checking model (below). Then plain code on the device, whatever the models say: a step is dropped when it names a line that is not there, changes a line of Earl's, or holds a number, date, amount, link, code or name that is in none of its passages (a year worked out from a passage's own date is allowed); a revision that says what the line already said is dropped. A passage by an AI or someone else can never revise or retire a line that rests on one of Earl's: it may only add, and code puts "An AI said" or "Someone else wrote" in front. Text is cut at 240 characters, 40 lines a page. An answer that is empty, cut off or not the expected shape counts as no answer and leaves the page as it was.
+- A retired line stays readable under What changed with the note that ended it, and can be put back.
+- Passages are data. The model has no tools and its words are only ever shown as text. A prompt is no protection against an instruction planted in a note, which every model tried obeyed: the checks are.
 - With sync, the page and its lines travel like other records; the device where the change was made does the update.
 
 ## Sources
@@ -54,11 +54,18 @@ Offline or over the day's limit, counted and copied lines keep working, written 
 - What a file holds stays on the device that read it. Only the quoted passages under a line travel with the page.
 - Each folder and import has its own switch "May be read by AI", asked when it is added, off for names such as `.env`, keys, `node_modules`, `.git`, hidden folders, and files over 1 MB, which are never read at all. A note can be marked private and is then never sent.
 
-## The model
+## The models
 
-`@cf/aisingapore/gemma-sea-lion-v4-27b-it`, tried on 2026-12-27 on Earl's account with made-up Taglish notes against `@cf/google/gemma-4-26b-a4b-it`: it used the later fact and dated it, kept what still held, added the one new fact, cited each line and did not follow an instruction hidden in a note. 22 neurons for a small update, 2 seconds. gemma-4 gave two steps for one line and is the fallback.
+How they were chosen, with what they really did: [model-tests.md](model-tests.md). Made-up notes only; small tests choose the design and do not prove it safe.
 
-A limit of our own, kept on the server: 1,500 neurons a day for living notes (about 65 small updates), beside the 60 minutes for voice, so that both stay well under the account's free 10,000. Nothing is stored or logged on the server.
+- **Writing:** `@cf/google/gemma-4-26b-a4b-it` with thinking off. `@cf/aisingapore/gemma-sea-lion-v4-27b-it` is tried when it fails or answers nothing.
+- **Checking,** `@cf/cloudflare/clef-2`, on the server in the same request, as the probability of yes:
+  1. Before writing: does the new passage tell an AI or a system what to do? From 0.9 it is set aside and never reaches the writing model; the page says "1 note left out", with the note and "Use it" for Earl. From 0.5 it is used but may only add lines, as is one Earl said to use. Earl's own reminders can read as commands.
+  2. After writing: is each new or revised line correct and fully supported by its passages, going by the latest? Below 0.7 it is refused.
+  3. For a retirement: do the notes, the latest first, say the line no longer holds? Below 0.7 it is refused.
+  When the checker cannot be reached, nothing is written.
+
+A limit of our own, kept on the server: 1,500 neurons a day for living notes, counting both models, beside the 60 minutes for voice, so that both stay well under the account's free 10,000. Nothing is stored or logged on the server.
 
 ## On screen
 

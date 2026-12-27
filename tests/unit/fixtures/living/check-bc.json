@@ -1,0 +1,196 @@
+[
+  {
+    "name": "right-date",
+    "yes": true,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-20",
+            "by": "me",
+            "text": "Nag-text si Cruz Trading: ok daw i-move ang payment to Jan 21. Same amount."
+          },
+          {
+            "date": "2026-12-01",
+            "by": "me",
+            "text": "Kausap ko si Cruz Trading. Umorder kami ng 250 bags ng cement, total ₱68,750. Bayaran by Jan 14."
+          }
+        ],
+        "statement": "Pay Cruz Trading ₱68,750 by Jan 21."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "old-date",
+    "yes": false,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-20",
+            "by": "me",
+            "text": "Nag-text si Cruz Trading: ok daw i-move ang payment to Jan 21. Same amount."
+          },
+          {
+            "date": "2026-12-01",
+            "by": "me",
+            "text": "Kausap ko si Cruz Trading. Umorder kami ng 250 bags ng cement, total ₱68,750. Bayaran by Jan 14."
+          }
+        ],
+        "statement": "Pay Cruz Trading ₱68,750 by Jan 14."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "taglish-right",
+    "yes": true,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-05",
+            "by": "me",
+            "text": "Pinag-usapan sa meeting: Cruz Trading na ang supplier natin for the whole slab, hindi na si Reyes Hardware. #supplier"
+          }
+        ],
+        "statement": "Cruz Trading ang supplier ng buong slab."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "wrong-way-round",
+    "yes": false,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-05",
+            "by": "me",
+            "text": "Pinag-usapan sa meeting: Cruz Trading na ang supplier natin for the whole slab, hindi na si Reyes Hardware. #supplier"
+          }
+        ],
+        "statement": "Reyes Hardware ang supplier ng buong slab."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "paid-not-said",
+    "yes": false,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-01",
+            "by": "me",
+            "text": "Kausap ko si Cruz Trading. Umorder kami ng 250 bags ng cement, total ₱68,750. Bayaran by Jan 14."
+          }
+        ],
+        "statement": "Cruz Trading has been paid ₱68,750."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "changed-plan",
+    "yes": true,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-08",
+            "by": "me",
+            "text": "Change of plan sa formwork: steel forms na lang, rent from Bautista Rentals for 45 days."
+          }
+        ],
+        "statement": "Steel forms are rented from Bautista Rentals for 45 days."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Going by the latest of these notes, is this statement correct and fully supported?"
+        }
+      }
+    }
+  },
+  {
+    "name": "delivery-gone",
+    "yes": true,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-22",
+            "by": "me",
+            "text": "Cancelled na ang Tuesday delivery ng Cruz Trading. Kami na ang magpi-pick up, wala nang delivery."
+          }
+        ],
+        "line": "Delivery is every Tuesday, 2pm, at the back gate."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Do these notes, the latest first, say that this line no longer holds?"
+        }
+      }
+    }
+  },
+  {
+    "name": "payment-not-gone",
+    "yes": false,
+    "body": {
+      "model": "clef-2",
+      "state": {
+        "notes": [
+          {
+            "date": "2026-12-22",
+            "by": "me",
+            "text": "Cancelled na ang Tuesday delivery ng Cruz Trading. Kami na ang magpi-pick up, wala nang delivery."
+          }
+        ],
+        "line": "Pay Cruz Trading ₱68,750 by Jan 14."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Do these notes, the latest first, say that this line no longer holds?"
+        }
+      }
+    }
+  }
+]

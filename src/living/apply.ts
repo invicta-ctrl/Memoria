@@ -67,7 +67,8 @@ export function applySteps(living: LivingState, pageId: string, steps: Step[], r
       count -= 1;
       touched.push({ id: line!.id, before: line!, after: null });
     }
-    for (const q of quotes) why.set(q.id, q);
+    // What caused it: the new passages.
+    for (const q of quotes) if (read.includes(q.id)) why.set(q.id, q);
   }
   return withRead(commit(marked, pageId, touched, ctx, 'ai', [...why.values()]), pageId, read);
 }
@@ -113,7 +114,8 @@ export function sweep(living: LivingState, gone: (passage: Passage) => boolean, 
     const read = page.read.filter((id) => !forget(id) && !ctx.isPrivate(id.slice(0, id.lastIndexOf(':'))));
     if (quiet.size) next = { ...next, lines: next.lines.map((l) => quiet.get(l.id) ?? l) };
     next = commit(next, page.id, touched, ctx, 'source');
-    if (read.length !== page.read.length) next = { ...next, pages: next.pages.map((p) => (p.id === page.id ? { ...p, read } : p)) };
+    const aside = page.aside?.filter((a) => !lost(a));
+    if (read.length !== page.read.length || aside?.length !== page.aside?.length) next = change(next, page.id, (p) => ({ ...p, read, ...(p.aside ? { aside } : {}) }));
   }
   return next;
 }
@@ -190,6 +192,28 @@ export function once(passages: Passage[]): Passage[] {
   const seen = new Set<string>();
   return passages.filter((p) => !seen.has(textKey(p.id)) && seen.add(textKey(p.id)));
 }
+
+const change = (living: LivingState, pageId: string, to: (page: LivingPage) => LivingPage): LivingState => ({ ...living, pages: living.pages.map((p) => (p.id === pageId ? to(p) : p)) });
+
+/** Keeps passages the server would not give to the writing model, so Earl can see them. They count as read. */
+export const setAside = (living: LivingState, pageId: string, passages: Passage[], ctx: Pick<Ctx, 'isPrivate'>): LivingState =>
+  change(living, pageId, (page) => {
+    const aside = passages.filter((p) => !ctx.isPrivate(p.source));
+    return {
+      ...page,
+      aside: [...(page.aside ?? []).filter((a) => !aside.some((p) => p.id === a.id)), ...aside].slice(-20),
+      read: [...new Set([...page.read, ...passages.map((p) => p.id)])],
+    };
+  });
+
+/** "Use it": the passage is sent again, and may add lines. */
+export const useAside = (living: LivingState, pageId: string, passageId: string): LivingState =>
+  change(living, pageId, (page) => ({
+    ...page,
+    aside: page.aside?.filter((a) => a.id !== passageId),
+    trusted: [...(page.trusted ?? []), passageId],
+    read: page.read.filter((id) => id !== passageId),
+  }));
 
 const lineOf = (living: LivingState, lineId: string) => living.lines.find((l) => l.id === lineId && !l.removed);
 
