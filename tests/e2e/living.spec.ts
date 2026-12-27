@@ -110,6 +110,9 @@ test('offline the page says what is not read, and reads it when the connection i
   const model = await fake(page);
   await openApp(page, '/#/notes/living');
   const address = await keep(page);
+  // The app fetches the Add sheet shortly after opening; let that happen while there is still a connection.
+  await page.clock.runFor(10_000);
+  await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await note(page, 'Decision: zanzibar stays with us');
   await go(page, address);
@@ -162,6 +165,8 @@ test('a corrected line is never rewritten, a newer note waits for yes, and histo
   await go(page, address);
   await quiet(page);
   await expect(page.getByText('A newer note suggests:')).toBeVisible();
+  // Only the newer note is shown beside it.
+  await expect(page.locator('.living-waiting .living-quote')).toHaveCount(1);
   await expect(line(page, 'Zanzibar payment is due Friday, I checked')).toContainText('Yours');
   await check(page);
   await page.getByRole('button', { name: 'Keep as it is' }).click();
@@ -192,6 +197,7 @@ test('a private note is in no request, and a note left out is shown and used on 
   await go(page, address);
   await quiet(page);
   await expect(page.getByRole('heading', { name: '1 note left out' })).toBeVisible();
+  await expect(page.getByText(/^Updated .* from 1 note$/)).toBeVisible();
   await check(page);
   expect(model.sent.map((s) => s.new.text).join()).not.toContain('4321');
   await page.getByRole('button', { name: 'Use it' }).click();

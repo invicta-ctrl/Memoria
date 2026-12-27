@@ -122,7 +122,8 @@ function Waiting({ line }: { line: Line }) {
       <p>
         <b>{disagrees.text ? 'A newer note suggests:' : 'A newer note says this may no longer hold.'}</b> {disagrees.text}
       </p>
-      <ul className="living-quotes">{disagrees.quotes.map((passage) => <Quote key={passage.id} passage={passage} />)}</ul>
+      {/* Only what is new: what the line already rests on is under its own "From". */}
+      <ul className="living-quotes">{disagrees.quotes.filter((q) => !line.quotes.some((o) => o.id === q.id)).map((passage) => <Quote key={passage.id} passage={passage} />)}</ul>
       <div className="living-actions">
         <Button variant="primary" onClick={() => choose('newer')}>{disagrees.text ? 'Use the newer line' : 'Remove the line'}</Button>
         <Button onClick={() => choose('mine')}>Keep as it is</Button>
@@ -279,7 +280,9 @@ export function LivingPageView({ data, page }: { data: AppData; page: LivingPage
   const sources = useSources(data.notes);
   const passages = useMemo(() => passagesFor(page, sources), [page, sources]);
   const unreadNotes = new Set(waiting(page, sources).map((p) => p.source)).size;
-  const read = new Set(page.read);
+  // A note that was left out was not written from.
+  const out = new Set(page.aside?.map((p) => p.id));
+  const read = new Set(page.read.filter((id) => !out.has(id)));
   const readFrom = new Set(passages.filter((p) => read.has(p.id)).map((p) => p.source)).size;
   const facts = counted(page, data, passages, today);
   const lines = data.living.lines.filter((l) => l.pageId === page.id && !l.removed);
