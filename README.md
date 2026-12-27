@@ -1,10 +1,33 @@
 # Memoria
 
-A personal second brain that installs like an app. Phase 0 is the launcher: it runs in the browser with made-up sample data, behind a sign-in. The brain comes after the launcher is hardened.
+A personal second brain that installs like an app and serves as the visual & capture front end of the **Astral Ecosystem**.
 
-All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. It is deployed for its owner only, and nothing has been tried on a physical phone.
+All seven regions (Pulse, Mind, Notes, Body, Rhythm, Focus, Network) and the Core sheet are built. It runs locally and on Cloudflare Workers behind a single-owner sign-in, with zero AI required for core organization, search, and graph views.
 
-See the [specification](SPEC.md), the [plan](docs/PLAN.md) and the [current state](docs/CURRENT.md).
+See the [specification](SPEC.md), the [plan](docs/PLAN.md), the [current state](docs/CURRENT.md), and [SECURITY.md](SECURITY.md).
+
+## How Memoria Fits Into the Astral Ecosystem
+
+```text
+   +-------------------------------------------------------------+
+   |  Memoria (this repo: PWA + Cloudflare Worker + Desktop)     |
+   |  - Captures notes, voice, habits, tasks & renders 3D Spine  |
+   |  - Displays `kept` memories & owner-only proposal approvals |
+   +------------------------------+------------------------------+
+                                  | Frozen Contract v1.2.0
+                                  | Desktop: cortex ipc (stdio, 0 TCP ports)
+                                  | Mobile/PC-off: Cloudflare Worker
+                                  v
+   +-------------------------------------------------------------+
+   |  Astral MCPs (invicta-ctrl/Astral-MCPs)                     |
+   |  - Astral Cortex: 3-way cryptographic ledger (self/ai/oth), |
+   |    Two Shelves (`kept` vs `saved`), zero-AI SQLite FTS5     |
+   |  - Astral Router: skill routing + Scenario B auto-ingest    |
+   +-------------------------------------------------------------+
+```
+
+- **Two Shelves (`kept` vs. `saved`):** Explicit captures, pinned notes, and *"research & save"* results (Scenario A) land on the **`kept`** shelf and appear in Memoria's 3D Brainstem & Pulse. Auto-ingested AI conversations (Scenario B) land on the **`saved`** shelf—searchable everywhere in milliseconds without cluttering the 3D graph.
+- **Strict Authorship & Zero-AI Mode:** Every record separates `self`, `ai`, and `other` authorship. Core notes, linking, search, and views work deterministically offline with zero AI calls.
 
 ## Working on it
 
