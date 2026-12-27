@@ -30,7 +30,6 @@
   backdrop-filter: var(--blur);
 }
 
-.mind-loose { align-self: flex-start; }
 .mind-loose[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
 
 /* Four lens tabs fit across a 320px phone. */

@@ -51,7 +51,8 @@
 .notes-words.card { border: var(--hairline-width) dashed var(--line-strong); background: var(--surface-2); box-shadow: none; }
 .notes-words.card .notes-text { margin-bottom: var(--space-2); font-size: var(--text-md); }
 
-/* Stays above the dock, and above the on-screen keyboard while typing. */
+/* While in use it stays above the dock and the on-screen keyboard. Otherwise it keeps its place and covers nothing. */
+.notes-composer:not(:focus-within) { position: static; }
 .notes-composer {
   position: sticky;
   bottom: calc(var(--dock-height) + env(safe-area-inset-bottom) + var(--space-4) + var(--vv-keyboard-offset));
@@ -90,7 +91,7 @@
 .notes-answer { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
 
 /* Held still: the drawing takes no wheel or drag, so the page scrolls over it. */
-.notes-map { position: relative; height: 15rem; padding: 0; overflow: hidden; }
+.notes-map { position: relative; height: clamp(12rem, 28svh, 15rem); padding: 0; overflow: hidden; }
 
 .notes-names { margin: 0; padding: 0; list-style: none; }
 .notes-names li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); overflow-wrap: anywhere; }
