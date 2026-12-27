@@ -371,6 +371,8 @@ export interface Note {
   durationSec?: number;
   /** In the order they were added. Blocks are appended and never rewritten. */
   blocks: TextBlock[];
+  /** Never sent to a model, and no living note reads it. */
+  private?: boolean;
   /** From the person's own words only. */
   tags: string[];
   links: string[];

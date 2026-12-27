@@ -1,0 +1,164 @@
+// Changing a page's saved lines, with history. Pure: the commands call these, and every rule that protects a line is
+// held here again, because a page may have changed while the model was writing.
+import { unsupported } from './facts';
+import { MAX_CHANGES, MAX_LINES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
+
+export interface Ctx {
+  at: string;
+  newId: (prefix: string) => string;
+  /** A source that may not be read: a private note. */
+  isPrivate: (source: string) => boolean;
+}
+
+type Touched = Change['lines'];
+
+/** Puts the new states in place of the old, records the change and keeps the last MAX_CHANGES of the page. */
+function commit(living: LivingState, pageId: string, touched: Touched, ctx: Ctx, by: Change['by'], why: Passage[] = []): LivingState {
+  if (!touched.length) return living;
+  const after = new Map(touched.map((t) => [t.id, t.after]));
+  const known = new Set(living.lines.map((l) => l.id));
+  const lines = [
+    ...living.lines.flatMap((line) => (after.has(line.id) ? (after.get(line.id) ?? []) : line)),
+    ...touched.flatMap((t) => (t.after && !known.has(t.id) ? [t.after] : [])),
+  ];
+  const change: Change = { id: ctx.newId('change'), pageId, at: ctx.at, by, why, lines: touched };
+  const mine = [...living.changes.filter((c) => c.pageId === pageId), change].slice(-MAX_CHANGES);
+  const kept = new Set(mine);
+  const changes = [...living.changes, change].filter((c) => c.pageId !== pageId || kept.has(c));
+  const pages = living.pages.map((p) => (p.id === pageId ? { ...p, updatedAt: ctx.at } : p));
+  return { pages, lines, changes };
+}
+
+const withRead = (living: LivingState, pageId: string, read: string[]): LivingState => ({
+  ...living,
+  pages: living.pages.map((p) => (p.id === pageId ? { ...p, read: [...new Set([...p.read, ...read])] } : p)),
+});
+
+/** Applies checked steps to one page, and remembers the passages they were checked against. */
+export function applySteps(living: LivingState, pageId: string, steps: Step[], read: string[], ctx: Ctx): LivingState {
+  if (!living.pages.some((p) => p.id === pageId)) return living;
+  const own = new Map(living.lines.filter((l) => l.pageId === pageId && !l.removed).map((l) => [l.id, l]));
+  const touched: Touched = [];
+  const why = new Map<string, Passage>();
+  let marked: LivingState = living;
+  let count = own.size;
+  for (const step of steps) {
+    const quotes = step.quotes.filter((q) => !ctx.isPrivate(q.source));
+    // A step that rested on a note made private meanwhile is not taken at all.
+    if (!quotes.length || quotes.length !== step.quotes.length) continue;
+    const line = step.do === 'add' ? undefined : own.get(step.lineId);
+    if (step.do !== 'add' && (!line || touched.some((t) => t.id === line.id))) continue;
+    if (step.do === 'disagree') {
+      if (line!.by === 'me') marked = { ...marked, lines: marked.lines.map((l) => (l.id === line!.id ? { ...l, disagrees: { text: step.text, quotes } } : l)) };
+      continue;
+    }
+    // The line may have become the person's own since it was sent.
+    if (line?.by === 'me') continue;
+    if (step.do === 'add') {
+      if (count >= MAX_LINES) continue;
+      count += 1;
+      const made: Line = { id: ctx.newId('line'), pageId, section: step.section, text: step.text, by: 'ai', changedAt: ctx.at, quotes };
+      touched.push({ id: made.id, before: null, after: made });
+    } else if (step.do === 'revise') {
+      touched.push({ id: line!.id, before: line!, after: { ...line!, section: step.section, text: step.text, quotes, changedAt: ctx.at } });
+    } else {
+      count -= 1;
+      touched.push({ id: line!.id, before: line!, after: null });
+    }
+    for (const q of quotes) why.set(q.id, q);
+  }
+  return withRead(commit(marked, pageId, touched, ctx, 'ai', [...why.values()]), pageId, read);
+}
+
+/**
+ * Takes passages that are gone, or that became private, out of every page. A line with none left is retired, as is one
+ * whose facts the rest no longer hold, and what else it rested on is read again. A line of Earl's stays.
+ */
+export function sweep(living: LivingState, gone: (passage: Passage) => boolean, ctx: Ctx, names: (page: LivingPage) => string[] = (p) => [p.title, ...p.names]): LivingState {
+  const lost = (p: Passage) => ctx.isPrivate(p.source) || gone(p);
+  let next = living;
+  for (const page of living.pages) {
+    const touched: Touched = [];
+    const quiet = new Map<string, Line>();
+    const again = new Set<string>();
+    for (const line of next.lines) {
+      if (line.pageId !== page.id) continue;
+      const secret = line.quotes.some((q) => ctx.isPrivate(q.source));
+      let now = line;
+      if (line.disagrees?.quotes.some(lost)) {
+        const { disagrees: _, ...rest } = now;
+        now = rest;
+      }
+      if (!line.quotes.some(lost)) {
+        if (now !== line) quiet.set(line.id, now);
+        continue;
+      }
+      const quotes = line.quotes.filter((q) => !lost(q));
+      if (line.removed) {
+        // Its ids are still what keeps it away; a private note's words are not kept with it.
+        if (secret) quiet.set(line.id, { ...now, quotes: line.quotes.map((q) => (ctx.isPrivate(q.source) ? { ...q, text: '' } : q)).filter((q) => ctx.isPrivate(q.source) || !gone(q)) });
+      } else if (line.by === 'me') {
+        quiet.set(line.id, { ...now, quotes, ...(secret ? { held: true } : {}) });
+      } else if (secret || !quotes.length || unsupported(line.text, quotes, names(page))) {
+        touched.push({ id: line.id, before: line, after: null });
+        for (const q of quotes) again.add(q.id);
+      } else quiet.set(line.id, { ...now, quotes });
+    }
+    const forget = (id: string) => again.has(id) || next.lines.some((l) => l.pageId === page.id && l.quotes.some((q) => q.id === id && lost(q)));
+    const read = page.read.filter((id) => !forget(id) && !ctx.isPrivate(id.slice(0, id.lastIndexOf(':'))));
+    if (quiet.size) next = { ...next, lines: next.lines.map((l) => quiet.get(l.id) ?? l) };
+    next = commit(next, page.id, touched, ctx, 'source');
+    if (read.length !== page.read.length) next = { ...next, pages: next.pages.map((p) => (p.id === page.id ? { ...p, read } : p)) };
+  }
+  return next;
+}
+
+const lineOf = (living: LivingState, lineId: string) => living.lines.find((l) => l.id === lineId && !l.removed);
+
+/** Earl's correction: the line is his from now on. */
+export function correct(living: LivingState, lineId: string, text: string, ctx: Ctx): LivingState {
+  const line = lineOf(living, lineId);
+  if (!line) return living;
+  const { disagrees: _, ...rest } = line;
+  return commit(living, line.pageId, [{ id: lineId, before: line, after: { ...rest, text, by: 'me', changedAt: ctx.at } }], ctx, 'me');
+}
+
+/** "Not this". The line stays as a marker, so it does not come back from the same passages. */
+export function remove(living: LivingState, lineId: string, ctx: Ctx): LivingState {
+  const line = lineOf(living, lineId);
+  if (!line) return living;
+  const { disagrees: _, ...rest } = line;
+  return commit(living, line.pageId, [{ id: lineId, before: line, after: { ...rest, removed: true, changedAt: ctx.at } }], ctx, 'me');
+}
+
+/** Earl's answer where a newer passage disagrees with a line of his. */
+export function choose(living: LivingState, lineId: string, use: 'mine' | 'newer', ctx: Ctx): LivingState {
+  const line = lineOf(living, lineId);
+  if (!line?.disagrees) return living;
+  const { disagrees, ...rest } = line;
+  if (use === 'mine') return { ...living, lines: living.lines.map((l) => (l.id === lineId ? rest : l)) };
+  const after: Line | null = disagrees.text ? { ...rest, text: disagrees.text, quotes: disagrees.quotes, by: 'ai', changedAt: ctx.at } : null;
+  return commit(living, line.pageId, [{ id: lineId, before: line, after }], ctx, 'me', disagrees.quotes);
+}
+
+/** The page as it was before a change: that change and every later one is taken back, as a change of its own. */
+export function putBack(living: LivingState, changeId: string, ctx: Ctx): LivingState {
+  const change = living.changes.find((c) => c.id === changeId);
+  if (!change) return living;
+  const history = living.changes.filter((c) => c.pageId === change.pageId);
+  const was = new Map<string, Line | null>();
+  for (const later of history.slice(history.indexOf(change)).reverse()) for (const { id, before } of later.lines) was.set(id, before);
+  const now = new Map(living.lines.filter((l) => l.pageId === change.pageId).map((l) => [l.id, l]));
+  const touched: Touched = [];
+  for (const [id, then] of was) {
+    let after = then;
+    if (after) {
+      // A note made private since is not quoted again.
+      const quotes = after.quotes.filter((q) => !ctx.isPrivate(q.source));
+      if (quotes.length !== after.quotes.length) after = after.by === 'me' ? { ...after, quotes, held: true } : null;
+    }
+    const before = now.get(id) ?? null;
+    if (JSON.stringify(before) !== JSON.stringify(after)) touched.push({ id, before, after });
+  }
+  return commit(living, change.pageId, touched, ctx, 'me');
+}
