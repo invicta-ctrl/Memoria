@@ -20,7 +20,7 @@
     "check:budget": "node scripts/check-bundle-budget.mjs",
     "test": "vitest run",
     "build": "vite build",
-    "preview": "wrangler dev --ip 127.0.0.1 --port 8788",
+    "preview": "wrangler dev --local --ip 127.0.0.1 --port 8788",
     "pretest:e2e": "vite build",
     "test:e2e": "playwright test --trace off"
   },

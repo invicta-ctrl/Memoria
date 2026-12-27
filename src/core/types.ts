@@ -378,7 +378,7 @@ export interface Note {
   durationSec?: number;
   /** In the order they were added. Blocks are appended and never rewritten. */
   blocks: TextBlock[];
-  /** From the person's own words only. */
+  /** From the person's words only: typed, or written down from their voice. */
   tags: string[];
   links: string[];
   handles: string[];
