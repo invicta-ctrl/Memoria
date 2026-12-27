@@ -1,5 +1,5 @@
 // Mind: search, then the graph, the brain or one of the list lenses. It only reads: the Neural Bus feeds it.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button, EmptyState, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
@@ -13,15 +13,24 @@ import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
 import { isBrain, lensOf } from './logic';
 import { MindGraph } from './MindGraph';
 import { NodeList } from './NodeRow';
+import { enterVisit, markEntry, useKept, visit } from './visit';
 import './mind.css';
 
 export default function MindRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
-  const [query, setQuery] = useState('');
+  // First, so that everything below starts from this visit, or from nothing.
+  const [{ scroll, row }] = useState(() => {
+    const { scroll, row } = enterVisit();
+    return { scroll, row };
+  });
+  const [query, setQuery] = useKept('query');
+  const screen = useRef<HTMLDivElement>(null);
+  const at = path.join('/');
+  useEffect(markEntry, [at]);
   const results = useRef<HTMLDivElement>(null);
   const found = useMemo(() => (data ? searchMemories(data, query) : []), [data, query]);
-  const [onlyLoose, setOnlyLoose] = useState(false);
+  const [onlyLoose, setOnlyLoose] = useKept('onlyLoose');
   const loose = useMemo(() => (data ? new Set([...unlinkedNotes(data)].map((id) => `note:${id}`)) : new Set<string>()), [data]);
   // The same filter as in Notes: the notes that nothing is linked to, on their own.
   const mapped = useMemo(() => data && (onlyLoose && loose.size ? { nodes: data.mind.nodes.filter((n) => loose.has(n.id)), edges: [] } : data.mind), [data, loose, onlyLoose]);
@@ -31,6 +40,26 @@ export default function MindRegion({ path }: RegionProps) {
     if (box && box.getBoundingClientRect().top < parseFloat(getComputedStyle(box).scrollMarginTop)) box.scrollIntoView();
   };
   useLayoutEffect(reveal, [query]);
+  // Leaving: where the page was scrolled to.
+  useLayoutEffect(() => () => void (visit.scroll = window.scrollY), []);
+  // Coming back: the same place, with the keyboard on the link that was followed out.
+  const ready = data !== null;
+  useEffect(() => {
+    if (!ready || (!scroll && !row)) return;
+    // A frame later, after the app has started the new screen at its top.
+    const frame = requestAnimationFrame(() => {
+      if (row) screen.current?.querySelectorAll<HTMLElement>(`a[href="${row.href}"]`)[row.at]?.focus({ preventScroll: true });
+      window.scrollTo({ top: scroll, behavior: 'instant' });
+      visit.row = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, scroll, row]);
+  const followed = (event: MouseEvent<HTMLDivElement>) => {
+    const link = (event.target as Element).closest('a[href^="#/"]');
+    if (!link) return;
+    const to = link.getAttribute('href')!;
+    visit.row = { href: to, at: [...event.currentTarget.querySelectorAll(`a[href="${to}"]`)].indexOf(link) };
+  };
   const header = <ScreenHeader title="Mind" />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
 
@@ -48,7 +77,7 @@ export default function MindRegion({ path }: RegionProps) {
   const Field = brain ? Brainfield : MindGraph;
 
   return (
-    <div className="screen mind-screen" data-area="mind">
+    <div className="screen mind-screen" data-area="mind" ref={screen} onClickCapture={followed}>
       {header}
       <section className="hero mind-total num" aria-label="Mind size">
         <p className="hero-number">{memoryNodes(mind).length}<small> nodes</small></p>
@@ -62,7 +91,7 @@ export default function MindRegion({ path }: RegionProps) {
         <div className="mind-results" ref={results}>
           {found.length ? (
             // A new search starts from the first page.
-            <NodeList key={query} header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`} nodes={found} mind={mind} onTag={tag} />
+            <NodeList key={query} name={`search:${query}`} header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`} nodes={found} mind={mind} onTag={tag} />
           ) : (
             <EmptyState
               title="No matches"

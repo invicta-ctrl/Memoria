@@ -8,14 +8,12 @@ import { memoryNodes, mindByPillar, PILLAR_LABELS, pillarToken } from '../../cor
 import { namedEverywhere } from '../../core/suggest';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState, type Pillar } from '../../core/types';
-import { LARGE, linkCounts, neighbours, type Point } from './graph-layout';
+import { LARGE, linkCounts, neighbours } from './graph-layout';
 import { createGraph, type GraphView } from './graph-view';
 import { NodeRow } from './NodeRow';
+import { places, useKept, visit } from './visit';
 
 type Filter = Pillar | 'tags';
-
-/** Where each node was last drawn, so that the map holds still between visits while the app is open. */
-const places = new Map<string, Point>();
 
 /** The canvas host carries its view as `.graph`, so a browser test can ask `graph.dots()` where each node is. */
 type Host = HTMLDivElement & { graph?: GraphView };
@@ -46,12 +44,12 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   // Subscribing renders again on a theme change, and the view below then re-reads the token colors.
   useThemeName();
   const still = useSyncExternalStore(watchMotion, () => motion().matches);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [only, setOnly] = useState(false);
-  const [hidden, setHidden] = useState<ReadonlySet<Filter>>(new Set());
+  const [selected, setSelected] = useKept('selected');
+  const [only, setOnly] = useKept('only');
+  const [hidden, setHidden] = useKept('hidden');
   const [full, setFull] = useState(false);
   // Suggestions are not links: they show only when asked for, dashed.
-  const [suggest, setSuggest] = useState(false);
+  const [suggest, setSuggest] = useKept('suggest');
   const { data } = useAppData();
   const ghosts = useMemo(() => (suggest && data ? namedEverywhere(data) : []), [suggest, data]);
   const [view, setView] = useState<GraphView | null>(null);
@@ -75,12 +73,24 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   const around = only && chosen ? chosen.id : null;
   const found = lit ? [...lit].join(' ') : '';
 
-  // A selection dims all but its neighbours, which would hide what a new search found.
+  // A selection dims all but its neighbours, which would hide what a new search found. A search that was already
+  // there on the way back keeps it.
+  const sought = useRef(found);
   useEffect(() => {
+    if (found === sought.current) return;
+    sought.current = found;
     if (!found) return;
     setSelected(null);
     setOnly(false);
   }, [found]);
+
+  // A record that is gone cannot stay selected.
+  const gone = selected !== null && !mind.nodes.some((n) => n.id === selected);
+  useEffect(() => {
+    if (!gone) return;
+    setSelected(null);
+    setOnly(false);
+  }, [gone]);
 
   useLayoutEffect(() => {
     (full ? big : inline).current!.append(host);
@@ -105,6 +115,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
+      if (made) visit.camera = made.camera();
       made?.dispose();
       delete host.graph;
       setView(null);
@@ -117,7 +128,14 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   });
 
   // Runs after the set() above: a search and "Only its links" move the view to what they show. Full screen keeps the camera.
+  const back = useRef(visit.camera);
   useEffect(() => {
+    // The first view after coming back stays where it was left; every later change fits again.
+    if (view && back.current) {
+      view.look(back.current);
+      back.current = null;
+      return;
+    }
     view?.fit(lit?.size ? lit : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lit is a new Set on every render; `found` is its content.
   }, [view, found, around]);

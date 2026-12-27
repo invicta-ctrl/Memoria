@@ -1,10 +1,10 @@
 // One node as a list row: the way into every node that does not need the canvas.
-import { useState } from 'react';
 import { CircleIcon, BarbellIcon, HashIcon, CommentIcon, NotePencilIcon, CheckSquareIcon, UserIcon, NetworkIcon, CrosshairIcon, type IconType } from '../../components/icons';
 import { Button, GroupedList, GroupedRow, Pill } from '../../components';
 import { PILLAR_LABELS, pillarToken } from '../../core/rules';
 import type { MindNode, MindNodeKind, MindState } from '../../core/types';
 import { recordHref } from './logic';
+import { usePaged } from './visit';
 
 const KINDS: Record<MindNodeKind, [IconType, string]> = {
   hub: [CircleIcon, 'Region'],
@@ -18,18 +18,15 @@ const KINDS: Record<MindNodeKind, [IconType, string]> = {
   project: [CrosshairIcon, 'Project'],
 };
 
-/** Rows drawn at once, as in Notes: thousands of them would freeze the screen. */
-export const PAGE = 60;
-
-/** A list of nodes, a page at a time. */
-export function NodeList({ header, nodes, mind, onTag }: { header?: string; nodes: MindNode[]; mind: MindState; onTag: (label: string) => void }) {
-  const [limit, setLimit] = useState(PAGE);
+/** A list of nodes, a page at a time. `name` says which list, so that Back shows as many rows again. */
+export function NodeList({ name, header, nodes, mind, onTag }: { name: string; header?: string; nodes: MindNode[]; mind: MindState; onTag: (label: string) => void }) {
+  const [limit, more] = usePaged(name);
   return (
     <>
       <GroupedList header={header}>
         {nodes.slice(0, limit).map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}
       </GroupedList>
-      {nodes.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+      {nodes.length > limit && <Button block onClick={more}>Show more</Button>}
     </>
   );
 }

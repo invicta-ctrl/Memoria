@@ -104,26 +104,25 @@ test('a Taglish note reaches the list, search and Mind, Undo takes it from all t
   await expect(row).toBeVisible();
 });
 
-test('in an opened note only a known person is pressable, by handle or by linked name', async ({ page }) => {
+test('in an opened note every mark leads somewhere except a handle nobody has', async ({ page }) => {
   await openApp(page, '/#/notes');
-  await add(page, 'Tanong kay @eli at @nobody tungkol sa [[Eli Fixture]] at [[Price sheet]] #errand');
+  await add(page, 'Tanong kay @nobody tungkol sa [[Eli Fixture]] at [[Price sheet]] #errand');
   const note = `#/notes/${await idOf(page, 'Tanong kay')}`;
   await page.locator(`a.row[href="${note}"]`).click();
   const marks = page.getByRole('list', { name: 'Tags, people and links' });
-  await expect(marks.getByRole('listitem')).toHaveText(['#errand', '@eli (Eli Fixture)', '@nobody', 'Eli Fixture', 'Price sheet']);
-  await expect(marks.getByRole('link')).toHaveText(['@eli (Eli Fixture)', 'Eli Fixture']);
+  await expect(marks.getByRole('listitem')).toHaveText(['#errand', 'Eli Fixture', 'Price sheet', '@nobody']);
+  await expect(marks.getByRole('link')).toHaveText(['#errand', 'Eli Fixture', 'Price sheet']);
   await expect(marks.getByRole('button')).toHaveCount(0);
   // The same marks inside the words are highlighted, not links.
   await expect(page.locator('.notes-text').locator('a, button')).toHaveCount(0);
 
-  for (const name of ['@eli (Eli Fixture)', 'Eli Fixture']) {
-    await marks.getByRole('link', { name, exact: true }).click();
-    await expect(page).toHaveURL(/#\/network\/person\/eli$/);
-    await expect(sheet(page, 'Eli Fixture')).toBeVisible();
+  for (const [name, to] of [['#errand', '#/notes/topic/tag%3Aerrand'], ['Eli Fixture', '#/network/person/eli'], ['Price sheet', '#/notes/topic/topic-price-sheet']]) {
+    await marks.getByRole('link', { name: name!, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
     await page.goBack();
     await expect(marks).toBeVisible();
   }
-  for (const plain of ['#errand', '@nobody', 'Price sheet']) await marks.getByText(plain, { exact: true }).click();
+  await marks.getByText('@nobody', { exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${note}$`));
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -133,33 +132,39 @@ test('at the end of a long note nothing covers its last words or the Add thought
   await openApp(page, '/#/notes');
   await add(page, `${Array.from({ length: 80 }, (_, i) => `Linya ${i + 1} ng mahabang tala`).join('\n')}\nDULO NG TALA #mahaba @eli`);
   await go(page, `#/notes/${await idOf(page, 'DULO NG TALA')}`);
+  // Without the "Saved to Notes" message, which lies over the page for its eight seconds.
+  await page.reload();
   const composer = page.locator('.notes-composer');
   const box = page.getByRole('textbox', { name: 'Add a thought' });
   await expect(box).toBeVisible();
 
-  const clear = async (last: string) => {
+  const clear = async () => {
     await toEnd(page);
-    const at = async (selector: string) => (await page.locator(selector).last().boundingBox())!;
-    const [end, form, dock, fab] = [await at(last), await at('.notes-composer'), await at('.dock'), await at('.fab')];
-    expect(end.y + end.height).toBeLessThanOrEqual(form.y);
-    expect(form.y + form.height).toBeLessThanOrEqual(Math.min(dock.y, fab.y));
-    // What is on top at the last line's place is the line itself.
-    expect(await page.locator(last).last().evaluate((el) => {
+    const parts = await page.locator('.notes-detail > *').evaluateAll((els) => els.map((el) => {
+      const { top, bottom, height } = el.getBoundingClientRect();
+      return { form: el.classList.contains('notes-composer'), top, bottom, height };
+    }).filter((p) => p.height));
+    const form = parts.find((p) => p.form)!;
+    // The box lies on nothing, and the last thing on the page ends above the bottom bar.
+    expect(parts.filter((p) => !p.form && p.bottom > form.top + 0.5 && p.top < form.bottom - 0.5)).toEqual([]);
+    const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    expect(Math.max(...parts.map((p) => p.bottom))).toBeLessThanOrEqual(Math.min((await at('.dock')).y, (await at('.fab')).y));
+    expect(await page.locator('.notes-detail > :last-child').evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(r.left + 8, r.bottom - 4));
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 6));
     })).toBe(true);
   };
 
-  await clear('.notes-detail > .group-footer');
-  await clear('.notes-words .notes-text');
+  await clear();
   // With added thoughts, and then with an unsent one that makes the box taller.
   await box.fill('Isang dagdag na isip\nna may dalawang linya');
   await composer.getByRole('button', { name: 'Add thought' }).click();
   await expect(box).toHaveValue('');
-  await clear('.notes-detail li.notes-entry .notes-text');
+  await clear();
   await box.fill('Hindi pa naipapadala #isa #dalawa @eli [[Listahan ng bibilhin]]');
+  await clear();
   await box.blur();
-  await clear('.notes-detail > .group-footer');
+  await clear();
 });
 
 test('the one search takes a word, any order, capitals, accents, a tag, a person or a typo, and opens that note', async ({ page }) => {
@@ -288,15 +293,129 @@ test('a note written without a connection is found, is in Mind, and is there onc
   errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('ERR_INTERNET_DISCONNECTED')));
 });
 
-/** 2,000 made-up notes on top of the sample, each written by the app's own capture command, as a copy to restore. */
-function copyWithManyNotes() {
+interface Dot { id: string; x: number; y: number }
+type Graph = HTMLElement & { graph?: { dots(): Dot[] } };
+const map = (page: Page) => page.locator('.mind-graph-canvas');
+const dots = (page: Page) => map(page).evaluate((el) => (el as Graph).graph?.dots() ?? []);
+/** The dots' places, rounded, to compare two looks at the map. */
+const placed = async (page: Page) => (await dots(page)).map((d) => `${d.id} ${Math.round(d.x)} ${Math.round(d.y)}`);
+const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
+const centre = (row: ReturnType<Page['locator']>) => row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+/** Presses a dot that is well inside the map. */
+async function pressDot(page: Page, wanted: (id: string) => boolean) {
+  const size = (await map(page).boundingBox())!;
+  const dot = (await dots(page)).find((d) => wanted(d.id) && d.x > 20 && d.y > 20 && d.x < size.width - 20 && d.y < size.height - 20)!;
+  await map(page).click({ position: { x: dot.x, y: dot.y } });
+}
+
+/** Puts a backup's text in the app, through the Core sheet. */
+async function restore(page: Page, text: string) {
+  const slow = { timeout: 240_000 };
+  await openApp(page, '/#/?core');
+  const chooser = page.waitForEvent('filechooser');
+  await sheet(page, 'Core').getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await sheet(page, 'Core').getByRole('button', { name: 'Restore this copy' }).click(slow);
+  await expect(sheet(page, 'Core').getByText('Copy restored.')).toBeVisible(slow);
+}
+
+test('Back from a record finds Mind as it was left, and the bar opens it clean', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  await expect.poll(async () => (await dots(page)).length).toBeGreaterThan(7);
+  const body = page.getByRole('group', { name: 'Show in the graph' }).getByRole('button', { name: /^Body \d/ });
+  await body.click();
+  await mindSearch(page).fill('cele');
+  const summaries = page.locator('.mind-all summary');
+  for (const summary of await summaries.all()) await summary.click();
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await map(page).scrollIntoViewIfNeeded();
+  await pressDot(page, (id) => id.startsWith('note:'));
+  const link = page.locator('.mind-graph-picked a.row');
+  const to = (await link.getAttribute('href'))!;
+  await centre(link);
+  const [scroll, places] = [await scrolled(page), await placed(page)];
+  await link.click();
+  await expect(heading(page, 'Notes')).toBeVisible();
+
+  await page.goBack();
+  await expect(link).toHaveAttribute('href', to);
+  await expect(link).toBeFocused();
+  await expect(mindSearch(page)).toHaveValue('cele');
+  await expect(body).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.mind-all details[open]')).toHaveCount(await summaries.count());
+  await expect.poll(async () => Math.abs((await scrolled(page)) - scroll)).toBeLessThanOrEqual(2);
+  await expect.poll(() => placed(page)).toEqual(places);
+
+  await go(page, '#/pulse');
+  await expect(heading(page, 'Pulse')).toBeVisible();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole('link', { name: /^Mind/ }).first().click();
+  await expect(mindSearch(page)).toHaveValue('');
+  await expect(body).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.mind-graph-picked')).toHaveCount(0);
+  await expect(page.locator('.mind-all details[open]')).toHaveCount(0);
+  expect(await scrolled(page)).toBe(0);
+});
+
+test('a selection whose record was taken back while away is dropped', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  await add(page, 'Buburahin ko ito mamaya');
+  const node = `note:${await idOf(page, 'Buburahin')}`;
+  await expect.poll(async () => (await dots(page)).map((d) => d.id)).toContain(node);
+  await map(page).scrollIntoViewIfNeeded();
+  await pressDot(page, (id) => id === node);
+  await page.locator('.mind-graph-picked a.row').click();
+  await expect(heading(page, 'Notes')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(sheet(page, 'Add').getByLabel('Note')).toBeFocused();
+  await closeSheet(page);
+  await page.goBack();
+  await expect(heading(page, 'Mind')).toBeVisible();
+  await expect.poll(async () => (await dots(page)).length).toBeGreaterThan(7);
+  await expect(page.locator('.mind-graph-picked')).toHaveCount(0);
+  expect((await dots(page)).map((d) => d.id)).not.toContain(node);
+});
+
+test('Back into a long list shows as many rows again, at the same row, and keeps the picked pillar', async ({ page }) => {
+  await restore(page, copyWithManyNotes(80).text);
+  await closeSheet(page);
+  await go(page, '#/mind/days');
+  const rows = page.locator('.tab-panel:visible a.row');
+  await expect(rows.first()).toBeVisible();
+  const first = await rows.count();
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(first);
+  const shown = await rows.count();
+  const deep = rows.nth(shown - 5);
+  await centre(deep);
+  const scroll = await scrolled(page);
+  await deep.click();
+  await expect(heading(page, 'Mind')).toBeHidden();
+  await page.goBack();
+  await expect(rows).toHaveCount(shown);
+  await expect(deep).toBeFocused();
+  await expect.poll(async () => Math.abs((await scrolled(page)) - scroll)).toBeLessThanOrEqual(2);
+
+  await page.getByRole('tab', { name: 'Treemap' }).click();
+  const tile = page.locator('.mind-tile').nth(1);
+  await tile.click();
+  await page.locator('.mind-treemap-list a.row').first().click();
+  await expect(heading(page, 'Mind')).toBeHidden();
+  await page.goBack();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+});
+
+/** Made-up notes on top of the sample, each written by the app's own capture command, as a copy to restore. */
+function copyWithManyNotes(count = 2000) {
   const now = new Date();
   let data = createSeed(now);
   let ids = 0;
   const things = ['semento', 'bakal', 'buhangin', 'surveying', 'hydraulics', 'palengke', 'kape', 'ulan', 'exam', 'bodega'];
-  for (let i = 0; i < 2000; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const text = `${i === 1000 ? 'karayom ' : ''}Tala ${i}: tandaan ang ${things[i % 10]} at ${things[(i * 7 + 3) % 10]} bago mag-Sabado #gawain${i % 40}${i % 9 ? '' : ' @eli'}`;
-    const result = applyCommand(data, { type: 'note.capture', text, source: 'text' }, { now: new Date(now.getTime() - (2000 - i) * 3_600_000), newId: (prefix) => `${prefix}-bulk${(ids += 1)}` });
+    const result = applyCommand(data, { type: 'note.capture', text, source: 'text' }, { now: new Date(now.getTime() - (count - i) * 3_600_000), newId: (prefix) => `${prefix}-bulk${(ids += 1)}` });
     if (!result.ok) throw new Error(result.error.message);
     data = result.data;
   }
@@ -321,12 +440,7 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
       watch.disconnect();
     }).observe(document, { childList: true, subtree: true });
   });
-  await openApp(page, '/#/?core');
-  const chooser = page.waitForEvent('filechooser');
-  await sheet(page, 'Core').getByRole('button', { name: 'Restore a copy' }).click();
-  await (await chooser).setFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(copy.text) });
-  await sheet(page, 'Core').getByRole('button', { name: 'Restore this copy' }).click(slow);
-  await expect(sheet(page, 'Core').getByText('Copy restored.')).toBeVisible(slow);
+  await restore(page, copy.text);
 
   await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const times: Record<string, number> = {};

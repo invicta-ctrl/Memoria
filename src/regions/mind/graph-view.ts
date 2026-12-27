@@ -19,6 +19,10 @@ export interface GraphView {
   set(frame: GraphFrame): void;
   zoom(factor: number): void;
   fit(ids?: Set<string>): void;
+  /** Where the user has zoomed and moved the view to, or null while it fits itself. */
+  camera(): Camera | null;
+  /** Puts the view back where the user had it. */
+  look(camera: Camera): void;
   /** CSS pixels from the host's corner, for tests. */
   dots(): { id: string; x: number; y: number }[];
   dispose(): void;
@@ -578,6 +582,14 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       if (disposed) return;
       follow = ids?.size ? new Set(ids) : 'all';
       travel(null);
+    },
+    camera: () => (follow ? null : move?.to ?? camera),
+    look(next) {
+      if (disposed) return;
+      follow = null;
+      move = null;
+      camera = keep(next);
+      run();
     },
     dots() {
       if (arranging) return [];

@@ -9,6 +9,7 @@ import { hasWebGL } from '../../core/webgl';
 import { createFlat } from './flat';
 import { autoTier, nearest, tierFor, type Layout, type Quality, type Tier, type View } from './logic';
 import { NodeRow } from './NodeRow';
+import { useKept } from './visit';
 
 // Kept while the app is open. Regions do not write storage, and Settings has no field for these.
 const kept: { quality: Quality; layout: Layout } = { quality: 'auto', layout: 'cortex' };
@@ -41,7 +42,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
   const [layout, setLayout] = useState(kept.layout);
   const [broken, setBroken] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useKept('brain');
   const [view, setView] = useState<View | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; last: number; moved: boolean } | null>(null);

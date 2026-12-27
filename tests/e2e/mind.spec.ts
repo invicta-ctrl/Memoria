@@ -285,7 +285,8 @@ test('full screen traps focus and closes with Escape and Back to the same place'
     await leave();
     await expect(dialog).toBeHidden();
     // The history entry goes a moment after the dialog does.
-    await expect.poll(() => page.evaluate(() => window.history.state)).toBeNull();
+    // What is left is Mind's own entry, which carries only the visit's number.
+    await expect.poll(() => page.evaluate(() => (window.history.state as { graph?: boolean } | null)?.graph ?? null)).toBeNull();
     await expect(open).toBeFocused();
     await expect(page).toHaveURL(/#\/mind$/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
