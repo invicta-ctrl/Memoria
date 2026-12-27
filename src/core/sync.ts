@@ -494,11 +494,14 @@ export function rebase({ was, base, changes, mine, outbox }: { was: AppData | nu
   return { data: finish(data), outbox: kept, lost };
 }
 
-/** A join's result with what was done while it was on its way run on it. */
-export function caughtUp(data: AppData, base: Layout, since: Ran[] | Waiting[], seq: number) {
+/**
+ * A join's result with what was done while it was on its way run on it. `mine` is what the device holds now: people do
+ * not wait in the outbox, so one saved meanwhile is only there.
+ */
+export function caughtUp(mine: AppData, base: Layout, since: Ran[] | Waiting[], seq: number) {
   const outbox = since.length && 'seq' in since[0]! ? (since as Waiting[]) : waiting(since as Ran[], seq);
   const shared = dataOf(base);
-  return { ...rebase({ was: shared, base: shared, changes: [], mine: data, outbox }), seq: outbox.at(-1)?.seq ?? seq };
+  return { ...rebase({ was: shared, base: shared, changes: [], mine, outbox }), seq: outbox.at(-1)?.seq ?? seq };
 }
 
 /* Joining: a device with no base meets a shared copy that has data */

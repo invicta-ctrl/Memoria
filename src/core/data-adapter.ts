@@ -353,7 +353,7 @@ export class DeviceAdapter implements DataAdapter {
         const join = this.joining;
         const meanwhile = !sync ? (join?.rev === rev && join.upto === now ? join.ran : null) : sync.device === device && sync.epoch !== epoch ? sync.outbox.filter((w) => w.seq > seq) : null;
         if (aside?.reason !== 'joined' || !meanwhile) return false;
-        next = merge.caughtUp(data, base, meanwhile, seq);
+        next = merge.caughtUp(this.state!.data, base, meanwhile, seq);
       }
       const { data: placed, layout } = merge.settle(base, next.data, before!);
       const meta = { version: SCHEMA_VERSION, rev: now + 1 };

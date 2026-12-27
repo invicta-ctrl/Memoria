@@ -628,6 +628,21 @@ describe('when the way is cut', () => {
     expect(counted(shared, 'written during the join')).toBe(1);
   });
 
+  it('keeps a person saved while the device was joining, for the first time and again', async () => {
+    const hub = server();
+    const one = device(hub);
+    await one.run(note('there before'));
+    await one.sync();
+    const two = device(hub);
+    const save = (name: string) => () => two.run({ type: 'person.save', person: { type: 'person', tags: [], name, groups: [], private: true, ring: 'friend', facts: [] } });
+    await two.run(note('of its own'));
+    await two.sync(meanwhile(hub, (r) => !!r.push, save('Saved while joining')));
+    hub.empty();
+    await two.sync(meanwhile(hub, (r) => !!r.push, save('Saved while joining again')));
+    expect((await two.data()).people.map((p) => p.name)).toEqual(expect.arrayContaining(['Saved while joining', 'Saved while joining again']));
+    expect(JSON.stringify(hub.requests)).not.toContain('Saved while joining');
+  });
+
   it('keeps what was done between a join whose answer was lost and the next try', async () => {
     const hub = server();
     const one = device(hub);
