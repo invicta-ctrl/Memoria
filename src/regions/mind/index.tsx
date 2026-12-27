@@ -2,10 +2,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button, EmptyState, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
-import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { memoryNodes } from '../../core/rules';
+import { searchMemories } from '../../core/search';
 import { unlinkedNotes } from '../../core/topics';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
@@ -29,7 +29,7 @@ export default function MindRegion({ path }: RegionProps) {
   const at = path.join('/');
   useEffect(markEntry, [at]);
   const results = useRef<HTMLDivElement>(null);
-  const found = useMemo(() => (data ? searchMemories(data, query) : []), [data, query]);
+  const found = useMemo(() => (data ? searchMemories(data, query, new Date()) : []), [data, query]);
   const [onlyLoose, setOnlyLoose] = useKept('onlyLoose');
   const loose = useMemo(() => (data ? new Set([...unlinkedNotes(data)].map((id) => `note:${id}`)) : new Set<string>()), [data]);
   // The same filter as in Notes: the notes that nothing is linked to, on their own.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineWith, nearly, pieces, readQuery, searchAll } from '../../src/core/search';
+import { lineWith, nearly, pieces, readQuery, sameRoot, searchAll, searchMemories, searchNotes } from '../../src/core/search';
 import type { AppData } from '../../src/core/types';
 import { apply, NOW, seed } from './helpers';
 
@@ -23,6 +23,13 @@ const LOG: [hoursAgo: number, text: string][] = [
   [800, 'Bus leaves at 5:40, not 5:50'],
   [900, 'Dream about a library with no doors'],
   [1000, 'Renew the student ID before enrollment'],
+  [1100, 'Keep the hardware receipt for the cement'],
+  [1200, 'Bayad na ang internet hanggang Marso'],
+  [1300, 'Dala ang payong bukas, uulan daw'],
+  [1400, 'Luto ni Tita ang adobo sa Linggo'],
+  [1500, 'Pintura para sa gate, kulay abo'],
+  [1600, 'Sabi nila sarado ang tindahan'],
+  [1700, 'New batch of mortar ready, even the small cubes'],
 ];
 
 const filled = (): AppData => [...LOG].reverse().reduce((data, [hours, text]) => apply(data, { type: 'note.capture', text, source: 'text' }, new Date(NOW.getTime() - hours * 3_600_000)), seed());
@@ -61,7 +68,87 @@ const QUESTIONS: [string, string][] = [
   ['walk calm', 'ten minute walk'],
 ];
 
+/** Other endings of a word, Tagalog beginnings, and a letter wrong where another record has the word as typed. */
+const FORMS: [string, string][] = [
+  ['quotations pesos', 'in pesos'],
+  ['libraries with no doors', 'no doors'],
+  ['knees clicking', 'Left knee'],
+  ['breathing exams', 'box breathing'],
+  ['borrowing the caliper', 'vernier caliper'],
+  ['renewed student id', 'Renew the student'],
+  ['mortar batches', 'batch of mortar'],
+  ['nagbayad internet', 'internet hanggang'],
+  ['magdala payong', 'ang payong'],
+  ['nagluto adobo', 'ang adobo'],
+  ['pinturahan gate', 'para sa gate'],
+  // A task in the sample has "receipts" as typed, and the note has only "receipt".
+  ['receipts', 'hardware receipt'],
+  ['hardware receipts', 'hardware receipt'],
+];
+
+/** One word with another ending, or a Tagalog root. */
+const SAME: [string, string][] = [
+  ['batches', 'batch'], ['boxes', 'box'], ['notes', 'note'], ['libraries', 'library'], ['ferry', 'ferries'], ['migrated', 'migrate'], ['migrate', 'migrating'],
+  ['deploying', 'deploy'], ['hoping', 'hope'], ['hopping', 'hop'], ['planned', 'plan'], ['used', 'use'], ['added', 'add'],
+  ['nagbayad', 'bayad'], ['magluto', 'luto'], ['nakatulog', 'tulog'], ['pagkain', 'kain'], ['ipakita', 'kita'], ['pinturahan', 'pintura'], ['sabihin', 'sabi'],
+];
+/** Words that look like forms of each other and are not. */
+const APART: [string, string][] = [
+  ['evening', 'even'], ['news', 'new'], ['hoping', 'hop'], ['shed', 'she'], ['seed', 'see'], ['notes', 'not'],
+  ['magaling', 'aling'], ['maganda', 'anda'], ['magkano', 'kano'], ['magnet', 'net'],
+  // Why ma-, bare -in and -an, -um- and -in- are left out.
+  ['manila', 'nila'], ['makati', 'kati'], ['kapitan', 'kapit'], ['villain', 'villa'], ['lumang', 'lang'], ['minute', 'mute'], ['binata', 'bata'],
+];
+
+const first = (data: AppData, question: string) => searchAll(data, question, NOW).found;
+
 describe('one search for everything', () => {
+  it('keeps each of the first 30 answers where it was', () => {
+    const data = filled();
+    // All first, but the dashboard one, which is second to the note saved after it.
+    const places = QUESTIONS.map(([question, answer]) => first(data, question).findIndex((f) => f.title.includes(answer)));
+    expect(places.map((place, i) => [QUESTIONS[i]![0], place] as const).filter(([, place], i) => place < 0 || place > (i ? 0 : 1))).toEqual([]);
+  });
+
+  it('finds other endings of a word, Tagalog beginnings, and a word that another record has', () => {
+    const data = filled();
+    const missed = FORMS.filter(([question, answer]) => !first(data, question).slice(0, 3).some((f) => f.title.includes(answer)));
+    expect(missed).toEqual([]);
+  });
+
+  it('knows every word after a search that asked about a time', () => {
+    const data = filled();
+    first(data, 'last night shoes');
+    expect(first(data, 'calliper')[0]!.title).toContain('vernier caliper');
+  });
+
+  it('puts a word as typed before every other form of it', () => {
+    const data = apply(apply(seed(), { type: 'note.capture', text: 'one batches sign', source: 'text' }, new Date(NOW.getTime() - 1e9)), { type: 'note.capture', text: 'a new batch today', source: 'text' }, NOW);
+    expect(searchNotes(data, 'batches', NOW).map((h) => h.note.blocks[0]!.text)).toEqual(['one batches sign', 'a new batch today']);
+    expect(first(data, 'batches').filter((f) => f.kind === 'note').map((f) => f.title)).toEqual(['one batches sign', 'a new batch today']);
+  });
+
+  it('joins the forms of one word and keeps unlike words apart', () => {
+    expect(SAME.filter(([a, b]) => !sameRoot(a, b))).toEqual([]);
+    expect(APART.filter(([a, b]) => sameRoot(a, b) || sameRoot(b, a))).toEqual([]);
+    const data = filled();
+    expect(first(data, 'manila')).toEqual([]);
+    expect(first(data, 'evening')).toEqual([]);
+  });
+
+  it('gives the Notes list and Mind the same notes as the header search', () => {
+    const data = filled();
+    for (const [question] of [...QUESTIONS, ...FORMS, ['Eli Fixture', ''], ['@eli', ''], ['nagbayad', ''], ['sheers', '']] as [string, string][]) {
+      const all = searchAll(data, question, NOW, 1000);
+      // Close matches are the header search's alone, and are labelled as close there.
+      const header = all.close ? [] : all.found.filter((f) => f.kind === 'note').map((f) => f.id).sort();
+      expect(searchNotes(data, question, NOW).map((h) => h.note.id).sort(), question).toEqual(header);
+      expect(searchMemories(data, question, NOW).filter((n) => n.kind === 'note').map((n) => n.refId).sort(), question).toEqual(header);
+    }
+    // Naming a person finds the notes that have only their handle.
+    expect(searchNotes(data, 'Dana Placeholder', NOW).map((h) => h.note.blocks[0]!.text)).toContain('Wifi password for the lab is on the whiteboard, ask @dana');
+  });
+
   it('answers at least 27 of 30 everyday questions among the first three results', () => {
     const data = filled();
     const missed = QUESTIONS.filter(([question, answer]) => !searchAll(data, question, NOW).found.slice(0, 3).some((f) => f.title.includes(answer)));

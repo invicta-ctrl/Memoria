@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { lead } from '../../src/core/notes';
-import { COMMON_MARK, notesAbout, relatedNotes, searchMemories, searchNotes } from '../../src/core/recall';
+import { COMMON_MARK, notesAbout, relatedNotes } from '../../src/core/recall';
+import { searchMemories, searchNotes } from '../../src/core/search';
 import type { AppData } from '../../src/core/types';
-import { apply, seed } from './helpers';
+import { apply, NOW, seed } from './helpers';
 
 const capture = (data: AppData, text: string) => apply(data, { type: 'note.capture', text, source: 'text' });
-const words = (data: AppData, query: string) => searchNotes(data.notes, query).map((h) => lead(h.note).text);
+const words = (data: AppData, query: string) => searchNotes(data, query, NOW).map((h) => lead(h.note).text);
 
 describe('note search', () => {
   it('finds words in any order, ignoring case and accents', () => {
@@ -20,12 +21,12 @@ describe('note search', () => {
     // The seed's voice note has "understood" only in its derived version.
     data = apply(data, { type: 'note.addThought', noteId: first!.id, text: 'now understood' });
     data = capture(data, 'I understood nothing');
-    expect(searchNotes(data.notes, 'understood').map((h) => h.origin)).toEqual(['own', 'thought', 'derived']);
+    expect(searchNotes(data, 'understood', NOW).map((h) => h.origin)).toEqual(['own', 'thought', 'derived']);
   });
 
   it('keeps every note in order when there is nothing to look for', () => {
-    const { notes } = seed();
-    expect(searchNotes(notes, '  ').map((h) => h.note)).toEqual(notes);
+    const data = seed();
+    expect(searchNotes(data, '  ', NOW).map((h) => h.note)).toEqual(data.notes);
   });
 });
 
@@ -78,17 +79,17 @@ describe('notes about a task', () => {
 describe('searching Mind', () => {
   it('finds a note by words past its title', () => {
     const data = capture(seed(), `${'Long opening line that fills the title of the node. '.repeat(3)}And then epoxy.`);
-    const [node] = searchMemories(data, 'epoxy');
+    const [node] = searchMemories(data, 'epoxy', NOW);
     expect(node).toMatchObject({ kind: 'note', refId: data.notes[0]!.id });
   });
 
   it('lists a note once, not again for its added thought', () => {
-    const found = searchMemories(seed(), 'pre-soak');
+    const found = searchMemories(seed(), 'pre-soak', NOW);
     expect(found.map((n) => n.kind)).toEqual(['note']);
   });
 
   it('still finds tags and other nodes, and nothing for no words', () => {
-    expect(searchMemories(seed(), '#cele').some((n) => n.kind === 'tag')).toBe(true);
-    expect(searchMemories(seed(), ' ')).toEqual([]);
+    expect(searchMemories(seed(), '#cele', NOW).some((n) => n.kind === 'tag')).toBe(true);
+    expect(searchMemories(seed(), ' ', NOW)).toEqual([]);
   });
 });

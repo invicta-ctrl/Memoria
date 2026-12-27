@@ -179,10 +179,10 @@ test('the one search takes a word, any order, capitals, accents, a tag, a person
   const search = await openSearch(page, '');
   const box = search.getByRole('searchbox');
   const found = search.getByRole('listitem').getByRole('link');
+  // First, not alone: a name one letter away, "Nilo" for "nino", may follow the word as typed.
   const only = async (query: string, href: string) => {
     await box.fill(query);
-    await expect(found, query).toHaveCount(1);
-    await expect(found, query).toHaveAttribute('href', href);
+    await expect(found.first(), query).toHaveAttribute('href', href);
   };
   await only('mangga', baguio);
   await only('mangga baguio', baguio);
@@ -207,7 +207,7 @@ test('the one search takes a word, any order, capitals, accents, a tag, a person
   await expect(found).toHaveCount(0);
 
   await only('nino', exam);
-  await found.click();
+  await found.first().click();
   await expect(search).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`${exam}$`));
   await expect(page.locator('.notes-words .notes-text')).toHaveText('Si Niño ay may exam sa hydraulics bukas');

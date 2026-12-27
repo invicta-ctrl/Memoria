@@ -6,7 +6,7 @@ import { noteFiles } from '../../src/core/export';
 import { CURRENT_VERSION, migrate } from '../../src/core/migrate';
 import { rebuildMind, withMap } from '../../src/core/mind-map';
 import { findNames, nameIndex, textWords } from '../../src/core/names';
-import { searchMemories } from '../../src/core/recall';
+import { searchMemories } from '../../src/core/search';
 import { mentionsOf, suggestionsFor } from '../../src/core/suggest';
 import { linkId, notesIn, subject, topicNames } from '../../src/core/topics';
 import type { AppData, MindState } from '../../src/core/types';
@@ -74,7 +74,7 @@ describe('topic commands', () => {
     const [next, noteId] = capture(data, 'Check [[curing time]]');
     expect(next.topics).toHaveLength(2);
     expect(notesIn(next, `topic:${id}`).map((n) => n.id)).toContain(noteId);
-    expect(searchMemories(next, 'curing time').some((n) => n.id === `topic:${id}`)).toBe(true);
+    expect(searchMemories(next, 'curing time', new Date()).some((n) => n.id === `topic:${id}`)).toBe(true);
   });
 
   it('add and remove another name, and a removed name that notes use stands alone again', () => {

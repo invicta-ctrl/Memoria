@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, GroupedList, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { returnToDraft, useDraft } from '../../core/drafts';
-import { searchNotes } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
+import { searchNotes } from '../../core/search';
 import { unlinkedNotes } from '../../core/topics';
 import { holdKeyboard } from '../../core/viewport';
 import { BrowseNav, Dates, People, Topics } from './browse';
@@ -74,7 +74,7 @@ export default function NotesRegion({ path }: RegionProps) {
   // A tag that no longer exists, as after a reset, stops filtering.
   const activeTag = known?.tags.includes(tag) ? tag : '';
   const loose = onlyLoose && known?.loose.size ? known.loose : null;
-  const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
+  const shown = useMemo(() => (data ? searchNotes(data, query, new Date()) : []).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
   const home = !id && part === undefined && view === 'all';
 

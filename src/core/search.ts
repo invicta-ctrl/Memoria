@@ -1,10 +1,11 @@
 // One search over everything: notes, tasks, people and workouts. No model and no network, so it works offline and
-// every result can show the line it was found in.
+// every result can show the line it was found in. The Notes list and Mind find notes with the same matching.
 import { addDays, dayKey, daysBetween, fromDayKey, isDayKey, weekday, weekStart } from './dates';
 import { lead } from './notes';
-import { fold, ORIGINS, originOf, type Origin } from './recall';
+import { fold, ORIGINS, originOf, type NoteHit, type Origin } from './recall';
 import { href } from './router';
-import type { AppData, IsoDateTime, Note } from './types';
+import { searchMind } from './rules';
+import type { AppData, IsoDateTime, MindNode, Note } from './types';
 
 export type FoundKind = 'note' | 'task' | 'person' | 'workout';
 
@@ -111,8 +112,10 @@ interface Entry {
 
 const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
-function* entries(data: AppData): Generator<Entry> {
-  const names = new Map(data.people.flatMap((p) => (p.handle ? [[p.handle.toLowerCase(), p.name] as const] : [])));
+const handleNames = (data: AppData) => new Map(data.people.flatMap((p) => (p.handle ? [[p.handle.toLowerCase(), p.name] as const] : [])));
+
+function* noteEntries(data: AppData): Generator<Entry> {
+  const names = handleNames(data);
   for (const note of data.notes) {
     const marks = () => [...note.tags.map((t) => `#${t}`), ...note.handles.map((h) => `@${h} ${names.get(h) ?? ''}`), ...note.links].join(' ');
     yield {
@@ -121,6 +124,9 @@ function* entries(data: AppData): Generator<Entry> {
       found: { kind: 'note', id: note.id, at: note.createdAt, href: href('notes', note.id) },
     };
   }
+}
+
+function* otherEntries(data: AppData): Generator<Entry> {
   const projects = new Map(data.focus.projects.map((p) => [p.id, p.name]));
   for (const task of data.focus.tasks) {
     const project = projects.get(task.projectId) ?? '';
@@ -181,12 +187,164 @@ export function nearly(a: string, b: string): boolean {
     || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
-/** Known words that differ from a typed one by a letter, for when the typed one is nowhere. */
-function spelledLike(word: string, texts: Iterable<string>): string[] {
-  if (word.length < 4) return [];
-  const like = new Set<string>();
-  for (const text of texts) for (const [known] of text.matchAll(/[\p{L}\p{N}]{3,}/gu)) if (known[0] === word[0] && nearly(word, known)) like.add(known);
-  return [...like];
+/** A word is looked for in other forms only when this few records have it as typed. */
+const FEW = 5;
+
+/** Words whose ending is part of them, so nothing is cut off. */
+const WHOLE = new Set('evening morning during nothing something anything everything thing news its this was has does goes yes series species wicked naked sacred kindred hundred united magkano'.split(' '));
+
+/** A word, and what its English ending can have come from: batches from batch, libraries from library, migrated from migrate. */
+export function bases(word: string): string[] {
+  const out = [word];
+  if (WHOLE.has(word) || !/^[a-z]+$/.test(word)) return out;
+  const cut = (letters: number, add = '') => {
+    const base = word.slice(0, -letters) + add;
+    if (base.length >= 3) out.push(base);
+  };
+  const ending = /(?:ed|ing)$/.exec(word)?.[0];
+  if (/..ie[sd]$/.test(word)) cut(3, 'y');
+  else if (/(?:s|x|z|ch|sh|o)es$/.test(word)) {
+    cut(2);
+    cut(1);
+  } else if (/[^s]s$/.test(word)) cut(1);
+  else if (ending) {
+    const stem = word.slice(0, -ending.length);
+    // "shed" is not from "she", nor "seed" from "see".
+    if (!/[aeiouy]/.test(stem) || (stem.length <= 3 && /[aeiou]$/.test(stem))) return out;
+    // planned from plan; hoping from hope, never from hop; the rest may or may not have lost an e.
+    if (stem.length > 3 && /([bdgkmnprt])\1$/.test(stem)) cut(ending.length + 1);
+    else if (stem.length <= 3 && /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(stem)) cut(ending.length, 'e');
+    else {
+      cut(ending.length);
+      cut(ending.length, 'e');
+    }
+  }
+  return out;
+}
+
+/**
+ * A Tagalog word without a common beginning (nag-, mag-, naka-, pag-, ipa-) or -han or -hin, when at least four
+ * letters are left. Before a vowel those beginnings are written with a hyphen, which already splits them off, so a
+ * consonant has to follow. ma-, bare -in and -an, -um- and -in- are left out: they read Manila as "nila", kapitan as
+ * "kapit", lumang as "lang" and minute as "mute".
+ */
+export function roots(word: string): string[] {
+  if (WHOLE.has(word)) return [];
+  const root = /^(?:naka|nag|mag|pag|ipa)([b-df-hj-np-tv-z][a-z]{3,})$/.exec(word)?.[1] ?? /^([a-z]{3,}[aeiou])h[ai]n$/.exec(word)?.[1];
+  return root ? [root] : [];
+}
+
+/** Whether a written word is the typed one with another ending, or its Tagalog root. */
+export function sameRoot(typed: string, written: string): boolean {
+  const mine = [...bases(typed), ...roots(typed)];
+  return bases(written).some((base) => mine.includes(base)) || roots(typed).some((root) => roots(written).includes(root));
+}
+
+/** The words of each record, and of all the records of one kind, kept while they are. */
+const tokens = new WeakMap<object, string[]>();
+const vocabularies = new WeakMap<AppData, Partial<Record<'note' | 'other', Set<string>>>>();
+/** From every record of the kind, whatever time the first search to need them asked about. */
+function vocabulary(data: AppData, kind: 'note' | 'other'): Set<string> {
+  let kept = vocabularies.get(data);
+  if (!kept) vocabularies.set(data, (kept = {}));
+  let all = kept[kind];
+  if (all) return all;
+  all = kept[kind] = new Set();
+  for (const entry of kind === 'note' ? noteEntries(data) : otherEntries(data)) {
+    let words = tokens.get(entry.record);
+    if (!words) tokens.set(entry.record, (words = [...new Set(textsOf(entry).flatMap((text) => text.match(/[\p{L}\p{N}]{3,}/gu) ?? []))]));
+    for (const word of words) all.add(word);
+  }
+  return all;
+}
+
+const textsOf = (entry: Entry) => folded(entry.record, () => entry.texts.map((t) => t.text()));
+
+interface Matched {
+  entry: Entry;
+  texts: string[];
+  /** How many of the words were found, and how many of those only in another form. */
+  hits: number;
+  loose: number;
+  score: number;
+  /** For each text, how much of what was asked it holds. */
+  lines: number[];
+  /** For each word, the texts that hold it. */
+  in: number[][];
+}
+
+/**
+ * How each record of one kind holds each word: as typed, or, when few have it so, with another ending or one letter
+ * off. Each kind counts its own, so that the notes found are the same whether or not other things are searched.
+ */
+function match(data: AppData, kind: 'note' | 'other', list: Entry[], words: string[], marked: Set<string>): Matched[] {
+  const all = list.map((entry) => ({ entry, texts: textsOf(entry) }));
+  const exact = words.map((word) => all.map(({ texts }) => texts.map((text) => quality(text, word))));
+  const other = words.map((word, w) => {
+    if (word.length < 3 || exact[w]!.filter((texts) => texts.some(Boolean)).length >= FEW) return [];
+    const like: string[] = [];
+    for (const known of vocabulary(data, kind)) {
+      if (known !== word && (sameRoot(word, known) || (word.length >= 4 && known[0] === word[0] && nearly(word, known)))) like.push(known);
+    }
+    for (const known of like) marked.add(known);
+    return like;
+  });
+  return all.map(({ entry, texts }, r) => {
+    const out: Matched = { entry, texts, hits: 0, loose: 0, score: 0, lines: texts.map(() => 0), in: words.map(() => []) };
+    words.forEach((_, w) => {
+      const typed = exact[w]![r]!;
+      const asTyped = typed.some(Boolean);
+      let best = 0;
+      texts.forEach((text, index) => {
+        // Another form counts only as a whole word, and for less.
+        const found = asTyped ? typed[index]! : other[w]!.some((known) => quality(text, known) === 3) ? 1.8 : 0;
+        const gain = found * entry.texts[index]!.weight;
+        if (!gain) return;
+        out.in[w]!.push(index);
+        best = Math.max(best, gain);
+        out.lines[index]! += gain;
+      });
+      if (best > 0) {
+        out.hits += 1;
+        if (!asTyped) out.loose += 1;
+      }
+      out.score += best;
+    });
+    return out;
+  });
+}
+
+/** A record saved in the time asked about, if one was. */
+const inTime = ({ from, to }: Asked, at?: string) => !from || (at !== undefined && new Date(at) >= from && new Date(at) < to!);
+
+/** The notes that have every word, as the one search finds them: those with the words as typed first, then by whose words. */
+export function searchNotes(data: AppData, query: string, now: Date): NoteHit[] {
+  const asked = readQuery(query, now);
+  const { words } = asked;
+  const list = [...noteEntries(data)].filter(({ found }) => inTime(asked, found.at));
+  if (!words.length) return list.map(({ record }) => ({ note: record as Note, origin: 'own' }));
+  return match(data, 'note', list, words, new Set())
+    .filter((m) => m.hits === words.length)
+    .map(({ entry, loose, in: held }) => {
+      // The first level of words, the person's own first, by which every word has been seen.
+      const level = Math.max(...held.map((texts) => Math.min(...texts.map((i) => ORIGINS.indexOf(entry.texts[i]!.origin ?? 'own')))));
+      return { note: entry.record as Note, origin: ORIGINS[level]!, loose, level };
+    })
+    .sort((a, b) => a.loose - b.loose || a.level - b.level)
+    .map(({ note, origin }) => ({ note, origin }));
+}
+
+/** What a search of Mind finds: the notes that the other searches find, then the other nodes by title or tag. */
+export function searchMemories(data: AppData, query: string, now: Date): MindNode[] {
+  if (!query.trim()) return [];
+  const byNote = new Map(data.mind.nodes.filter((n) => n.kind === 'note').map((n) => [n.refId, n]));
+  const notes = searchNotes(data, query, now).flatMap(({ note }) => byNote.get(note.id) ?? []);
+  // A thought is part of its note, so neither is listed a second time.
+  const rest = searchMind(data.mind, query).filter((n) => n.kind !== 'note' && n.kind !== 'thought');
+  // A topic is also found by its other names, so an old one still works.
+  const word = fold(query.trim());
+  const known = new Set(data.topics.filter((t) => t.also.some((name) => fold(name).includes(word))).map((t) => `topic:${t.id}`));
+  return [...notes, ...rest, ...data.mind.nodes.filter((n) => known.has(n.id) && !rest.includes(n))];
 }
 
 const LINE = 140;
@@ -217,58 +375,41 @@ export interface Results {
 
 export function searchAll(data: AppData, query: string, now: Date, limit = 40): Results {
   const asked = readQuery(query, now);
-  const { words, from, to, when } = asked;
+  const { words, from, when } = asked;
   const none = { found: [], total: 0, words, close: false };
   if (!words.length && !from) return none;
 
-  const all = [...entries(data)].filter(({ found: { at } }) => !from || (at !== undefined && new Date(at) >= from && new Date(at) < to!));
-  const textsOf = (entry: Entry) => folded(entry.record, () => entry.texts.map((t) => t.text()));
-  const missing = words.filter((word) => !all.some((entry) => textsOf(entry).some((text) => quality(text, word) > 0)));
-  const spelled = new Map(missing.map((word) => [word, spelledLike(word, (function* () { for (const entry of all) yield* textsOf(entry); })())]));
-
-  const scored = all.flatMap((entry) => {
-    const texts = textsOf(entry);
-    let score = 0;
-    let hits = 0;
-    const lines = texts.map(() => 0);
-    for (const word of words) {
-      let best = 0;
-      texts.forEach((text, index) => {
-        const { weight } = entry.texts[index]!;
-        const like = spelled.get(word)?.length ? Math.max(...spelled.get(word)!.map((w) => quality(text, w))) * 0.6 : 0;
-        const gain = Math.max(quality(text, word), like) * weight;
-        best = Math.max(best, gain);
-        lines[index]! += gain;
-      });
-      if (best > 0) hits += 1;
-      score += best;
-    }
-    // The text to show is the one that holds most of what was asked.
-    const index = lines.reduce((top, gain, i) => (entry.texts[i]!.line && gain > (lines[top] ?? 0) ? i : top), -1);
-    const { at } = entry.found;
-    // Between equal matches the newer comes first. It never outweighs a better match.
-    const age = at ? Math.max(0, daysBetween(dayKey(new Date(at)), dayKey(now))) : 365;
-    return [{ entry, hits, index, score: score + 0.5 / (1 + age / 30) }];
-  });
+  const marked = new Set(words);
+  const scored = ([['note', noteEntries(data)], ['other', otherEntries(data)]] as const)
+    .flatMap(([kind, list]) => match(data, kind, [...list].filter(({ found }) => inTime(asked, found.at)), words, marked))
+    .map((m) => {
+      // The text to show is the one that holds most of what was asked.
+      const index = m.lines.reduce((top, gain, i) => (m.entry.texts[i]!.line && gain > (m.lines[top] ?? 0) ? i : top), -1);
+      const { at } = m.entry.found;
+      // Between equal matches the newer comes first. It never outweighs a better match.
+      const age = at ? Math.max(0, daysBetween(dayKey(new Date(at)), dayKey(now))) : 365;
+      return { entry: m.entry, hits: m.hits, loose: m.loose, index, score: m.score + 0.5 / (1 + age / 30) };
+    });
 
   const whole = scored.filter((s) => s.hits === words.length);
   // Nothing has every word: show what has most of them, and say so.
   const most = Math.max(0, ...scored.map((s) => s.hits));
   const matches = whole.length ? whole : most * 2 >= words.length && most > 0 ? scored.filter((s) => s.hits === most) : [];
-  matches.sort((a, b) => (words.length ? b.score - a.score : 0) || (b.entry.found.at ?? '').localeCompare(a.entry.found.at ?? ''));
+  // Words as typed always come before other forms of them.
+  matches.sort((a, b) => (words.length ? a.loose - b.loose || b.score - a.score : 0) || (b.entry.found.at ?? '').localeCompare(a.entry.found.at ?? ''));
 
-  const marked = [...words, ...[...spelled.values()].flat()];
+  const shown = [...marked];
   const found = matches.slice(0, limit).map(({ entry, index }): Found => {
     const at = index >= 0 ? entry.texts[index]! : entry.texts[0]!;
     const isNote = entry.found.kind === 'note';
-    const text = index >= 0 ? lineWith(at.text(), marked) : isNote ? lineWith(lead(entry.record as Note).text, marked) : at.text();
+    const text = index >= 0 ? lineWith(at.text(), shown) : isNote ? lineWith(lead(entry.record as Note).text, shown) : at.text();
     // A person or task is known by its name, wherever the words were.
     const name = entry.texts[0]!.text();
     return isNote || text === name
       ? { ...entry.found, title: text, ...(at.origin ? { origin: at.origin } : {}) }
       : { ...entry.found, title: name, detail: index > 0 ? text : entry.found.detail };
   });
-  return { found, total: matches.length, words: marked, close: words.length > 0 && !whole.length, ...(when ? { when } : {}) };
+  return { found, total: matches.length, words: shown, close: words.length > 0 && !whole.length, ...(when ? { when } : {}) };
 }
 
 /** A line in pieces, with the searched words apart. */
@@ -291,7 +432,7 @@ export function pieces(line: string, words: string[]): { text: string; hit: bool
 /** The people and topics written about most, as something to press. */
 export function topMarks(data: AppData, limit = 6): string[] {
   const count = new Map<string, number>();
-  const people = new Map(data.people.flatMap((p) => (p.handle ? [[p.handle.toLowerCase(), p.name] as const] : [])));
+  const people = handleNames(data);
   for (const note of data.notes) for (const mark of [...note.tags.map((t) => `#${t}`), ...note.handles.flatMap((h) => people.get(h) ?? [])]) count.set(mark, (count.get(mark) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([mark]) => mark);
 }
