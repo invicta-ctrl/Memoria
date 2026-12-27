@@ -1,0 +1,151 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { aiTrouble, Allowance, ALLOWANCES, type Model } from '../../worker/ai';
+import { FULL, MAX_AUDIO, transcribe, WHISPER, wordsFrom } from '../../worker/transcribe';
+import type { Store } from '../../worker/owner';
+
+const memory = (): Store => {
+  const map = new Map<string, unknown>();
+  return {
+    get: <T>(key: string) => map.get(key) as T | undefined,
+    put: (key, value) => void map.set(key, value),
+    delete: (key) => map.delete(key),
+    list: <T>({ prefix }: { prefix: string }) => [...map].filter(([key]) => key.startsWith(prefix)) as [string, T][],
+  };
+};
+
+const NOON = Date.UTC(2026, 2, 11, 12);
+let now = NOON;
+let allowance: Allowance;
+beforeEach(() => {
+  now = NOON;
+  allowance = new Allowance(memory(), () => now);
+});
+
+/** A made-up recording. */
+const recording = ({ bytes = 4000, seconds = '2', type = 'audio/webm;codecs=opus', length }: { bytes?: number; seconds?: string; type?: string; length?: string } = {}) =>
+  new Request('https://memoria.example/api/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': type, 'Content-Length': length ?? String(bytes), 'X-Audio-Seconds': seconds },
+    body: new Uint8Array(bytes).fill(7),
+  });
+
+/** Stands in for the AI binding. */
+function fake(result: unknown) {
+  const calls: { model: string; input: Record<string, unknown> }[] = [];
+  const ai: Model = {
+    async run(model, input) {
+      calls.push({ model, input });
+      if (result instanceof Error) throw result;
+      return result;
+    },
+  };
+  return { ai, calls };
+}
+
+const used = (use: keyof typeof ALLOWANCES = 'voice') => ALLOWANCES[use] - allowance.left(use);
+
+describe('the daily allowances', () => {
+  it('counts each use by itself and refuses what does not fit, taking nothing', () => {
+    expect(allowance.take('voice', 3599)).toBe(true);
+    expect(allowance.take('voice', 2)).toBe(false);
+    expect(allowance.left('voice')).toBe(1);
+    expect(allowance.left('living')).toBe(3000);
+    expect(allowance.take('living', 3000)).toBe(true);
+    expect(allowance.take('living', 1)).toBe(false);
+    expect(allowance.take('voice', 1)).toBe(true);
+    expect(allowance.take('voice', Number.NaN)).toBe(false);
+    expect(allowance.take('voice', -100)).toBe(false);
+  });
+
+  it('starts again on the next UTC day', () => {
+    allowance.take('voice', ALLOWANCES.voice);
+    now = Date.UTC(2026, 2, 11, 23, 59);
+    expect(allowance.left('voice')).toBe(0);
+    now = Date.UTC(2026, 2, 12);
+    expect(allowance.left('voice')).toBe(ALLOWANCES.voice);
+  });
+});
+
+describe('turning a recording into words', () => {
+  const heard = { text: ' Bili ng gatas, then call the supplier. ', transcription_info: { duration: 2.4, duration_after_vad: 2 } };
+
+  it('sends the sound to whisper with no language, never translating, and counts the true length', async () => {
+    const { ai, calls } = fake(heard);
+    const response = await transcribe(recording(), ai, allowance);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ text: 'Bili ng gatas, then call the supplier.' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.model).toBe(WHISPER);
+    expect(calls[0]!.input).toMatchObject({ task: 'transcribe', vad_filter: true });
+    expect(calls[0]!.input).not.toHaveProperty('language');
+    expect(atob(calls[0]!.input.audio as string)).toBe('\u0007'.repeat(4000));
+    expect(used()).toBe(3);
+  });
+
+  it('charges by the size when the claimed length is too short', async () => {
+    await transcribe(recording({ bytes: 320_000, seconds: '1' }), fake({ text: 'words' }).ai, allowance);
+    expect(used()).toBe(10);
+  });
+
+  it('refuses past the day, with the words for it, before any model runs', async () => {
+    allowance.take('voice', ALLOWANCES.voice - 1);
+    const { ai, calls } = fake(heard);
+    const response = await transcribe(recording(), ai, allowance);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ message: FULL });
+    expect(calls).toEqual([]);
+    expect(used()).toBe(ALLOWANCES.voice - 1);
+  });
+
+  it.each([
+    ['a type the app does not record', { type: 'audio/mpeg' }, 415],
+    ['not audio', { type: 'application/json' }, 415],
+    ['no length of time', { seconds: '' }, 400],
+    ['longer than ten minutes', { seconds: '601' }, 400],
+    ['half a second', { seconds: '0.5' }, 400],
+    ['too large', { length: String(MAX_AUDIO + 1) }, 413],
+    ['no size', { length: 'unknown' }, 413],
+    ['nothing', { bytes: 0, length: '5' }, 413],
+  ])('refuses %s', async (_, given, status) => {
+    const { ai, calls } = fake(heard);
+    expect((await transcribe(recording(given), ai, allowance)).status).toBe(status);
+    expect(calls).toEqual([]);
+    expect(used()).toBe(0);
+  });
+
+  it('takes an iPhone recording', async () => {
+    expect((await transcribe(recording({ type: 'audio/mp4' }), fake(heard).ai, allowance)).status).toBe(200);
+  });
+
+  it.each([
+    [new Error('3040: Capacity temporarily exceeded, please try again.'), 503],
+    [new Error('3036: You have used up your daily free allocation of 10,000 neurons.'), 429],
+    [new Error('5004: Invalid input: bili ng gatas'), 502],
+  ])('says so and counts nothing when the model answers "%s"', async (error, status) => {
+    const response = await transcribe(recording(), fake(error).ai, allowance);
+    expect(response.status).toBe(status);
+    // The error's own text, which may quote what was sent, stays here.
+    expect(await response.text()).not.toContain('gatas');
+    expect(used()).toBe(0);
+  });
+
+  it('keeps working without the binding', async () => {
+    expect((await transcribe(recording(), undefined, allowance)).status).toBe(503);
+    expect(used()).toBe(0);
+  });
+
+  it('gives no words for silence', () => {
+    expect(wordsFrom({ text: 'Thank you.', transcription_info: { duration_after_vad: 0 } })).toBe('');
+    expect(wordsFrom({ text: ' . ' })).toBe('');
+    expect(wordsFrom({ text: 'a' })).toBe('');
+    expect(wordsFrom({})).toBe('');
+    expect(wordsFrom({ text: 'Oo' })).toBe('Oo');
+  });
+
+  it('reads the reason a model gave no answer', () => {
+    expect(aiTrouble(new Error('3007: Request timeout'))).toBe('busy');
+    expect(aiTrouble(new Error('Binding AI needs to be run remotely'))).toBe('busy');
+    expect(aiTrouble('something else')).toBe('failed');
+  });
+});

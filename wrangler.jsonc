@@ -14,6 +14,8 @@
     "run_worker_first": true,
     "not_found_handling": "single-page-application"
   },
+  // Speech into words. Local development runs with --local, which leaves this out: it would use the real account.
+  "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "OwnerObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerObject"] }]
 }

@@ -2,11 +2,15 @@
 // session only the sign-in page, the files it names, the manifest and the icons are served.
 import { DurableObject } from 'cloudflare:workers';
 import { parseProfileFile, readProfile } from '../src/core/profile';
+import { Allowance } from './ai';
 import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
+import { transcribe } from './transcribe';
 
 interface Env {
   ASSETS: Fetcher;
   OWNER: DurableObjectNamespace<OwnerObject>;
+  /** Workers AI. The app works without it. */
+  AI?: Ai;
   /** A secret: the text of a prepared profile, shown in the setup until the owner has saved one. Never in the repository. */
   PROFILE_DRAFT?: string;
 }
@@ -20,6 +24,10 @@ const MAX_BODY = 256 * 1024;
 /** One object holds the account, so its first creation, its tries and its sessions are decided in one place. */
 export class OwnerObject extends DurableObject<Env> {
   private readonly owner = new Owner(this.ctx.storage.kv);
+  private readonly allowance = new Allowance(this.ctx.storage.kv);
+
+  /** Only a recording to turn into words comes here, after the Worker has checked who sends it. */
+  override fetch(request: Request) { return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance); }
 
   state(session: string | null) {
     const account = this.owner.account;
@@ -120,6 +128,8 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
 
   // The app asks with HEAD whether its sign-in still holds.
   if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
+  // Passed on unread: reading it is the work the Durable Object has the time for.
+  if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'DELETE /api/session') {
     await owner.signOut(session);
     return json({}, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });
