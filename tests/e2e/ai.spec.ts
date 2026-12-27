@@ -17,6 +17,6 @@ test('a recording is taken only from the signed-in owner, on this site, and noth
   expect((await request.get('/api/transcribe')).status()).toBe(404);
   // Past every guard and into the Durable Object, which has no model to ask.
   const answer = await request.fetch('/api/transcribe', { ...post, headers: own });
-  expect(answer.status()).toBe(503);
+  expect(answer.status()).toBe(501);
   expect(await answer.json()).toEqual({ message: expect.stringContaining('The recording is kept here.') });
 });

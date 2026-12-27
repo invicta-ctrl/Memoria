@@ -33,8 +33,6 @@
 .notes-player { width: 100%; }
 .notes-actions { display: flex; gap: var(--space-3); }
 .notes-actions > * { flex: 1; }
-/* While the words are being written, the other box does not float over their buttons. */
-.notes-detail:has(.notes-voice form) .notes-composer { position: static; }
 
 .notes-found { display: flex; flex-direction: column; gap: var(--space-2); }
 .notes-found:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }

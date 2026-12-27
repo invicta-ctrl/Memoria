@@ -17,6 +17,7 @@ export const FULL = 'Voice notes are full for today. The recording is kept here.
 const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const refuse = (status: number, message: string, headers?: Record<string, string>) => answer({ message }, status, headers);
+const off = () => refuse(501, 'Voice to words is off. The recording is kept here.');
 /** The day's allowance starts again at midnight UTC. */
 const full = () => refuse(429, FULL, { 'Retry-After': String(Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 1000)) });
 
@@ -57,15 +58,13 @@ export async function transcribe(request: Request, ai: Model | undefined, allowa
   if (!sound.length || sound.length > MAX_AUDIO) return refuse(413, 'That recording is too large to turn into words.');
   if (!isRecording(sound)) return refuse(415, 'That is not a recording Memoria can read.');
 
+  if (!ai) return off();
+
   const charge = Math.max(claimed, Math.ceil(sound.length / TOP_BYTES_PER_SECOND));
   if (!allowance.take('voice', charge)) return full();
   const later = (why: 'busy' | 'slow' | 'failed') => why === 'failed'
     ? refuse(502, 'That could not be turned into words. The recording is kept here.')
     : refuse(503, 'Voice to words is busy. The recording is kept here.', { 'Retry-After': '60' });
-  if (!ai) {
-    allowance.add('voice', -charge);
-    return later('busy');
-  }
   let heard: Heard;
   try {
     // No language is named, because one sentence may mix English and Tagalog, and nothing is translated.
@@ -74,7 +73,7 @@ export async function transcribe(request: Request, ai: Model | undefined, allowa
     const why = aiTrouble(error);
     // A model that ran out of time may have done the work, so that stays counted.
     if (why !== 'slow') allowance.add('voice', -charge);
-    return why === 'full' ? full() : later(why);
+    return why === 'full' ? full() : why === 'off' ? off() : later(why);
   }
   // The model's own length is the true one.
   const seconds = heard.transcription_info?.duration;

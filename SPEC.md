@@ -82,12 +82,14 @@ Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "m
 
 **A private recording is never sent.** The voice sheet has a "Private" switch before and during recording, and an unsaved recording keeps the choice. A private one says "Kept private, no words made" and can be typed by hand. A note made private later has its waiting recording marked as not to be sent, a request under way is stopped and words that still arrive are not kept. Made open again, nothing is sent until "Turn it into words" is pressed.
 
-**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, on "Delete and reset" in Core, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words, again only if no answer came or "Try again" is pressed, and is not stored there.
+**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, on "Delete and reset" in Core, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words and is not stored there. After words, silence or "could not be read" it is sent again only when "Try again" is pressed. One that got no answer, or was told full, busy, off or signed out, goes again the next time the app asks, and not a second time for the same press.
 
 - The words are a `derived` block by `ai`, "from your voice", labelled "Made by AI from your voice". A correction is a new block by `me`; neither replaces the other, and no command changes a `me` block. A correction starts from the machine's words and cannot be saved unchanged.
 - Tags, links and `@handles` in the words are read by the same plain rules as in typed text. No model reads a note for filing.
-- A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
+- A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, off, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
 - Silence gets no words: an answer with under one second of speech, or fewer than two letters or numbers, adds nothing.
+- Suggested links read only the person’s own words ([Topics and suggested links](#topics-and-suggested-links)), so a machine’s words suggest none.
+- Saved data is version 8: a voice note may have no words yet. The upgrade changes nothing saved before. A build from before version 8 sets such data aside instead of writing over it.
 
 **The server** (`worker/transcribe.ts`). The same sign-in and `Origin` checks as other writes, then the request goes unread to the Durable Object, which may use 30 s of CPU where a free Worker has 10 ms. It takes `audio/webm` or `audio/mp4` whose first bytes agree, at most 10 minutes and 10 MiB, and asks `@cf/openai/whisper-large-v3-turbo` to transcribe, never translate, with no language named (one sentence may mix English and Tagalog), the voice-activity filter on. Nothing is stored or logged, neither sound nor words; Cloudflare lists the model as keeping no data. The app shows the words as text only.
 
@@ -99,9 +101,9 @@ Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "m
 | Living notes | 1,500 neurons |
 | Search by meaning (not built yet) | 500 neurons |
 
-A recording is counted before the model runs, by the claimed length or what its size shows, whichever is more, then put right to the model's own length. A model that fails counts nothing, except one that ran out of time. Answers: 429 full for today, 503 busy (both with `Retry-After`), 502 could not, 400, 413 or 415 refused. A client that lied about a length could pass the limit by one recording, once.
+A recording is counted before the model runs, by the claimed length or what its size shows, whichever is more, then put right to the model's own length. A model that fails counts nothing, except one that ran out of time. Answers: 429 full for today, 503 busy (both with `Retry-After`), 501 off (no model behind the binding, as in local development), 502 could not, 400, 413 or 415 refused. A client that lied about a length could pass the limit by one recording, once.
 
-**Local development** runs Wrangler with `--local`, which leaves the `AI` binding out, so neither a test nor a preview reaches the real account.
+**Local development** runs Wrangler with `--local`, under which the `AI` binding has no model behind it: neither a test nor a preview reaches the real account or needs a Cloudflare sign-in. A deploy needs nothing for AI beyond the `ai` binding in `wrangler.jsonc`.
 
 ## Contracts for region writers
 
@@ -153,13 +155,13 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text, unless it is a recording (`voice` with `durationSec`), which starts with an empty block of the person's |
 | `note.undoCapture` | `noteId` | Not the note saved last, older than two minutes, or added to since. Never offered to AI tools |
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
+| `note.addWords` | `noteId`, `text`, `by` (`ai` or `me`) | Not a voice note, empty text, a second machine version. It keeps no event |
 | `note.setPrivate` | `noteId`, `private` | Unknown note. Made private, its words leave every living page at once |
 | `topic.rename`, `topic.addName` | `topicId`, `name` | Gone topic; a name that is empty, over 80 characters, holds `[ ] \|`, or belongs to another topic, a person or a project. A rename keeps the old name as another name |
 | `topic.removeName` | `topicId`, `name` | Gone topic, not one of its other names. If notes still link by it, it becomes a topic again |
 | `topic.merge` | `topicId`, `intoId` | A gone topic, or the same one twice. `intoId` keeps every name and accepted link |
 | `link.accept`, `link.dismiss` | `noteId`, `to` (a key, see below), `why` | Unknown note or target, a note to itself. Deciding the same pair again replaces the record |
 | `link.undo` | `linkId` | No such decision |
-| `note.addWords` | `noteId`, `text`, `by` (`ai` or `me`) | Not a voice note, empty text, a second machine version. It keeps no event |
 | `routine.save` | `workout` (`name`, `restSec`, `items`; with `id` to edit), `weekdays` | No name or exercise, unknown exercise, both or neither of reps and seconds, a number out of range (sets 1 to 20, reps 1 to 1000, seconds 5 to 3600, rest 0 to 900, load 0 to 1000), a day twice or not 0 to 6, a gone workout. It writes one row of the weekly split for each weekday; a row that stays keeps its id and time |
 | `routine.delete` | `workoutId` | Gone workout. Its rows of the split go, logged sessions stay |
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `workoutId?`, `run?`, `date?`, `key?` (one finished session: sent again, it is saved once; what differs changes the saved one as `workout.edit` does, the one with more sets winning, and no set of either is lost) | Unknown exercise, reps, seconds or load out of range, run without a positive distance and time |

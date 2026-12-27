@@ -7,7 +7,7 @@ import { sessionState } from './session';
 import type { AppData } from './types';
 
 /** Where a note's recording stands. 'none' is a note whose recording is not on this device. */
-export type WordsState = 'none' | 'waiting' | 'sending' | 'offline' | 'signed-out' | 'full' | 'busy' | 'silent' | 'failed' | 'private' | 'done';
+export type WordsState = 'none' | 'waiting' | 'sending' | 'offline' | 'signed-out' | 'full' | 'off' | 'busy' | 'silent' | 'failed' | 'private' | 'done';
 type Dispatch = ReturnType<typeof useAppData>['dispatch'];
 /** The saved data as it is now, which says whose notes are private. */
 type Read = () => AppData | null;
@@ -24,7 +24,10 @@ let fullUntil = 0;
 
 /** Why nothing more is tried until something changes. */
 // shortcut: a shorter recording behind one that no longer fits the day waits too; send each if that is ever felt.
-const STOP: WordsState[] = ['offline', 'signed-out', 'full'];
+const STOP: WordsState[] = ['offline', 'signed-out', 'full', 'off'];
+
+/** Sent and answered, or given up on, since the run began: a run asked for meanwhile does not send these again. */
+const answered = new Set<string>();
 
 /** The one being sent, so that it can be stopped when its note is made private. */
 let flying: { noteId: string; stop: AbortController } | undefined;
@@ -57,17 +60,22 @@ async function send(recording: Recording, dispatch: Dispatch): Promise<WordsStat
       headers: { 'Content-Type': recording.type, 'X-Audio-Seconds': String(recording.seconds) },
       body: recording.sound,
     });
+    answered.add(recording.noteId);
     if (sessionState(response) === 'out') return 'signed-out';
     if (response.status === 429) {
       fullUntil = Date.now() + 1000 * Number(response.headers.get('Retry-After') ?? 0);
       return 'full';
     }
     if ([400, 413, 415, 502].includes(response.status)) return 'failed';
+    if (response.status === 501) return 'off';
     if (!response.ok) return 'busy';
     ({ text } = (await response.json()) as { text?: unknown });
   } catch (error) {
     if (await isPrivate(noteId)) return 'private';
-    return (error as Error).name === 'TimeoutError' ? 'busy' : 'offline';
+    // With no answer in time the server may have it all, so that counts as sent too.
+    if ((error as Error).name !== 'TimeoutError') return 'offline';
+    answered.add(noteId);
+    return 'busy';
   } finally {
     clearTimeout(timer);
     flying = undefined;
@@ -95,7 +103,7 @@ async function sendAll(dispatch: Dispatch): Promise<void> {
   let stopped: WordsState | undefined;
   for (const noteId of await recordingIds()) {
     const recording = await getRecording(noteId);
-    if (!recording || recording.end) continue;
+    if (!recording || recording.end || answered.has(noteId)) continue;
     // Before anything else, so that a private one is marked even while the rest wait.
     const state = noteOf(noteId)?.private ? 'private' : (stopped ?? (await send(recording, dispatch)));
     if (state === 'done' || state === 'silent' || state === 'failed' || state === 'private') await endRecording(noteId, state);
@@ -125,6 +133,7 @@ function run(): Promise<void> {
         again = false;
         return run();
       }
+      answered.clear();
     });
   return running;
 }
@@ -143,6 +152,7 @@ export function sendWords(dispatch: Dispatch, read: Read): Promise<void> {
 /** Tries one again, also after nothing was heard or it could not be read. */
 export async function tryAgain(noteId: string, dispatch: Dispatch, read: Read): Promise<void> {
   fullUntil = 0;
+  answered.delete(noteId);
   say(noteId, 'waiting');
   await endRecording(noteId, undefined);
   await sendWords(dispatch, read);

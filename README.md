@@ -42,7 +42,7 @@ App icons are rendered from `public/icons/mark.svg` with `node scripts/make-icon
 
 ## Hosting
 
-`wrangler.jsonc` describes a Cloudflare Worker (`worker/`) that checks the sign-in and then serves `dist/`. Cloudflare builds and deploys every push to `main`. `npm run preview` starts with an account of its own, kept in `.wrangler/`; delete that folder to see the first-time setup again. It and the browser tests run Wrangler with `--local`, which leaves out the Workers AI binding (`AI` in `wrangler.jsonc`): without that flag, a signed-in Wrangler would call the real account from your computer.
+`wrangler.jsonc` describes a Cloudflare Worker (`worker/`) that checks the sign-in and then serves `dist/`. Cloudflare builds and deploys every push to `main`. `npm run preview` starts with an account of its own, kept in `.wrangler/`; delete that folder to see the first-time setup again. It and the browser tests run Wrangler with `--local`, which puts no model behind the Workers AI binding (`AI` in `wrangler.jsonc`): without that flag, a signed-in Wrangler would call the real account from your computer.
 
 ## License
 

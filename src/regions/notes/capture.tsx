@@ -99,8 +99,7 @@ export function VoiceCapture({ open, onSaved, onWriteInstead }: VoiceProps) {
       const noteId = result.id!;
       const { private: _, ...kept } = recording;
       // A private one is marked as never to be sent, before anything could send it.
-      await keepRecording({ ...kept, noteId, ...(hidden ? { end: 'private' as const } : {}) });
-      await deleteRecording(UNSAVED);
+      await keepRecording({ ...kept, noteId, ...(hidden ? { end: 'private' as const } : {}) }, UNSAVED);
       setHeld(null);
       showSecret(false);
       onSaved(noteId);

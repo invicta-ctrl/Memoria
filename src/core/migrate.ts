@@ -67,11 +67,18 @@ function toVersion6(data: AppData): AppData {
 /** Version 7 makes a topic of every [[link]] that names nothing else, and works out the map and its pillars again. */
 const toVersion7 = (data: AppData): AppData => withMap({ ...data, topics: [], noteLinks: [] });
 
-/** Keeps living notes: pages of their own, their lines and history. Nothing that was there changes. */
-const addLiving = (data: AppData): AppData => ({ ...data, living: { pages: [], lines: [], changes: [] } });
+/**
+ * Version 8 lets a voice note have no words yet, with the machine's words added when they come. Nothing saved before
+ * changes: the number only keeps a build from before from showing such a note as an empty one and writing over it.
+ */
+const toVersion8 = (data: AppData): AppData => data;
+
+/** Version 9 keeps living notes: pages of their own, their lines and history. Nothing that was there changes. */
+// Pages a trial build saved under the number 8, before voice notes took it, are kept.
+const addLiving = (data: AppData): AppData => ({ ...data, living: data.living ?? { pages: [], lines: [], changes: [] } });
 
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, addLiving];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, toVersion8, addLiving];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

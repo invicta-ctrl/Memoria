@@ -67,13 +67,26 @@ const count = (page: Page) => page.evaluate(() => new Promise<number>((resolve) 
 /** The note just recorded, as saved. */
 const saved = async (page: Page) => (await readSaved(page, 'notes')).map((r) => r.v as { source: string; tags: string[]; blocks: { kind: string; by: string; text: string }[] }).filter((n) => n.source === 'voice' && !n.blocks[0]!.text);
 
+/** Records what the app takes to be exactly a second: its clock is held, so a slow machine cannot make it two. */
 async function record(page: Page) {
+  await page.evaluate(() => {
+    const at = Date.now();
+    (window as unknown as { realNow: () => number }).realNow = Date.now;
+    Date.now = () => at;
+  });
   await sheet(page).getByRole('button', { name: 'Start recording' }).click();
   await expect(sheet(page).getByRole('status').first()).toHaveText('Recording.');
+  // Real time passes, so there is sound to keep.
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    const at = Date.now() + 1000;
+    Date.now = () => at;
+  });
   await expect(sheet(page).getByRole('timer')).toHaveText('0:01');
   await sheet(page).getByRole('button', { name: 'Stop and save' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/notes\/note-/);
+  await page.evaluate(() => { Date.now = (window as unknown as { realNow: () => number }).realNow; });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -208,6 +221,7 @@ test('past the day’s limit it says so and keeps the recording', async ({ page,
 
 for (const [name, code, line] of [
   ['signed out', 401, 'Waiting until you sign in.'],
+  ['voice to words off', 501, 'Voice to words is off. The recording is kept here.'],
   ['busy', 503, 'Voice to words is busy. The recording is kept here.'],
   ['a model that could not read it', 502, 'It could not be turned into words. The recording is kept here.'],
 ] as const) {
@@ -306,6 +320,16 @@ for (const [way, closeIt] of WAYS) {
     await page.waitForTimeout(600);
     await check(page);
 
+    // Closed the same way again before it is saved, it is still there, with both choices.
+    await closeIt(page);
+    await expect(sheet(page)).toBeHidden();
+    await page.reload();
+    await page.evaluate(() => { location.hash = '#/notes/voice'; });
+    await expect(sheet(page).getByRole('status').first()).toHaveText('Not saved yet.');
+    await expect(sheet(page).getByRole('button', { name: 'Discard recording' })).toBeVisible();
+    expect(await count(page)).toBe(1);
+    expect(sent).toHaveLength(0);
+
     await save.click();
     await expect(page).toHaveURL(/#\/notes\/note-/);
     await expect(page.getByRole('region', { name: 'Words from your voice' })).toContainText('kept after all');
@@ -345,6 +369,27 @@ test('only Discard throws an unsaved recording away', async ({ page }) => {
   expect(sent).toHaveLength(0);
 });
 
+test('a device that will not keep the note’s copy of a recording keeps the unsaved one', async ({ page }) => {
+  await transcribes(page, words('still here'));
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: { noteId?: string }, key?: IDBValidKey) {
+      if (this.name === 'recordings' && value.noteId !== 'unsaved') throw new DOMException('No room.', 'QuotaExceededError');
+      return put.call(this, value, key);
+    };
+  });
+  await openApp(page, '/#/notes/voice');
+  await record(page);
+  // Held in memory for the note until the app closes, and still on the device as unsaved.
+  await expect(page.getByRole('region', { name: 'Words from your voice' })).toContainText('still here');
+  await expect(player(page)).toBeVisible();
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/notes/voice'; });
+  await expect(sheet(page).getByRole('status').first()).toHaveText('Not saved yet.');
+  await expect(player(page)).toBeVisible();
+  expect(await count(page)).toBe(1);
+});
+
 test('Undo takes the note and its recording away, and a reset takes every recording', async ({ page }) => {
   await transcribes(page, words('gone in a moment'));
   await openApp(page, '/#/notes/voice');
@@ -368,8 +413,9 @@ test('Undo takes the note and its recording away, and a reset takes every record
 });
 
 test('pictures of every state, light and dark', async ({ page, context, errors }, info) => {
-  test.skip(info.project.name !== 'iphone', 'One size is enough for pictures.');
+  test.skip(info.project.name === 'ipad', 'Pictures are taken at the phone and desktop sizes.');
   test.setTimeout(120_000);
+  const { width, height } = page.viewportSize()!;
   const slow = held('Bili ng semento bukas, then call the supplier about the price sheet.');
   let next: (route: Route) => unknown = slow.reply;
   await transcribes(page, (route) => next(route));
@@ -377,7 +423,7 @@ test('pictures of every state, light and dark', async ({ page, context, errors }
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `test-results/ai/${name}-${scheme}.png` });
+      await page.screenshot({ path: `test-results/voice/${name}-${width}x${height}-${scheme}.png` });
     }
   };
 

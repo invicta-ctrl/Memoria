@@ -42,7 +42,7 @@ export const LEGACY_KEY = 'memoria:data';
 /** Kept beside the database because the first paint cannot wait for it. */
 export const THEME_KEY = 'memoria:theme';
 /** The same as CURRENT_VERSION in migrate.ts, written here so that the upgrade steps stay out of the first load. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export interface Stored {
   version: number;
