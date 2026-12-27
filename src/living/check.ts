@@ -7,7 +7,7 @@ import { unsupported } from './facts';
 import { related, words } from './match';
 import { readAnswer } from './prompt';
 import type { Built } from './request';
-import { MAX_LINE_CHARS, MAX_LINES, MAX_QUOTES, SECTIONS, type Line, type LivingPage, type Passage, type Section, type Step } from './types';
+import { authorOf, MAX_LINE_CHARS, MAX_LINES, MAX_QUOTES, SECTIONS, type Line, type LivingPage, type Passage, type Section, type Step } from './types';
 
 export interface Checked {
   steps: Step[];
@@ -75,7 +75,6 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
     const rest = tidy(bare(typeof text === 'string' ? text.trim() : ''), MAX_LINE_CHARS - said.length);
     return { rest, text: rest && said + rest };
   };
-  const restsOnEarl = (line: Line) => line.by !== 'ai' || line.quotes.some((q) => q.by === 'me');
   const section = (value: unknown, otherwise: Section): Section => (SECTIONS.includes(value as Section) ? (value as Section) : otherwise);
 
   const adds: Raw[] = [];
@@ -101,7 +100,7 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
     const why = (reason: string) => refused.push(`${step.do}: ${reason}`);
     /** Earl's own lines, and any line when the note is doubtful, change only on his yes. */
     const ask = line.by !== 'ai' || careful;
-    if (by !== 'me' && restsOnEarl(line)) why('only Earl\u2019s own words change a line that rests on his');
+    if (authorOf(line) !== by) why('another writer\u2019s line');
     else if (step.do === 'retire') {
       if (ask) steps.push({ do: 'disagree', lineId: line.id, text: '', quotes: news });
       else {
@@ -122,7 +121,8 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
   }
 
   let room = MAX_LINES - (live.length - retired);
-  const said = [...live.map((l) => l.text), ...steps.flatMap((s) => (s.do === 'revise' ? [s.text] : []))];
+  // Only its own kind of line can say it already: an AI's line never stands in for Earl's.
+  const said = [...live.filter((l) => authorOf(l) === by).map((l) => l.text), ...steps.flatMap((s) => (s.do === 'revise' ? [s.text] : []))];
   for (const step of adds) {
     const why = (reason: string) => refused.push(`add: ${reason}`);
     const { rest, text } = worded(step.text);

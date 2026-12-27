@@ -68,6 +68,12 @@ export interface Line {
   held?: boolean;
 }
 
+/**
+ * Whose kind of line it is, for its whole life: Earl's, an AI's or someone else's. A line rests only on passages of one
+ * of them, unless Earl corrected it, which makes it his.
+ */
+export const authorOf = (line: Line): Author => (line.by === 'ai' ? (line.quotes[0]?.by ?? 'me') : 'me');
+
 export interface Change {
   id: string;
   pageId: string;

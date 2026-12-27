@@ -1,8 +1,8 @@
 // What is sent to have a page rewritten for one new passage: the page's name, its lines, what they rest on and the new
 // passage. Never the whole record, and never a private note.
 import { related } from './match';
-import { hash, PASSAGE_CHARS } from './sources';
-import { MAX_LINES, type Line, type LivingPage, type Passage } from './types';
+import { hash, PASSAGE_CHARS, textKey } from './sources';
+import { authorOf, MAX_LINES, type Line, type LivingPage, type Passage } from './types';
 import { MAX_OLD, MAX_OLD_CHARS, type ReviseRequest, type SentLine } from './wire';
 
 /** A request, and what its short ids stand for. */
@@ -42,7 +42,14 @@ export function buildRequest(page: LivingPage, lines: Line[], fresh: Passage[], 
   const news = next(fresh.filter((p) => !isPrivate(p.source)), page);
   if (!news.length) return null;
   const text = news.map((p) => p.text).join('\n\n');
-  const mine = sendable(lines.filter((line) => line.pageId === page.id), isPrivate).slice(0, MAX_LINES);
+  // Only lines of the same kind of author as the note, so that no change can cross over and lose who said it. A copied
+  // line goes only once a passage holding its words was checked, or with that passage now.
+  const checked = new Set(page.read);
+  const out = new Set(page.aside?.map((a) => textKey(a.id)));
+  const seen = (q: Passage) => news.some((p) => p.id === q.id) || (checked.has(q.id) && !out.has(textKey(q.id)));
+  const mine = sendable(lines.filter((line) => line.pageId === page.id), isPrivate)
+    .filter((line) => authorOf(line) === news[0]!.by && (line.by !== 'rule' || line.quotes.some((q) => q.text.includes(line.text) && seen(q))))
+    .slice(0, MAX_LINES);
 
   // What the lines rest on, the lines the new passage is about first, as far as there is room.
   const about = [...mine].sort((a, b) => Number(related(b.text, text)) - Number(related(a.text, text)));

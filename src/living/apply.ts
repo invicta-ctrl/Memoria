@@ -3,7 +3,7 @@
 import { extract, type Extracted } from './extract';
 import { unsupported } from './facts';
 import { hash, textKey } from './sources';
-import { MAX_CHANGES, MAX_COPIED, MAX_LINES, MAX_QUOTES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
+import { authorOf, MAX_CHANGES, MAX_COPIED, MAX_LINES, MAX_QUOTES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
 
 export interface Ctx {
   at: string;
@@ -170,7 +170,9 @@ export function attachRepeats(living: LivingState, pageId: string, passages: Pas
   const page = living.pages.find((p) => p.id === pageId);
   if (!page) return living;
   const read = new Set(page.read);
-  const known = new Set(page.read.map(textKey));
+  // The same words from another kind of writer are news.
+  const said = (p: Passage) => `${p.by}:${textKey(p.id)}`;
+  const known = new Set(passages.filter((p) => read.has(p.id)).map(said));
   const fresh = passages.filter((p) => !read.has(p.id));
   const more = new Map<string, Line>();
   const done: string[] = [];
@@ -180,11 +182,12 @@ export function attachRepeats(living: LivingState, pageId: string, passages: Pas
     for (const line of living.lines) {
       if (line.pageId !== pageId || line.removed) continue;
       const current = more.get(line.id) ?? line;
-      if (!current.quotes.some((q) => textKey(q.id) === key)) continue;
+      // Only a copy of a passage already read: the one a line was just copied from is still to be read.
+      if (authorOf(current) !== passage.by || !current.quotes.some((q) => q.id !== passage.id && read.has(q.id) && textKey(q.id) === key)) continue;
       cited = true;
       if (current.quotes.length < MAX_QUOTES && !current.quotes.some((q) => q.id === passage.id)) more.set(line.id, { ...current, quotes: [...current.quotes, passage] });
     }
-    if (cited || known.has(key)) done.push(passage.id);
+    if (cited || known.has(said(passage))) done.push(passage.id);
   }
   if (!done.length) return living;
   return withRead(more.size ? { ...living, lines: living.lines.map((l) => more.get(l.id) ?? l) } : living, pageId, done);
@@ -193,7 +196,7 @@ export function attachRepeats(living: LivingState, pageId: string, passages: Pas
 /** Of passages that say exactly the same, the first. The others attach once it is read. */
 export function once(passages: Passage[]): Passage[] {
   const seen = new Set<string>();
-  return passages.filter((p) => !seen.has(textKey(p.id)) && seen.add(textKey(p.id)));
+  return passages.filter((p) => !seen.has(`${p.by}:${textKey(p.id)}`) && seen.add(`${p.by}:${textKey(p.id)}`));
 }
 
 const change = (living: LivingState, pageId: string, to: (page: LivingPage) => LivingPage): LivingState => ({ ...living, pages: living.pages.map((p) => (p.id === pageId ? to(p) : p)) });

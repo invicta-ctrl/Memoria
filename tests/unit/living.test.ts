@@ -40,7 +40,8 @@ const lines = (state: LivingState) => state.lines.filter((l) => !l.removed);
 function round(state: LivingState, passages: Passage[], answer: (ids: { l: (text: string) => string }) => unknown, c = ctx(), addOnly = false) {
   const current = state.pages[0]!;
   const built = buildRequest(current, state.lines, once(unread(current, passages)), c.isPrivate)!;
-  const l = (text: string) => built.request.lines.find((x) => x.text.includes(text))!.id;
+  // A line that was not sent has no id here, as for the model.
+  const l = (text: string) => built.request.lines.find((x) => x.text.includes(text))?.id ?? 'L99';
   const checked = checkAnswer(answer({ l }), built, current, state.lines, [], addOnly);
   return { built, checked, state: checked ? applySteps(state, current.id, checked.steps, built.news.map((p) => p.id), c) : state };
 }
@@ -231,7 +232,7 @@ describe('the checker', () => {
     expect(lines(putBack(state, change.id, ctx()))).toHaveLength(1);
   });
 
-  it('lets an AI or someone else only add beside Earl\u2019s lines, and says who', () => {
+  it('lets an AI or someone else only add beside Earl\u2019s lines, which they are not sent, and says who', () => {
     for (const [by, said] of [['ai', 'An AI said'], ['other', 'Someone else wrote']] as const) {
       const theirs: Passage = { ...passage('Cruz Trading wants 50,000 more.', 'note:x', '2026-12-09'), by };
       const { state, checked } = round(started(), [supplier, theirs], ({ l }) => ({
@@ -391,7 +392,9 @@ describe('copied lines', () => {
   });
 
   it('leaves with its note, also a private one, and is never rewritten by the model', () => {
-    const state = copyLines(living(), 'page-1', [open], ctx());
+    const copied = copyLines(living(), 'page-1', [open], ctx());
+    // As after its note was checked.
+    const state = { ...copied, pages: [{ ...copied.pages[0]!, read: [open.id] }] };
     expect(lines(sweep(state, () => true, ctx()))).toEqual([]);
     expect(lines(sweep(state, () => false, ctx(['note:a'])))).toEqual([]);
     const fresh = passage('Order of gravel cancelled.', 'note:c', '2026-12-09');
@@ -434,6 +437,12 @@ describe('what is not new', () => {
     for (const text of ['Curing is not 7 days.', 'Curing is 8 days.', 'Curing is 7 day.']) {
       expect(next(state, [first, passage(text, 'note:b', '2026-12-09')]).built?.request.new.text).toBe(text);
     }
+  });
+
+  it('is not the note a line was just copied from, which is still to be read', () => {
+    const marked = passage('Decision: steel forms.');
+    const state = copyLines(living(), 'page-1', [marked], ctx());
+    expect(next(state, [marked]).built?.news).toEqual([marked]);
   });
 
   it('sends one of two copies that are both new', () => {
