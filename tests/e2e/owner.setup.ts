@@ -3,6 +3,9 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, request as api, type APIResponse, type FullConfig } from '@playwright/test';
+import { MOCK_CODE } from '../../src/core/account-api';
+
+const EMAIL = 'tester@example.com';
 
 /** The session's cookies from an answer that signed in, as a browser context takes them. */
 export const cookiesOf = (response: APIResponse) =>
@@ -16,7 +19,12 @@ async function makeOwner(url: string) {
   const headers = { Origin: url };
   // Any 32 bytes will do for the password's hash.
   const key = randomBytes(32).toString('base64url');
-  const created = await request.post('/api/account', { headers, data: { username: 'tester', key, salt: randomBytes(16).toString('base64url') } });
+  const asked = await request.post('/api/email/code', { headers, data: { email: EMAIL, use: 'create' } });
+  expect(asked.status(), await asked.text()).toBe(200);
+  const verified = await request.post('/api/email/verify', { headers, data: { email: EMAIL, code: MOCK_CODE, use: 'create' } });
+  expect(verified.status(), await verified.text()).toBe(200);
+  const { ticket } = (await verified.json()) as { ticket: string };
+  const created = await request.post('/api/account', { headers, data: { email: EMAIL, ticket, key, salt: randomBytes(16).toString('base64url'), device: { kind: 'pc', name: 'Test' } } });
   expect(created.status(), await created.text()).toBe(200);
   const cookies = cookiesOf(created);
   const Cookie = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
@@ -38,5 +46,5 @@ export default async function owner({ metadata }: FullConfig) {
   write(signedIn, { cookies, origins: [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'off' }] }] });
   // The sync tests share a server on purpose, and each of their devices signs in for itself.
   const { key } = await makeOwner(syncUrl);
-  write(syncOwner, { username: 'tester', key });
+  write(syncOwner, { username: EMAIL, key });
 }

@@ -1,13 +1,16 @@
 // The lock in front of Memoria. Every request comes here first (run_worker_first in wrangler.jsonc). Without a valid
 // session only the sign-in page, the files it names, the manifest and the icons are served.
 import { DurableObject } from 'cloudflare:workers';
+import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type CodeSent, type CodeUse, type DeviceKind } from '../src/core/account-api';
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
-import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
+import { codeHash, Codes, newCode } from './codes';
+import { codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
 
-interface Env {
+interface Env extends EmailEnv {
   ASSETS: Fetcher;
   OWNER: DurableObjectNamespace<OwnerObject>;
   /** Workers AI. The app works without it. */
@@ -21,10 +24,15 @@ const SESSION = '__Host-memoria';
 const KNOWN = '__Host-memoria-known';
 const DAY = 24 * 60 * 60;
 const MAX_BODY = 256 * 1024;
+/** The desktop app's own page. A website cannot have these. */
+const TAURI = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
+const USES: CodeUse[] = ['create', 'signin', 'recover', 'add'];
+const KINDS: DeviceKind[] = ['pc', 'phone', 'tablet'];
 
 /** One object holds the account, so its first creation, its tries and its sessions are decided in one place. */
 export class OwnerObject extends DurableObject<Env> {
   private readonly owner = new Owner(this.ctx.storage.kv);
+  private readonly codes = new Codes(this.ctx.storage.kv);
   private readonly allowance = new Allowance(this.ctx.storage.kv);
   /** The copy that the owner's devices share. */
   private readonly shared: Shared;
@@ -85,17 +93,82 @@ export class OwnerObject extends DurableObject<Env> {
     }
   }
 
-  state(session: string | null) {
+  state(session: string | null): Omit<AccountState, 'emailOn'> {
     const account = this.owner.account;
     const signedIn = session !== null && this.owner.isSignedIn(session);
-    return { setUp: account !== null, signedIn, salt: account?.salt ?? null, username: signedIn ? account?.username ?? null : null };
+    return {
+      setUp: account !== null,
+      signedIn,
+      salt: account?.salt ?? null,
+      username: signedIn ? account?.username || null : null,
+      email: signedIn ? account?.email ?? null : null,
+      pcReady: this.shared.pcReady,
+    };
   }
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
-  recover(...args: Parameters<Owner['recover']>) {
-    const outcome = this.owner.recover(...args);
-    // A recovery ends every session.
+  recover(...args: Parameters<Owner['recover']>) { return this.ended(this.owner.recover(...args)); }
+
+  /** Counts the request, keeps the code if it is to be sent, and says whether to send it. */
+  async requestCode(use: CodeUse, email: string, code: string): Promise<{ state: 'exists' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
+    const salt = crypto.randomUUID();
+    const hash = await codeHash(salt, use, email, code);
+    // Nothing from here on waits, so two requests cannot both pass a limit.
+    const account = this.owner.account;
+    if (use === 'create' && account) return { state: 'exists' };
+    const seconds = this.codes.ask();
+    if (seconds) return { state: 'wait', seconds };
+    const send = use === 'create' || use === 'add' || account?.email === email;
+    if (send) {
+      this.codes.keep(use, email, salt, hash);
+      this.codes.spendEmail();
+    }
+    return { state: 'ok', send };
+  }
+
+  /** Makes the hash of a given code first. What it returns uses the code up, inside the caller's synchronous part. */
+  private async proof(use: CodeUse, email: string, code: string): Promise<() => boolean> {
+    const hash = await codeHash(this.codes.salt(use, email) ?? '', use, email, code);
+    return () => this.codes.check(use, email, hash);
+  }
+
+  /** A code for an account not made yet, changed for a ticket. */
+  async verify(email: string, code: string, ticket: string, address: string): Promise<Outcome> {
+    const proof = await this.proof('create', email, code);
+    if (this.owner.account) return { ok: false, reason: 'exists' };
+    return this.owner.tried(proof, address, () => this.codes.ticket(ticket, email));
+  }
+
+  createByTicket(email: string, ticket: string, key: NewKey, session: string): Outcome {
+    if (this.owner.account) return { ok: false, reason: 'exists' };
+    if (!this.codes.useTicket(ticket, email)) return { ok: false, reason: 'wrong' };
+    return this.owner.create('', key, session, email);
+  }
+
+  async signInByCode(email: string, code: string, session: string, address: string) {
+    const proof = await this.proof('signin', email, code);
+    return this.owner.signInByCode(email, proof, session, address);
+  }
+
+  async recoverByCode(email: string, code: string, key: NewKey, session: string, address: string) {
+    const proof = await this.proof('recover', email, code);
+    return this.ended(this.owner.recoverByCode(email, proof, key, session, address));
+  }
+
+  async setEmail(email: string, code: string, address: string) {
+    const proof = await this.proof('add', email, code);
+    return this.owner.setEmail(email, proof, address);
+  }
+
+  /** Where to tell of a new sign-in, counted as sent. null: there is no address, or enough was said today. */
+  newDevice(): string | null {
+    const email = this.owner.account?.email;
+    return email && this.codes.spendNotice() ? email : null;
+  }
+
+  /** A recovery ends every session. */
+  private ended(outcome: Outcome): Outcome {
     if (outcome.ok) this.hangUp();
     return outcome;
   }
@@ -162,34 +235,128 @@ function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Respon
   return refuse(401, wrong);
 }
 
-async function api(request: Request, path: string, owner: DurableObjectStub<OwnerObject>, session: string | null, draft?: string): Promise<Response> {
-  const route = `${request.method} ${path}`;
-  // A page on another site cannot act as the owner.
-  if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
+/** Who sends a request: which session it carries, and whether it may change anything. */
+interface Caller {
+  /** The hash of the token in the cookie, or in the desktop app's Authorization header. */
+  session: string | null;
+  /** From Memoria's own page, or from the desktop app, which no website can pose as. */
+  trusted: boolean;
+  /** The desktop app, which is given its token in the answer instead of a cookie. */
+  desktop: boolean;
+}
 
-  if (route === 'GET /api/account') return json(await owner.state(session));
+const readEmail = (value: unknown): string | null => {
+  const email = typeof value === 'string' && value.length <= 320 ? tidyEmail(value) : '';
+  return EMAIL.test(email) ? email : null;
+};
+const readKind = (device: unknown): DeviceKind | null => KINDS.find((kind) => kind === (device as { kind?: unknown } | null)?.kind) ?? null;
+const unread = () => refuse(400, 'That could not be read. Reload and try again.');
+const noEmail = () => refuse(501, 'Email is not set up here.');
+
+/** Asks for a code. For signing in and recovering, the answer is the same whosever address it is. */
+async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owner: DurableObjectStub<OwnerObject>, session: string | null): Promise<Response> {
+  const sent = await body(request);
+  const use = USES.find((u) => u === sent?.use);
+  if (!sent || !use) return unread();
+  if (use === 'add' && !(session && (await owner.isSignedIn(session)))) return refuse(401, 'Sign in first.');
+  const mode = mailMode(env, new URL(request.url).hostname);
+  if (!mode) return noEmail();
+  const email = readEmail(sent.email);
+  if (!email) return refuse(400, 'That does not look like an email address.');
+  const code = mode === 'mock' ? MOCK_CODE : newCode();
+  const asked = await owner.requestCode(use, email, code);
+  if (asked.state === 'exists') return problem({ ok: false, reason: 'exists' }, '');
+  if (asked.state === 'wait') return json({ message: 'Too many codes for now. Try again later.' }, 429, { 'Retry-After': String(asked.seconds) });
+  if (asked.send && mode === 'live') {
+    const delivery = sendMail(env, email, codeMail(code, LIMITS.codeMinutes));
+    // Not waited for where waiting, or failing, would say that the address is the owner's.
+    if (use === 'signin' || use === 'recover') ctx.waitUntil(delivery);
+    else if (!(await delivery)) return refuse(503, 'That email could not be sent. Try again in a minute.');
+  }
+  return json({ state: 'SENT', again: LIMITS.codeAgain } satisfies CodeSent);
+}
+
+const WRONG_CODE = 'That code is not right or has run out.';
+
+async function api(request: Request, env: Env, ctx: ExecutionContext, path: string, owner: DurableObjectStub<OwnerObject>, { session, trusted, desktop }: Caller): Promise<Response> {
+  const route = `${request.method} ${path}`;
+  const url = new URL(request.url);
+  // A page on another site cannot act as the owner.
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !trusted) return refuse(403, 'That request did not come from Memoria.');
+  const address = addressOf(request.headers.get('CF-Connecting-IP'));
+  const mode = mailMode(env, url.hostname);
+
+  if (route === 'GET /api/account') return json({ ...(await owner.state(session)), emailOn: mode !== null } satisfies AccountState);
+  if (route === 'POST /api/email/code') return emailCode(request, env, ctx, owner, session);
+
+  if (route === 'POST /api/email/verify') {
+    const sent = await body(request);
+    const email = readEmail(sent?.email);
+    if (!sent || !email || !matches(sent.code, CODE) || sent.use !== 'create') return unread();
+    if (!mode) return noEmail();
+    const ticket = base64url(random(32));
+    const outcome = await owner.verify(email, sent.code, await sha256(ticket), address);
+    return outcome.ok ? json({ ticket }) : problem(outcome, WRONG_CODE);
+  }
 
   if (route === 'POST /api/account' || route === 'POST /api/session' || route === 'POST /api/recover') {
     const sent = await body(request);
-    if (!sent || !matches(sent.key, KEY)) return refuse(400, 'That could not be read. Reload and try again.');
+    if (!sent) return unread();
     const token = base64url(random(32));
-    const [keyHash, id] = await Promise.all([sha256(sent.key), sha256(token)]);
-    const address = addressOf(request.headers.get('CF-Connecting-IP'));
+    const id = await sha256(token);
     const username = typeof sent.username === 'string' ? sent.username.trim().toLowerCase() : '';
+    // An emailed code stands where a password or the recovery code would.
+    const byEmail = sent.email !== undefined;
+    const email = readEmail(sent.email);
+    if (byEmail && !email) return unread();
     let outcome: Outcome;
     let recovery: string | undefined;
-    if (path === '/api/session') outcome = await owner.signIn(username, keyHash, id, address);
-    else {
-      if (!matches(sent.salt, SALT)) return refuse(400, 'That could not be read. Reload and try again.');
+    let wrong = 'That username and password do not match.';
+    if (path === '/api/session') {
+      if (byEmail) {
+        if (!mode) return noEmail();
+        if (!matches(sent.code, CODE)) return unread();
+        wrong = WRONG_CODE;
+        outcome = await owner.signInByCode(email!, sent.code, id, address);
+      } else {
+        if (!matches(sent.key, KEY)) return unread();
+        outcome = await owner.signIn(username, await sha256(sent.key), id, address);
+      }
+    } else {
+      if (!matches(sent.salt, SALT) || !matches(sent.key, KEY)) return unread();
       recovery = newRecoveryCode();
-      const key = { salt: sent.salt, keyHash, recoveryHash: await sha256(plainCode(recovery)) };
+      const key = { salt: sent.salt, keyHash: await sha256(sent.key), recoveryHash: await sha256(plainCode(recovery)) };
       if (path === '/api/account') {
-        if (!USERNAME.test(username)) return refuse(400, 'Use 3 to 32 letters, numbers, dots, dashes or underscores.');
-        outcome = await owner.create(username, key, id);
-      } else outcome = await owner.recover(await sha256(plainCode(String(sent.code ?? ''))), key, id, address);
+        if (mode) {
+          if (!byEmail || typeof sent.ticket !== 'string') return refuse(400, 'Confirm your email address first.');
+          wrong = 'That took too long. Ask for a new code.';
+          outcome = await owner.createByTicket(email!, await sha256(sent.ticket), key, id);
+        } else {
+          if (!USERNAME.test(username)) return refuse(400, 'Use 3 to 32 letters, numbers, dots, dashes or underscores.');
+          outcome = await owner.create(username, key, id);
+        }
+      } else if (byEmail) {
+        if (!mode) return noEmail();
+        if (!matches(sent.code, CODE)) return unread();
+        wrong = WRONG_CODE;
+        outcome = await owner.recoverByCode(email!, sent.code, key, id, address);
+      } else {
+        wrong = 'That recovery code is not right.';
+        outcome = await owner.recover(await sha256(plainCode(String(sent.code ?? ''))), key, id, address);
+      }
     }
-    if (!outcome.ok) return problem(outcome, path === '/api/session' ? 'That username and password do not match.' : 'That recovery code is not right.');
-    const response = json(recovery ? { recovery } : {});
+    if (!outcome.ok) return problem(outcome, wrong);
+    // Never for the device that makes the account. Not waited for, and nothing is said when it fails.
+    if (path !== '/api/account') {
+      const kind = readKind(sent.device);
+      ctx.waitUntil((async () => {
+        const to = await owner.newDevice();
+        if (to && mode === 'live') await sendMail(env, to, deviceMail(kind, new Date()));
+      })().catch(() => undefined));
+    }
+    const answer = recovery ? { recovery } : {};
+    if (desktop) return json({ ...answer, token });
+    const response = json(answer);
     response.headers.append('Set-Cookie', setCookie(SESSION, token, SESSION_DAYS * DAY));
     response.headers.append('Set-Cookie', setCookie(KNOWN, '1', 400 * DAY));
     return response;
@@ -200,12 +367,20 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
   // The app asks with HEAD whether its sign-in still holds.
   if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
   // Passed on unread: reading it is the work the Durable Object has the time for.
+  if (route === 'PUT /api/email') {
+    const sent = await body(request);
+    const email = readEmail(sent?.email);
+    if (!sent || !email || !matches(sent.code, CODE)) return unread();
+    if (!mode) return noEmail();
+    const outcome = await owner.setEmail(email, sent.code, address);
+    return outcome.ok ? json({}) : problem(outcome, WRONG_CODE);
+  }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));
   if (route === 'GET /api/sync/live') {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'This address is for a live connection.');
     // A WebSocket opens with a GET, so the Origin rule for writes above does not reach it.
-    if (request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
+    if (!trusted) return refuse(403, 'That request did not come from Memoria.');
     return owner.fetch(withSession(request, session));
   }
   if (route === 'DELETE /api/session') {
@@ -214,7 +389,7 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
   }
   if (route === 'GET /api/profile') {
     const saved = await owner.getProfile();
-    return json({ ...saved, profile: saved.profile ?? (draft ? parseProfileFile(draft) : null) });
+    return json({ ...saved, profile: saved.profile ?? (env.PROFILE_DRAFT ? parseProfileFile(env.PROFILE_DRAFT) : null) });
   }
   if (route === 'PUT /api/profile') {
     const sent = await body(request);
@@ -239,14 +414,27 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
 })()));`;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
     const token = cookie(request, SESSION);
     const session = token && (await sha256(token));
 
-    if (path === '/api' || path.startsWith('/api/')) return api(request, path, owner, session, env.PROFILE_DRAFT);
+    if (path === '/api' || path.startsWith('/api/')) {
+      const origin = request.headers.get('Origin');
+      const bearer = request.headers.get('Authorization')?.match(/^Bearer(?:\s+(.*))?$/i);
+      const app = origin === null || TAURI.includes(origin);
+      // A browser sends its Origin with every request of this kind, so a website cannot bring a token along.
+      if (bearer && !app) return refuse(403, 'That request did not come from Memoria.');
+      const plain = app && !request.headers.has('Cookie');
+      const desktop = plain && request.headers.get('X-Memoria-Client') === 'desktop';
+      return api(request, env, ctx, path, owner, {
+        session: bearer ? (matches(bearer[1], KEY) ? await sha256(bearer[1]) : null) : session,
+        trusted: origin === url.origin || desktop || (plain && !!bearer),
+        desktop,
+      });
+    }
     if (path === '/mcp' || path.startsWith('/mcp/')) return refuse(404, 'There is nothing here.');
     if (request.method !== 'GET' && request.method !== 'HEAD') return refuse(405, 'That is not allowed.');
     if (path === '/signin' || path === '/manifest.webmanifest') return env.ASSETS.fetch(request);
