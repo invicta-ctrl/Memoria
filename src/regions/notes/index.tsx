@@ -1,22 +1,20 @@
 import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
-import { useEffect, useState } from 'react';
-import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
-import { formatClock } from '../../core/countdown';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, EmptyState, GroupedList, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { returnToDraft, useDraft } from '../../core/drafts';
-import { lead, thoughts } from '../../core/notes';
 import { searchNotes } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
+import { unlinkedNotes } from '../../core/topics';
 import { holdKeyboard } from '../../core/viewport';
+import { BrowseNav, Dates, People, Topics } from './browse';
 import { TextCapture, VoiceCapture } from './capture';
-import { BackToNotes, NoteDetail } from './detail';
-import { allTags, formatWhen, FOUND_IN } from './logic';
-import { Highlighted } from './parts';
+import { NoteDetail } from './detail';
+import { allTags, browse, formatWhen, PAGE, type BrowseView } from './logic';
+import { BackToNotes, NoteRow } from './parts';
+import { SubjectPage } from './topic';
 import './notes.css';
-
-/** Rows drawn at once. Thousands of them would make the screen slow to open. */
-const PAGE = 60;
 
 export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
@@ -25,12 +23,15 @@ export default function NotesRegion({ path }: RegionProps) {
   const [words, setWords] = useDraft('voice');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
+  const [onlyLoose, setOnlyLoose] = useState(false);
   const [saved, setSaved] = useState<{ id: string; text: string; source: 'text' | 'voice' } | null>(null);
   const [limit, setLimit] = useState(PAGE);
 
   // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
   const asked = path[0] === 'voice';
-  const id = asked ? undefined : path[0];
+  const view: BrowseView = path[0] === 'topics' || path[0] === 'people' || path[0] === 'dates' ? path[0] : 'all';
+  const part = path[0] === 'topic' ? path[1] : undefined;
+  const id = asked || view !== 'all' || part !== undefined ? undefined : path[0];
   const mode = asked ? 'voice' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
@@ -68,11 +69,14 @@ export default function NotesRegion({ path }: RegionProps) {
   };
 
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
-  const tags = allTags(data?.notes ?? []);
+  // Worked out when the data changes, not at each letter typed.
+  const known = useMemo(() => data && { tags: allTags(data.notes), loose: unlinkedNotes(data), found: browse(data) }, [data]);
   // A tag that no longer exists, as after a reset, stops filtering.
-  const activeTag = tags.includes(tag) ? tag : '';
-  const shown = searchNotes(data?.notes ?? [], query).filter(({ note: n }) => !activeTag || n.tags.includes(activeTag));
+  const activeTag = known?.tags.includes(tag) ? tag : '';
+  const loose = onlyLoose && known?.loose.size ? known.loose : null;
+  const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
+  const home = !id && part === undefined && view === 'all';
 
   const capture = (
     <>
@@ -83,9 +87,9 @@ export default function NotesRegion({ path }: RegionProps) {
 
   return (
     <div className="screen notes-screen" data-area="notes">
-      {/* On the list, capture is the hero; on one note it shrinks to the header. */}
-      <ScreenHeader title="Notes" actions={id ? capture : undefined} />
-      {!id && (
+      {/* On the list, capture is the hero; anywhere else it shrinks to the header. */}
+      <ScreenHeader title="Notes" actions={home ? undefined : capture} />
+      {home && (
         <section className="hero notes-hero" aria-label="Capture">
           <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
           {data && (
@@ -103,7 +107,7 @@ export default function NotesRegion({ path }: RegionProps) {
         {saved && <Button onClick={() => void undo()}>Undo</Button>}
       </div>
 
-      {!data ? null : id ? (
+      {!data || !known ? null : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
         note ? <NoteDetail key={note.id} note={note} /> : (
           <>
             <BackToNotes />
@@ -112,41 +116,33 @@ export default function NotesRegion({ path }: RegionProps) {
         )
       ) : (
         <>
-          <div className="notes-filters">
-            <TextField label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <SelectField label="Tag" value={activeTag} onChange={(e) => setTag(e.target.value)}>
-              <option value="">All tags</option>
-              {tags.map((t) => <option key={t} value={t}>#{t}</option>)}
-            </SelectField>
-          </div>
-          <p role="status" className="visually-hidden">{query || activeTag ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
-          {shown.length ? (
+          <BrowseNav view={view} counts={{ all: data.notes.length, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
+          {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
             <>
-            <GroupedList header={<span className="num">{shown.length === 1 ? '1 note' : `${shown.length} notes`}</span>}>
-              {shown.slice(0, limit).map(({ note: n, origin }) => (
-                <GroupedRow
-                  key={n.id}
-                  href={href('notes', n.id)}
-                  title={<span className="notes-clamp"><Highlighted text={lead(n).text} /></span>}
-                  subtitle={
-                    <>
-                      {FOUND_IN[origin] && <span className="notes-origin">{FOUND_IN[origin]}</span>}
-                      <span className="num">
-                        <time dateTime={n.createdAt}>{formatWhen(n.createdAt)}</time>
-                        {n.source === 'voice' && ` · Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`}
-                        {thoughts(n).length > 0 && ` · ${thoughts(n).length} added`}
-                      </span>
-                    </>
-                  }
-                />
-              ))}
-            </GroupedList>
-            {shown.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+              <div className="notes-filters">
+                <TextField label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <SelectField label="Tag" value={activeTag} onChange={(e) => setTag(e.target.value)}>
+                  <option value="">All tags</option>
+                  {known.tags.map((t) => <option key={t} value={t}>#{t}</option>)}
+                </SelectField>
+              </div>
+              {known.loose.size > 0 && (
+                <Button className="notes-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{known.loose.size}</span></Button>
+              )}
+              <p role="status" className="visually-hidden">{query || activeTag || loose ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
+              {shown.length ? (
+                <>
+                  <GroupedList header={<span className="num">{shown.length === 1 ? '1 note' : `${shown.length} notes`}</span>}>
+                    {shown.slice(0, limit).map(({ note: n, origin }) => <NoteRow key={n.id} note={n} origin={origin} />)}
+                  </GroupedList>
+                  {shown.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+                </>
+              ) : data.notes.length ? (
+                <EmptyState title="No matching notes" description="Every word has to be in the note. Try fewer words." action={<Button onClick={() => { setQuery(''); setTag(''); setOnlyLoose(false); }}>Clear filters</Button>} />
+              ) : (
+                <EmptyState icon={NotePencilIcon} title="No notes yet" description="Write or record the first one." />
+              )}
             </>
-          ) : data.notes.length ? (
-            <EmptyState title="No matching notes" description="Every word has to be in the note. Try fewer words." action={<Button onClick={() => { setQuery(''); setTag(''); }}>Clear filters</Button>} />
-          ) : (
-            <EmptyState icon={NotePencilIcon} title="No notes yet" description="Write or record the first one." />
           )}
         </>
       )}

@@ -5,6 +5,7 @@ import { isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { noteFiles } from '../../src/core/export';
 import { CURRENT_VERSION, migrate } from '../../src/core/migrate';
 import { rebuildMind, withMap } from '../../src/core/mind-map';
+import { findNames, nameIndex, textWords } from '../../src/core/names';
 import { searchMemories } from '../../src/core/recall';
 import { mentionsOf, suggestionsFor } from '../../src/core/suggest';
 import { linkId, notesIn, subject, topicNames } from '../../src/core/topics';
@@ -299,5 +300,37 @@ describe('the Markdown copy', () => {
     expect(a!.text).toMatch(/linked: \["\[\[\d{4}-\d\d-\d\d Curing time is seven days\]\]","\[\[Lola Sample\]\]"\]/);
     expect(b!.text).toContain('topics: ["[[Curing time]]"]');
     expect(b!.text).toMatch(/linked: \["\[\[\d{4}-\d\d-\d\d The curing time was short\]\]"\]/);
+  });
+});
+
+describe('names written without brackets', () => {
+  const index = nameIndex([['Curing time', 'topic:time'], ['Curing', 'topic:curing'], ['Señor Cruz', 'person:cruz'], ['eli', 'person:eli'], ['Al', 'person:al'], ['work', 'topic:work'], ['Site plan', 'topic:plan']]);
+  const found = (text: string) => [...findNames(textWords(text), index).keys()];
+
+  it('are whole words, whatever the capitals and accents', () => {
+    expect(found('Ask SENOR  cruz, then Eli.')).toEqual(['person:cruz', 'person:eli']);
+    expect(found('Elimination of securing')).toEqual([]);
+  });
+
+  it('go to the longest name first', () => {
+    expect(found('The curing time was short')).toEqual(['topic:time']);
+    expect(found('Curing went well, curing time did not')).toEqual(['topic:curing', 'topic:time']);
+  });
+
+  it('are never read inside a link or a web address, nor across one', () => {
+    expect(found('See [[Curing time]] and https://example.com/curing and www.curing.org or eli@example.com')).toEqual([]);
+    expect(found('example.ph/eli')).toEqual([]);
+    expect(found('curing [[x]] time')).toEqual(['topic:curing']);
+  });
+
+  it('of one or two letters, or one everyday word, are not looked for', () => {
+    expect(found('Al did the work')).toEqual([]);
+    expect(found('the site plan')).toEqual(['topic:plan']);
+  });
+
+  it('include a person’s handle, and a first name that nobody else has', () => {
+    const [data] = written('mara will know', 'ask sample about it');
+    expect(suggestionsFor(data, data.notes[1]!).map((s) => s.to)).toEqual(['person:mara']);
+    expect(suggestionsFor(data, data.notes[0]!)).toEqual([]);
   });
 });

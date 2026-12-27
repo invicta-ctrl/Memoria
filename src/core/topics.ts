@@ -65,6 +65,11 @@ export function noteKeys(data: AppData): Map<string, Set<string>> {
   return kept;
 }
 
+/** The notes that nothing joins to anything. */
+export function unlinkedNotes(data: AppData): Set<string> {
+  return new Set([...noteKeys(data)].flatMap(([id, keys]) => (keys.size ? [] : [id])));
+}
+
 /** Newest first, by the day the note is about, then by when it was saved. */
 export const byDate = (a: Note, b: Note): number => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
 

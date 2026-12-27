@@ -11,6 +11,8 @@ export interface GraphFrame {
   selected: string | null;
   still: boolean; // reduced motion
   onePan: boolean; // one finger pans (full screen, or a mouse always)
+  fixed?: boolean; // a small map that only takes presses: no pan, drag or zoom, and the page scrolls over it
+  ghosts?: { source: string; target: string }[]; // suggestions, drawn dashed: no part of the layout or any count
 }
 
 export interface GraphView {
@@ -231,6 +233,21 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     const dimming = !!focus || !!lit;
     stroke(colors.line, dimming ? 0.25 : 1, (e) => !inFocus(e));
     if (dimming) stroke(colors.soft, 0.7, inFocus);
+    if (frame.ghosts?.length) {
+      context.globalAlpha = dimming ? 0.25 : 0.7;
+      context.strokeStyle = colors.soft;
+      context.setLineDash([4, 4]);
+      context.beginPath();
+      for (const { source, target } of frame.ghosts) {
+        const a = at.get(source);
+        const b = at.get(target);
+        if (!a || !b) continue;
+        context.moveTo(a.x, a.y);
+        context.lineTo(b.x, b.y);
+      }
+      context.stroke();
+      context.setLineDash([]);
+    }
 
     for (const node of nodes) {
       const p = at.get(node.id);
@@ -339,13 +356,13 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
   };
 
   const hover = (id: string | null) => {
-    canvas.style.cursor = id ? 'pointer' : 'grab';
+    canvas.style.cursor = id ? 'pointer' : frame?.fixed ? 'default' : 'grab';
     if (id === hovered) return;
     hovered = id;
     run();
   };
 
-  const canPan = (e: PointerEvent) => e.pointerType === 'mouse' || !!frame?.onePan;
+  const canPan = (e: PointerEvent) => !frame?.fixed && (e.pointerType === 'mouse' || !!frame?.onePan);
 
   const down = (e: PointerEvent) => {
     if (e.button > 0 || pointers.size > 1) return;
@@ -371,7 +388,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       return;
     }
     const view = size();
-    if (pointers.size === 2) {
+    if (pointers.size === 2 && !frame?.fixed) {
       // Two fingers: zoom about their midpoint and carry the view along with it.
       const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
       const before = { x: (last.x + other.x) / 2, y: (last.y + other.y) / 2 };
@@ -419,12 +436,13 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     if (e.type === 'pointerup' && press && !press.moved) onSelect(press.node);
     press = null;
     release();
-    canvas.style.cursor = 'grab';
+    canvas.style.cursor = frame?.fixed ? 'default' : 'grab';
   };
 
   const leave = () => hover(null);
 
   const wheel = (e: WheelEvent) => {
+    if (frame?.fixed) return;
     e.preventDefault();
     // A trackpad pinch arrives as a ctrl wheel with small steps, and a line-mode wheel counts lines.
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
@@ -434,7 +452,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
 
   // `pan-y` alone still lets two fingers scroll the page; they belong to the map.
   const touch = (e: TouchEvent) => {
-    if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+    if (!frame?.fixed && e.touches.length > 1 && e.cancelable) e.preventDefault();
   };
 
   const listeners = [
@@ -473,7 +491,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       if (disposed) return;
       frame = next;
       colors = readColors();
-      canvas.style.touchAction = next.onePan ? 'none' : 'pan-y';
+      canvas.style.touchAction = next.fixed ? 'auto' : next.onePan ? 'none' : 'pan-y';
+      if (next.fixed) canvas.style.cursor = 'default';
       const wanted = `${next.nodes.map((n) => n.id).join(' ')}|${next.edges.map((e) => e.id).join(' ')}`;
       if (wanted !== key) {
         key = wanted;

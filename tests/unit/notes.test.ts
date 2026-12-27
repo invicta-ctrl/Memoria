@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { authorLabel, derivedVersion, noteTitle } from '../../src/core/notes';
-import { allTags, micFailure, noteMarks } from '../../src/regions/notes/logic';
+import { unlinkedNotes } from '../../src/core/topics';
+import { allTags, browse, micFailure, noteMarks } from '../../src/regions/notes/logic';
 import { apply, run, seed } from './helpers';
 
 const captured = () => apply(seed(), { type: 'note.capture', text: 'Buy rice #errand', source: 'text' });
@@ -40,15 +41,25 @@ describe('whose words a note holds', () => {
 });
 
 describe('note marks', () => {
-  it('opens a profile only for a known person, by handle or by linked name', () => {
+  it('open each thing a note is joined to, and leave a stranger\u2019s handle plain', () => {
     const data = apply(seed(), { type: 'note.capture', text: 'Ask @ELI and @zed about [[ana example]] and [[Price sheet]] #bjj', source: 'text' });
-    expect(noteMarks(data.notes[0]!, data.people)).toEqual([
-      { label: '#bjj' },
+    expect(noteMarks(data.notes[0]!, data)).toEqual([
+      { label: '#bjj', href: '#/notes/topic/tag%3Abjj' },
       { label: '@eli (Eli Fixture)', href: '#/network/person/eli' },
+      { label: 'Ana Example', href: '#/network/person/ana' },
+      { label: 'Price sheet', href: '#/notes/topic/topic-price-sheet' },
       { label: '@zed' },
-      { label: 'ana example', href: '#/network/person/ana' },
-      { label: 'Price sheet' },
     ]);
+  });
+
+  it('browse by topic, project, tag and person, and find the notes with no link', () => {
+    const data = apply(captured(), { type: 'note.capture', text: 'nothing here', source: 'text' });
+    const found = browse(data);
+    expect(found.topics.map((x) => [x.title, x.count])).toEqual([['Price sheet', 1], ['RCA Thesis Matrix', 1]]);
+    expect(found.projects.map((x) => x.title)).toEqual(['STEELDES']);
+    expect(found.tags[0]).toMatchObject({ title: '#cele', count: 2 });
+    expect(found.people.map((x) => x.title)).toEqual(['Eli Fixture', 'Ana Example', 'Fran Mockup']);
+    expect([...unlinkedNotes(data)].sort()).toEqual([data.notes[0]!.id, 'note-chat'].sort());
   });
 });
 
