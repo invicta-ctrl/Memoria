@@ -1,0 +1,22 @@
+[package]
+name = "memoria-desktop"
+version = "0.1.0"
+description = "Memoria Windows Desktop Shell with Astral Cortex v1.2.0 stdio IPC"
+authors = ["Memoria"]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "memoria_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+keyring = { version = "3", features = ["windows-native"] }

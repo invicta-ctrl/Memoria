@@ -5,7 +5,7 @@ import type { Command } from '../../src/core/commands';
 import { DeviceAdapter } from '../../src/core/data-adapter';
 import { createSeed } from '../../src/core/seed-data';
 import { round } from '../../src/core/sync';
-import { setSync, SYNC_KEY } from '../../src/core/sync-choice';
+import { setSync, SYNC_KEY, syncChosen } from '../../src/core/sync-choice';
 import { startSync, syncStatus } from '../../src/core/sync-client';
 import { serveExchange, SESSION_HEADER, Shared } from '../../worker/sync';
 import { MemoryStorage, MemoryStore, NOW, sqlite } from './helpers';
@@ -138,6 +138,8 @@ const held = () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: NOW });
   vi.stubGlobal('localStorage', new MemoryStorage());
+  // The choice as a device that was turned on has it. Without it nothing starts: see 'the choice'.
+  localStorage.setItem(SYNC_KEY, 'on');
   Socket.all = [];
 });
 
@@ -428,18 +430,43 @@ describe('the connection', () => {
 });
 
 describe('the choice', () => {
-  it('starts nothing while off, and starts when turned on', async () => {
-    localStorage.setItem(SYNC_KEY, 'off');
-    const w = await start();
-    await w.note('made up while off');
-    w.online(true);
-    w.show('visible');
-    await pass(10 * MINUTE);
-    expect([w.requests.length, Socket.all.length, syncStatus().state]).toEqual([0, 0, 'off']);
+  // 'off' is what an earlier build kept.
+  for (const before of [null, 'off']) {
+    it(`sends nothing on a device where it was never turned on${before ? ', or was turned off' : ''}, and starts when turned on`, async () => {
+      if (before) localStorage.setItem(SYNC_KEY, before);
+      else localStorage.removeItem(SYNC_KEY);
+      const w = await start();
+      await w.note('made up while off');
+      w.online(true);
+      w.show('hidden');
+      w.show('visible');
+      await pass(10 * MINUTE);
+      expect([w.requests.length, Socket.all.length, syncStatus().state]).toEqual([0, 0, 'off']);
+      setSync(true);
+      await pass(0);
+      expect(syncStatus().state).toBe('ok');
+      expect(w.has('made up while off')).toBe(true);
+    });
+  }
+
+  it('is kept for the next time the app opens, on and off', async () => {
+    localStorage.removeItem(SYNC_KEY);
+    for (const on of [true, false]) {
+      setSync(on);
+      vi.resetModules();
+      const opened = await import('../../src/core/sync-choice');
+      expect(opened.syncChosen()).toBe(on);
+    }
+  });
+
+  it('is off, and holds until the app closes, where the browser refuses its small storage', () => {
+    const refuse = () => { throw new DOMException('refused', 'SecurityError'); };
+    vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse });
+    expect(syncChosen()).toBe(false);
     setSync(true);
-    await pass(0);
-    expect(syncStatus().state).toBe('ok');
-    expect(w.has('made up while off')).toBe(true);
+    expect(syncChosen()).toBe(true);
+    setSync(false);
+    expect(syncChosen()).toBe(false);
   });
 
   it('turning off closes the socket and sends nothing more; on again continues', async () => {
