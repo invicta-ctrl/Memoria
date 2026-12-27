@@ -1,10 +1,14 @@
 // Month grid and day agenda: Focus deadlines, Body workouts and dated notes.
 import { CalendarDotIcon, CaretLeftIcon, CaretRightIcon, BarbellIcon, FlagIcon, NotePencilIcon, type IconType } from '../../components/icons';
-import { Button, GroupedList, GroupedRow } from '../../components';
+import { Button } from '../../components';
 import { calendarItems, type CalendarItem } from '../../core/rules';
-import { href } from '../../core/router';
+import { href, navigate } from '../../core/router';
 import type { AppData, DayKey, Task } from '../../core/types';
+import { ArrowBoldIcon } from '../rhythm/parts/icons';
+import { Head } from '../rhythm/parts/Head';
 import { dayInMonth, itemsByDay, longDay, monthGrid, monthName } from './logic';
+import { Rows } from './Projects';
+import { taskRow, type RowProps, type Run } from './rows';
 
 type Kind = CalendarItem['kind'];
 const KINDS: Record<Kind, { label: string; icon: IconType }> = {
@@ -24,12 +28,28 @@ function describe(day: DayKey, items: CalendarItem[]): string {
   return `${longDay(day)}: ${parts.join(', ') || 'nothing'}`;
 }
 
-export function Calendar({ data, today, selected, onSelect, onEdit }: { data: AppData; today: DayKey; selected: DayKey; onSelect: (day: DayKey) => void; onEdit: (task: Task) => void }) {
+export function Calendar({ data, today, selected, onSelect, onOpen, run }: { data: AppData; today: DayKey; selected: DayKey; onSelect: (day: DayKey) => void; onOpen: (task: Task) => void; run: Run }) {
   const month = selected.slice(0, 7);
   const cells = monthGrid(month);
   const days = cells.filter((d) => d !== null);
   const byDay = itemsByDay(calendarItems(data, days[0] ?? selected, days.at(-1) ?? selected, today));
   const agenda = [...(byDay.get(selected) ?? [])].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+
+  // A deadline is its task's row; a workout or a note goes to its own screen.
+  const row = (item: CalendarItem): RowProps => {
+    const { label, icon } = KINDS[item.kind];
+    const task = item.kind === 'deadline' ? data.focus.tasks.find((t) => t.id === item.id) : undefined;
+    if (task) {
+      const state = task.status === 'done' ? ', finished' : item.date < today ? ', overdue' : '';
+      const base = taskRow(task, data.focus.projects.find((p) => p.id === task.projectId), today, () => onOpen(task), run);
+      return { ...base, icon, subtitle: `${label}${state}` };
+    }
+    // Only today's unlogged session opens its logger: the logger saves as today.
+    const splitId = data.body.split.find((s) => item.date === today && item.id === `${s.id}:${today}`)?.id;
+    const to = item.kind === 'note' ? href('notes', item.id) : splitId ? href('body', 'train', splitId) : href('body');
+    const go = () => navigate(to);
+    return { key: item.id, icon, title: item.title, subtitle: label, share: 0, state: '', action: { name: `Go to ${item.title}`, mark: <ArrowBoldIcon size={16} />, onPress: go }, onOpen: go };
+  };
 
   return (
     <div className="focus-calendar">
@@ -72,26 +92,10 @@ export function Calendar({ data, today, selected, onSelect, onEdit }: { data: Ap
         </ul>
       </section>
 
-      <div className="focus-column">
-        <GroupedList header={<span className="num">{longDay(selected)}</span>}>
-          {agenda.length ? agenda.map((item) => {
-            const { label, icon: Icon } = KINDS[item.kind];
-            const task = item.kind === 'deadline' ? data.focus.tasks.find((t) => t.id === item.id) : undefined;
-            // Only today's unlogged session opens its logger: the logger saves as today.
-            const splitId = data.body.split.find((s) => item.date === today && item.id === `${s.id}:${today}`)?.id;
-            const state = task?.status === 'done' ? 'finished' : task && item.date < today ? 'overdue' : '';
-            return (
-              <GroupedRow
-                key={item.id}
-                leading={<Icon className={`focus-kind-${item.kind}`} size={20} />}
-                title={<span className="focus-clamp">{item.title}</span>}
-                subtitle={state ? <span className={state === 'overdue' ? 'focus-overdue' : undefined}>{`${label}, ${state}`}</span> : label}
-                {...(task ? { onClick: () => onEdit(task) } : { href: item.kind === 'note' ? href('notes', item.id) : splitId ? href('body', 'train', splitId) : href('body') })}
-              />
-            );
-          }) : <GroupedRow title={<span className="focus-none">Nothing on this day</span>} />}
-        </GroupedList>
-      </div>
+      <section className="focus-block" aria-labelledby="focus-day">
+        <Head title={longDay(selected)} id="focus-day" />
+        {agenda.length ? <Rows label="On this day" rows={agenda.map(row)} /> : <p className="focus-about">Nothing on this day</p>}
+      </section>
     </div>
   );
 }

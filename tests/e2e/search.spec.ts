@@ -39,5 +39,5 @@ test('search browses by time and says when there is nothing', async ({ page }) =
   await expect(sheet.getByText('Nothing found. Try fewer words.')).toBeVisible();
   await box.fill('surveying mock');
   await sheet.getByRole('link', { name: /Surveying mock exam/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Edit task' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Surveying mock exam' })).toBeVisible();
 });

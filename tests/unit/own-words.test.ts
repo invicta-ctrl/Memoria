@@ -38,6 +38,7 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'reset.complete': { type: 'reset.complete', minutes: 5 },
   'task.add': { type: 'task.add', projectId: 'steel', title: 'x' },
   'task.complete': { type: 'task.complete', taskId: 'task-steel-1' },
+  'task.progress': { type: 'task.progress', taskId: 'task-steel-1', by: 1 },
   'task.update': { type: 'task.update', taskId: 'task-steel-1', patch: { title: 'x' } },
   'task.remove': { type: 'task.remove', taskId: 'task-steel-1' },
   'matrix.update': { type: 'matrix.update', cellId: 'note-1', status: 'cast' },
