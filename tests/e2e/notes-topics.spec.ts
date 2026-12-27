@@ -157,7 +157,7 @@ test('a note has a still map of what it is joined to, and a press on it opens th
 test('notes are browsed by topic, person and date, and filtered to those with no links', async ({ page }) => {
   await openApp(page, '/#/notes');
   const browse = page.getByRole('navigation', { name: 'Browse notes' });
-  await expect(browse.getByRole('link')).toHaveText([/^All 10$/, /^Topics 2$/, /^People 3$/, /^Dates \d+$/]);
+  await expect(browse.getByRole('link')).toHaveText([/^All 10$/, /^Topics 2$/, /^People 3$/, /^Dates \d+$/, /^Living 0$/]);
   await check(page);
   await checkNarrow(page);
 
