@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DeviceAdapter, readBackup } from '../../src/core/data-adapter';
+import { readBackup } from '../../src/core/backup';
+import { DeviceAdapter } from '../../src/core/data-adapter';
 import { noteFile, noteFiles } from '../../src/core/export';
 import type { Note } from '../../src/core/types';
 import { zip } from '../../src/core/zip';

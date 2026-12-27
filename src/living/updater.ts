@@ -5,7 +5,7 @@ import type { DataAdapter, DispatchResult } from '../core/data-adapter';
 import { applyCommand, type Command } from '../core/commands';
 import type { AppData } from '../core/types';
 import type { LivingCommand } from './commands';
-import { answerCommand, nextRequest, onAsked, readSources, refreshOf, setStatus, type Problem } from './engine';
+import { answerCommand, live, nextRequest, onAsked, readSources, refreshOf, setStatus, type Problem } from './engine';
 import { noteStore, otherStores, type SourceStore } from './sources';
 import type { ReviseAnswer, ReviseRequest } from './wire';
 
@@ -27,7 +27,7 @@ export interface Deps {
 }
 
 /** What a page's update depends on. A change of anything else, its own lines too, starts nothing. */
-const inputs = (data: AppData) => [data.notes, data.living.pages.map((p) => [p.id, p.title, p.names, p.paused, p.trusted?.length]).join('|')] as const;
+const inputs = (data: AppData) => [data.notes, data.topics, data.noteLinks, data.living.pages.map((p) => [p.id, p.title, p.names, p.paused, p.trusted?.length]).join('|')];
 
 export function createUpdater({ data, dispatch, subscribe, send, online, alone, stores = [], now = Date.now }: Deps) {
   const all = [noteStore(() => data().notes, () => () => undefined), ...stores];
@@ -65,12 +65,12 @@ export function createUpdater({ data, dispatch, subscribe, send, online, alone, 
     const page = find();
     if (!page) return undefined;
     // A paused page reads nothing new, and still loses what is gone.
-    await change(page.paused ? { type: 'living.refresh', pageId, gone } : refreshOf(page, sources, gone));
+    await change(page.paused ? { type: 'living.refresh', pageId, gone } : refreshOf(page, data(), sources, gone));
     // Bounded, so that a passage that would not stay read cannot spin.
     for (let turn = 0; turn < 500; turn += 1) {
       const current = find();
       if (!current || stopped) return undefined;
-      const built = nextRequest(current, data().living, sources, isPrivate);
+      const built = nextRequest(current, data(), sources, isPrivate);
       if (!built) return undefined;
       if (!online()) return 'offline';
       if (now() < fullUntil) return 'full';
@@ -80,7 +80,7 @@ export function createUpdater({ data, dispatch, subscribe, send, online, alone, 
       if (answer.state !== 'done' && answer.state !== 'aside') return answer.state;
       // The page may have changed while the models worked. A note made private meanwhile is refused by the command.
       const latest = find();
-      const command = latest && answerCommand(answer, built, latest, data().living, owner());
+      const command = latest && answerCommand(answer, built, live(latest, data()), data().living, owner());
       if (!command) return 'failed';
       const result = await dispatch(command);
       if (!result.ok || !find()?.read.includes(built.news[0]!.id)) return 'failed';
@@ -127,7 +127,7 @@ export function createUpdater({ data, dispatch, subscribe, send, online, alone, 
 
   const unsubscribe = subscribe(() => {
     const next = inputs(data());
-    if (next[0] === seen[0] && next[1] === seen[1]) return;
+    if (next.every((part, i) => part === seen[i])) return;
     seen = next;
     schedule();
   });

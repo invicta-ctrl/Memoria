@@ -1,4 +1,5 @@
 // Brings saved data from an earlier schema up to the current one. The result still goes through isAppData.
+import { withMap } from './mind-map';
 import { hardest, sessionLoad } from './rules';
 import type { AppData, FuelDay, Habit, Note, WorkoutSession } from './types';
 import { linkWorkouts } from './workouts';
@@ -63,11 +64,14 @@ function toVersion6(data: AppData): AppData {
   return { ...data, rhythm: { ...data.rhythm, habits, logs: [] } };
 }
 
+/** Version 7 makes a topic of every [[link]] that names nothing else, and works out the map and its pillars again. */
+const toVersion7 = (data: AppData): AppData => withMap({ ...data, topics: [], noteLinks: [] });
+
 /** Keeps living notes: pages of their own, their lines and history. Nothing that was there changes. */
 const addLiving = (data: AppData): AppData => ({ ...data, living: { pages: [], lines: [], changes: [] } });
 
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, addLiving];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, addLiving];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

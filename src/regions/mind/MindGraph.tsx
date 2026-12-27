@@ -1,16 +1,21 @@
 // The Mind as a linked-notes graph: the map and its buttons, the pillar filter and the selected node's row.
 // graph-view.ts draws on a host div made here once, so that it can move into the full screen dialog as it is.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { Button, GroupedList } from '../../components';
+import { Button, GroupedList, Switch } from '../../components';
+import { useAppData } from '../../core/data-context';
 import { navigate } from '../../core/router';
 import { memoryNodes, mindByPillar, PILLAR_LABELS, pillarToken } from '../../core/rules';
+import { namedEverywhere } from '../../core/suggest';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState, type Pillar } from '../../core/types';
-import { linkCounts, neighbours } from './graph-layout';
+import { linkCounts, neighbours, type Point } from './graph-layout';
 import { createGraph, type GraphView } from './graph-view';
 import { NodeRow } from './NodeRow';
 
 type Filter = Pillar | 'tags';
+
+/** Where each node was last drawn, so that the map holds still between visits while the app is open. */
+const places = new Map<string, Point>();
 
 /** The canvas host carries its view as `.graph`, so a browser test can ask `graph.dots()` where each node is. */
 type Host = HTMLDivElement & { graph?: GraphView };
@@ -45,6 +50,10 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   const [only, setOnly] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<Filter>>(new Set());
   const [full, setFull] = useState(false);
+  // Suggestions are not links: they show only when asked for, dashed.
+  const [suggest, setSuggest] = useState(false);
+  const { data } = useAppData();
+  const ghosts = useMemo(() => (suggest && data ? namedEverywhere(data) : []), [suggest, data]);
   const [view, setView] = useState<GraphView | null>(null);
   const [host] = useState<Host>(() => {
     const el: Host = document.createElement('div');
@@ -80,7 +89,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     const made = createGraph(host, (id) => {
       setSelected(id);
       if (!id) setOnly(false);
-    });
+    }, places);
     host.graph = made;
     setView(made);
     return () => {
@@ -92,7 +101,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
 
   useEffect(() => {
     host.setAttribute('aria-label', `Graph of ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`);
-    view?.set({ nodes, edges, lit, selected: chosen?.id ?? null, still, onePan: full });
+    view?.set({ nodes, edges, lit, selected: chosen?.id ?? null, still, onePan: full, ghosts });
   });
 
   // Runs after the set() above: a search and "Only its links" move the view to what they show. Full screen keeps the camera.
@@ -178,6 +187,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
         {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => chip(pillar, PILLAR_LABELS[pillar], groups[pillar].length, `var(${pillarToken(pillar)})`))}
         {chip('tags', 'Tags', mind.nodes.filter((n) => n.kind === 'tag').length, 'var(--text-3)')}
       </div>
+      <Switch label="Show suggestions" description="Dashed lines. Accept one on its note." checked={suggest} onCheckedChange={setSuggest} />
     </>
   );
 

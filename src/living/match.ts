@@ -18,8 +18,8 @@ export const related = (a: string, b: string): boolean => {
   return stems(a).some((w) => there.has(w));
 };
 
-/** Passages of the sources a page is about, oldest first. */
-export function passagesFor(page: LivingPage, sources: Readable[]): Passage[] {
+/** Passages of the sources a page is about, oldest first. `joined` are the sources already linked to its subject. */
+export function passagesFor(page: LivingPage, sources: Readable[], joined?: Set<string>): Passage[] {
   const names = [page.title, ...page.names].map((name) => name.trim()).filter(Boolean);
   const found: Passage[] = [];
   if (page.kind === 'question') {
@@ -39,6 +39,7 @@ export function passagesFor(page: LivingPage, sources: Readable[]): Passage[] {
     const phrases = page.kind === 'tag' ? [] : plain.map(words).filter((phrase) => phrase.length > 3);
     for (const { item, passages } of sources) {
       const marked =
+        joined?.has(item.id) ||
         item.tags.some((tag) => marks.has(fold(tag))) ||
         (page.kind !== 'tag' && (item.links.some((link) => marks.has(fold(link))) || item.handles.some((h) => handles.has(fold(h)))));
       for (const passage of passages) {

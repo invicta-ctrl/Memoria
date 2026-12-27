@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Command } from '../../src/core/commands';
-import { isAppData, readBackup, SCHEMA_VERSION } from '../../src/core/data-adapter';
+import { readBackup } from '../../src/core/backup';
+import { isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { fullDay, fullDayBest, fullDayStreak, habitBest, shownOn, successRate } from '../../src/core/habit-stats';
 import { bestStreak, consistency, habitDay, habitsDoneOn, habitStart, habitStreak, plannedOn } from '../../src/core/habits';
 import { migrate } from '../../src/core/migrate';
@@ -218,7 +219,7 @@ describe('saved data', () => {
   it('gives the sample habits their icons, amounts and days, and changes no history', () => {
     const before = old();
     const next = migrate(5, before)!;
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     expect(isAppData(next)).toBe(true);
     expect(next.rhythm.logs).toEqual([]);
     expect(next.rhythm.habits.map((h) => h.history)).toEqual(before.rhythm.habits.map((h) => h.history));

@@ -7,10 +7,10 @@ import { useAppData } from '../../core/data-context';
 import { fromDayKey } from '../../core/dates';
 import { href, navigate } from '../../core/router';
 import type { AppData } from '../../core/types';
+import { subject } from '../../core/topics';
 import { useToday } from '../../core/use-today';
 import { counted } from '../../living/counted';
-import { askUpdate, useStatus, waiting, type Problem } from '../../living/engine';
-import { passagesFor } from '../../living/match';
+import { askUpdate, live, pagePassages, useStatus, waiting, type Problem } from '../../living/engine';
 import { otherStores, readAll, readNotes, textKey, type Readable } from '../../living/sources';
 import { SECTIONS, type Change, type Line, type LivingPage, type PageKind, type Passage, type Section } from '../../living/types';
 import { formatWhen } from './logic';
@@ -90,7 +90,7 @@ export function LivingList({ data }: { data: AppData }) {
               <GroupedRow
                 key={page.id}
                 href={href('notes', 'living', page.id)}
-                title={page.title}
+                title={live(page, data).title}
                 subtitle={<span className="num">{page.paused ? 'Paused' : page.updatedAt ? `Updated ${formatWhen(page.updatedAt)}` : 'Nothing yet'}</span>}
                 trailing={page.updatedAt && page.updatedAt > (page.seenAt ?? '') ? 'New' : undefined}
               />
@@ -278,8 +278,9 @@ export function LivingPageView({ data, page }: { data: AppData; page: LivingPage
   }, [page.id, page.updatedAt, page.seenAt, dispatch]);
 
   const sources = useSources(data.notes);
-  const passages = useMemo(() => passagesFor(page, sources), [page, sources]);
-  const unreadNotes = new Set(waiting(page, sources).map((p) => p.source)).size;
+  const passages = useMemo(() => pagePassages(page, data, sources), [page, data, sources]);
+  const unreadNotes = new Set(waiting(page, data, sources).map((p) => p.source)).size;
+  const { title } = live(page, data);
   // A note that was left out was not written from.
   const out = new Set(page.aside?.map((p) => p.id));
   const read = new Set(page.read.filter((id) => !out.has(id)));
@@ -294,7 +295,7 @@ export function LivingPageView({ data, page }: { data: AppData; page: LivingPage
     <div className="living-page">
       <BackLink />
       <section className="hero living-head" aria-labelledby="living-title">
-        <h2 className="hero-title" id="living-title">{page.title}</h2>
+        <h2 className="hero-title" id="living-title">{title}</h2>
         <p className="notes-muted">Written by Memoria from your notes</p>
         <p className="notes-muted num">{page.updatedAt ? `Updated ${formatWhen(page.updatedAt)} from ${count(readFrom, 'note')}` : 'Nothing written yet'}</p>
         {(facts.openTasks !== undefined || facts.notes > 0) && (
@@ -376,16 +377,15 @@ export function LivingPageView({ data, page }: { data: AppData; page: LivingPage
   );
 }
 
-/** A project's or a person's page, made on the way there if it is not there yet. */
+/** The page of a topic, tag, person or project, made on the way there if it is not there yet. */
 function Keep({ data, kind, about }: { data: AppData; kind?: string; about?: string }) {
   const { dispatch } = useAppData();
-  const project = kind === 'project' ? data.focus.projects.find((p) => p.id === about) : undefined;
-  const person = kind === 'person' ? data.people.find((p) => p.id === about) : undefined;
-  const title = project?.name ?? person?.name;
+  const thing = about ? subject(data, `${kind}:${about}`) : undefined;
   useEffect(() => {
-    if (!title) return navigate(href('notes', 'living'), { replace: true });
-    const names = person?.handle ? [`@${person.handle}`] : [];
-    void dispatch({ type: 'living.create', kind: project ? 'project' : 'person', title, ref: about, names }).then((result) => {
+    if (!thing) return navigate(href('notes', 'living'), { replace: true });
+    const handle = thing.kind === 'person' ? data.people.find((p) => p.id === thing.id)?.handle : undefined;
+    const names = [...thing.names.slice(1), ...(handle ? [`@${handle}`] : [])];
+    void dispatch({ type: 'living.create', kind: thing.kind, title: thing.names[0]!, ref: thing.id, names }).then((result) => {
       navigate(result.ok ? href('notes', 'living', result.id!) : href('notes', 'living'), { replace: true });
     });
     // Once: the address is left at once.
@@ -393,7 +393,7 @@ function Keep({ data, kind, about }: { data: AppData; kind?: string; about?: str
   return <p className="loading" role="status">Loading</p>;
 }
 
-/** #/notes/living, #/notes/living/<id> and #/notes/living/for/<project or person>/<id>. */
+/** #/notes/living, #/notes/living/<id> and #/notes/living/for/<kind of thing>/<id>. */
 export default function Living({ path }: { path: string[] }) {
   const { data } = useAppData();
   const [id, kind, about] = path;

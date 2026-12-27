@@ -2,6 +2,8 @@
 // the answer. The updater drives them; nothing here touches the network or storage. At the end, what the updater and
 // the screens say to each other.
 import { useSyncExternalStore } from 'react';
+import { foldName, notesIn, topicNames } from '../core/topics';
+import type { AppData } from '../core/types';
 import { once } from './apply';
 import { checkAnswer } from './check';
 import type { LivingCommand } from './commands';
@@ -20,14 +22,35 @@ export async function readSources(stores: SourceStore[], living: LivingState) {
   return { sources, gone };
 }
 
+type Subjects = Pick<AppData, 'notes' | 'topics' | 'noteLinks' | 'people' | 'focus'>;
+
+/**
+ * The page as its subject is now. A topic may have been renamed, given other names or merged into another since the
+ * page was made: it goes by the topic's names, found again by its own title when the topic was merged away.
+ */
+export function live(page: LivingPage, data: Subjects): LivingPage {
+  if (page.kind !== 'topic') return page;
+  const title = foldName(page.title);
+  const topic = data.topics.find((t) => t.id === page.ref) ?? data.topics.find((t) => topicNames(t).some((n) => foldName(n) === title));
+  if (!topic) return page;
+  return { ...page, ref: topic.id, title: topic.name, names: [...new Set([...topic.also, ...page.names])] };
+}
+
+/** What a page is about: the passages of the notes joined to its subject, and of the sources that name it. */
+export function pagePassages(page: LivingPage, data: Subjects, sources: Readable[]): Passage[] {
+  const now = live(page, data);
+  const key = now.kind === 'tag' ? `tag:${now.title.toLowerCase()}` : now.ref && now.kind !== 'question' ? `${now.kind}:${now.ref}` : undefined;
+  return passagesFor(now, sources, key ? new Set(notesIn(data as AppData, key).map((note) => `note:${note.id}`)) : undefined);
+}
+
 /** The offline turn, which needs no model: what is gone goes, marked lines are copied and exact copies attach. */
-export const refreshOf = (page: LivingPage, sources: Readable[], gone: string[]): LivingCommand => ({ type: 'living.refresh', pageId: page.id, passages: passagesFor(page, sources), gone });
+export const refreshOf = (page: LivingPage, data: Subjects, sources: Readable[], gone: string[]): LivingCommand => ({ type: 'living.refresh', pageId: page.id, passages: pagePassages(page, data, sources), gone });
 
 /** How many of the page's passages are still to be read, counting exact copies once. */
-export const waiting = (page: LivingPage, sources: Readable[]): Passage[] => once(unread(page, passagesFor(page, sources)));
+export const waiting = (page: LivingPage, data: Subjects, sources: Readable[]): Passage[] => once(unread(page, pagePassages(page, data, sources)));
 
-export const nextRequest = (page: LivingPage, living: LivingState, sources: Readable[], isPrivate: (source: string) => boolean): Built | null =>
-  buildRequest(page, living.lines, waiting(page, sources), isPrivate);
+export const nextRequest = (page: LivingPage, data: Subjects & { living: LivingState }, sources: Readable[], isPrivate: (source: string) => boolean): Built | null =>
+  buildRequest(live(page, data), data.living.lines, waiting(page, data, sources), isPrivate);
 
 /** null when the answer changes nothing and the passage is still to be read. */
 export function answerCommand(answer: ReviseAnswer, built: Built, page: LivingPage, living: LivingState, owner: string[]): LivingCommand | null {

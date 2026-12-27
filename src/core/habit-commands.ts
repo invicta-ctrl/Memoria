@@ -37,7 +37,23 @@ export type HabitCommand =
   | { type: 'habit.save'; habit: HabitDraft }
   | { type: 'habit.archive'; habitId: string; archived: boolean };
 
-const MOST = 100_000;
+export const MOST = 100_000;
+
+export interface Amount {
+  target: number;
+  unit: string;
+  step: number;
+}
+
+/** A target, its unit and a step as they are kept, or why they cannot be. A habit's and a task's are the same. */
+export function cleanAmount(target: number | undefined, unit: string | undefined, step: number | undefined): Amount | string {
+  if (target === undefined || unit === undefined || step === undefined) return 'An amount needs a target, a unit and a step.';
+  const amount = { target: round2(target), unit: String(unit).trim(), step: round2(step) };
+  if (!(amount.target > 0 && amount.target <= MOST)) return 'The target must be above 0 and at most 100,000.';
+  if (!(amount.step > 0 && amount.step <= amount.target)) return 'The step must be above 0 and no more than the target.';
+  if (!amount.unit || amount.unit.length > 12) return 'The unit needs 1 to 12 characters.';
+  return amount;
+}
 type HabitResult = { data: AppData; id: string } | { code: 'invalid' | 'not_found'; message: string };
 const invalid = (message: string): HabitResult => ({ code: 'invalid', message });
 const gone: HabitResult = { code: 'not_found', message: 'That habit does not exist.' };
@@ -50,15 +66,9 @@ function cleanHabit(data: AppData, draft: HabitDraft, old: Habit | undefined): s
   if (data.rhythm.habits.some((h) => h !== old && h.label.toLowerCase() === label.toLowerCase())) return 'A habit already has that name.';
   if (draft.icon !== undefined && !HABIT_ICONS.includes(draft.icon)) return 'Pick one of the icons.';
   const { target, unit, step, days } = draft;
-  const amount: Pick<HabitDraft, 'target' | 'unit' | 'step'> = {};
-  if (target !== undefined || unit !== undefined || step !== undefined) {
-    if (target === undefined || unit === undefined || step === undefined) return 'An amount needs a target, a unit and a step.';
-    if (old?.autoTick.length) return 'That habit ticks itself, so it takes no amount.';
-    Object.assign(amount, { target: round2(target), unit: String(unit).trim(), step: round2(step) });
-    if (!(amount.target! > 0 && amount.target! <= MOST)) return 'The target must be above 0 and at most 100,000.';
-    if (!(amount.step! > 0 && amount.step! <= amount.target!)) return 'The step must be above 0 and no more than the target.';
-    if (!amount.unit || amount.unit.length > 12) return 'The unit needs 1 to 12 characters.';
-  }
+  if (target !== undefined && unit !== undefined && step !== undefined && old?.autoTick.length) return 'That habit ticks itself, so it takes no amount.';
+  const amount = target === undefined && unit === undefined && step === undefined ? {} : cleanAmount(target, unit, step);
+  if (typeof amount === 'string') return amount;
   if (days !== undefined && !(days.length && new Set(days).size === days.length && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))) return 'Pick at least one day.';
   const icon = draft.icon ?? old?.icon;
   return { label, ...(icon ? { icon } : {}), ...amount, ...(days && days.length < 7 ? { days: [...days].sort() } : {}) };

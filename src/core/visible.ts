@@ -7,7 +7,7 @@ const SET_ASIDE: string[] = ['rca-thesis'];
 export function visible(data: AppData): AppData {
   if (!data.focus.projects.some((p) => SET_ASIDE.includes(p.id))) return data;
   const hidden = new Set(data.focus.tasks.filter((t) => SET_ASIDE.includes(t.projectId)).map((t) => t.id));
-  const nodes = data.mind.nodes.filter((n) => !(n.kind === 'task' && n.refId && hidden.has(n.refId)));
+  const nodes = data.mind.nodes.filter((n) => !((n.kind === 'task' && hidden.has(n.refId!)) || (n.kind === 'project' && SET_ASIDE.includes(n.refId!))));
   const shown = new Set(nodes.map((n) => n.id));
   return {
     ...data,

@@ -194,9 +194,9 @@ it('sends the writing model nothing that was not checked or written by Earl', as
 
   const readOne = async (): Promise<boolean> => {
     const { sources, gone } = await readSources([notes], data.living);
-    data = apply(data, refreshOf(data.living.pages[0]!, sources, gone));
+    data = apply(data, refreshOf(data.living.pages[0]!, data, sources, gone));
     const page = data.living.pages[0]!;
-    const built = nextRequest(page, data.living, sources, () => false);
+    const built = nextRequest(page, data, sources, () => false);
     if (!built) return false;
     asked = null;
     const response = await revise(new Request('https://x/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(built.request) }), ai, allowance);

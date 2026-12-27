@@ -2,7 +2,6 @@
 // keeps everything in the browser's database.
 import type { applyCommand, Command, CommandContext, CommandError } from './commands';
 import type { Aside, DeviceStore, Meta, Space } from './device-store';
-import { CURRENT_VERSION, migrate } from './migrate';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
 
@@ -42,9 +41,10 @@ export interface DataAdapter {
 export const LEGACY_KEY = 'memoria:data';
 /** Kept beside the database because the first paint cannot wait for it. */
 export const THEME_KEY = 'memoria:theme';
-export const SCHEMA_VERSION = CURRENT_VERSION;
+/** The same as CURRENT_VERSION in migrate.ts, written here so that the upgrade steps stay out of the first load. */
+export const SCHEMA_VERSION = 8;
 
-interface Stored {
+export interface Stored {
   version: number;
   /** In a backup file: when it was made. */
   savedAt?: string;
@@ -67,6 +67,8 @@ const ROWS: Record<string, string> = {
   sleep: 'date:string hours:number quality:string',
   notes: 'id:string createdAt:string date:string blocks:array tags:array links:array handles:array',
   people: 'id:string name:string ring:string tags:array groups:array facts:array',
+  topics: 'id:string name:string also:array createdAt:string',
+  noteLinks: 'id:string noteId:string to:string state:string why:string at:string',
   events: 'id:string day:string kind:string refId:string',
   'living.pages': 'id:string title:string names:array read:array',
   'living.lines': 'id:string pageId:string text:string changedAt:string quotes:array',
@@ -124,40 +126,19 @@ export function isAppData(value: unknown): value is AppData {
 
 const serialize = (data: AppData, savedAt: string): string => JSON.stringify({ version: SCHEMA_VERSION, savedAt, data } satisfies Stored);
 
-/** A saved value or a backup file, brought up to the current version. `from` is the version it was written in. */
-function parseStored(raw: string): { data: AppData; from: number } | null {
-  try {
-    const stored = JSON.parse(raw) as Stored;
-    const data = migrate(stored.version, stored.data);
-    return data && isAppData(data) ? { data, from: stored.version } : null;
-  } catch {
-    return null;
-  }
-}
-
-const isNewer = (raw: string): boolean => {
-  try {
-    return (JSON.parse(raw) as Stored).version > SCHEMA_VERSION;
-  } catch {
-    return false;
-  }
-};
-
-/** What a backup file holds, without restoring it, or why it cannot be. */
-export function readBackup(text: string): { ok: true; data: AppData; savedAt: string | null } | { ok: false; message: string } {
-  const parsed = parseStored(text);
-  if (!parsed) return { ok: false, message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' };
-  const { savedAt } = JSON.parse(text) as Stored;
-  return { ok: true, data: parsed.data, savedAt: typeof savedAt === 'string' && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null };
-}
-
 /** The theme saved last, read before the app renders so it does not flash. */
 export function peekTheme(storage = browserStorage()): ThemePreference {
   try {
     const theme = storage?.getItem(THEME_KEY);
     if (theme === 'dark' || theme === 'light' || theme === 'system') return theme;
     const raw = storage?.getItem(LEGACY_KEY);
-    return (raw ? parseStored(raw)?.data.settings.theme : undefined) ?? 'system';
+    let old: unknown;
+    try {
+      old = raw ? (JSON.parse(raw) as Stored).data.settings.theme : undefined;
+    } catch {
+      // A damaged value is set aside when the data opens.
+    }
+    return old === 'dark' || old === 'light' ? old : 'system';
   } catch {
     return 'dark';
   }
@@ -187,6 +168,8 @@ interface Saved {
 const isFull = (error: unknown) => (error as { name?: string } | null)?.name === 'QuotaExceededError';
 /** Half of what opening the app would load is the rules for changing things, so they load just after it. */
 const loadRules = () => import('./commands').then((m) => m.applyCommand);
+/** Upgrades and backups are read seldom, so their code loads then. */
+const loadStored = () => import('./backup');
 
 /** Two tabs saving at once settle in a try or two. */
 const TRIES = 8;
@@ -291,7 +274,12 @@ export class DeviceAdapter implements DataAdapter {
 
   restore(text: string): Promise<DispatchResult> {
     return this.run(async (): Promise<DispatchResult> => {
-      const parsed = readBackup(text);
+      let parsed: ReturnType<typeof import('./backup').readBackup>;
+      try {
+        parsed = (await loadStored()).readBackup(text);
+      } catch {
+        return { ok: false, error: { code: 'unavailable', message: 'That could not be read. Check the connection and try again.' } };
+      }
       if (!parsed.ok) return { ok: false, error: { code: 'invalid', message: parsed.message } };
       await this.current();
       await this.follow();
@@ -382,7 +370,7 @@ export class DeviceAdapter implements DataAdapter {
       } catch {
         // No database. What was saved before it is shown, and nothing is written over it.
         const old = this.legacy();
-        const parsed = old === null ? null : parseStored(old);
+        const parsed = old === null ? null : (await loadStored()).parseStored(old);
         return this.set(parsed?.data ?? (await this.seed(this.now())), { state: 'volatile', reason: 'unavailable' });
       }
       const state = await (held.meta?.version ? this.adopt(held.meta, held.rows) : this.moveIn(held.meta?.rev ?? 0));
@@ -400,8 +388,10 @@ export class DeviceAdapter implements DataAdapter {
     }
     const { data: raw, layout } = assemble(rows, LISTS);
     let data: AppData | null = null;
+    // Loaded outside the try: code that did not arrive must not make good data look damaged.
+    const migrate = meta.version === SCHEMA_VERSION ? null : (await loadStored()).migrate;
     try {
-      const upgraded = migrate(meta.version, raw as AppData);
+      const upgraded = migrate ? migrate(meta.version, raw as AppData) : (raw as AppData);
       if (upgraded && isAppData(upgraded)) data = upgraded;
     } catch {
       // Damaged, as below.
@@ -418,7 +408,7 @@ export class DeviceAdapter implements DataAdapter {
   private async moveIn(rev: number): Promise<AdapterState | null> {
     const raw = this.legacy();
     if (raw === null) return this.fill(await this.seed(this.now()), rev, { state: 'ok' });
-    const parsed = parseStored(raw);
+    const parsed = (await loadStored()).parseStored(raw);
     if (!parsed) return this.fill(await this.seed(this.now()), rev, { state: 'recovered' }, this.aside('unreadable', raw));
 
     const { change, layout } = difference(null, parsed.data, LISTS);

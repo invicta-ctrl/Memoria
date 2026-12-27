@@ -1,6 +1,7 @@
 // Sample data for the Phase 0 shell. Everything here is made up: the people, notes, meals, numbers and devices.
 // Dates are computed from `now`, so the sample always looks current.
 import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
+import { withMap } from './mind-map';
 import { addToMind, emptyMind, personNode } from './neural-bus';
 import { lead, thoughts } from './notes';
 import { parseInput } from './parse-input';
@@ -98,9 +99,9 @@ const PROJECTS: Project[] = [
   { id: 'astral', track: 'astral', name: 'Astral', description: 'Pointers to the suite' },
 ];
 
-// id, project, title, days from today until due (null for none), status, delegate
-const TASKS: [string, string, string, number | null, Task['status'], string?][] = [
-  ['task-steel-1', 'steeldes', 'Beam design problem set', 2, 'active'],
+// id, project, title, days from today until due (null for none), status, delegate, amount
+const TASKS: [string, string, string, number | null, Task['status'], string?, Partial<Task>?][] = [
+  ['task-steel-1', 'steeldes', 'Beam design problem set', 2, 'active', undefined, { target: 8, unit: 'problems', step: 1, amount: 3 }],
   ['task-steel-2', 'steeldes', 'Read the connections chapter', 6, 'active'],
   ['task-mste', 'cele-mste', 'Surveying mock exam', 4, 'active'],
   ['task-hge', 'cele-hge', 'Open channel flow drill', 9, 'active'],
@@ -111,6 +112,8 @@ const TASKS: [string, string, string, number | null, Task['status'], string?][] 
   ['task-kawing-2', 'kawing', 'Photograph the sample stock', 5, 'active', 'Ben Sample-Cruz'],
   ['task-kawing-3', 'kawing', 'Update the price sheet', 8, 'active'],
   ['task-kawing-4', 'kawing', 'File last month receipts', null, 'done'],
+  // Focus's thesis row is drawn from the sample thesis records alone; core/focus.ts knows them by id.
+  ['task-rca-3', 'rca-thesis', 'Prepare the cylinder moulds', -2, 'done'],
 ];
 
 // name, ring, closeness, handle, groups
@@ -288,7 +291,7 @@ export function createSeed(now: Date): AppData {
   const logs = buildHabitLogs(today);
   const projects = PROJECTS.map((p) => ({ ...p }));
 
-  const tasks: Task[] = TASKS.map(([id, projectId, title, due, status, delegateTo], i) => ({
+  const tasks: Task[] = TASKS.map(([id, projectId, title, due, status, delegateTo, amount], i) => ({
     id,
     projectId,
     title,
@@ -297,6 +300,7 @@ export function createSeed(now: Date): AppData {
     ...(due === null ? {} : { due: addDays(today, due) }),
     ...(delegateTo ? { delegateTo } : {}),
     ...(status === 'done' ? { completedAt: at(addDays(today, -2), 16) } : {}),
+    ...amount,
   }));
 
   const notes: Note[] = NOTES.map(([ago, hour, source, own, derived, thoughts = []], i) => {
@@ -347,12 +351,13 @@ export function createSeed(now: Date): AppData {
   const history: MemoryEvent[] = [];
   const event = (fields: Omit<MemoryEvent, 'id' | 'day'> & { day: DayKey }) => history.push({ id: `evt-seed-${history.length + 1}`, ...fields });
   for (const note of notes) {
-    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: lead(note).text.slice(0, 60), pillar: 'mind', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
-    for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'mind', at: thought.at, day: note.date });
+    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: lead(note).text.slice(0, 60), pillar: 'none', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
+    for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'none', at: thought.at, day: note.date });
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
   const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
-  for (const task of tasks.filter((t) => t.status === 'done')) {
+  // The set-aside thesis leaves no memory behind it.
+  for (const task of tasks.filter((t) => t.status === 'done' && t.projectId !== 'rca-thesis')) {
     const track = projects.find((p) => p.id === task.projectId)?.track ?? 'academic';
     event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: pillarOf[track], at: task.completedAt ?? createdAt, day: dayKey(new Date(task.completedAt ?? createdAt)) });
   }
@@ -363,14 +368,16 @@ export function createSeed(now: Date): AppData {
     nodes: [...base.nodes, ...people.map((p) => personNode(p, createdAt))],
     edges: people.map((p) => ({ id: `person:${p.id}>hub:network`, source: `person:${p.id}`, target: 'hub:network', kind: 'belongs' })),
   };
-  const mind = history.reduce((graph, e) => addToMind(graph, e, people), withPeople);
+  // Finished workouts and tasks here; the notes are mapped from the records at the end.
+  const mind = history.reduce(addToMind, withPeople);
 
   const sleep: SleepLog[] = lastDays(today, 14).map((date, i) => {
     const hours = date === today ? 7.5 : ([8, 7.5, 6, 8.2, 7, 8.5, 6.2][i % 7] as number);
     return { date, hours, quality: hours >= 7.5 ? 'sharp' : hours >= 6.5 ? 'ok' : 'foggy' };
   });
 
-  return {
+  // The map comes last, once every record it is built from is in place.
+  return withMap({
     settings: { theme: 'system', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 140 },
     priority: { date: today, title: 'Finish the beam design problem set', done: false, taskId: 'task-steel-1' },
     sleep,
@@ -398,6 +405,8 @@ export function createSeed(now: Date): AppData {
     },
     notes: notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     living: { pages: [], lines: [], changes: [] },
+    topics: [],
+    noteLinks: [],
     people,
     mind,
     core: {
@@ -422,5 +431,5 @@ export function createSeed(now: Date): AppData {
       access: { read: true, write: false },
     },
     events: history.slice(-50),
-  };
+  });
 }

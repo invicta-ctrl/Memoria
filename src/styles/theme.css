@@ -103,6 +103,7 @@
   --pillar-body: var(--accent-body);
   --pillar-mind: var(--accent-rhythm);
   --pillar-people: var(--accent-network);
+  --pillar-none: var(--text-3);
 
   /* Muscle ramp, none to most: grey, amber, deep orange red */
   --heat-0: oklch(0.86 0.003 265);
