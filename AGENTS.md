@@ -30,6 +30,8 @@ Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 
 **Handing over, at any point:** commit and push everything, then make your section say what is built, which checks really passed, what is unverified and the exact next step. Work that is not pushed is lost to the next agent. When account usage reaches 95%, stop and do this first.
 
+**Worktrees.** Beside `main`, keep at most one. Parallel writers may each have their own only while they work, and the lead removes them when their work is joined. Paused work lives in its pushed branch and in [docs/ARCHIVE-INDEX.md](docs/ARCHIVE-INDEX.md).
+
 **Taking over,** once Earl says so: read the branch's own section, then continue on that branch. On the laptop, run `git status` in its worktree first and commit unfinished work as it is before changing it. From GitHub alone you cannot see unpushed work, so ask Earl whether there is any.
 
 **In docs/CURRENT.md,** a branch's section is edited only on that branch, by the session working on it. In a merge conflict there or in CHANGELOG.md, keep both sides' facts in the layout `main` has.
