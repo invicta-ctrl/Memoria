@@ -48,14 +48,14 @@ function watch(device: Device, page: Page) {
   page.on('pageerror', (error) => device.errors.push(error.message));
 }
 
-/** A browser of its own, signed in. `off`: with sync turned off before the app first opens. */
+/** A browser of its own, signed in, with automatic sync turned on before the app first opens. `off`: with no choice made, as on a new device. */
 async function device(browser: Browser, { off = false, wide = false } = {}): Promise<Device> {
   const context = await browser.newContext({
     baseURL: url,
     viewport: wide ? { width: 1440, height: 900 } : { width: 390, height: 844 },
     hasTouch: !wide,
     isMobile: !wide,
-    storageState: { cookies: [], origins: off ? [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'off' }] }] : [] },
+    storageState: { cookies: [], origins: off ? [] : [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'on' }] }] },
   });
   await context.addCookies(await signIn());
   // The app starts empty, so the sample that these tests change is put there first.
@@ -134,7 +134,7 @@ const task = async (page: Page, id: string) => (await tasks(page)).find((t) => t
 
 const core = (page: Page) => page.getByRole('dialog', { name: 'Core' });
 const row = (page: Page) => core(page).locator('.row-item').filter({ hasText: 'Your devices' });
-const toggle = (page: Page) => core(page).getByRole('switch', { name: 'Sync this device' });
+const toggle = (page: Page) => core(page).getByRole('switch', { name: 'Automatic sync' });
 const openCore = async (page: Page) => {
   // Over the screen that is up, so that closing comes back to it.
   await page.evaluate(() => { window.location.hash = `${window.location.hash.split('?')[0] || '#/'}?core`; });
@@ -156,13 +156,28 @@ test('1: a second device joins, and both have everything once', async ({ browser
   await writeNote(a.page, 'Made up on the first');
   await sent(a.page);
 
+  // Signed in with no choice made: it asks the shared copy for nothing and sends nothing, also after a reload.
   b = await device(browser, { off: true });
+  const asked: string[] = [];
+  b.page.on('request', (made) => { if (new URL(made.url()).pathname.startsWith('/api/sync')) asked.push(made.url()); });
   await go(b.page, '#/notes');
   await writeNote(b.page, 'Made up on the second');
-  expect(await readSync(b.page)).toBeNull();
+  await b.page.reload();
+  await expect(note(b.page, 'Made up on the second')).toBeVisible();
   await openCore(b.page);
   await expect(row(b.page)).toContainText('Off on this device');
+  await expect(toggle(b.page)).not.toBeChecked();
+  expect(await readSync(b.page)).toBeNull();
+  expect(await b.page.evaluate(() => window.connections.made.length)).toBe(0);
+  expect(asked).toEqual([]);
+  expect(bodies.some((body) => body.includes('Made up on the second'))).toBe(false);
+
+  // Turned on, it joins, and stays on after a reload.
   await toggle(b.page).click();
+  await expect(row(b.page)).toContainText(/Up to date, \d/);
+  await b.page.reload();
+  await expect(core(b.page)).toBeVisible();
+  await expect(toggle(b.page)).toBeChecked();
   await expect(row(b.page)).toContainText(/Up to date, \d/);
   await closeCore(b.page);
   await go(b.page, '#/notes');
@@ -324,6 +339,32 @@ test('6: a restore leaves the other device as it was, and turning sync on brings
   expect(titles).toEqual((await tasks(b.page)).map((t) => t.title).sort());
   expect(new Set(titles).size).toBe(titles.length);
   await closeCore(a.page);
+});
+
+test('6b: turned off, a device sends and gets nothing and keeps what it has; on again brings both up to date', async () => {
+  const before = await notes(a.page);
+  await openCore(a.page);
+  await toggle(a.page).click();
+  await expect(row(a.page)).toContainText('Off on this device');
+  await expect.poll(() => live(a)).toBe(0);
+  await a.page.reload();
+  await expect(core(a.page)).toBeVisible();
+  await expect(toggle(a.page)).not.toBeChecked();
+  await closeCore(a.page);
+  await go(a.page, '#/notes');
+  await writeNote(a.page, 'Made up while turned off');
+  await writeNote(b.page, 'Made up on the one still on');
+  await sent(b.page);
+  expect((await notes(a.page)).sort()).toEqual([...before, 'Made up while turned off'].sort());
+  expect(await notes(b.page)).not.toContain('Made up while turned off');
+  expect(bodies.some((body) => body.includes('Made up while turned off'))).toBe(false);
+
+  await openCore(a.page);
+  await toggle(a.page).click();
+  await expect(row(a.page)).toContainText(/Up to date, \d/);
+  await closeCore(a.page);
+  await expect(note(a.page, 'Made up on the one still on')).toBeVisible();
+  await expect.poll(() => notes(b.page)).toContain('Made up while turned off');
 });
 
 test('7: signed out, the row says so, saving still works and signing in sends it', async () => {

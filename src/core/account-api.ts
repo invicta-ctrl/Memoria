@@ -41,7 +41,8 @@ export interface Ticket { ticket: string }
  * POST /api/session { username, key, device }, where username is the address or the older username; or { email, code, device }:
  * 200 {}. 401 wrong, 429 wait.
  * POST /api/recover { code, key, salt } with the recovery code, or { email, code, key, salt } with an emailed one: 200 { recovery }.
- * PUT /api/email { email, code }: a signed-in owner adds or changes the address. 200 {}.
+ * PUT /api/email { email, code, key }: a signed-in owner adds or changes the address. The key is the passphrase's, asked
+ * for again, because this address can open the account. 200 {}, 401 when either is wrong. The older address is told.
  * The three that sign in set the cookie. With the header X-Memoria-Client: desktop and no browser Origin they set none
  * and answer { token } as well, which the desktop app sends back as Authorization: Bearer.
  */
@@ -56,6 +57,8 @@ export const LIMITS = {
   /** Seconds between two codes, and codes in a UTC day for all uses together. */
   codeAgain: 60,
   codesADay: 20,
+  /** Of those, what one network address may ask for, so that a stranger cannot use up the owner's. */
+  codesADayEach: 6,
   /** Emails of every kind. Resend's free plan stops at 100 a day and 3,000 a month; these stay under it. */
   emailsADay: 90,
   emailsAMonth: 2_800,

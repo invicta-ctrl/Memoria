@@ -95,7 +95,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
     <div className="mind-field">
       <SegmentedControl
         label="Shape"
-        options={[{ value: 'cortex', label: 'Brain' }, { value: 'clusters', label: 'By area' }]}
+        options={[{ value: 'cortex', label: 'Whole' }, { value: 'clusters', label: 'By area' }]}
         value={layout}
         onChange={(next) => {
           kept.layout = next;
