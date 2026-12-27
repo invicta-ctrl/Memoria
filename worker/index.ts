@@ -24,8 +24,8 @@ const SESSION = '__Host-memoria';
 const KNOWN = '__Host-memoria-known';
 const DAY = 24 * 60 * 60;
 const MAX_BODY = 256 * 1024;
-/** The desktop app's own page. A website cannot have these. */
-const TAURI = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
+/** The Windows app's own page, as Tauri serves it there (src-tauri/tauri.conf.json). No other origin stands for it. */
+const DESKTOP_ORIGIN = 'http://tauri.localhost';
 const USES: CodeUse[] = ['create', 'signin', 'recover', 'add'];
 const KINDS: DeviceKind[] = ['pc', 'phone', 'tablet'];
 
@@ -448,7 +448,7 @@ export default {
     if (path === '/api' || path.startsWith('/api/')) {
       const origin = request.headers.get('Origin');
       const bearer = request.headers.get('Authorization')?.match(/^Bearer(?:\s+(.*))?$/i);
-      const app = origin === null || TAURI.includes(origin);
+      const app = origin === null || origin === DESKTOP_ORIGIN;
       // A browser sends its Origin with every request of this kind, so a website cannot bring a token along.
       if (bearer && !app) return refuse(403, 'That request did not come from Memoria.');
       const plain = app && !request.headers.has('Cookie');

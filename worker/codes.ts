@@ -20,7 +20,10 @@ const MINUTE = 60_000;
 export const NOTICES_A_DAY = 3;
 /** Of the day's codes, how many only a signed-in owner's new address can have. */
 export const KEPT_FOR_ADD = 4;
-/** Network addresses that get a row of their own in a day. Later ones share one, so a flood cannot fill the database. */
+/**
+ * Network addresses counted in a day. Later ones are not counted by address and leave no row, so a flood cannot fill the
+ * database and cannot make a new connection wait; the limits for all of them together still hold.
+ */
 export const NEW_ASKERS_A_DAY = 300;
 
 /** Six digits, each number as likely as any other. */
@@ -54,19 +57,20 @@ export class Codes {
     // For 'create' and 'add' the address is no secret, so a full day can be said.
     if ((use === 'create' || use === 'add') && !this.room(use)) return this.untilTomorrow();
     const day = this.day();
-    let key = `asked:${client}`;
-    let held = this.store.get<Asked>(key);
-    // A signed-in owner always gets a row of their own: a flood does not hold back a new address.
-    const shared = !held && use !== 'add' && this.counted('asked-made', day) >= NEW_ASKERS_A_DAY;
-    if (shared) held = this.store.get<Asked>((key = 'asked-over'));
+    // One IPv6 connection can be given a whole /48 of networks, so it counts as one.
+    const key = `asked:${client.includes(':') ? client.split(':').slice(0, 3).join(':') : client}`;
+    const held = this.store.get<Asked>(key);
+    // A signed-in owner always gets a row: a flood does not hold back a new address.
+    const uncounted = !held && use !== 'add' && this.counted('asked-made', day) >= NEW_ASKERS_A_DAY;
     const early = (held?.last ?? -Infinity) + LIMITS.codeAgain * 1000 - this.now();
     if (early > 0) return Math.ceil(early / 1000);
     const count = held?.period === day ? held.count : 0;
     if (count >= LIMITS.codesADayEach) return this.untilTomorrow();
     const full = this.emailWait();
     if (full) return full;
+    if (uncounted) return 0;
     this.clean(day);
-    if (!held && !shared) this.count('asked-made', day);
+    if (!held) this.count('asked-made', day);
     this.store.put<Asked>(key, { period: day, count: count + 1, last: this.now() });
     return 0;
   }
