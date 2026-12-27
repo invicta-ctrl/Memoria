@@ -1,0 +1,124 @@
+# Builds a signed Windows NSIS installer via Tauri v2 and publishes strictly 1 active release
+# to Memoria's private Cloudflare R2 bucket via /api/desktop/publish/*.
+# Triggered manually or by desktop-v* tags so normal web pushes do not consume Windows minutes.
+name: Release Desktop (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Optional short release notes shown in the desktop update banner
+        required: false
+        default: ""
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Verify version and tag alignment
+        shell: pwsh
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $conf = Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json
+          $version = [string]$conf.version
+          if (-not $version) { throw "Missing version in src-tauri/tauri.conf.json" }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "desktop-v$version") {
+            throw "Tag '$($env:GITHUB_REF_NAME)' does not match src-tauri/tauri.conf.json version 'desktop-v$version'"
+          }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install dependencies and verify web budget
+        shell: pwsh
+        run: |
+          npm ci
+          npm run typecheck
+          npm run check:tokens
+          npm test
+          npm run build
+          npm run check:budget
+
+      - name: Build signed Windows NSIS installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "TAURI_SIGNING_PRIVATE_KEY secret is missing" }
+          npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Upload installer and activate single-installer release
+        shell: pwsh
+        env:
+          DESKTOP_PUBLISH_TOKEN: ${{ secrets.DESKTOP_PUBLISH_TOKEN }}
+          MEMORIA_WORKER_URL: ${{ secrets.MEMORIA_WORKER_URL }}
+          RELEASE_NOTES: ${{ github.event.inputs.notes }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if (-not $env:DESKTOP_PUBLISH_TOKEN) { throw "DESKTOP_PUBLISH_TOKEN secret is missing" }
+          if (-not $env:MEMORIA_WORKER_URL) { throw "MEMORIA_WORKER_URL secret is missing" }
+
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $exe = Get-ChildItem -Path $nsisDir -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "NSIS .exe installer not found in $nsisDir" }
+          $sigPath = "$($exe.FullName).sig"
+          if (-not (Test-Path $sigPath)) { throw "Updater signature (.sig) missing: $sigPath" }
+
+          $signature = (Get-Content -Raw $sigPath).Trim()
+          if (-not $signature) { throw "Updater signature file is empty" }
+
+          $sha256 = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $buildSha = $env:GITHUB_SHA.Substring(0, 12).ToLowerInvariant()
+          $version = $env:APP_VERSION
+          $filename = $exe.Name
+          $origin = $env:MEMORIA_WORKER_URL.TrimEnd("/")
+
+          $uploadUrl = "$origin/api/desktop/publish/windows/x86_64/$version/$buildSha/$filename"
+          $uploadHeaders = @{
+            "X-Publish-Token"  = $env:DESKTOP_PUBLISH_TOKEN
+            "X-Content-Sha256" = $sha256
+            "Content-Type"     = "application/octet-stream"
+          }
+          $uploadResp = Invoke-RestMethod -Method Put -Uri $uploadUrl -Headers $uploadHeaders -InFile $exe.FullName
+          Write-Host "Uploaded installer ($($uploadResp.size) bytes, sha256 verified)."
+
+          $activatePayload = @{
+            target    = "windows"
+            arch      = "x86_64"
+            version   = $version
+            buildSha  = $buildSha
+            filename  = $filename
+            signature = $signature
+            notes     = $env:RELEASE_NOTES
+            pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            sha256    = $sha256
+          } | ConvertTo-Json -Compress
+
+          $activateUrl = "$origin/api/desktop/publish/activate"
+          $activateHeaders = @{
+            "X-Publish-Token" = $env:DESKTOP_PUBLISH_TOKEN
+            "Content-Type"    = "application/json"
+          }
+          $activateResp = Invoke-RestMethod -Method Post -Uri $activateUrl -Headers $activateHeaders -Body $activatePayload
+          Write-Host "Activated Memoria Desktop $version (pruned $($activateResp.deletedCount) older object(s))."
