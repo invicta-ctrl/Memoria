@@ -118,6 +118,13 @@ Task 13. Handed over on 2026-12-26 at Earl's word, with no app code written yet.
 - **Thesis:** Focus shows the RCA Thesis row from untouched sample records only, counting finished tasks. Real records stay hidden and saved (step 3 in build.md).
 - **On the laptop:** worktree `D:\Documents\Projects\Memoria-rhythm`, clean, `npm ci` done, `E2E_PORT` 8830.
 
+### `feat/voice-to-words`: a recording's words, by Workers AI
+
+In `D:\Documents\Projects\Memoria\worktrees\ai`, `E2E_PORT` 8861.
+
+- **State:** in progress. The Worker side is pushed: `worker/ai.ts` (a named daily allowance for each use of AI, and what a model's error means; living notes reuse it) and `worker/transcribe.ts` behind `POST /api/transcribe`.
+- **Next:** the app side: record, stop, saved, and the words appear.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.
