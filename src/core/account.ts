@@ -72,8 +72,9 @@ const entered = <T>(answer: Answer<T>): Answer<T> => {
 
 export const sendCode = (email: string, use: CodeUse) => call<CodeSent>('POST', '/api/email/code', { email, use });
 export const verifyCode = (email: string, code: string) => call<Ticket>('POST', '/api/email/verify', { email, code, use: 'create' });
-/** Adds or changes the verified address of the owner who is signed in. */
-export const setEmail = (email: string, code: string) => call<object>('PUT', '/api/email', { email, code });
+/** Adds or changes the verified address of the owner who is signed in. The passphrase proves that it is the owner. */
+export const setEmail = async (email: string, code: string, password: string, salt: string) =>
+  call<object>('PUT', '/api/email', { email, code, key: await hashPassword(password, salt) });
 
 /** With a verified address, or with a username while email is off. */
 export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo) =>

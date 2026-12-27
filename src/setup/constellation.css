@@ -9,6 +9,7 @@
 .cn-link[data-off] { stroke-dasharray: 2 6; }
 .cn-run { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 8 200; stroke-dashoffset: -46; animation: cn-run 3.6s var(--ease-spring) infinite; }
 
+.cn-brain path { stroke: var(--line-strong); stroke-width: 1.5; }
 .cn-brain line { stroke: var(--border); stroke-width: 1.25; }
 .cn-brain circle { fill: var(--surface-1); stroke: var(--text); stroke-width: 1.5; }
 .cn-brain .cn-core { fill: var(--accent); stroke: var(--accent); }

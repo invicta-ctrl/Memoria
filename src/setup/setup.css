@@ -50,6 +50,7 @@
 .setup-status { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-main); padding: var(--space-3) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
 .setup-status::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: setup-blink 1.8s var(--ease-spring) infinite alternate; }
 .setup-status[data-done]::before { background: var(--success); animation: none; }
+.setup-status[data-off]::before { background: var(--text-3); animation: none; }
 @keyframes setup-blink { to { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .setup-status::before { animation: none; } }
 

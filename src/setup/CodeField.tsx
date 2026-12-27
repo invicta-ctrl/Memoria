@@ -28,7 +28,7 @@ export function CodeField({ value, onChange, againAt, onAgain, busy }: Props) {
         <TextField label="6-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
       </div>
       <div className="setup-actions setup-center">
-        <Button variant="plain" className="num" disabled={busy || remaining > 0} onClick={() => { setSaid(true); onAgain(); }}>{remaining > 0 ? `Send again in ${remaining} s` : 'Send again'}</Button>
+        <Button variant="plain" className="num" disabled={busy || remaining > 0} onClick={() => { setSaid(true); onAgain(); }}>{remaining > 0 ? `Send again in ${remaining < 120 ? `${remaining} s` : `${Math.ceil(remaining / 60)} min`}` : 'Send again'}</Button>
       </div>
       <p className="visually-hidden" role="status">{said && remaining > 0 ? 'A new code is on its way.' : ''}</p>
     </>

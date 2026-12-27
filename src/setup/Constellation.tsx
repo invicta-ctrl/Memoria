@@ -37,6 +37,8 @@ function useSpring() {
 /** A side view of a brain as nodes: where each sits from the middle, and which are joined. */
 const NODES: Point[] = [[-50, 2], [-40, -24], [-14, -38], [18, -36], [42, -20], [52, 6], [34, 24], [8, 22], [-4, 40], [-28, 20], [-18, -10], [16, -8]];
 const EDGES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [7, 9], [9, 0], [1, 10], [2, 10], [10, 11], [3, 11], [4, 11], [5, 11], [7, 11], [9, 10], [0, 10], [6, 11]];
+/** The outline around them, with its stem, from the same middle. */
+const FOLDS = 'M-60 0C-62-20-48-34-34-36C-30-48-10-52 2-46C14-54 36-48 40-38C56-36 66-20 60-6C68 8 58 26 44 28C40 36 26 38 18 33Q10 36 6 37L8 52H-9L-11 34C-24 38-40 34-42 24C-56 22-64 12-60 0Z';
 /** The one orange node, and the middle of the ring. */
 const CORE = 11;
 
@@ -113,6 +115,7 @@ export function Constellation({ show, device = 'phone' }: Props) {
       ))}
       {brain && (
         <g className="cn-brain">
+          <path d={FOLDS} transform={`translate(${middle[0]} ${middle[1]})`} />
           {EDGES.map(([a, b]) => <line key={`${a}-${b}`} x1={nodes[a]![0]} y1={nodes[a]![1]} x2={nodes[b]![0]} y2={nodes[b]![1]} />)}
           {nodes.map(([nx, ny], i) => <circle key={i} className={i === CORE ? 'cn-core' : undefined} cx={nx} cy={ny} r={i === CORE ? 7 : 4} />)}
         </g>

@@ -32,13 +32,14 @@ export function AccountPanel() {
           {account?.emailOn && !editing && <Button onClick={() => { setSaved(''); setEditing(true); }}>{account.email ? 'Change email' : 'Add email'}</Button>}
           <Button onClick={() => void leave()}>Sign out</Button>
         </div>
-        {editing && (
+        {editing && account?.salt && (
           <AddEmail
+            salt={account.salt}
             onCancel={() => setEditing(false)}
             onDone={(email) => {
               setEditing(false);
-              setSaved('Email saved.');
-              setAccount((now) => now && { ...now, email });
+              setSaved(account.email && account.email !== email ? 'Email saved. Your old address was told.' : 'Email saved.');
+              setAccount({ ...account, email });
             }}
           />
         )}
@@ -49,8 +50,9 @@ export function AccountPanel() {
   );
 }
 
-/** A code is sent to the address, and typing it back saves the address. */
-function AddEmail({ onDone, onCancel }: { onDone: (email: string) => void; onCancel: () => void }) {
+/** A code is sent to the address, and typing it back with the passphrase saves the address. */
+function AddEmail({ salt, onDone, onCancel }: { salt: string; onDone: (email: string) => void; onCancel: () => void }) {
+  const [passphrase, setPassphrase] = useState('');
   const [email, setAddress] = useState('');
   const [againAt, setAgainAt] = useState<number | null>(null);
   const [code, setCode] = useState('');
@@ -76,8 +78,9 @@ function AddEmail({ onDone, onCancel }: { onDone: (email: string) => void; onCan
     if (busy) return;
     if (againAt === null) return send();
     if (!CODE.test(code)) return setError('Type the 6 digits from the email.');
+    if (!passphrase) return setError('Type your passphrase.');
     const tidy = tidyEmail(email);
-    if ((await hold(() => setEmail(tidy, code))).ok) onDone(tidy);
+    if ((await hold(() => setEmail(tidy, code, passphrase, salt))).ok) onDone(tidy);
   };
 
   return (
@@ -88,6 +91,7 @@ function AddEmail({ onDone, onCancel }: { onDone: (email: string) => void; onCan
           <>
             <p className="core-hub-text">Type the code sent to {tidyEmail(email)}.</p>
             <CodeField value={code} onChange={setCode} againAt={againAt} busy={busy} onAgain={() => void send()} />
+            <TextField label="Passphrase" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} hint="This address can open your Memoria, so confirm it is you." value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
           </>
         )}
       <p className="core-hub-error" role="alert">{error}</p>

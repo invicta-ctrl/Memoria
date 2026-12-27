@@ -1,0 +1,431 @@
+// Every screen and every failure of the sign-in and setup journey, at the three sizes. The account is a stand-in that
+// keeps to src/core/account-api.ts, so each answer can be chosen. account.spec.ts walks the journey on the real Worker.
+import type { Page, Route } from '@playwright/test';
+import { MOCK_CODE, type AccountState } from '../../src/core/account-api';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, test } from './support';
+
+test.use({ serviceWorkers: 'block' });
+
+const PASSPHRASE = 'made up words for a test';
+const ADDRESS = 'sam@example.com';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+interface Reply { status?: number; json: unknown; headers?: Record<string, string> }
+interface Fake {
+  state: AccountState;
+  calls: { route: string; body: Record<string, unknown> }[];
+  /** Answers that take the place of the usual ones, by "POST /api/email/code". */
+  answers: Record<string, Reply | undefined>;
+  profile: { profile: unknown; confirmed: boolean };
+}
+
+async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fake> {
+  const fake: Fake = {
+    state: { setUp: false, signedIn: false, salt: null, username: null, email: null, pcReady: false, emailOn: true, ...state },
+    calls: [],
+    answers: {},
+    profile: { profile: null, confirmed: false },
+  };
+  const enter = () => Object.assign(fake.state, { setUp: true, signedIn: true, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
+  if (fake.state.setUp) fake.state.salt = 'AAAAAAAAAAAAAAAAAAAAAA';
+  const usual = (route: string, body: Record<string, unknown>): Reply => {
+    const wrong = { status: 401, json: { message: 'That code is wrong, too old or already used.' } };
+    switch (route) {
+      case 'GET /api/account': return { json: fake.state };
+      case 'HEAD /api/session': return { json: {} };
+      case 'POST /api/email/code': return { json: { state: 'SENT', again: 60 } };
+      case 'POST /api/email/verify': return body.code === MOCK_CODE ? { json: { ticket: 'made-up-ticket' } } : wrong;
+      case 'POST /api/account': enter(); return { json: { recovery: 'ABCD-EFGH-JKLM-NPQR-STUV' } };
+      case 'POST /api/session': if (body.code && body.code !== MOCK_CODE) return wrong; enter(); return { json: {} };
+      case 'POST /api/recover': if (body.email && body.code !== MOCK_CODE) return wrong; enter(); return { json: { recovery: 'WXYZ-2345-6789-ABCD-EFGH' } };
+      case 'PUT /api/email': if (body.code !== MOCK_CODE || !body.key) return { status: 401, json: { message: 'The code or the passphrase is not right.' } }; fake.state.email = String(body.email); return { json: {} };
+      case 'GET /api/profile': return { json: fake.profile };
+      case 'PUT /api/profile': fake.profile = body as unknown as Fake['profile']; return { json: {} };
+      default: return { status: 404, json: { message: 'There is nothing here.' } };
+    }
+  };
+  await page.route(/\/api\/(account|session|email|recover|profile)/, async (handled: Route) => {
+    const request = handled.request();
+    const route = `${request.method()} ${new URL(request.url()).pathname}`;
+    const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+    if (request.method() !== 'GET') fake.calls.push({ route, body });
+    const reply = fake.answers[route] ?? usual(route, body);
+    await handled.fulfill({ status: reply.status ?? 200, headers: reply.headers, json: reply.json });
+  });
+  return fake;
+}
+
+const title = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+/** Refused and failed requests are logged by the browser; the ones asked for here are expected. */
+const forget = (errors: string[]) => errors.splice(0, errors.length, ...errors.filter((e) => !/Failed to load resource/.test(e)));
+
+/** A picture in each theme, and the checks of the design floor. */
+async function look(page: Page, name: string) {
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkNoOverflow(page);
+  await page.setViewportSize({ width, height });
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await checkAccessibility(page);
+    await page.screenshot({ path: `test-results/pictures/onboarding/${test.info().project.name}-${scheme}-${name}.png`, animations: 'disabled' });
+  }
+}
+
+test('a new account with an email address: welcome, email, code, passphrase, profile, linked, app', async ({ page, errors }) => {
+  test.setTimeout(180_000);
+  const fake = await serve(page);
+  await page.goto('/signin');
+  await expect(title(page, 'Welcome to Memoria')).toBeFocused();
+  await expect(page.getByRole('progressbar')).toHaveCount(1);
+  await expect(page.locator('svg.constellation')).toHaveAttribute('aria-hidden', 'true');
+  await look(page, '01-welcome');
+  await press(page, 'Get Started');
+
+  await expect(title(page, 'What is your email?')).toBeFocused();
+  await page.getByLabel('Email').fill('not an address');
+  await page.getByLabel('Email').press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'Check the email address.' })).toBeVisible();
+  await look(page, '02-email');
+  await page.getByLabel('Email').fill(' Sam@Example.com ');
+  await page.getByLabel('Email').press('Enter');
+
+  await expect(title(page, 'Check your email')).toBeFocused();
+  const code = page.getByLabel('6-digit code');
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(code).toHaveAttribute('inputmode', 'numeric');
+  await expect(page.getByRole('button', { name: /^Send again in \d+ s$/ })).toBeDisabled();
+  await code.fill('111111');
+  await press(page, 'Continue');
+  await expect(page.getByRole('alert').filter({ hasText: 'wrong, too old or already used' })).toBeVisible();
+  await look(page, '03-code');
+  // Pasted with a space, as some emails show it.
+  await code.fill('424 242');
+  await expect(code).toHaveValue(MOCK_CODE);
+  // Going back and on again does not send a second email.
+  await press(page, 'Back');
+  await press(page, 'Continue');
+  expect(fake.calls.filter((c) => c.route === 'POST /api/email/code')).toHaveLength(1);
+  await code.fill(MOCK_CODE);
+  await press(page, 'Continue');
+
+  await expect(title(page, 'Make a passphrase')).toBeFocused();
+  await page.getByLabel('New passphrase').fill('short');
+  await press(page, 'Create my account');
+  await expect(page.getByRole('alert').filter({ hasText: 'Use at least 12' })).toBeVisible();
+  await look(page, '04-passphrase');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  await press(page, 'Create my account');
+
+  // No recovery code to write down: the address is verified.
+  await expect(title(page, 'About you')).toBeVisible();
+  const made = fake.calls.find((c) => c.route === 'POST /api/account')!.body;
+  expect(made).toMatchObject({ email: ADDRESS, ticket: 'made-up-ticket', device: { kind: 'pc' } });
+  expect(JSON.stringify(fake.calls)).not.toContain(PASSPHRASE);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/example\.com|424242|made up words/);
+  await look(page, '05-profile');
+  await page.getByLabel('Name').fill('Sam');
+  await page.getByLabel('Add a picture').setInputFiles('public/icons/icon-192.png');
+  await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
+  await press(page, 'Remove picture');
+  await expect(page.getByRole('img', { name: 'Your picture' })).toHaveCount(0);
+  await press(page, 'Continue');
+  await expect(title(page, 'This device is linked')).toBeFocused();
+  expect(fake.profile).toMatchObject({ confirmed: true, profile: { name: 'Sam' } });
+  await look(page, '06-linked');
+  await press(page, 'Open Memoria');
+  await expect(page.locator('.app[data-ready]')).toBeAttached();
+  forget(errors);
+});
+
+test('while email is off: a username, a passphrase and a recovery code', async ({ page }) => {
+  const fake = await serve(page, { emailOn: false });
+  await page.goto('/signin');
+  await press(page, 'Get Started');
+  await page.getByLabel('Username').fill('a b');
+  await press(page, 'Continue');
+  await expect(page.getByRole('alert').filter({ hasText: 'Use 3 to 32 letters' })).toBeVisible();
+  await look(page, '07-username');
+  await page.getByLabel('Username').fill('tester');
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  await press(page, 'Create my account');
+  await expect(title(page, 'Save your recovery code')).toBeFocused();
+  await expect(page.locator('.setup-code')).toHaveText('ABCD-EFGH-JKLM-NPQR-STUV');
+  await look(page, '08-recovery-code');
+  await press(page, 'I saved it');
+  await expect(title(page, 'About you')).toBeVisible();
+  expect(fake.calls.find((c) => c.route === 'POST /api/account')!.body).toMatchObject({ username: 'tester' });
+});
+
+test('every failure says what happened and leaves a way on', async ({ page, context, errors }) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  const fake = await serve(page);
+  const alert = (text: string) => expect(page.getByRole('alert').filter({ hasText: text })).toBeVisible();
+  await page.goto('/signin');
+  await press(page, 'Get Started');
+  await page.getByLabel('Email').fill(ADDRESS);
+
+  fake.answers['POST /api/email/code'] = { status: 503, json: { message: 'The email could not be sent. Try again.' } };
+  await press(page, 'Continue');
+  await alert('could not be sent');
+  fake.answers['POST /api/email/code'] = { status: 429, headers: { 'Retry-After': '600' }, json: { message: 'Too many codes. Wait 10 minutes, then try again.' } };
+  await press(page, 'Continue');
+  await alert('Wait 10 minutes');
+  await context.setOffline(true);
+  await press(page, 'Continue');
+  await alert('could not be reached');
+  await context.setOffline(false);
+
+  delete fake.answers['POST /api/email/code'];
+  await press(page, 'Continue');
+  await expect(title(page, 'Check your email')).toBeVisible();
+  await page.clock.fastForward('11:00');
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await press(page, 'Continue');
+  await alert('That code is too old');
+  await press(page, 'Send again');
+  await expect(page.getByText('A new code is on its way.')).toBeAttached();
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+
+  fake.answers['POST /api/email/verify'] = { status: 429, json: { message: 'Too many wrong tries. Wait 15 minutes, then try again.' } };
+  await press(page, 'Continue');
+  await alert('Wait 15 minutes');
+  delete fake.answers['POST /api/email/verify'];
+  await press(page, 'Continue');
+
+  // Another tab made the account first: this one is led to the sign-in.
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  Object.assign(fake.state, { setUp: true, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
+  fake.answers['POST /api/account'] = { status: 409, json: { message: 'Memoria already has an owner. Sign in instead.' } };
+  await press(page, 'Create my account');
+  await expect(title(page, 'Welcome back')).toBeVisible();
+  await alert('already has an account');
+  await look(page, '09-taken');
+  forget(errors);
+});
+
+test('a server that turns out to send no email asks for a username instead', async ({ page, errors }) => {
+  const fake = await serve(page);
+  fake.answers['POST /api/email/code'] = { status: 501, json: { message: 'Email is not set up here. Pick a username instead.' } };
+  await page.goto('/signin');
+  await press(page, 'Get Started');
+  await page.getByLabel('Email').fill(ADDRESS);
+  await press(page, 'Continue');
+  await expect(title(page, 'Pick a username')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Email is not set up' })).toBeVisible();
+  forget(errors);
+});
+
+test('signing in: by passphrase with the older username, or by an emailed code', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fake = await serve(page, { setUp: true, pcReady: false });
+  await page.goto('/signin');
+  await press(page, 'I Already Have an Account');
+  await page.getByLabel('Email or username').fill('tester');
+  await look(page, '10-sign-in-name');
+  await press(page, 'Continue');
+  await expect(title(page, 'Your passphrase')).toBeFocused();
+  // A username has no inbox.
+  await expect(page.getByRole('button', { name: 'Email me a code' })).toHaveCount(0);
+  await press(page, 'Back');
+  await page.getByLabel('Email or username').fill(ADDRESS);
+  await press(page, 'Continue');
+  await look(page, '11-sign-in-passphrase');
+  await press(page, 'Email me a code');
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await press(page, 'Continue');
+  await expect(title(page, 'This device is linked')).toBeVisible();
+  await expect(page).toHaveURL(/#\/setup\/linked$/);
+  expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ email: ADDRESS, code: MOCK_CODE, device: { kind: 'pc' } });
+  await look(page, '12-sign-in-linked');
+  // A device whose profile was never settled goes on to it.
+  await press(page, 'Open Memoria');
+  await expect(title(page, 'About you')).toBeVisible();
+});
+
+test('a screen that was asked for is where signing in ends', async ({ page }) => {
+  const fake = await serve(page, { setUp: true });
+  fake.profile = { profile: null, confirmed: true };
+  await page.goto('/signin#/focus');
+  await press(page, 'I Already Have an Account');
+  await page.getByLabel('Email or username').fill('tester');
+  await press(page, 'Continue');
+  await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
+  await page.getByLabel('Passphrase', { exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
+  expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ username: 'tester' });
+});
+
+test('a forgotten passphrase: an emailed code, or the recovery code', async ({ page, errors }) => {
+  test.setTimeout(150_000);
+  const fake = await serve(page, { setUp: true });
+  const toForgot = async (name: string) => {
+    await press(page, 'I Already Have an Account');
+    await page.getByLabel('Email or username').fill(name);
+    await press(page, 'Continue');
+    await press(page, 'I forgot my passphrase');
+  };
+  await page.goto('/signin');
+  await toForgot(ADDRESS);
+  await expect(title(page, 'Get a code by email')).toBeVisible();
+  await look(page, '13-forgot-email');
+  await press(page, 'Email me a code');
+  await page.getByLabel('6-digit code').fill('000000');
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(`${PASSPHRASE} again`);
+  await press(page, 'Save and sign in');
+  // A wrong code is found where it is used, and can be typed again.
+  await expect(title(page, 'Check your email')).toBeVisible();
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await press(page, 'Continue');
+  await press(page, 'Save and sign in');
+  await expect(title(page, 'This device is linked')).toBeVisible();
+
+  Object.assign(fake.state, { signedIn: false });
+  await page.goto('/signin');
+  await toForgot('tester');
+  await expect(title(page, 'Set a new passphrase')).toBeVisible();
+  await page.getByLabel('Recovery code').fill('abcd efgh');
+  await page.getByLabel('New passphrase').fill(`${PASSPHRASE} again`);
+  await look(page, '14-forgot-recovery-code');
+  await press(page, 'Save and sign in');
+  await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
+  await press(page, 'I saved it');
+  await expect(title(page, 'This device is linked')).toBeVisible();
+  forget(errors);
+});
+
+test('a new Memoria has no account to sign in to, and a reload starts the journey over', async ({ page }) => {
+  await serve(page);
+  await page.goto('/signin');
+  await press(page, 'I Already Have an Account');
+  await expect(title(page, 'No account here yet')).toBeVisible();
+  await look(page, '15-no-account');
+  await press(page, 'Get Started');
+  await page.getByLabel('Email').fill(ADDRESS);
+  await press(page, 'Continue');
+  await page.reload();
+  await expect(title(page, 'Welcome to Memoria')).toBeVisible();
+});
+
+test('the object gives under a drag and comes back, and stands still with reduced motion', async ({ page }) => {
+  await serve(page);
+  await page.goto('/signin');
+  const object = page.locator('svg.constellation');
+  const core = object.locator('.cn-core');
+  const at = () => core.getAttribute('cx').then(Number);
+  const rest = await at();
+  const box = (await object.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2, { steps: 5 });
+  await expect.poll(at).toBeGreaterThan(rest + 10);
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await expect.poll(at).toBe(rest);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await object.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2);
+  await page.mouse.up();
+  expect(await at()).toBe(rest);
+  await look(page, '16-welcome-reduced-motion');
+});
+
+for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) {
+  test.describe(`Set up your PC first, on a ${kind}`, () => {
+    test.use({ userAgent });
+    test.beforeEach(() => test.skip(test.info().project.name !== (kind === 'phone' ? 'iphone' : 'ipad'), 'one size each'));
+
+    test('waits for the PC, looks again by itself and goes on when it is ready', async ({ page }) => {
+      test.setTimeout(120_000);
+      const fake = await serve(page);
+      await page.clock.install();
+      let looks = 0;
+      page.on('request', (request) => { if (request.url().endsWith('/api/account')) looks += 1; });
+      await page.goto('/signin');
+      await press(page, 'Get Started');
+      await expect(title(page, 'Set up your PC first')).toBeFocused();
+      await expect(page.getByRole('status').filter({ hasText: 'Waiting for your PC.' })).toBeVisible();
+      await look(page, '17-pc');
+      await press(page, 'Check Connection');
+      await expect(page.getByRole('status').filter({ hasText: 'Not yet.' })).toBeVisible();
+
+      // Hidden, it stops looking.
+      const hide = (state: string) => page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+      await hide('hidden');
+      const before = looks;
+      await page.clock.runFor(20_000);
+      expect(looks).toBe(before);
+      await hide('visible');
+      await expect.poll(() => looks).toBeGreaterThan(before);
+
+      Object.assign(fake.state, { setUp: true, pcReady: true, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
+      await page.clock.runFor(4500);
+      await expect(page.getByRole('status').filter({ hasText: 'Your PC is ready.' })).toBeVisible();
+      await look(page, '18-pc-ready');
+      await page.clock.runFor(2500);
+      // An account exists now, so the way on is the sign-in, never a second account.
+      await expect(title(page, 'Welcome back')).toBeVisible();
+      expect(fake.calls.filter((c) => c.route === 'POST /api/account')).toEqual([]);
+    });
+
+    test('has a way back and a way to sign in, which never waits for the PC', async ({ page }) => {
+      await serve(page, { setUp: true });
+      await page.goto('/signin');
+      await press(page, 'Get Started');
+      await expect(page.getByRole('status').filter({ hasText: 'Your account is made.' })).toBeVisible();
+      await press(page, 'Back');
+      await expect(title(page, 'Welcome to Memoria')).toBeVisible();
+      await press(page, 'Get Started');
+      await press(page, 'I Already Have an Account');
+      await expect(title(page, 'Welcome back')).toBeVisible();
+    });
+  });
+}
+
+test('a signed-in owner adds an email address in Core', async ({ page, errors }) => {
+  const fake = await serve(page, { setUp: true, signedIn: true, username: 'tester' });
+  fake.profile = { profile: null, confirmed: true };
+  await page.goto('/#/focus?core');
+  await expect(page.getByText('Signed in as tester.')).toBeVisible();
+  await press(page, 'Add email');
+  await page.getByLabel('Email').fill(ADDRESS);
+  await press(page, 'Send code');
+  await expect(page.getByText('This address can open your Memoria, so confirm it is you.')).toBeVisible();
+  await page.getByLabel('6-digit code').fill('000000');
+  await press(page, 'Save email');
+  await expect(page.getByRole('alert').filter({ hasText: 'Type your passphrase.' })).toBeVisible();
+  await page.getByLabel('Passphrase').fill(PASSPHRASE);
+  await press(page, 'Save email');
+  await expect(page.getByRole('alert').filter({ hasText: 'code or the passphrase is not right' })).toBeVisible();
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await page.locator('#core-hub-account').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `test-results/pictures/onboarding/${test.info().project.name}-19-core-add-email.png` });
+  await press(page, 'Save email');
+  await expect(page.getByText('Email saved.')).toBeVisible();
+  await expect(page.getByText(`Signed in as ${ADDRESS}.`)).toBeVisible();
+  // The address never carries the passphrase itself.
+  expect(JSON.stringify(fake.calls)).not.toContain(PASSPHRASE);
+  await press(page, 'Change email');
+  await page.getByLabel('Email').fill('new@example.com');
+  await press(page, 'Send code');
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await page.getByLabel('Passphrase').fill(PASSPHRASE);
+  await press(page, 'Save email');
+  await expect(page.getByText('Email saved. Your old address was told.')).toBeVisible();
+  await checkAccessibility(page);
+  await checkTapTargets(page);
+  forget(errors);
+});

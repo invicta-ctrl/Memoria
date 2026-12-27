@@ -10,10 +10,10 @@ import { dayKey } from '../core/dates';
 import { asPerson, emptyProfile, PROFILE_LIMITS, readProfile, type Profile } from '../core/profile';
 import { navigate } from '../core/router';
 import { onSyncChoice, syncChosen } from '../core/sync-choice';
+import { deviceKind } from '../core/device-kind';
 import { useSync } from '../core/sync-client';
 import type { AppData } from '../core/types';
 import { Constellation } from './Constellation';
-import { thisDevice } from './device';
 import { Picture } from './Picture';
 import { PROGRESS, Step } from './Step';
 
@@ -113,7 +113,6 @@ export default function Setup({ only, data }: { only: 'all' | 'profile' | 'linke
 function Linked({ onOpen }: { onOpen: () => void }) {
   const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
   const { state, at: synced } = useSync();
-  const kind = thisDevice().kind;
   const done = chosen && state === 'ok' && synced !== null;
   const status = !chosen
     ? 'Sync is off on this device. You can turn it on in Core.'
@@ -123,8 +122,8 @@ function Linked({ onOpen }: { onOpen: () => void }) {
         ? 'Sync will catch up later. You can go on.'
         : 'Getting sync ready.';
   return (
-    <Step id="linked" center at={PROGRESS.linked} art={<Constellation show={done ? 'linked' : 'pair'} device={kind} />} title="This device is linked" next="Open Memoria" onNext={onOpen}>
-      <p className="setup-status" role="status" data-done={done || !chosen ? '' : undefined}>{status}</p>
+    <Step id="linked" center at={PROGRESS.linked} art={<Constellation show={done ? 'linked' : 'pair'} device={deviceKind()} />} title="This device is linked" next="Open Memoria" onNext={onOpen}>
+      <p className="setup-status" role="status" data-done={done ? '' : undefined} data-off={chosen ? undefined : ''}>{status}</p>
     </Step>
   );
 }

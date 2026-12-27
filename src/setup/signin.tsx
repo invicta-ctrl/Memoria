@@ -6,11 +6,11 @@ import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
 import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
-import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse } from '../core/account-api';
+import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
+import { deviceKind } from '../core/device-kind';
 import { applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
-import { thisDevice } from './device';
 import { PcStep } from './PcStep';
 import { PROGRESS, Step } from './Step';
 import '../styles/theme.css';
@@ -22,7 +22,8 @@ type Screen = 'welcome' | 'none' | 'pc' | 'identify' | 'code' | 'passphrase' | '
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
 
-const device = thisDevice();
+const kind = deviceKind();
+const device: DeviceInfo = { kind, name: { pc: 'Computer', phone: 'Phone', tablet: 'Tablet' }[kind] };
 
 function Passphrase({ value, onChange, isNew }: { value: string; onChange: (value: string) => void; isNew?: boolean }) {
   const [shown, setShown] = useState(false);
@@ -112,7 +113,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       return go('code');
     }
     if (answer.status === 409) return void taken();
-    if (answer.status === 429 && answer.wait && sent) setSent({ ...sent, againAt: Date.now() + answer.wait * 1000 });
+    if (answer.status === 429 && answer.wait && sent?.email === email) setSent({ ...sent, againAt: Date.now() + answer.wait * 1000 });
     if (answer.status === 501) {
       setAccount({ ...account, emailOn: false });
       setName('');
