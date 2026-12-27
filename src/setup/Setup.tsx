@@ -1,6 +1,6 @@
-// The first-time setup inside the app: check the profile, then learn by doing three small things. Every step can be
-// skipped, and what is done here is real: the note and today's one thing are saved like any other.
-import { useEffect, useState } from 'react';
+// The end of the journey, inside the app: a quick profile, then "This device is linked". A device that has just signed
+// in gets only that last screen. #/setup/profile edits the profile alone.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { TextArea, TextField } from '../components/Field';
 import { Pill } from '../components/Pill';
@@ -8,57 +8,51 @@ import { saveProfile, getProfile } from '../core/account';
 import { useAppData } from '../core/data-context';
 import { dayKey } from '../core/dates';
 import { asPerson, emptyProfile, PROFILE_LIMITS, readProfile, type Profile } from '../core/profile';
-import { REGIONS } from '../core/regions.manifest';
 import { navigate } from '../core/router';
-import type { AppData, RegionId } from '../core/types';
+import { onSyncChoice, syncChosen } from '../core/sync-choice';
+import { useSync } from '../core/sync-client';
+import type { AppData } from '../core/types';
+import { Constellation } from './Constellation';
+import { thisDevice } from './device';
 import { Picture } from './Picture';
-import { ACCOUNT_STEPS, Step } from './Step';
+import { PROGRESS, Step } from './Step';
 
-const STEPS = ['name', 'facts', 'today', 'note', 'areas', 'done'] as const;
-type StepId = (typeof STEPS)[number];
+type StepId = 'name' | 'facts' | 'linked';
 
-const ABOUT: Record<RegionId, string> = {
-  pulse: 'Your day at a glance.',
-  focus: 'Projects, tasks and deadlines.',
-  body: 'Training and food.',
-  rhythm: 'Your daily habits.',
-  mind: 'A map of all you saved.',
-  notes: 'Thoughts you type or say.',
-  network: 'The people in your life.',
-};
-
-export default function Setup({ only, data }: { only: 'all' | 'profile'; data: AppData }) {
+export default function Setup({ only, data }: { only: 'all' | 'profile' | 'linked'; data: AppData }) {
   const { dispatch } = useAppData();
-  const [step, setStep] = useState<StepId>('name');
+  const [step, setStep] = useState<StepId>(only === 'linked' ? 'linked' : 'name');
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [was, setWas] = useState(emptyProfile);
+  const [confirmed, setConfirmed] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [today, setToday] = useState('');
-  const [note, setNote] = useState('');
-  const [area, setArea] = useState<RegionId | null>(null);
 
   useEffect(() => {
     document.title = 'Setup · Memoria';
     void getProfile().then((answer) => {
-      setProfile((answer.ok && answer.value.profile) || emptyProfile);
-      if (!answer.ok) setError(answer.message);
+      const saved = (answer.ok && answer.value.profile) || emptyProfile;
+      setProfile(saved);
+      setWas(saved);
+      if (answer.ok) setConfirmed(answer.value.confirmed);
+      else setError(answer.message);
     });
   }, []);
 
+  // A device that only signed in needs no profile to say that it is linked.
+  if (step === 'linked') return <Linked onOpen={() => navigate(only === 'linked' && !confirmed ? '#/setup' : '#/')} />;
   if (!profile) return <p className="loading" role="status">Loading your profile</p>;
 
-  const at = only === 'all' ? ACCOUNT_STEPS + STEPS.indexOf(step) + 1 : undefined;
   const go = (to: StepId) => {
     setError('');
     setStep(to);
   };
-  const back = () => go(STEPS[STEPS.indexOf(step) - 1] as StepId);
 
   /** Keeps the profile behind the sign-in and, once it is settled, puts it on this device. */
   const keep = async (settled: boolean): Promise<boolean> => {
     const tidy = readProfile(profile);
     if (!tidy) {
-      setError('Something is too long, or your nickname has [ ] or | in it.');
+      setError('Something is too long, or your name has [ ] or | in it.');
       return false;
     }
     setBusy(true);
@@ -66,6 +60,13 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
     const placed = settled && me && tidy.name ? await dispatch({ type: 'person.save', person: asPerson(me, tidy) }) : null;
     // The name can clash with someone in Network, so the device goes first and the server only gets what fits.
     const saved = placed && !placed.ok ? null : await saveProfile(tidy, settled);
+    // A photo or birthday given anew here is shown, even where the profile had removed the one before.
+    const card = data.settings.me;
+    const hidden = { photo: card?.photo === '' && tidy.picture !== was.picture, birthday: card?.birthday === '' && tidy.birthDate !== was.birthDate };
+    if (settled && saved?.ok && (hidden.photo || hidden.birthday)) {
+      const { photo, birthday, ...rest } = card!;
+      await dispatch({ type: 'me.save', me: { ...rest, ...(!hidden.photo && photo !== undefined && { photo }), ...(!hidden.birthday && birthday !== undefined && { birthday }) } });
+    }
     setBusy(false);
     if (placed && !placed.ok) setError(placed.error.message);
     else if (saved && !saved.ok) setError(saved.message);
@@ -76,73 +77,55 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
     return false;
   };
   const finish = async () => {
-    if (await keep(true)) navigate('#/');
+    if (!(await keep(true))) return;
+    if (only === 'profile') navigate('#/');
+    else go('linked');
   };
-  const skip = { label: 'Skip the rest', onClick: () => void finish() };
+  const asides = only === 'all'
+    ? [{ label: 'Skip for now', onClick: () => void finish() }]
+    : step === 'name' ? [{ label: 'Cancel', onClick: () => navigate('#/') }] : [];
 
   if (step === 'name') {
+    // What a prepared profile says about the person is checked before it is kept.
+    const facts = only === 'profile' || profile.facts.length > 0;
     const next = async () => {
-      if (!profile.name.trim()) return setError('Type your nickname first.');
-      if (profile.birthDate && profile.birthDate >= dayKey(new Date())) return setError('Check your birth date.');
+      if (!profile.name.trim()) return setError('Type your name first.');
+      if (profile.birthDate && profile.birthDate >= dayKey(new Date())) return setError('Check your birthday.');
+      if (!facts) return finish();
       if (await keep(false)) go('facts');
     };
     return (
-      <Step at={at} title="Your profile" next="Continue" busy={busy} error={error} onNext={() => void next()} aside={only === 'all' ? skip : { label: 'Cancel', onClick: () => navigate('#/') }}>
-        <Picture value={profile.picture} onChange={(picture) => { setError(picture ? '' : 'That picture could not be opened. Try another one.'); if (picture) setProfile({ ...profile, picture }); }} />
-        <TextField label="Nickname" autoComplete="nickname" value={profile.name} maxLength={PROFILE_LIMITS.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
-        <TextField label="Birth date" hint="For your life bar." type="date" autoComplete="bday" min="1900-01-01" max={dayKey(new Date())} value={profile.birthDate ?? ''} onChange={(e) => setProfile({ ...profile, birthDate: e.target.value || undefined })} />
-      </Step>
-    );
-  }
-  if (step === 'facts') {
-    return (
-      <Step at={at} title={profile.facts.length ? 'Is this you?' : 'Tell Memoria about you'} next={only === 'all' ? 'Looks good' : 'Save'} busy={busy} error={error} onBack={back} onNext={() => { if (only === 'profile') void finish(); else void keep(false).then((ok) => { if (ok) go('today'); }); }} aside={only === 'all' ? skip : undefined}>
-        <Facts profile={profile} onChange={setProfile} />
-      </Step>
-    );
-  }
-  if (step === 'today') {
-    const next = async () => {
-      if (!today.trim()) return go('note');
-      const result = await dispatch({ type: 'priority.set', title: today });
-      if (result.ok) go('note');
-      else setError(result.error.message);
-    };
-    return (
-      <Step at={at} title="What is today’s one thing?" next={today.trim() ? 'Set it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
-        <TextField label="Today’s one thing" value={today} maxLength={120} onChange={(e) => setToday(e.target.value)} />
-      </Step>
-    );
-  }
-  if (step === 'note') {
-    const next = async () => {
-      if (!note.trim()) return go('areas');
-      const result = await dispatch({ type: 'note.capture', text: note, source: 'text' });
-      if (!result.ok) return setError(result.error.message);
-      // Going back does not save it twice.
-      setNote('');
-      go('areas');
-    };
-    return (
-      <Step at={at} title="Save your first thought" lead="Write it the way it comes." next={note.trim() ? 'Save it' : 'Not now'} error={error} onNext={() => void next()} onBack={back} aside={skip}>
-        <TextArea label="Your thought" value={note} onChange={(e) => setNote(e.target.value)} />
-      </Step>
-    );
-  }
-  if (step === 'areas') {
-    return (
-      <Step at={at} title="Tap to look around" next="Continue" onNext={() => go('done')} onBack={back} aside={skip}>
-        <ul className="setup-areas">
-          {REGIONS.map(({ id, name, icon: Icon }) => (
-            <li key={id}><button type="button" data-area={id} aria-pressed={area === id} onClick={() => setArea(id)}><Icon size={26} filled />{name}</button></li>
-          ))}
-        </ul>
-        <p className="setup-lead setup-about" role="status">{area ? ABOUT[area] : ''}</p>
+      <Step id="name" at={only === 'all' ? PROGRESS.profile : undefined} title={only === 'all' ? 'About you' : 'Your profile'} next="Continue" busy={busy} error={error} onNext={() => void next()} asides={asides}>
+        <Picture value={profile.picture} onChange={(picture) => { setError(picture === null ? 'That picture could not be opened. Try another one.' : ''); if (picture !== null) setProfile({ ...profile, picture }); }} />
+        <TextField label="Name" hint="What Memoria calls you." autoComplete="nickname" value={profile.name} maxLength={PROFILE_LIMITS.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
+        <TextField label="Birthday (optional)" hint="For your life bar." type="date" autoComplete="bday" min="1900-01-01" max={dayKey(new Date())} value={profile.birthDate ?? ''} onChange={(e) => setProfile({ ...profile, birthDate: e.target.value || undefined })} />
       </Step>
     );
   }
   return (
-    <Step mark at={at} title={profile.name ? `You’re all set, ${profile.name.split(' ')[0]}` : 'You’re all set'} lead="What you see next is sample data until you add your own." next="Open Memoria" busy={busy} error={error} onNext={() => void finish()} onBack={back} />
+    <Step id="facts" at={only === 'all' ? PROGRESS.facts : undefined} title={profile.facts.length ? 'Is this you?' : 'Tell Memoria about you'} next={only === 'all' ? 'Looks good' : 'Save'} busy={busy} error={error} onBack={() => go('name')} onNext={() => void finish()} asides={asides}>
+      <Facts profile={profile} onChange={setProfile} />
+    </Step>
+  );
+}
+
+/** The last screen. It says how the first sync stands, and never holds anyone back. */
+function Linked({ onOpen }: { onOpen: () => void }) {
+  const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
+  const { state, at: synced } = useSync();
+  const kind = thisDevice().kind;
+  const done = chosen && state === 'ok' && synced !== null;
+  const status = !chosen
+    ? 'Sync is off on this device. You can turn it on in Core.'
+    : done
+      ? 'Sync is ready.'
+      : ['offline', 'trouble', 'signed-out', 'update', 'full', 'too-big'].includes(state)
+        ? 'Sync will catch up later. You can go on.'
+        : 'Getting sync ready.';
+  return (
+    <Step id="linked" center at={PROGRESS.linked} art={<Constellation show={done ? 'linked' : 'pair'} device={kind} />} title="This device is linked" next="Open Memoria" onNext={onOpen}>
+      <p className="setup-status" role="status" data-done={done || !chosen ? '' : undefined}>{status}</p>
+    </Step>
   );
 }
 
