@@ -61,6 +61,7 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
+  resolve: { alias: { 'three/webgpu': resolve('src/regions/network/no-webgpu.ts') } },
   // The sign-in page is a page of its own: the Worker serves it, and the files it names, to someone not signed in.
   build: { rollupOptions: { input: ['index.html', 'signin.html'] } },
 });

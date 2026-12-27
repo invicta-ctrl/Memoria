@@ -10,7 +10,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 |---|---|---|
 | 1. Launcher | Built with sample data and merged, with redesign round two for everything but Body. Hosting on Cloudflare is being set up | Every task under "Tasks now" is done |
 | 2. Hardening | Not started | Every check in SPEC.md passes in CI. It installs and opens offline on Earl's iPhone, and an update never loses data. Saved data survives a schema change and can be exported and restored. A security review of headers, storage and dependencies has no open finding |
-| 3. Brain | Not started, and no specification is accepted. Do not build it | Earl accepts a specification after stage 2 |
+| 3. Brain | On the PC it is Astral Cortex, a repository of its own. Memoria only shows it and passes Earl's yes or no | Memoria speaks the frozen contract with Cortex (task 16) |
 
 ## Settled by Earl
 
@@ -39,6 +39,8 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | The whole app gets a formal, modern look: "Use a more photorealistic anatomy natural and realistic. More formal and modern", "palantir/anduril design langiage mixed with Apple HIG", and, with six pictures, "For the workout app and the launcher theme i want this exact look and feel of UI/UX". Rules: [studio/direction.md](looks/studio/direction.md) |
 | 2026-12-27 | "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". So AI turns speech into words and helps find notes; it never files, tags, links, summarises or changes one |
 | 2026-12-27 | The brain and notes come first, and no AI organises notes: they organise themselves by plain rules, and Earl decides |
+| 2026-12-27 | Four parts, each its own repository under `D:\Documents\Projects\Astral`: Memoria, Cortex, Router and Bridge. Heavy memory work on the PC is Cortex's and is not built again in Memoria's server |
+| 2026-12-27 | Order: finish the launcher's checks, then sync between devices, then the connection to Cortex |
 
 ## Tasks now
 
@@ -56,6 +58,8 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 12 | Design tokens and shared components for the studio look | In progress, `feat/design-tokens` (cloud) | Every token follows the direction, contrast is computed for light and dark, findings of the `impeccable` and `hallmark` audits are fixed or answered, and every area still passes its checks | A look at pictures before it goes live |
 | 13 | Rhythm and Focus as rows that fill | Built: Rhythm (pull request 24) and Focus (`feat/focus-rows`), steps 1 to 4 in [build.md](looks/rhythm-focus/build.md) | Each screen matches its [drawing](looks/rhythm-focus/shots/) in light and dark, and its checks are green | Trying both on the live address |
 | 14 | Voice to words by Workers AI (SPEC.md, "AI") | Built (`feat/voice-to-words`). Search by meaning is not started | A mixed English and Tagalog recording on the live address gets its words | Trying it on the live address |
+| 15 | Sync between the iPhone, iPad and PC | In progress, `feat/device-sync` | SPEC.md, "Sync" on that branch, works on two devices, offline edits and clashes included | Trying it on the real devices |
+| 16 | The connection to Astral Cortex | Not started. The contract has no way yet to approve or reject a proposal | Memoria's types match the contract, and the web app is no larger for it | Nothing |
 
 ## Later
 

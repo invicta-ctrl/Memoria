@@ -21,3 +21,8 @@ test('an oversized first load fails', () => {
   const { found } = budget(site({ 'assets/index.js': randomBytes(200 * 1024).toString('base64') }));
   assert.match(found.join(), /first-load JavaScript/);
 });
+
+test('the WebGPU renderer is found in a file loaded later', () => {
+  const { found } = budget(site({ 'assets/index.js': '', 'assets/graph.js': 'GPUShaderStage.VERTEX' }), ['assets/graph.js']);
+  assert.match(found.join(), /graph\.js: holds the WebGPU renderer/);
+});

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Set E2E_PORT when another checkout is running its browser tests at the same time.
-const port = Number(process.env.E2E_PORT ?? 8788);
+const port = Number(process.env.E2E_PORT ?? 8800);
 const url = `http://127.0.0.1:${port}`;
 /** A second server that nobody owns yet, for the first-time setup. */
 const freshUrl = `http://127.0.0.1:${port + 1}`;
