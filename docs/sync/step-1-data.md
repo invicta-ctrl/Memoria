@@ -74,3 +74,37 @@ TESTS (tests/unit/sync.test.ts, tests/unit/shared.test.ts). Real DeviceAdapters 
 CHECKS: npm run typecheck, npm run check:tokens, npm test, npm run build, npm run check:budget (the first load may grow by at most about 1.5 kB), node scripts/check-repo.mjs. Do not edit SPEC.md, CHANGELOG.md or docs. If a rule here is wrong or impossible, choose the safe side (nothing of the person's is lost) and say so.
 
 Finish with a short report: what was built, files changed, each check with its numbers, anything not done, decisions the spec left open, and the skills line.
+
+## Since the plan was written
+
+Added 2026-12-27, after merging `main` up to pull request 31 (saved data version 8). Where this section and the text above differ, this section wins.
+
+**Mind's map is made on each device.** `src/core/mind-map.ts` rebuilds the nodes and edges of notes, thoughts, tags, topics, projects and people from the saved records, and a note's pillar depends on the people a device knows. Sharing them would make two devices overwrite each other without end, and would tell the server who a person is. So:
+- `isLocal` is true for `mind.nodes` rows whose kind is not `hub`, `workout` or `task`, and for `mind.edges` rows unless the source starts with `workout:` or `task:` and the target with `hub:`. It is also true for `noteLinks` rows whose `to` starts with `person:`.
+- `mention()` in section D is not needed. After shared rows are taken, joined or replayed, `withMap` makes the local part again.
+
+**A topic with the name of a person here** is folded into that person by `person.save` (names into `also`, `noteLinks` pointed at the person). That stays on this device:
+- `withLocal` does the same folding for the topics that arrive. Factor it out of `person.save`, do not copy it.
+- `outgoing` never sends that folding: a base topic missing here only because a person here has one of its names, and the base's `noteLinks` to it, count as unchanged.
+- "Every device has the same shared rows" in the tests is meant with that folding undone.
+
+**Clash rules for the commands added since:**
+
+| Command | Rule |
+|---|---|
+| `me.save` | One field, `settings.me`: the later one wins |
+| `task.update` with `target`, `unit`, `step` | The three are one field |
+| `task.progress`, `habit.add` | `by` adds up on whatever is there. `task.progress` with `amount` is a field: the later one wins |
+| `habit.set`, `habit.skip` | By habit and day: the later one wins |
+| `habit.toggle` | `pin` gives it `done`. On a habit with a target, `done: true` keeps an amount that already reaches it |
+| `habit.save` with an id, `habit.archive` | Its own fields: the later one wins. A new habit with a name already taken is accepted in a replay |
+| `topic.rename` | The name: the later one wins, and both old names stay as other names |
+| `topic.addName`, `topic.removeName`, `topic.merge` | Run again; one that is refused goes to `lost` |
+| `link.accept`, `link.dismiss` | By link id: the later one wins. `link.undo` of a link that is gone is dropped without a trace. A link to `person:` never waits in the outbox |
+| `note.addWords` | By `me`, on a note that is gone: kept as a note of its own, as a thought is. By `ai`, refused because words are there or the note is gone: dropped without a trace |
+| `workout.complete` with a `key` | `sentAgain` already joins the two |
+| `routine.delete` | A deletion: wins |
+
+**Lists added since,** for `join`: `topics` by id (the ids come from the name, so the same topic made twice is one; `also` is united), `noteLinks` by id, `rhythm.logs` by id (habit and day), `body.workouts` and `body.plan` by id. The sound of recordings stays on the device that made it (`src/core/recordings.ts`); only the note and its words are shared.
+
+**`AI` allowances** live in the same object under other keys, and `POST /api/transcribe` already uses the object's `fetch`: step 2 must route by path there, not replace it.

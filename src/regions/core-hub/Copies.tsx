@@ -9,6 +9,8 @@ import { useSaveCopy } from './use-save-copy';
 import { copyAge, copyHolds, formatSize } from './logic';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** A restore turns sync off on this device, whether or not it then works. */
+const OFF = 'Sync is off on this device.';
 
 /** A chosen file that was read and checked, waiting for a yes. */
 interface Chosen {
@@ -49,9 +51,9 @@ export function Copies() {
       const old = keep ? await backup() : null;
       const result = await restore(text);
       if (result.ok) setBefore(old);
-      setMessage(result.ok ? { text: done } : { text: result.error.message, bad: true });
+      setMessage(result.ok ? { text: `${done} ${OFF}` } : { text: `${result.error.message} ${OFF}`, bad: true });
     } catch {
-      setMessage({ text: 'That did not work, and nothing was changed. Try again.', bad: true });
+      setMessage({ text: `That did not work, and nothing was changed. ${OFF} Try again.`, bad: true });
     }
     setBusy(false);
     setChosen(null);
@@ -75,7 +77,7 @@ export function Copies() {
   return (
     <section className="core-hub-section core-hub-copies" aria-labelledby="core-hub-copies">
       <h2 className="group-header" id="core-hub-copies">Your data</h2>
-      <GroupedList footer="Saved on this device only. Keep a copy somewhere else.">
+      <GroupedList footer="Keep a copy somewhere else too.">
         <GroupedRow title="Last copy" subtitle={copiedAt ? when.format(new Date(copiedAt)) : 'None saved yet'} trailing={copiedAt ? copyAge(copiedAt, new Date()) : undefined} />
         <GroupedRow title="Space used" subtitle={room?.kept ? 'Kept safe on this device' : 'Could be cleared if this device runs out of space'} trailing={room?.usedBytes == null ? undefined : formatSize(room.usedBytes / 1024)} />
       </GroupedList>
@@ -83,7 +85,7 @@ export function Copies() {
         {chosen ? (
           <>
             <p className="core-hub-text" id="core-hub-restore-warning">
-              This copy has {chosen.holds}{chosen.savedAt ? `, saved ${when.format(new Date(chosen.savedAt))}` : ''}. It replaces everything here.
+              This copy has {chosen.holds}{chosen.savedAt ? `, saved ${when.format(new Date(chosen.savedAt))}` : ''}. It replaces everything here. Sync turns off on this device, and your other devices keep what they have.
             </p>
             <div className="core-hub-actions" role="group" aria-labelledby="core-hub-restore-warning">
               <Button autoFocus onClick={() => setChosen(null)} disabled={busy}>Cancel</Button>

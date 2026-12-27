@@ -111,6 +111,19 @@ Each branch adds its own section, on that branch. The one here is work that no b
 - Nothing was tried on a real iPhone or in Safari: keeping the screen awake, the rest timer after a lock, and typing in the number fields come first. An iPhone cannot vibrate from a web page, so the end of a rest is silent there.
 - No separate design audit was run on the workout screens. The new look needs one.
 
+### Sync, from `feat/device-sync`
+
+- **Holds:** one set of data on every device where automatic sync is on (SPEC.md, "Sync"). It is off on every device until it is turned on there in Core. The rules are `worker/sync.ts` and `src/core/sync.ts`, the connection is `src/core/sync-client.ts`, and Core has the row and the switch. The briefs it was built from stay in [docs/sync](sync/step-1-data.md).
+- **Measured** on a local server, from pressing Save to seeing it on the other device, ten times: median 0.41 s, worst 0.43 s.
+- **Tested** with made-up data: 97 tests of the rules, 20 random runs with three devices among them; the connection's timing; and eleven browser tests with two devices. By hand once: the release before sync opens a synced device's data and saves to it, and this one takes that up again.
+- **Before turning it on for real:** the empty start has to be on `main` first, because the first device to turn it on also sends its sample data.
+- **Not verified:** a real iPhone, iPad or Safari, above all the live connection and sending as the app is hidden. The real Cloudflare account's limits.
+- **Known gaps:**
+  - A first upload of more than 12,000 records does not go at all, and one record over 1.5 MB stops the changes of its device. Both keep everything on the device.
+  - When a device has to join again (the server emptied, or an older release wrote in between), a change to an existing entry can go back to the shared version. A copy is kept aside, but no screen shows such copies yet.
+  - The count of replaced changes starts again when the app opens.
+  - A command added later needs its own clash rule in `aimsOf` in `src/core/sync.ts`, and a data upgrade must not need people, because it also runs on the shared copy.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.

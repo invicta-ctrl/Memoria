@@ -30,7 +30,8 @@ export interface HabitDraft {
 }
 
 export type HabitCommand =
-  | { type: 'habit.toggle'; habitId: string; date?: DayKey }
+  /** With `done` it sets that state, as a waiting command must; without it it flips. */
+  | { type: 'habit.toggle'; habitId: string; date?: DayKey; done?: boolean }
   | { type: 'habit.add'; habitId: string; by: number; date?: DayKey }
   | { type: 'habit.set'; habitId: string; amount: number; date?: DayKey }
   | { type: 'habit.skip'; habitId: string; skipped: boolean; date?: DayKey }
@@ -59,11 +60,12 @@ const invalid = (message: string): HabitResult => ({ code: 'invalid', message })
 const gone: HabitResult = { code: 'not_found', message: 'That habit does not exist.' };
 
 /** Why a habit cannot be saved, or the habit's own fields as they are kept. */
-function cleanHabit(data: AppData, draft: HabitDraft, old: Habit | undefined): string | Omit<HabitDraft, 'id' | 'detail'> {
+function cleanHabit(data: AppData, draft: HabitDraft, old: Habit | undefined, replay: boolean): string | Omit<HabitDraft, 'id' | 'detail'> {
   const label = String(draft.label ?? '').trim();
   if (!label) return 'Name the habit.';
   if (label.length > 60) return 'Keep the name to 60 characters.';
-  if (data.rhythm.habits.some((h) => h !== old && h.label.toLowerCase() === label.toLowerCase())) return 'A habit already has that name.';
+  // In a replay another device may have taken the name, and the person's habit is still kept.
+  if (!replay && data.rhythm.habits.some((h) => h !== old && h.label.toLowerCase() === label.toLowerCase())) return 'A habit already has that name.';
   if (draft.icon !== undefined && !HABIT_ICONS.includes(draft.icon)) return 'Pick one of the icons.';
   const { target, unit, step, days } = draft;
   if (target !== undefined && unit !== undefined && step !== undefined && old?.autoTick.length) return 'That habit ticks itself, so it takes no amount.';
@@ -74,7 +76,7 @@ function cleanHabit(data: AppData, draft: HabitDraft, old: Habit | undefined): s
   return { label, ...(icon ? { icon } : {}), ...amount, ...(days && days.length < 7 ? { days: [...days].sort() } : {}) };
 }
 
-export function changeHabits(data: AppData, command: HabitCommand, today: DayKey, newId: (prefix: string) => string): HabitResult {
+export function changeHabits(data: AppData, command: HabitCommand, today: DayKey, newId: (prefix: string) => string, replay = false): HabitResult {
   const { rhythm } = data;
   const put = (habit: Habit, logs: HabitLog[] = rhythm.logs): HabitResult => {
     const known = rhythm.habits.some((h) => h.id === habit.id);
@@ -86,7 +88,7 @@ export function changeHabits(data: AppData, command: HabitCommand, today: DayKey
     const { id, detail } = command.habit;
     const old = rhythm.habits.find((h) => h.id === id);
     if (id && !old) return gone;
-    const fields = cleanHabit(data, command.habit, old);
+    const fields = cleanHabit(data, command.habit, old, replay);
     if (typeof fields === 'string') return invalid(fields);
     if (!old) return put({ id: newId('habit'), detail: detail?.trim() ?? '', autoTick: [], history: [], startedOn: today, ...fields } as Habit);
     const { icon: _, target: _target, unit: _unit, step: _step, days: _days, ...kept } = old;
@@ -106,8 +108,11 @@ export function changeHabits(data: AppData, command: HabitCommand, today: DayKey
   const date = command.date ?? today;
   const ticked = habit.history.includes(date);
   if (command.type === 'habit.toggle') {
-    const patch = { ...(habit.target === undefined ? {} : { amount: ticked ? 0 : habit.target }), ...(ticked ? {} : { skipped: false }) };
-    return put(withDay(habit, date, !ticked), withLog(rhythm.logs, habit.id, date, patch));
+    const tick = command.done ?? !ticked;
+    // Set to done, an amount that already reaches the target stays.
+    const have = command.done ? (rhythm.logs.find((l) => l.id === logId(habit.id, date))?.amount ?? 0) : 0;
+    const patch = { ...(habit.target === undefined ? {} : { amount: tick ? Math.max(habit.target, have) : 0 }), ...(tick ? { skipped: false } : {}) };
+    return put(withDay(habit, date, tick), withLog(rhythm.logs, habit.id, date, patch));
   }
   if (command.type === 'habit.skip') {
     if (ticked) return invalid('It is already done that day.');

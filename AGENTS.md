@@ -13,9 +13,9 @@ Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 
 ## Where things are
 
-- **GitHub:** `invicta-ctrl/Memoria`, private. Everything needed to continue is here. Setup and commands are in the [README](README.md).
+- **GitHub:** `invicta-ctrl/Memoria`, **public** since 2026-12-27: nothing personal goes into a file, a picture, a commit message or an author address. Everything needed to continue is here. Setup and commands are in the [README](README.md).
 - **Earl's laptop (Makina):** the main checkout is `D:\Documents\Projects\Astral\memoria`, moved there on 2026-12-27. Keep it on `main`. Work in a worktree under its `worktrees\`, with its own `npm ci` and its own `E2E_PORT` (each run also takes the next port; 8788 is Astral Bridge and 8791 Astral Router, so never use or stop those; `npm run preview` uses 8800).
-- **Beside it in `D:\Documents\Projects\Astral`:** `router`, `bridge`, `cortex`, `mcps` and `contracts` are other repositories, kept by Antigravity. From here they are read only. What Memoria and Cortex say to each other is in `contracts\CORTEX_CONTRACT.md`. `Astral` itself is not a repository.
+- **Beside it in `D:\Documents\Projects\Astral`:** `router`, `bridge`, `cortex`, `contracts` and `mcps` are repositories of their own, kept by Antigravity. From here they are read only. What Memoria and Cortex say to each other is in `contracts\CORTEX_CONTRACT.md` (version 1.2.0, frozen, `b29671c` in `invicta-ctrl/Astral-Contracts`). `Astral` itself is not a repository.
 - **`Plan/`** in that checkout is Earl's private planning folder. It never enters Git. If a task needs it and you only have GitHub, ask Earl.
 
 ## A task, from start to finish
@@ -29,6 +29,8 @@ Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 7. **Clean up:** confirm the merged branch is gone, then `git switch main && git pull --prune` in your own clone and `git branch -d <branch>`.
 
 **Handing over, at any point:** commit and push everything, then make your section say what is built, which checks really passed, what is unverified and the exact next step. Work that is not pushed is lost to the next agent. When account usage reaches 95%, stop and do this first.
+
+**Worktrees.** Beside `main`, keep at most one. Parallel writers may each have their own only while they work, and the lead removes them when their work is joined. Paused work lives in its pushed branch and in [docs/ARCHIVE-INDEX.md](docs/ARCHIVE-INDEX.md).
 
 **Taking over,** once Earl says so: read the branch's own section, then continue on that branch. On the laptop, run `git status` in its worktree first and commit unfinished work as it is before changing it. From GitHub alone you cannot see unpushed work, so ask Earl whether there is any.
 

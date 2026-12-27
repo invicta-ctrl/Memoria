@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
 import { clearDrafts } from './drafts';
+import { setSync } from './sync-choice';
 import type { AppData, MemoryEvent } from './types';
 import { visible } from './visible';
 
@@ -52,9 +53,13 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
     [adapter],
   );
   // Stable across data changes, so effects that subscribe do not restart on every change.
-  const reset = useCallback(() => adapter.reset().then(clearDrafts), [adapter]);
+  // A reset and a restore are for this device alone, so sync goes off before the data is replaced.
+  const reset = useCallback(() => {
+    setSync(false);
+    return adapter.reset().then(clearDrafts);
+  }, [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => adapter.restore(text), space: () => adapter.space() }), [adapter]);
+  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text)), space: () => adapter.space() }), [adapter]);
   const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
   return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;

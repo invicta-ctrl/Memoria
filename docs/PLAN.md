@@ -35,12 +35,14 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | Body takes the look of the [run and lift drawings](looks/run-lift/spec-change.md) ("Build as drawn"), with the timeline lower on Today. Workouts are written by hand, with a total time: "I dont need the prebuilt workout plan now". Automatic plans are parked |
 | 2026-12-26 | Rhythm and Focus become rows that fill, with a week strip, a ring sheet and statistics, after the habit app Grit and in the studio look: "Build it exactly like that". [Change and drawings](looks/rhythm-focus/spec-change.md) |
 | 2026-12-26 | Saved data moves to the browser's database, and each piece of text says whether it is Earl's, an AI's or someone else's |
+| 2026-12-26 | Devices share their data: "Fix the biggest gap, I want them to all sync and share data right now". People stay on each device for now, after Earl's own system design. Rules: SPEC.md, "Sync" |
 | 2026-12-26 | The profile has a photo, nickname and a bar for the share of life lived. Neat, few words, no technical details, and no thesis there for now ([direction.md](looks/player/direction.md)). The game-style look first chosen with it, with an avatar and floating 3D pieces, was dropped the same day |
 | 2026-12-26 | The whole app gets a formal, modern look: "Use a more photorealistic anatomy natural and realistic. More formal and modern", "palantir/anduril design langiage mixed with Apple HIG", and, with six pictures, "For the workout app and the launcher theme i want this exact look and feel of UI/UX". Rules: [studio/direction.md](looks/studio/direction.md) |
 | 2026-12-27 | "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". So AI turns speech into words and helps find notes; it never files, tags, links, summarises or changes one |
 | 2026-12-27 | The brain and notes come first, and no AI organises notes: they organise themselves by plain rules, and Earl decides |
 | 2026-12-27 | Four parts, each its own repository under `D:\Documents\Projects\Astral`: Memoria, Cortex, Router and Bridge. Heavy memory work on the PC is Cortex's and is not built again in Memoria's server |
 | 2026-12-27 | Order: finish the launcher's checks, then sync between devices, then the connection to Cortex |
+| 2026-12-28 | Automatic sync has a switch, and is off on each device until it is turned on there: "i want a button to turn on automatic syncing on and off. Just like how apple photos do it" |
 
 ## Tasks now
 
@@ -58,8 +60,8 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 12 | Design tokens and shared components for the studio look | In progress, `feat/design-tokens` (cloud) | Every token follows the direction, contrast is computed for light and dark, findings of the `impeccable` and `hallmark` audits are fixed or answered, and every area still passes its checks | A look at pictures before it goes live |
 | 13 | Rhythm and Focus as rows that fill | Built: Rhythm (pull request 24) and Focus (`feat/focus-rows`), steps 1 to 4 in [build.md](looks/rhythm-focus/build.md) | Each screen matches its [drawing](looks/rhythm-focus/shots/) in light and dark, and its checks are green | Trying both on the live address |
 | 14 | Voice to words by Workers AI (SPEC.md, "AI") | Built (`feat/voice-to-words`). Search by meaning is not started | A mixed English and Tagalog recording on the live address gets its words | Trying it on the live address |
-| 15 | Sync between the iPhone, iPad and PC | In progress, `feat/device-sync` | SPEC.md, "Sync" on that branch, works on two devices, offline edits and clashes included | Trying it on the real devices |
-| 16 | The connection to Astral Cortex | Not started. The contract has no way yet to approve or reject a proposal | Memoria's types match the contract, and the web app is no larger for it | Nothing |
+| 15 | Sync between the iPhone, iPad and PC | Built (`feat/device-sync`) | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
+| 16 | The connection to Astral Cortex | Not started. Contract 1.2.0 settles how the desktop app talks to Cortex and how Earl approves or rejects a proposal | Memoria's types match the contract, and the web app is no larger for it | Nothing |
 
 ## Later
 
@@ -67,5 +69,5 @@ Known gaps in CURRENT.md are fixed with the area they belong to, or alone when E
 
 - **Reading run screenshots with AI.** It needs server code, which no accepted specification covers yet. The proposal uses Cloudflare.
 - **Adding and editing a person** in Network. Home's profile card needs it to show real details.
-- **Backend** (Phase 1 in SPEC.md): sync and remote MCP.
+- **Backend** (Phase 1 in SPEC.md): remote MCP.
 - **Brain, first slice:** a read-only search of Earl's notes that shows Earl's own words first. It is a proposal in the private `Plan/` folder.

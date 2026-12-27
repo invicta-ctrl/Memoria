@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
+import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
 
 interface Env {
@@ -25,9 +26,64 @@ const MAX_BODY = 256 * 1024;
 export class OwnerObject extends DurableObject<Env> {
   private readonly owner = new Owner(this.ctx.storage.kv);
   private readonly allowance = new Allowance(this.ctx.storage.kv);
+  /** The copy that the owner's devices share. */
+  private readonly shared: Shared;
 
-  /** Only a recording to turn into words comes here, after the Worker has checked who sends it. */
-  override fetch(request: Request) { return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance); }
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.shared = new Shared({
+      all: (query, ...values) => ctx.storage.sql.exec(query, ...values).toArray(),
+      atomic: (work) => ctx.storage.transactionSync(work),
+    });
+    // Answered without waking the object, so that a phone can tell a dead connection from a quiet one.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  /** What the Worker passes on unread, after its own checks of who sends it. */
+  override fetch(request: Request) {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/sync') return serveExchange(request, { signedIn: (session) => this.owner.isSignedIn(session), shared: this.shared, taken: (head, device) => this.tell(head, device) });
+    if (path === '/api/sync/live') return this.live(request);
+    return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance);
+  }
+
+  /** A connection that only ever says that something changed. It sleeps with the object. */
+  private live(request: Request): Response {
+    const session = request.headers.get(SESSION_HEADER) ?? '';
+    const device = new URL(request.url).searchParams.get('device') ?? '';
+    if (!this.owner.isSignedIn(session)) return refuse(401, 'Sign in first.');
+    if (!DEVICE.test(device)) return refuse(400, 'That could not be read.');
+    const { 0: client, 1: server } = new WebSocketPair();
+    // Tagged with its session, so that signing out closes it.
+    this.ctx.acceptWebSocket(server, [session]);
+    server.serializeAttachment(device);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Nothing is expected from a device, so what one says is dropped. */
+  override webSocketMessage() {}
+
+  private tell(head: number, sender: string) {
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        // A session can also end by running out, or by being pushed out by newer ones.
+        if (!this.ctx.getTags(socket).every((session) => this.owner.isSignedIn(session))) socket.close(4001, 'Signed out');
+        else if (socket.deserializeAttachment() !== sender) socket.send(String(head));
+      } catch {
+        // A connection that has just gone does not stop the others from hearing.
+      }
+    }
+  }
+
+  private hangUp(session?: string) {
+    for (const socket of this.ctx.getWebSockets(session)) {
+      try {
+        socket.close(4001, 'Signed out');
+      } catch {
+        // Gone already.
+      }
+    }
+  }
 
   state(session: string | null) {
     const account = this.owner.account;
@@ -37,8 +93,16 @@ export class OwnerObject extends DurableObject<Env> {
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
-  recover(...args: Parameters<Owner['recover']>) { return this.owner.recover(...args); }
-  signOut(session: string) { this.owner.signOut(session); }
+  recover(...args: Parameters<Owner['recover']>) {
+    const outcome = this.owner.recover(...args);
+    // A recovery ends every session.
+    if (outcome.ok) this.hangUp();
+    return outcome;
+  }
+  signOut(session: string) {
+    this.owner.signOut(session);
+    this.hangUp(session);
+  }
   getProfile() { return this.owner.profile; }
   setProfile(value: Owner['profile']) { this.owner.profile = value; }
 }
@@ -80,6 +144,13 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 }
 
 const matches = (value: unknown, pattern: RegExp): value is string => typeof value === 'string' && pattern.test(value);
+
+/** The request with the session the Worker has checked, in place of any such header the browser sent. */
+function withSession(request: Request, session: string): Request {
+  const headers = new Headers(request.headers);
+  headers.set(SESSION_HEADER, session);
+  return new Request(request, { headers });
+}
 
 function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Response {
   if (outcome.reason === 'wait') {
@@ -130,6 +201,13 @@ async function api(request: Request, path: string, owner: DurableObjectStub<Owne
   if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
   // Passed on unread: reading it is the work the Durable Object has the time for.
   if (route === 'POST /api/transcribe') return owner.fetch(request);
+  if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));
+  if (route === 'GET /api/sync/live') {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'This address is for a live connection.');
+    // A WebSocket opens with a GET, so the Origin rule for writes above does not reach it.
+    if (request.headers.get('Origin') !== new URL(request.url).origin) return refuse(403, 'That request did not come from Memoria.');
+    return owner.fetch(withSession(request, session));
+  }
   if (route === 'DELETE /api/session') {
     await owner.signOut(session);
     return json({}, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });

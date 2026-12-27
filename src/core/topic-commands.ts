@@ -1,6 +1,6 @@
 // The changes to topics and to suggested links. None of them touches a note: its text, tags and links stay as written.
-import { foldName, linkId, linkNames, subject } from './topics';
-import type { AppData, NoteLink, Topic } from './types';
+import { foldName, linkId, linkNames, subject, topicNames } from './topics';
+import type { AppData, NoteLink, Person, Topic } from './types';
 
 export type TopicCommand =
   /** The old name stays as another name, so it still finds the topic. */
@@ -43,6 +43,14 @@ export function retarget(links: NoteLink[], from: string, to: string): NoteLink[
     if (kept.get(id)?.state !== 'linked') kept.set(id, { ...link, id, to });
   }
   return [...kept.values()];
+}
+
+/** The topic was this person all along: its names become the person's, and what pointed at it points to them. */
+export function foldTopic(data: AppData, person: Person, topic: Topic): AppData {
+  const also = [...new Set([...(person.also ?? []), ...topicNames(topic)])].filter((n) => foldName(n) !== foldName(person.name));
+  // A person who has every name already is left as they are, so a save does not write them again.
+  const next = also.length === (person.also?.length ?? 0) ? person : { ...person, also };
+  return { ...data, people: data.people.map((p) => (p.id === person.id ? next : p)), topics: data.topics.filter((t) => t !== topic), noteLinks: retarget(data.noteLinks, `topic:${topic.id}`, `person:${person.id}`) };
 }
 
 export function changeTopics(data: AppData, command: TopicCommand, at: string): { data: AppData; id: string } | Refused {
