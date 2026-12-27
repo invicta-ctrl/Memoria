@@ -24,6 +24,14 @@ function subtitle({ state, at, waiting }: SyncStatus): string {
 const lostLine = (lost: number) =>
   !lost ? '' : lost === 1 ? '1 older change was replaced by a newer one. A copy is kept on this device.' : `${lost} older changes were replaced by newer ones. A copy is kept on this device.`;
 
+function pausedLine(names: string[]): string {
+  if (!names.length) return '';
+  const named = names.filter(Boolean).map((name) => `“${name}”`).join(', ');
+  return names.length === 1
+    ? `One item${named ? `, ${named},` : ''} is over 1.5 MB and was paused. Other changes still sync.`
+    : `${names.length} items are over 1.5 MB and were paused${named ? `: ${named}` : ''}. Other changes still sync.`;
+}
+
 export function Sync() {
   const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
   const held = useSync();
@@ -38,7 +46,7 @@ export function Sync() {
 
   return (
     <div className="core-hub-section">
-      <GroupedList header="Sync" footer={<>People stay on each device.<span className="core-hub-lost" role="status">{lostLine(status.lost)}</span></>}>
+      <GroupedList header="Sync" footer={<>People stay on each device.<span className="core-hub-lost" role="status">{lostLine(status.lost)}</span><span className="core-hub-lost" role="status">{pausedLine(status.paused)}</span></>}>
         <GroupedRow title="Your devices" subtitle={<span className="num">{text}</span>} />
         <li className="row-item core-hub-switch">
           <Switch label="Sync this device" description="Same notes, tasks and logs on every device you sign in to" checked={chosen} onCheckedChange={setSync} />

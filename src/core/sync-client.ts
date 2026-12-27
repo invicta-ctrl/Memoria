@@ -17,6 +17,8 @@ export interface SyncStatus {
   waiting: number;
   /** Changes that did not last since the app opened. Each is copied aside. */
   lost: number;
+  /** What is too large to send, by name; empty for one without a name. */
+  paused: string[];
 }
 
 const DEBOUNCE = 300;
@@ -28,7 +30,7 @@ const PING = 25_000;
 /** A browser sends at most 64 KB after its page has gone. */
 const KEEPALIVE = 60 * 1024;
 
-let status: SyncStatus = { state: 'off', at: null, waiting: 0, lost: 0 };
+let status: SyncStatus = { state: 'off', at: null, waiting: 0, lost: 0, paused: [] };
 const listeners = new Set<() => void>();
 
 function show(next: Partial<SyncStatus>): void {
@@ -45,7 +47,8 @@ export const useSync = (): SyncStatus =>
   }, syncStatus);
 
 class Failed extends Error {
-  constructor(readonly kind: 'off' | 'signed-out' | 'refused' | 'network') {
+  /** `unreadable`: a row may be the reason, which the round then looks for. */
+  constructor(readonly kind: 'off' | 'signed-out' | 'refused' | 'network', readonly unreadable = false) {
     super(kind);
   }
 }
@@ -123,7 +126,7 @@ export function startSync(adapter: DataAdapter): () => void {
       if (!current()) throw new Failed('off');
       const response = await post(JSON.stringify({ ...request, kind: deviceKind() }), { signal: abort.signal });
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new Failed('signed-out');
-      if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused');
+      if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused', response.status === 400);
       const answer = (await response.json()) as SyncAnswer;
       if (!['ok', 'newer', 'full'].includes(answer.state)) throw new Failed('network');
       device = request.device;
@@ -158,6 +161,8 @@ export function startSync(adapter: DataAdapter): () => void {
         clearTimeout(retry);
         retry = undefined;
         wait = FIRST_WAIT;
+        const paused = result.paused ?? [];
+        if (JSON.stringify(paused) !== JSON.stringify(status.paused)) show({ paused });
         await settle('ok');
         connect();
       } else if (result.reason === 'newer') {
@@ -273,7 +278,7 @@ export function startSync(adapter: DataAdapter): () => void {
     device = head = null;
     clearTimers();
     disconnect();
-    show({ state: 'off', waiting: 0 });
+    show({ state: 'off', waiting: 0, paused: [] });
   }
 
   const shown = () => {
@@ -311,6 +316,6 @@ export function startSync(adapter: DataAdapter): () => void {
     abort.abort();
     clearTimers();
     disconnect();
-    status = { state: 'off', at: null, waiting: 0, lost: 0 };
+    status = { state: 'off', at: null, waiting: 0, lost: 0, paused: [] };
   };
 }

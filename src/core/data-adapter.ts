@@ -329,7 +329,7 @@ export class DeviceAdapter implements DataAdapter {
       const join = this.joining;
       return { data: join.data, layout: join.layout, base: null, record: null, rev: join.rev, device: join.device, resets };
     }),
-    confirm: ({ device, seq, epoch, since, base }) => this.run(async () => {
+    confirm: ({ device, seq, epoch, since, base, paused }) => this.run(async () => {
       await this.current();
       await this.follow();
       if (!this.saved?.sync || this.saved.sync.device !== device || this.unsaved.length) return;
@@ -337,27 +337,27 @@ export class DeviceAdapter implements DataAdapter {
       const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
       // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
       const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
-      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, paused, undo: this.merge!.undoOf(base, layout!) }) };
       if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
     }),
-    take: ({ rev, device, data, base, epoch, since, seq, outbox, aside }) => this.run(async () => {
+    take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, aside }) => this.run(async () => {
       await this.current();
       await this.follow();
       const merge = this.merge!;
       if (!this.saved || this.unsaved.length) return false;
       const { layout: before, meta: { rev: now }, sync } = this.saved;
-      let next = { data, outbox, seq, lost: [] as unknown[] };
+      let next = { data, outbox, seq, paused, lost: [] as unknown[] };
       if (now !== rev) {
         // Only a join goes on past a change: what was done meanwhile runs again on its result. Not when another tab
         // has joined meanwhile, whose result holds more than this one.
         const join = this.joining;
         const meanwhile = !sync ? (join?.rev === rev && join.upto === now ? join.ran : null) : sync.device === device && sync.epoch !== epoch ? sync.outbox.filter((w) => w.seq > seq) : null;
         if (aside?.reason !== 'joined' || !meanwhile) return false;
-        next = merge.caughtUp(this.state!.data, base, meanwhile, seq);
+        next = merge.caughtUp(this.state!.data, base, meanwhile, seq, paused);
       }
-      const { data: placed, layout } = merge.settle(base, next.data, before!);
+      const { data: placed, layout } = merge.settle(base, next.data, before!, next.paused);
       const meta = { version: SCHEMA_VERSION, rev: now + 1 };
-      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, undo: merge.undoOf(base, layout) };
+      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, paused: next.paused, undo: merge.undoOf(base, layout) };
       if (!(await this.store.save({ ...merge.between(before!, layout), meta, expected: now, sync: record, ...(aside ? { aside: this.aside(aside.reason, aside.text) } : {}) }))) return false;
       this.saved = { layout, meta, sync: record };
       this.joining = null;
