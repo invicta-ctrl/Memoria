@@ -42,21 +42,26 @@ test('#/focus/new adds a Kawing task, and refuses a fifth in the usual words', a
 
 test('#/focus/task/<id> opens that task, and an unknown id just shows Focus', async ({ page }) => {
   await openApp(page, '/#/focus/task/task-kawing-1');
-  const sheet = page.getByRole('dialog', { name: 'Edit task' });
-  const title = sheet.getByLabel('Task', { exact: true });
-  await expect(title).toHaveValue('Send the sample quotation');
-  await expect(title).toBeFocused();
-  await sheet.getByRole('button', { name: 'Save' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Send the sample quotation' });
+  await expect(sheet).toBeFocused();
+  // Its form, from the pencil, saves back to the sheet, and closing that goes back to Focus.
+  await sheet.getByRole('button', { name: 'Edit task' }).click();
+  const form = page.getByRole('dialog', { name: 'Edit task' });
+  await expect(form.getByLabel('Task', { exact: true })).toHaveValue('Send the sample quotation');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/#\/focus$/);
 
   // Back closes it.
   await page.evaluate(() => { location.hash = '#/focus/task/task-kawing-1'; });
-  await expect(title).toBeFocused();
+  await expect(sheet).toBeVisible();
   await page.goBack();
   await expect(sheet).toBeHidden();
 
   await page.evaluate(() => { location.hash = '#/focus/task/gone'; });
+  await expect(page).toHaveURL(/#\/focus$/);
   await expect(heading(page, 'Focus')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

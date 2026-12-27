@@ -312,6 +312,12 @@ export interface Task {
   due?: DayKey;
   delegateTo?: string;
   completedAt?: IsoDateTime;
+  /** An amount to reach, with its unit and the size of one step. All three or none. */
+  target?: number;
+  unit?: string;
+  step?: number;
+  /** How far it has come towards the target. Absent is 0. */
+  amount?: number;
 }
 
 export type RcaPercent = 0 | 25 | 50 | 75;

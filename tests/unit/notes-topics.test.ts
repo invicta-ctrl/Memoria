@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readBackup } from '../../src/core/backup';
 import type { Command } from '../../src/core/commands';
-import { isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
+import { DeviceAdapter, isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { noteFiles } from '../../src/core/export';
 import { CURRENT_VERSION, migrate } from '../../src/core/migrate';
 import { rebuildMind, withMap } from '../../src/core/mind-map';
@@ -11,7 +11,7 @@ import { mentionsOf, suggestionsFor } from '../../src/core/suggest';
 import { linkId, notesIn, subject, topicNames } from '../../src/core/topics';
 import type { AppData, MindState } from '../../src/core/types';
 import { visible } from '../../src/core/visible';
-import { apply, NOW, run, seed } from './helpers';
+import { apply, MemoryStorage, MemoryStore, NOW, run, seed } from './helpers';
 
 /** Saves a note and gives back the data and its id. */
 function capture(data: AppData, text: string, now = NOW): [AppData, string] {
@@ -280,6 +280,47 @@ describe('the upgrade', () => {
     expect(byId(next.mind)).toEqual(byId(seed().mind));
     expect(migrate(6, old())).toEqual(next);
     expect(readBackup(JSON.stringify({ version: 6, data: old() }))).toMatchObject({ ok: true });
+  });
+
+  it('runs every step in order from main’s version 6 and from each version before it', () => {
+    // Each pass takes the fixture one version further back. Version 6 is main's, task amounts included.
+    const main = old();
+    const { logs: _logs, ...rhythm } = main.rhythm;
+    const five = { ...main, rhythm } as unknown as AppData;
+    const { workouts: _workouts, ...body } = five.body;
+    const four = { ...five, body: { ...body, split: body.split.map(({ workoutId: _, ...row }) => row) } } as unknown as AppData;
+    const { plan: _plan, ...unplanned } = four.body;
+    const three = { ...four, body: unplanned } as unknown as AppData;
+    // The sample conversation came later, and could not have been told apart before version 3.
+    const two = { ...three, notes: three.notes.filter((n) => n.id !== 'note-chat').map(({ blocks, ...n }) => ({ ...n, own: blocks[0]!.text, derived: blocks.find((b) => b.kind === 'derived')?.text, thoughts: blocks.filter((b) => b.kind === 'thought').map(({ id, at, text }) => ({ id, at, text })) })) } as unknown as AppData;
+    const one = { ...two, body: { ...two.body, sessions: two.body.sessions.map(({ muscles: _, intensity: __, ...s }) => s), fuelDays: two.body.fuelDays.map(({ hand: _, ...day }) => day) } } as unknown as AppData;
+
+    expect(main.focus.tasks.find((t) => t.id === 'task-steel-1')).toMatchObject({ target: 8, amount: 3 });
+    [one, two, three, four, five, main].forEach((saved, i) => {
+      const read = readBackup(JSON.stringify({ version: i + 1, data: saved }));
+      expect(read.ok, `version ${i + 1}`).toBe(true);
+      const next = (read as { data: AppData }).data;
+      expect(next.topics.map((t) => t.name).sort()).toEqual(['Price sheet', 'RCA Thesis Matrix']);
+      expect(next.focus.tasks).toEqual(main.focus.tasks);
+      expect(next.body.workouts.length).toBeGreaterThan(0);
+      expect(next.body.plan).toEqual([]);
+      expect(next.rhythm.logs).toEqual(i === 5 ? main.rhythm.logs : []);
+      expect(rebuildMind(next)).toEqual(next.mind);
+    });
+  });
+
+  it('upgrades main’s database in place, with a copy of what it was', async () => {
+    const store = new MemoryStore();
+    const open = () => new DeviceAdapter({ store, seed, small: new MemoryStorage(), now: () => NOW });
+    await open().load();
+    for (const [key, row] of store.rows) if (row.c === 'topics') store.rows.delete(key);
+    store.now = { version: 6, rev: 1 };
+    const { data, status } = await open().load();
+    expect(status).toEqual({ state: 'ok' });
+    expect(data.topics.map((t) => t.name).sort()).toEqual(['Price sheet', 'RCA Thesis Matrix']);
+    expect(data.focus.tasks).toEqual(seed().focus.tasks);
+    expect(store.now).toMatchObject({ version: SCHEMA_VERSION });
+    expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
   });
 
   it('has the sample data in step with its own records', () => {

@@ -20,6 +20,7 @@ interface DataValue {
 }
 
 const DataContext = createContext<DataValue | null>(null);
+const SavedContext = createContext<AppData | null>(null);
 
 export function DataProvider({ adapter, children }: { adapter: DataAdapter; children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null);
@@ -56,7 +57,16 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => adapter.restore(text), space: () => adapter.space() }), [adapter]);
   const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+  return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;
+}
+
+/**
+ * Reads something out of everything that is saved, the set-aside included: only for Focus's sample thesis row
+ * (core/focus.ts). Screens take `data` from useAppData.
+ */
+export function useSaved<T>(read: (data: AppData) => T): T | null {
+  const saved = useContext(SavedContext);
+  return useMemo(() => saved && read(saved), [saved, read]);
 }
 
 export function useAppData(): DataValue {
