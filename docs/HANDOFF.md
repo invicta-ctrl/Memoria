@@ -4,6 +4,27 @@
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Checkpoint, 2026-12-27, 22:00 (Asia/Manila): the move to Astral
+
+This section is newer than everything below it, and wins over it. Paths below that start with `D:\Documents\Projects\Memoria` are the old ones.
+
+**Where things are.** The repository is `D:\Documents\Projects\Astral\memoria`, its worktrees are in `worktrees\`. Earl split the work into four parts, each its own repository:
+
+| Part | What it does | Kept by |
+|---|---|---|
+| Memoria | The app on iPhone, iPad, web and later Windows, with its small server | Claude Code |
+| Cortex | The memory on the PC: imports, search, living files, the local MCP | Antigravity |
+| Router | Finds the fitting skill or tool for a task | Antigravity |
+| Bridge | Connects the PC to other machines | Antigravity |
+
+So heavy memory work (importing chat archives, embeddings, scrubbing secrets, the ledger) is Cortex's, and is not built again in Memoria's server. The agreement between them is `..\contracts\CORTEX_CONTRACT.md`, version 1.0.0, frozen.
+
+**Nothing was lost in the move.** Everything that existed only on the laptop, the unsaved edits of `Memoria-graph` and `Memoria-signin` among it, is on GitHub in `backup/laptop-2026-12-27`. Never merge or delete that branch. The full table is in `D:\Documents\Projects\Astral\STATUS-CLAUDE.md`.
+
+**Order of work, by Earl's word of 2026-12-27:** first sync (`feat/device-sync`), then what Memoria needs to talk to Cortex. This replaces "Last" for sync in the table below; the other open branches keep their order after it. Each of them will need a sync rule for every command it adds.
+
+**Still in the old folder:** `Memoria\.claude\worktrees\shell-redesign`, merged, held by an old Wrangler server on port 8794. After a restart, remove it with `git worktree remove`, then the empty `Memoria` and `Memoria-*` folders.
+
 ## Checkpoint, 2026-12-27, 21:00 (Asia/Manila)
 
 This section is newer than everything below it, and wins over it. Below it, the parts about the figure, Focus, sync being next and the folders beside this one are out of date.
