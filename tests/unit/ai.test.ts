@@ -49,9 +49,10 @@ describe('the daily allowances', () => {
     expect(allowance.take('voice', 3599)).toBe(true);
     expect(allowance.take('voice', 2)).toBe(false);
     expect(allowance.left('voice')).toBe(1);
-    expect(allowance.left('living')).toBe(3000);
-    expect(allowance.take('living', 3000)).toBe(true);
+    expect([allowance.left('living'), allowance.left('search')]).toEqual([1500, 500]);
+    expect(allowance.take('living', 1500)).toBe(true);
     expect(allowance.take('living', 1)).toBe(false);
+    expect(allowance.left('search')).toBe(500);
     expect(allowance.take('voice', 1)).toBe(true);
     expect(allowance.take('voice', Number.NaN)).toBe(false);
     expect(allowance.take('voice', -100)).toBe(false);

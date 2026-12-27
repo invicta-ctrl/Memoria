@@ -11,7 +11,9 @@ export const ALLOWANCES = {
   /** Seconds of audio. 60 minutes is about 2,800 neurons (46.63 a minute). */
   voice: 60 * 60,
   /** Neurons, for living notes. */
-  living: 3_000,
+  living: 1_500,
+  /** Neurons, for search by meaning. */
+  search: 500,
 } as const;
 export type Use = keyof typeof ALLOWANCES;
 
