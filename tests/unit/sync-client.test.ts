@@ -362,6 +362,21 @@ describe('the connection', () => {
     expect(w.requests).toHaveLength(before);
   });
 
+  it('tries again soon after being overtaken ten times in a row', async () => {
+    const w = await start();
+    const other = w.other();
+    await other.sync();
+    await other.adapter.dispatch({ type: 'note.capture', text: 'made up elsewhere', source: 'text' });
+    await other.sync();
+    const taken = vi.spyOn(w.adapter.sync, 'take').mockResolvedValue(false);
+    w.show('visible');
+    await pass(0);
+    expect(syncStatus().state).toBe('trouble');
+    taken.mockRestore();
+    await pass(5000);
+    expect(syncStatus().state).toBe('ok');
+  });
+
   it('pauses until tomorrow when the day is full', async () => {
     const w = await start();
     vi.spyOn(w.shared, 'exchange').mockReturnValue({ state: 'full' });

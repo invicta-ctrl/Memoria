@@ -170,7 +170,9 @@ export function startSync(adapter: DataAdapter): () => void {
         await stop('too-big');
       } else {
         await settle('trouble');
-        later(LONG_WAIT);
+        // Being overtaken ten times in a row is soon over; data that cannot be used is not.
+        later(result.reason === 'later' ? wait : LONG_WAIT);
+        wait = Math.min(wait * 2, LONG_WAIT);
       }
     } catch (error) {
       if (!current()) return;
