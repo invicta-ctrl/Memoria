@@ -67,13 +67,26 @@ const count = (page: Page) => page.evaluate(() => new Promise<number>((resolve) 
 /** The note just recorded, as saved. */
 const saved = async (page: Page) => (await readSaved(page, 'notes')).map((r) => r.v as { source: string; tags: string[]; blocks: { kind: string; by: string; text: string }[] }).filter((n) => n.source === 'voice' && !n.blocks[0]!.text);
 
+/** Records what the app takes to be exactly a second: its clock is held, so a slow machine cannot make it two. */
 async function record(page: Page) {
+  await page.evaluate(() => {
+    const at = Date.now();
+    (window as unknown as { realNow: () => number }).realNow = Date.now;
+    Date.now = () => at;
+  });
   await sheet(page).getByRole('button', { name: 'Start recording' }).click();
   await expect(sheet(page).getByRole('status').first()).toHaveText('Recording.');
+  // Real time passes, so there is sound to keep.
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    const at = Date.now() + 1000;
+    Date.now = () => at;
+  });
   await expect(sheet(page).getByRole('timer')).toHaveText('0:01');
   await sheet(page).getByRole('button', { name: 'Stop and save' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/notes\/note-/);
+  await page.evaluate(() => { Date.now = (window as unknown as { realNow: () => number }).realNow; });
 }
 
 test.beforeEach(async ({ page }) => {
