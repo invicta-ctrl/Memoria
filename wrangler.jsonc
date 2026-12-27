@@ -17,5 +17,6 @@
   // Speech into words. Local development runs with --local, which puts no model behind this: it would use the real account.
   "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "OwnerObject" }] },
+  "r2_buckets": [{ "binding": "MEMORIA_R2", "bucket_name": "memoria-releases" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerObject"] }]
 }
