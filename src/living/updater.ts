@@ -2,12 +2,11 @@
 // time, in one tab. It runs only for a change (or a reload, coming back online, or "Update now"), so it can never
 // loop on nothing. Loaded only once there is a page.
 import type { DataAdapter, DispatchResult } from '../core/data-adapter';
-import type { Command } from '../core/commands';
+import { applyCommand, type Command } from '../core/commands';
 import type { AppData } from '../core/types';
-import { changeLiving, type LivingCommand } from './commands';
-import { answerCommand, nextRequest, readSources, refreshOf } from './engine';
+import type { LivingCommand } from './commands';
+import { answerCommand, nextRequest, onAsked, readSources, refreshOf, setStatus, type Problem } from './engine';
 import { noteStore, otherStores, type SourceStore } from './sources';
-import { onAsked, setStatus, type Problem } from './status';
 import type { ReviseAnswer, ReviseRequest } from './wire';
 
 export const QUIET_MS = 20_000;
@@ -49,8 +48,8 @@ export function createUpdater({ data, dispatch, subscribe, send, online, alone, 
   const change = async (command: LivingCommand) => {
     const before = data();
     let ids = 0;
-    const would = changeLiving(before, command, { now: new Date(now()), newId: (prefix) => `${prefix}-dry-${(ids += 1)}` });
-    if ('data' in would && would.data !== before) await dispatch(command);
+    const would = applyCommand(before, command, { now: new Date(now()), newId: (prefix) => `${prefix}-dry-${(ids += 1)}` });
+    if (would.ok && would.data !== before) await dispatch(command);
   };
 
   const isPrivate = (source: string) => source.startsWith('note:') && !data().notes.some((n) => `note:${n.id}` === source && !n.private);
@@ -164,7 +163,7 @@ async function post(request: ReviseRequest): Promise<ReviseAnswer | { state: 'si
 }
 
 /** The updater in the browser. Returns what stops it. */
-export async function startUpdater(first: AppData, subscribe: DataAdapter['subscribe'], dispatch: Deps['dispatch']): Promise<() => void> {
+export async function start(first: AppData, subscribe: DataAdapter['subscribe'], dispatch: Deps['dispatch']): Promise<() => void> {
   let latest = first;
   // Listens before the updater does, so that it reads what was just saved.
   const unsubscribe = subscribe((state) => (latest = state.data));

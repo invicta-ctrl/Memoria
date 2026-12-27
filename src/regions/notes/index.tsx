@@ -1,6 +1,6 @@
 import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
-import { useEffect, useState } from 'react';
-import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { returnToDraft, useDraft } from '../../core/drafts';
@@ -14,6 +14,8 @@ import { BackToNotes, NoteDetail } from './detail';
 import { allTags, formatWhen, FOUND_IN } from './logic';
 import { Highlighted } from './parts';
 import './notes.css';
+
+const Living = lazy(() => import('./living'));
 
 /** Rows drawn at once. Thousands of them would make the screen slow to open. */
 const PAGE = 60;
@@ -30,7 +32,9 @@ export default function NotesRegion({ path }: RegionProps) {
 
   // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
   const asked = path[0] === 'voice';
-  const id = asked ? undefined : path[0];
+  // #/notes/living is the pages Memoria writes from the notes; #/notes/<id>/<place> opens a note where it was quoted.
+  const living = path[0] === 'living';
+  const id = asked || living ? undefined : path[0];
   const mode = asked ? 'voice' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
@@ -85,7 +89,10 @@ export default function NotesRegion({ path }: RegionProps) {
     <div className="screen notes-screen" data-area="notes">
       {/* On the list, capture is the hero; on one note it shrinks to the header. */}
       <ScreenHeader title="Notes" actions={id ? capture : undefined} />
-      {!id && (
+      {!id && !(living && path[1]) && (
+        <SegmentedControl label="Browse" options={[{ value: 'notes', label: 'Notes' }, { value: 'living', label: 'Living' }]} value={living ? 'living' : 'notes'} onChange={(next) => navigate(next === 'living' ? href('notes', 'living') : href('notes'), { replace: true })} />
+      )}
+      {!id && !living && (
         <section className="hero notes-hero" aria-label="Capture">
           <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
           {data && (
@@ -103,8 +110,10 @@ export default function NotesRegion({ path }: RegionProps) {
         {saved && <Button onClick={() => void undo()}>Undo</Button>}
       </div>
 
-      {!data ? null : id ? (
-        note ? <NoteDetail key={note.id} note={note} /> : (
+      {!data ? null : living ? (
+        <Suspense fallback={<p className="loading" role="status">Loading</p>}><Living path={path.slice(1)} /></Suspense>
+      ) : id ? (
+        note ? <NoteDetail key={`${note.id}/${path[1] ?? ''}`} note={note} at={path[1]} /> : (
           <>
             <BackToNotes />
             <EmptyState icon={NotePencilIcon} title="Note not found" description="It may have been removed by a reset." />

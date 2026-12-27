@@ -1,5 +1,7 @@
 // The turns of one page's update, as plain functions: what it is about now, the next thing to send and what to do with
-// the answer. The updater drives them; nothing here touches the network or storage.
+// the answer. The updater drives them; nothing here touches the network or storage. At the end, what the updater and
+// the screens say to each other.
+import { useSyncExternalStore } from 'react';
 import { once } from './apply';
 import { checkAnswer } from './check';
 import type { LivingCommand } from './commands';
@@ -34,3 +36,39 @@ export function answerCommand(answer: ReviseAnswer, built: Built, page: LivingPa
   const checked = checkAnswer({ steps: answer.steps }, built, page, living.lines, owner, answer.careful);
   return checked && { type: 'living.apply', pageId: page.id, steps: checked.steps, read: built.news.map((p) => p.id) };
 }
+
+/** Why the last update stopped short. */
+export type Problem = 'offline' | 'signed-out' | 'full' | 'busy' | 'off' | 'failed';
+
+export interface Status {
+  /** The page being updated now. */
+  running?: string;
+  problem?: Problem;
+}
+
+let status: Status = {};
+const listeners = new Set<() => void>();
+const asked = new Set<(pageId: string) => void>();
+
+export function setStatus(next: Status): void {
+  status = next;
+  for (const listener of listeners) listener();
+}
+
+export const getStatus = () => status;
+
+export const useStatus = (): Status =>
+  useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }, getStatus);
+
+/** "Update now". */
+export const askUpdate = (pageId: string) => {
+  for (const listener of asked) listener(pageId);
+};
+
+export const onAsked = (listener: (pageId: string) => void) => {
+  asked.add(listener);
+  return () => void asked.delete(listener);
+};

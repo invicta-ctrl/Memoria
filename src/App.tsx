@@ -61,7 +61,7 @@ type Shown = 'add' | 'more' | 'search';
 
 export function App() {
   const route = useRoute();
-  const { data, dispatch } = useAppData();
+  const { data, dispatch, subscribe } = useAppData();
   const main = useRef<HTMLElement>(null);
   // Re-renders at midnight, so the date and every "today" below it move on.
   useToday();
@@ -74,6 +74,16 @@ export function App() {
   // Before the paint, so a screen is never seen in the other theme's colors.
   useLayoutEffect(() => (theme ? applyTheme(theme) : undefined), [theme]);
   useEffect(watchKeyboard, []);
+  // Living notes are kept up to date from the first page on; until then none of their code is loaded.
+  const living = !!data?.living.pages.length;
+  const latest = useRef(data);
+  latest.current = data;
+  // `subscribe` and `dispatch` never change.
+  useEffect(() => {
+    if (!living) return;
+    const started = import('./living/updater').then((m) => m.start(latest.current!, subscribe, dispatch), () => undefined);
+    return () => void started.then((stop) => stop?.());
+  }, [living]);
 
   const checked = useRef(false);
   useEffect(() => {

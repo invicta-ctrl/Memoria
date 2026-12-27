@@ -1,7 +1,7 @@
 // The two capture sheets: typed text, and a recording with the words typed by hand.
 import { MicrophoneIcon, StopIcon, TrashIcon } from '../../components/icons';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, TextArea } from '../../components';
+import { Button, Switch, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { Found } from './parts';
@@ -20,22 +20,26 @@ function useCapture(draft: string, onDraft: (text: string) => void, onSaved: For
   const { dispatch } = useAppData();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Set before saving, so a private note is private from its first moment.
+  const [secret, setSecret] = useState(false);
   const save = async (source: 'text' | 'voice', durationSec?: number) => {
     if (busy) return;
     setBusy(true);
-    const result = await dispatch({ type: 'note.capture', text: draft, source, ...(durationSec ? { durationSec } : {}) });
+    const result = await dispatch({ type: 'note.capture', text: draft, source, ...(durationSec ? { durationSec } : {}), ...(secret ? { private: true } : {}) });
     setBusy(false);
     if (!result.ok) return setError(result.error.message);
     setError('');
+    setSecret(false);
     onDraft('');
     onSaved(result.id ?? '', draft);
   };
-  return { save, error, busy };
+  const privacy = <Switch label="Private" description="Never sent to AI." checked={secret} onCheckedChange={setSecret} />;
+  return { save, error, busy, privacy };
 }
 
 export function TextCapture({ draft, onDraft, onSaved }: FormProps) {
   const { data } = useAppData();
-  const { save, error, busy } = useCapture(draft, onDraft, onSaved);
+  const { save, error, busy, privacy } = useCapture(draft, onDraft, onSaved);
   const box = useRef<HTMLTextAreaElement>(null);
   // A frame later, so the sheet has noted which button to give the focus back to.
   useEffect(() => {
@@ -51,6 +55,7 @@ export function TextCapture({ draft, onDraft, onSaved }: FormProps) {
       <TextArea ref={box} data-first-focus label="Note" hint={HINT} error={error} value={draft} onChange={(e) => onDraft(e.target.value)} />
       {/* Save stays right under the box; what the parser finds grows below it and never pushes it away. */}
       <Button type="submit" variant="primary" block disabled={busy}>Save note</Button>
+      {privacy}
       <Found text={draft} people={data?.people ?? []} />
     </form>
   );
@@ -67,7 +72,7 @@ interface VoiceProps {
 
 export function VoiceCapture({ open, words, onWords, onSaved, onWriteInstead }: VoiceProps) {
   const { data } = useAppData();
-  const { save, error, busy } = useCapture(words, onWords, onSaved);
+  const { save, error, busy, privacy } = useCapture(words, onWords, onSaved);
   const { state, elapsed, start, stop, discard } = useRecorder();
   const { phase } = state;
   const record = useRef<HTMLButtonElement>(null);
@@ -137,6 +142,7 @@ export function VoiceCapture({ open, words, onWords, onSaved, onWriteInstead }: 
           <audio controls src={state.url} aria-label="Your recording" />
           <TextArea label="What you said" hint={HINT} error={error} value={words} onChange={(e) => onWords(e.target.value)} />
           <Button type="submit" variant="primary" block disabled={busy}>Save voice note</Button>
+          {privacy}
           <Found text={words} people={data?.people ?? []} />
         </form>
       )}

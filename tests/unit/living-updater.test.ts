@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeviceAdapter } from '../../src/core/data-adapter';
 import type { AppData } from '../../src/core/types';
-import { askUpdate, getStatus } from '../../src/living/status';
+import { askUpdate, getStatus } from '../../src/living/engine';
 import { createUpdater, PAGE_MS, QUIET_MS, type Deps } from '../../src/living/updater';
 import type { ReviseAnswer, ReviseRequest } from '../../src/living/wire';
 import { MemoryStorage, MemoryStore, seed } from './helpers';

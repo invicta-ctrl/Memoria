@@ -1,8 +1,9 @@
 // A person's profile: a compact card, then facts, with your own words kept apart from derived ones, then relations.
 import { useCallback, useRef, type ReactNode } from 'react';
 import { CaretRightIcon, LockIcon, WarningIcon } from '../../components/icons';
-import { GroupedList, GroupedRow, Meter, Pill, Sheet } from '../../components';
+import { buttonVariants, GroupedList, GroupedRow, Meter, Pill, Sheet } from '../../components';
 import { personLinks, RING_LABELS } from '../../core/rules';
+import { href } from '../../core/router';
 import type { AppData, Fact, Person } from '../../core/types';
 import { isFriction, KIND_LABELS } from './model';
 
@@ -56,6 +57,7 @@ export function Profile({ data, person, open, onClose, onSelect }: { data: AppDa
               ? <p className="meter-text"><span className="meter-label">Closeness</span><span className="meter-value">Not set</span></p>
               : <Meter label="Closeness" value={person.closeness} max={10} />}
           </section>
+          {!person.is_self && <a className={buttonVariants({ variant: 'secondary' })} href={href('notes', 'living', 'for', 'person', person.id)}>Keep a living note</a>}
           <Facts header="Your own facts" facts={own} />
           <div className={derived.length ? 'network-profile-derived' : undefined}>
             <Facts header="Derived facts" footer={<><WarningIcon size={14} /> Machine-made, not your words. Check before relying on them.</>} facts={derived} />

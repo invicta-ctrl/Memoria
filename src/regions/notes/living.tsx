@@ -9,10 +9,9 @@ import { href, navigate } from '../../core/router';
 import type { AppData } from '../../core/types';
 import { useToday } from '../../core/use-today';
 import { counted } from '../../living/counted';
-import { waiting } from '../../living/engine';
+import { askUpdate, useStatus, waiting, type Problem } from '../../living/engine';
 import { passagesFor } from '../../living/match';
 import { otherStores, readAll, readNotes, textKey, type Readable } from '../../living/sources';
-import { askUpdate, useStatus, type Problem } from '../../living/status';
 import { SECTIONS, type Change, type Line, type LivingPage, type PageKind, type Passage, type Section } from '../../living/types';
 import { formatWhen } from './logic';
 import './living.css';
@@ -374,11 +373,30 @@ export function LivingPageView({ data, page }: { data: AppData; page: LivingPage
   );
 }
 
-/** #/notes/living and #/notes/living/<id>. */
-export default function Living({ id }: { id?: string }) {
+/** A project's or a person's page, made on the way there if it is not there yet. */
+function Keep({ data, kind, about }: { data: AppData; kind?: string; about?: string }) {
+  const { dispatch } = useAppData();
+  const project = kind === 'project' ? data.focus.projects.find((p) => p.id === about) : undefined;
+  const person = kind === 'person' ? data.people.find((p) => p.id === about) : undefined;
+  const title = project?.name ?? person?.name;
+  useEffect(() => {
+    if (!title) return navigate(href('notes', 'living'), { replace: true });
+    const names = person?.handle ? [`@${person.handle}`] : [];
+    void dispatch({ type: 'living.create', kind: project ? 'project' : 'person', title, ref: about, names }).then((result) => {
+      navigate(result.ok ? href('notes', 'living', result.id!) : href('notes', 'living'), { replace: true });
+    });
+    // Once: the address is left at once.
+  }, []);
+  return <p className="loading" role="status">Loading</p>;
+}
+
+/** #/notes/living, #/notes/living/<id> and #/notes/living/for/<project or person>/<id>. */
+export default function Living({ path }: { path: string[] }) {
   const { data } = useAppData();
+  const [id, kind, about] = path;
   if (!data) return null;
   if (!id) return <LivingList data={data} />;
+  if (id === 'for') return <Keep data={data} kind={kind} about={about} />;
   const page = data.living.pages.find((p) => p.id === id);
   return page ? (
     <LivingPageView key={page.id} data={data} page={page} />

@@ -13,6 +13,8 @@
 .notes-filters > :first-child { flex: 2 1 12rem; }
 
 .notes-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 500; }
+/* Where a living note quoted from. Underlined too, so it is not told by color alone. */
+.notes-quoted { background: var(--accent-soft); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 /* Heavier than the words around it, so a tag, link or handle is not told apart by color alone. */
 .notes-token { color: var(--tint); font-weight: 700; }
 /* Why a search result is here, when its words are not in the note itself. */

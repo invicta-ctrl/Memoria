@@ -1,10 +1,11 @@
 import { CircleIcon, PencilIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { Button, GroupedList, GroupedRow, Meter } from '../../components';
+import { Button, buttonVariants, GroupedList, GroupedRow, Meter } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { dayKey } from '../../core/dates';
 import { KAWING_ACTIVE_LIMIT, kawingActiveCount, tasksInTrack } from '../../core/rules';
-import type { AppData, DayKey, Task, Track } from '../../core/types';
+import { href } from '../../core/router';
+import type { AppData, DayKey, Project, Task, Track } from '../../core/types';
 import { byDue, dueLabel, projectState, shortDay } from './logic';
 
 interface Actions {
@@ -100,7 +101,7 @@ function SetAside({ tasks, onEdit, run }: { tasks: Task[]; onEdit: (task: Task) 
 }
 
 /** One project: its name, its state in words, then what it holds. */
-function ProjectCard({ name, state, warn, note, children }: { name?: string; state: string; warn: boolean; note?: string; children?: ReactNode }) {
+function ProjectCard({ name, state, warn, note, about, children }: { name?: string; state: string; warn: boolean; note?: string; about?: Project; children?: ReactNode }) {
   const id = useId();
   return (
     <section className="card focus-project" aria-labelledby={name ? id : undefined}>
@@ -110,6 +111,13 @@ function ProjectCard({ name, state, warn, note, children }: { name?: string; sta
         {note && <p className="focus-about">{note}</p>}
       </div>
       {children}
+      {about && (
+        <p>
+          <a className={buttonVariants({ variant: 'secondary' })} href={href('notes', 'living', 'for', 'project', about.id)}>
+            Keep a living note<span className="visually-hidden"> on {about.name}</span>
+          </a>
+        </p>
+      )}
     </section>
   );
 }
@@ -141,7 +149,7 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
           const tasks = academicTasks.filter((t) => t.projectId === project.id && t.status === 'active');
           const state = projectState(tasks, today);
           return (
-            <ProjectCard key={project.id} name={project.name} state={state.text} warn={state.late} note={project.description}>
+            <ProjectCard key={project.id} name={project.name} state={state.text} warn={state.late} note={project.description} about={project}>
               {tasks.length > 0 && <ul className="focus-rows"><TaskRows tasks={tasks} today={today} onEdit={onEdit} run={academic.run} /></ul>}
             </ProjectCard>
           );
@@ -161,6 +169,7 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
             state={full ? `All ${KAWING_ACTIVE_LIMIT} slots in use` : `${free} ${free === 1 ? 'slot' : 'slots'} free`}
             warn={full}
             note={`At most ${KAWING_ACTIVE_LIMIT} active tasks. Delegated ones count.`}
+            about={inTrack(data, 'kawing')[0]}
           >
             {/* A limit, not progress: the bar is cut into its places. */}
             <div className="focus-slots" style={{ '--focus-slots': KAWING_ACTIVE_LIMIT } as CSSProperties}>
@@ -178,7 +187,7 @@ export function Projects({ data, today, onEdit, onAdd }: Actions & { data: AppDa
             <h2 id="focus-astral">Astral</h2>
           </div>
           {astral.notice}
-          <ProjectCard state={astralState.text} warn={astralState.late}>
+          <ProjectCard state={astralState.text} warn={astralState.late} about={inTrack(data, 'astral')[0]}>
             {astralActive.length > 0 && <ul className="focus-rows"><TaskRows tasks={astralActive} today={today} onEdit={onEdit} run={astral.run} /></ul>}
             <h3 className="focus-subhead">Pointers</h3>
             <ul className="focus-rows">

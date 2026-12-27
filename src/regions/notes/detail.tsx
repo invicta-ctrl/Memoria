@@ -1,7 +1,7 @@
 // One note: the person's own words first, what was added to them, and the box that appends more.
 import { BackIcon } from '../../components/icons';
-import { useState, type FormEvent } from 'react';
-import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
+import { useCallback, useState, type FormEvent } from 'react';
+import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, Switch, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
@@ -9,6 +9,7 @@ import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } 
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
 import type { Note } from '../../core/types';
+import { passagesOf, textKey } from '../../living/sources';
 import { formatWhen, noteMarks } from './logic';
 import { Found, Highlighted } from './parts';
 
@@ -21,7 +22,25 @@ export function BackToNotes() {
   );
 }
 
-export function NoteDetail({ note }: { note: Note }) {
+/** The text of a block with the quoted part marked, when a living note's "Open note" led here. */
+function Words({ text, at }: { text: string; at?: string }) {
+  // A long note is brought to the place once, so later typing does not move the page again.
+  const show = useCallback((mark: HTMLElement | null) => mark?.scrollIntoView({ block: 'center' }), []);
+  const piece = at ? passagesOf('', [{ text, date: '', by: 'me' }]).find((p) => textKey(p.id) === at)?.text : undefined;
+  if (!piece) return <Highlighted text={text} />;
+  const from = text.indexOf(piece);
+  return from < 0 ? (
+    <mark ref={show} className="notes-quoted"><Highlighted text={text} /></mark>
+  ) : (
+    <>
+      <Highlighted text={text.slice(0, from)} />
+      <mark ref={show} className="notes-quoted"><Highlighted text={piece} /></mark>
+      <Highlighted text={text.slice(from + piece.length)} />
+    </>
+  );
+}
+
+export function NoteDetail({ note, at }: { note: Note; at?: string }) {
   const { data, dispatch } = useAppData();
   const [version, setVersion] = useState<'own' | 'derived'>('own');
   const [thought, setThought] = useDraft(`thought:${note.id}`);
@@ -60,7 +79,7 @@ export function NoteDetail({ note }: { note: Note }) {
             {derived ? 'Derived version · not your words' : mixed ? authorLabel(block) : 'Captured'} · <time dateTime={block.at}>{formatWhen(block.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
             {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
           </p>
-          <p className="notes-text"><Highlighted text={block.text} /></p>
+          <p className="notes-text"><Words text={block.text} at={at} /></p>
           {derived && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
         </section>
       ))}
@@ -80,13 +99,14 @@ export function NoteDetail({ note }: { note: Note }) {
             {thoughts.map((entry) => (
               <li key={entry.id} className="notes-entry">
                 <p className="notes-muted num">Added thought · <time dateTime={entry.at}>{formatWhen(entry.at)}</time></p>
-                <p className="notes-text"><Highlighted text={entry.text} /></p>
+                <p className="notes-text"><Words text={entry.text} at={at} /></p>
               </li>
             ))}
           </ol>
         </section>
       )}
       <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
+      <Switch label="Private" description="Never sent to AI." checked={Boolean(note.private)} onCheckedChange={(on) => void dispatch({ type: 'note.setPrivate', noteId: note.id, private: on })} />
       {/* Nothing in common, nothing shown. */}
       {related.length > 0 && (
         <GroupedList header="Related notes">
