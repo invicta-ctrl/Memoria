@@ -16,7 +16,7 @@ export function blankData(now: Date): AppData {
     notes: [],
     topics: [],
     noteLinks: [],
-    people: [{ id: 'me', type: 'person', tags: ['person'], name: 'Me', groups: [], private: true, ring: 'self', facts: [] }],
+    people: [{ id: 'me', type: 'person', tags: ['person'], name: 'Me', groups: [], is_self: true, private: true, ring: 'self', facts: [] }],
     mind: emptyMind(now.toISOString()),
     core: { devices: [], vault: [], telemetry: [], audit: [], access: { read: true, write: false } },
     events: [],

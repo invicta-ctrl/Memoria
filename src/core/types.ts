@@ -295,7 +295,8 @@ export interface RhythmState {
 
 /* Focus */
 
-export type Track = 'academic' | 'kawing' | 'astral';
+/** 'own' is a project the person named, in none of the other three. */
+export type Track = 'academic' | 'kawing' | 'astral' | 'own';
 
 export interface Project {
   id: string;

@@ -330,7 +330,7 @@ export function createSeed(now: Date): AppData {
     for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'none', at: thought.at, day: note.date });
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
-  const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
+  const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral', own: 'none' };
   // The set-aside thesis leaves no memory behind it.
   for (const task of tasks.filter((t) => t.status === 'done' && t.projectId !== 'rca-thesis')) {
     const track = projects.find((p) => p.id === task.projectId)?.track ?? 'academic';

@@ -20,7 +20,7 @@ import finished from '@phosphor-icons/core/assets/regular/check-circle.svg?raw';
 import onTime from '@phosphor-icons/core/assets/regular/flag-checkered.svg?raw';
 import streak from '@phosphor-icons/core/assets/regular/flame.svg?raw';
 import overdue from '@phosphor-icons/core/assets/regular/warning-circle.svg?raw';
-import type { IconType } from '../../components/icons';
+import { CrosshairIcon, type IconType } from '../../components/icons';
 import type { Project } from '../../core/types';
 import { icon } from '../rhythm/parts/icons';
 
@@ -31,7 +31,7 @@ const BY_PROJECT: Record<string, IconType> = {
   'cele-psad': icon(buildings, buildingsFill),
   'rca-thesis': icon(cylinder, cylinderFill),
 };
-const BY_TRACK: Record<Project['track'], IconType> = { academic: BY_PROJECT.steeldes!, kawing: icon(store, storeFill), astral: icon(planet, planetFill) };
+const BY_TRACK: Record<Project['track'], IconType> = { academic: BY_PROJECT.steeldes!, kawing: icon(store, storeFill), astral: icon(planet, planetFill), own: CrosshairIcon };
 
 export const projectIcon = (project: Project | undefined): IconType => (project ? BY_PROJECT[project.id] ?? BY_TRACK[project.track] : BY_TRACK.academic);
 export const KawingIcon = BY_TRACK.kawing;

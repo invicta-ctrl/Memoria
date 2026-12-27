@@ -1,5 +1,6 @@
 // The Projects tab: every project as a row, and one project with its tasks. Also Kawing & Co.'s four places.
-import { GroupedList, GroupedRow, Button } from '../../components';
+import { useState } from 'react';
+import { GroupedList, GroupedRow, Button, Sheet } from '../../components';
 import { CaretLeftIcon, PlusIcon } from '../../components/icons';
 import { href, navigate } from '../../core/router';
 import { KAWING_ACTIVE_LIMIT, kawingActiveCount } from '../../core/rules';
@@ -8,6 +9,7 @@ import { FillRow } from '../rhythm/parts/FillRow';
 import { Head } from '../rhythm/parts/Head';
 import { KawingIcon } from './icons';
 import { byDue, byFinish } from './logic';
+import { ProjectForm } from './ProjectForm';
 import { projectRow, taskRow, type RowProps, type Run } from './rows';
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four'];
@@ -51,11 +53,12 @@ interface Props {
   onAdd: (scope: string) => void;
 }
 
-const TRACKS: [Track, string][] = [['academic', 'Academic'], ['kawing', 'Kawing & Co.'], ['astral', 'Astral']];
+/** The sections of the Projects tab, in order. Only one with a project in it shows. */
+export const TRACK_LABELS: Record<Track, string> = { own: 'Projects', academic: 'Academic', kawing: 'Kawing & Co.', astral: 'Astral' };
 
 const NewTask = ({ onClick }: { onClick: () => void }) => <Button icon={PlusIcon} aria-haspopup="dialog" onClick={onClick}>New task</Button>;
 
-const Pointers = ({ data }: { data: AppData }) => (
+const Pointers = ({ data }: { data: AppData }) => data.focus.pointers.length > 0 && (
   <GroupedList header="Pointers">
     {data.focus.pointers.map((p) => <GroupedRow key={p.id} title={p.title} subtitle={p.note} />)}
   </GroupedList>
@@ -63,17 +66,25 @@ const Pointers = ({ data }: { data: AppData }) => (
 
 export function Projects({ data, today, projects, tasksOf, openProject, onAdd }: Props) {
   const rowOf = (project: Project) => projectRow(project, tasksOf(project.id), today, () => openProject(project));
-  return TRACKS.map(([track, name]) => (
-    <section key={track} className="focus-block" aria-labelledby={`focus-${track}`}>
-      <Head title={name} id={`focus-${track}`}>
-        {/* Astral holds pointers; a task for it is added with the round button. */}
-        {track !== 'astral' && <NewTask onClick={() => onAdd(track)} />}
-      </Head>
-      <Rows label={`${name} projects`} rows={projects.filter((p) => p.track === track).map(rowOf)} />
-      {track === 'kawing' && <KawingCard data={data} />}
-      {track === 'astral' && <Pointers data={data} />}
-    </section>
-  ));
+  const [adding, setAdding] = useState(false);
+  const tracks = (Object.entries(TRACK_LABELS) as [Track, string][]).filter(([track]) => projects.some((p) => p.track === track));
+  return (
+    <>
+      {tracks.map(([track, name]) => (
+        <section key={track} className="focus-block" aria-labelledby={`focus-${track}`}>
+          <Head title={name} id={`focus-${track}`}>
+            {/* Astral holds pointers; a task for it is added with the round button. */}
+            {track !== 'astral' && <NewTask onClick={() => onAdd(track)} />}
+          </Head>
+          <Rows label={name === 'Projects' ? 'Your projects' : `${name} projects`} rows={projects.filter((p) => p.track === track).map(rowOf)} />
+          {track === 'kawing' && <KawingCard data={data} />}
+          {track === 'astral' && <Pointers data={data} />}
+        </section>
+      ))}
+      <Button block icon={PlusIcon} aria-haspopup="dialog" onClick={() => setAdding(true)}>New project</Button>
+      <Sheet open={adding} onOpenChange={setAdding} title="New project"><ProjectForm onAdded={() => setAdding(false)} /></Sheet>
+    </>
+  );
 }
 
 /** One project: what is open, then what was parked or finished, each with its way back. */

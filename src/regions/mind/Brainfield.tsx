@@ -129,7 +129,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
         />
         {layout === 'clusters' && (
           <ul className="mind-legend" aria-label="Pillar clusters">
-            {PILLARS.map((pillar) => (
+            {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => (
               <li key={pillar}>
                 <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
                 <span>{PILLAR_LABELS[pillar]} <span className="num">{groups[pillar].length}</span></span>

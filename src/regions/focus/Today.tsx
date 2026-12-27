@@ -89,7 +89,7 @@ export function Today({ data, thesis, today, path }: Props) {
     return (
       <div className="focus-tab">
         {list.length ? <Rows label="Tasks" rows={list.map((t) => taskRow(t, projectOf(t.projectId), today, () => openTask(t), run))} /> : <Button block onClick={() => add('new')}>New task</Button>}
-        <KawingCard data={data!} />
+        {data!.focus.projects.some((p) => p.track === 'kawing') && <KawingCard data={data!} />}
         <section className="focus-block" aria-labelledby="focus-next-projects">
           <Head title="Projects" id="focus-next-projects">
             <a className="focus-all" href={href('focus', 'projects')} onClick={(e) => { e.preventDefault(); navigate(href('focus', 'projects'), { replace: true }); }}>See all<span className="visually-hidden"> projects</span></a>
@@ -142,7 +142,7 @@ export function Today({ data, thesis, today, path }: Props) {
         )}
       </div>
 
-      {data && (
+      {data && (data.focus.tasks.length > 0 || thesis) && (
         <aside className="rhythm-aside" aria-label="This week in numbers">
           <Head title={`Finished, ${spanText(days[0]!, days[6]!)}`} />
           <FocusGrid data={data} thesis={thesis} today={today} days={days} />

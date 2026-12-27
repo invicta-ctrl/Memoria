@@ -19,7 +19,7 @@ describe('a new Memoria', () => {
     expect(isAppData(data)).toBe(true);
     expect(lists(data).filter(([path, list]) => !TOOLS.includes(path) && list.length).map(([path]) => path)).toEqual([]);
     expect(data.priority).toBeNull();
-    expect(data.people).toEqual([{ id: 'me', type: 'person', tags: ['person'], name: 'Me', groups: [], private: true, ring: 'self', facts: [] }]);
+    expect(data.people).toEqual([{ id: 'me', type: 'person', tags: ['person'], name: 'Me', groups: [], is_self: true, private: true, ring: 'self', facts: [] }]);
     expect(data.mind.nodes.every((n) => n.kind === 'hub')).toBe(true);
     expect(data.mind.edges).toEqual([]);
     expect(data.body.exercises.length).toBeGreaterThan(0);

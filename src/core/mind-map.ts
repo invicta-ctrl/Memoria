@@ -3,11 +3,13 @@
 // same thing. Run twice it gives the same nodes and edges. Workouts, tasks, people and hubs are left as they are.
 import { lead, thoughts } from './notes';
 import { foldName, linkNames, noteKeys } from './topics';
-import type { AppData, MindEdge, MindNode, MindState, Person, Pillar, RegionId, Topic } from './types';
+import type { AppData, MindEdge, MindNode, MindState, Person, Pillar, RegionId, Topic, Track } from './types';
 
 export const hubId = (region: RegionId) => `hub:${region}`;
 
 export const personNode = (person: Person, at: string): MindNode => ({ id: `person:${person.id}`, kind: 'person', label: person.name, region: 'network', pillar: 'people', createdAt: at, refId: person.id, private: person.private });
+/** A project's colour in Mind. One the person named says nothing about its pillar. */
+export const trackPillar = (track: Track): Pillar => (track === 'own' ? 'none' : track);
 
 /** Makes the topic for every [[link]] that names nothing yet, from its first use. */
 export function withTopics(data: AppData): AppData {
@@ -71,7 +73,7 @@ export function rebuildMind(data: AppData): MindState {
   const agreed = new Map<string, Set<Pillar>>();
   for (const note of data.notes) {
     const mine = [...keys.get(note.id)!];
-    const tracks = mine.flatMap((key) => projects.get(key)?.track ?? []);
+    const tracks = mine.flatMap((key) => { const project = projects.get(key); return project ? trackPillar(project.track) : []; });
     const pillar = tracks.length ? only(tracks) : mine.some((key) => key.startsWith('person:')) ? 'people' : undefined;
     if (!pillar) continue;
     direct.set(note.id, pillar);
@@ -105,7 +107,7 @@ export function rebuildMind(data: AppData): MindState {
   for (const [key, { at, pillars }] of named) {
     if (key.startsWith('tag:')) node({ id: key, kind: 'tag', label: `#${key.slice(4)}`, region: 'mind', pillar: only(pillars), createdAt: at });
     const project = projects.get(key);
-    if (project) node({ id: key, kind: 'project', label: project.name, region: 'focus', pillar: project.track, createdAt: at, refId: project.id });
+    if (project) node({ id: key, kind: 'project', label: project.name, region: 'focus', pillar: trackPillar(project.track), createdAt: at, refId: project.id });
     const person = key.startsWith('person:') && !nodes.has(key) ? data.people.find((p) => `person:${p.id}` === key) : undefined;
     if (person) {
       node(personNode(person, at));
