@@ -45,9 +45,25 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'me.save': { type: 'me.save', me: { nickname: 'x' } },
   'person.save': { type: 'person.save', person: { ...seed().people[1]!, name: 'Renamed Fixture' } },
   'agents.setAccess': { type: 'agents.setAccess', write: true },
+  'topic.rename': { type: 'topic.rename', topicId: 'topic-price-sheet', name: 'Prices' },
+  'topic.addName': { type: 'topic.addName', topicId: 'topic-price-sheet', name: 'Price list' },
+  'topic.removeName': { type: 'topic.removeName', topicId: 'topic-price-sheet', name: 'Price sheet' },
+  'topic.merge': { type: 'topic.merge', topicId: 'topic-price-sheet', intoId: 'topic-rca-thesis-matrix' },
+  'link.accept': { type: 'link.accept', noteId: 'note-1', to: 'topic:topic-price-sheet', why: 'x' },
+  'link.dismiss': { type: 'link.dismiss', noteId: 'note-1', to: 'note:note-2', why: 'x' },
+  'link.undo': { type: 'link.undo', linkId: 'link:note-1>topic:topic-price-sheet' },
 };
 
 const mine = (data: AppData) => data.notes.flatMap((n) => n.blocks.filter((b) => b.by === 'me').map((b) => JSON.stringify([n.id, b])));
+
+describe('topics and suggested links', () => {
+  it('change no note at all', () => {
+    const before = seed();
+    let data = before;
+    for (const type of ['link.accept', 'link.dismiss', 'link.undo', 'topic.addName', 'topic.rename', 'topic.merge'] as const) data = apply(data, EVERY[type]);
+    expect(data.notes).toEqual(before.notes);
+  });
+});
 
 describe('the person\u2019s own words', () => {
   it.each(Object.values(EVERY))('stay exactly as they were through $type', (command) => {

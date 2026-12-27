@@ -1,6 +1,5 @@
-// One note: the person's own words first, what was added to them, and the box that appends more.
-import { BackIcon } from '../../components/icons';
-import { useState, type FormEvent } from 'react';
+// One note: the person's own words first, what it is joined to, what was added, and the box that appends more.
+import { useMemo, useState, type FormEvent } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
@@ -8,18 +7,13 @@ import { useDraft } from '../../core/drafts';
 import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } from '../../core/notes';
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
+import { suggestionsFor } from '../../core/suggest';
+import { noteKeys } from '../../core/topics';
 import type { Note } from '../../core/types';
-import { formatWhen, noteMarks } from './logic';
-import { Found, Highlighted } from './parts';
-
-export function BackToNotes() {
-  return (
-    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={href('notes')}>
-      <BackIcon size={18} />
-      All notes
-    </a>
-  );
-}
+import { Decide } from './decide';
+import { formatWhen, noteMarks, subjectHref } from './logic';
+import { NoteMap } from './map';
+import { BackToNotes, Found, Highlighted } from './parts';
 
 export function NoteDetail({ note }: { note: Note }) {
   const { data, dispatch } = useAppData();
@@ -27,8 +21,14 @@ export function NoteDetail({ note }: { note: Note }) {
   const [thought, setThought] = useDraft(`thought:${note.id}`);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const related = relatedNotes(data?.notes ?? [], note);
-  const marks = noteMarks(note, data?.people ?? []);
+  const all = data!;
+  const marks = useMemo(() => noteMarks(note, all), [note, all]);
+  const suggested = useMemo(() => suggestionsFor(all, note), [all, note]);
+  // A note already linked or suggested above is not listed a second time.
+  const related = useMemo(() => {
+    const shown = new Set([...noteKeys(all).get(note.id)!, ...suggested.map((s) => s.to)]);
+    return relatedNotes(all.notes, note).filter((r) => !shown.has(`note:${r.note.id}`));
+  }, [all, note, suggested]);
   const thoughts = thoughtsOf(note);
   const machine = derivedVersion(note);
   const derived = version === 'derived' ? machine : undefined;
@@ -67,12 +67,13 @@ export function NoteDetail({ note }: { note: Note }) {
       {marks.length > 0 && (
         <ul className="notes-meta" aria-label="Tags, people and links">
           {marks.map((mark) => (
-            <li key={mark.label}>
+            <li key={mark.href ?? mark.label}>
               {mark.href ? <a className={buttonVariants({ variant: 'secondary' })} href={mark.href}>{mark.label}</a> : <Pill tone="accent">{mark.label}</Pill>}
             </li>
           ))}
         </ul>
       )}
+      <NoteMap noteId={note.id} />
       {thoughts.length > 0 && (
         <section aria-labelledby="notes-thoughts">
           <h2 className="group-header" id="notes-thoughts">Added thoughts</h2>
@@ -87,6 +88,22 @@ export function NoteDetail({ note }: { note: Note }) {
         </section>
       )}
       <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
+      <form className="notes-composer" onSubmit={add}>
+        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
+        <Found text={thought} people={all.people} />
+        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
+      </form>
+      <Decide
+        heading="Suggested links"
+        items={suggested.map(({ to, title, why }) => ({
+          noteId: note.id,
+          to,
+          why,
+          title,
+          subtitle: why,
+          href: to.startsWith('note:') ? href('notes', to.slice(5)) : subjectHref(to),
+        }))}
+      />
       {/* Nothing in common, nothing shown. */}
       {related.length > 0 && (
         <GroupedList header="Related notes">
@@ -95,11 +112,6 @@ export function NoteDetail({ note }: { note: Note }) {
           ))}
         </GroupedList>
       )}
-      <form className="notes-composer" onSubmit={add}>
-        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
-        <Found text={thought} people={data?.people ?? []} />
-        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
-      </form>
     </div>
   );
 }

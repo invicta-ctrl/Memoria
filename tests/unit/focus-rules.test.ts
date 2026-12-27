@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readBackup } from '../../src/core/backup';
 import type { Command } from '../../src/core/commands';
-import { readBackup, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { dayShare, finishedByMonth, finishingStreak, onTime, overdue, projectShare, sampleThesis } from '../../src/core/focus';
 import type { AppData, Task } from '../../src/core/types';
 import { visible } from '../../src/core/visible';
@@ -191,6 +191,6 @@ describe('the sample thesis', () => {
 it('opens data saved by the version before amounts, unchanged', () => {
   const data = seed();
   data.focus.tasks = data.focus.tasks.map(({ target: _, unit: _unit, step: _step, amount: _amount, ...t }) => t);
-  const opened = readBackup(JSON.stringify({ version: SCHEMA_VERSION, data }));
+  const opened = readBackup(JSON.stringify({ version: 6, data }));
   expect(opened.ok && opened.data.focus.tasks).toEqual(data.focus.tasks);
 });

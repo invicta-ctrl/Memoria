@@ -1,6 +1,7 @@
 // Sample data for the Phase 0 shell. Everything here is made up: the people, notes, meals, numbers and devices.
 // Dates are computed from `now`, so the sample always looks current.
 import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
+import { withMap } from './mind-map';
 import { addToMind, emptyMind, personNode } from './neural-bus';
 import { lead, thoughts } from './notes';
 import { parseInput } from './parse-input';
@@ -350,8 +351,8 @@ export function createSeed(now: Date): AppData {
   const history: MemoryEvent[] = [];
   const event = (fields: Omit<MemoryEvent, 'id' | 'day'> & { day: DayKey }) => history.push({ id: `evt-seed-${history.length + 1}`, ...fields });
   for (const note of notes) {
-    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: lead(note).text.slice(0, 60), pillar: 'mind', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
-    for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'mind', at: thought.at, day: note.date });
+    event({ kind: 'note.captured', region: 'notes', refId: note.id, title: lead(note).text.slice(0, 60), pillar: 'none', tags: note.tags, links: note.links, handles: note.handles, at: note.createdAt, day: note.date });
+    for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'none', at: thought.at, day: note.date });
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
   const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
@@ -367,14 +368,16 @@ export function createSeed(now: Date): AppData {
     nodes: [...base.nodes, ...people.map((p) => personNode(p, createdAt))],
     edges: people.map((p) => ({ id: `person:${p.id}>hub:network`, source: `person:${p.id}`, target: 'hub:network', kind: 'belongs' })),
   };
-  const mind = history.reduce((graph, e) => addToMind(graph, e, people), withPeople);
+  // Finished workouts and tasks here; the notes are mapped from the records at the end.
+  const mind = history.reduce(addToMind, withPeople);
 
   const sleep: SleepLog[] = lastDays(today, 14).map((date, i) => {
     const hours = date === today ? 7.5 : ([8, 7.5, 6, 8.2, 7, 8.5, 6.2][i % 7] as number);
     return { date, hours, quality: hours >= 7.5 ? 'sharp' : hours >= 6.5 ? 'ok' : 'foggy' };
   });
 
-  return {
+  // The map comes last, once every record it is built from is in place.
+  return withMap({
     settings: { theme: 'system', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 140 },
     priority: { date: today, title: 'Finish the beam design problem set', done: false, taskId: 'task-steel-1' },
     sleep,
@@ -401,6 +404,8 @@ export function createSeed(now: Date): AppData {
       ],
     },
     notes: notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    topics: [],
+    noteLinks: [],
     people,
     mind,
     core: {
@@ -425,5 +430,5 @@ export function createSeed(now: Date): AppData {
       access: { read: true, write: false },
     },
     events: history.slice(-50),
-  };
+  });
 }

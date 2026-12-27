@@ -1,6 +1,42 @@
-import { Pill } from '../../components';
+import { buttonVariants, GroupedRow, Pill } from '../../components';
+import { BackIcon } from '../../components/icons';
+import { formatClock } from '../../core/countdown';
+import { lead, thoughts } from '../../core/notes';
 import { parseInput } from '../../core/parse-input';
-import type { Person } from '../../core/types';
+import type { Origin } from '../../core/recall';
+import { href } from '../../core/router';
+import type { Note, Person } from '../../core/types';
+import { formatWhen, FOUND_IN } from './logic';
+
+export function BackToNotes() {
+  return (
+    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={href('notes')}>
+      <BackIcon size={18} />
+      All notes
+    </a>
+  );
+}
+
+/** A note in a list: its first words, when it was saved and what it holds. `origin` says where a search found it. */
+export function NoteRow({ note, origin }: { note: Note; origin?: Origin }) {
+  const found = origin && FOUND_IN[origin];
+  return (
+    <GroupedRow
+      href={href('notes', note.id)}
+      title={<span className="notes-clamp"><Highlighted text={lead(note).text} /></span>}
+      subtitle={
+        <>
+          {found && <span className="notes-origin">{found}</span>}
+          <span className="num">
+            <time dateTime={note.createdAt}>{formatWhen(note.createdAt)}</time>
+            {note.source === 'voice' && ` · Voice${note.durationSec === undefined ? '' : ` ${formatClock(note.durationSec)}`}`}
+            {thoughts(note).length > 0 && ` · ${thoughts(note).length} added`}
+          </span>
+        </>
+      }
+    />
+  );
+}
 
 /** The text as typed, with its #tags, [[links]] and @handles picked out. */
 export function Highlighted({ text }: { text: string }) {

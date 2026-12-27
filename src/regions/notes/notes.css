@@ -51,7 +51,8 @@
 .notes-words.card { border: var(--hairline-width) dashed var(--line-strong); background: var(--surface-2); box-shadow: none; }
 .notes-words.card .notes-text { margin-bottom: var(--space-2); font-size: var(--text-md); }
 
-/* Stays above the dock, and above the on-screen keyboard while typing. */
+/* While in use it stays above the dock and the on-screen keyboard. Otherwise it keeps its place and covers nothing. */
+.notes-composer:not(:focus-within) { position: static; }
 .notes-composer {
   position: sticky;
   bottom: calc(var(--dock-height) + env(safe-area-inset-bottom) + var(--space-4) + var(--vv-keyboard-offset));
@@ -70,3 +71,27 @@
 @media (min-width: 768px) {
   .notes-composer { bottom: calc(var(--vv-keyboard-offset) + var(--space-4)); }
 }
+
+/* Four ways in, each with its count, in the segmented look and still four across at 320px. */
+.notes-browse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--secondary); box-shadow: inset 0 0 0 var(--hairline-width) var(--hairline); }
+.notes-browse a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--tap); border-radius: var(--radius-pill); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; line-height: 1.25; text-decoration: none; }
+.notes-browse a[aria-current] { background: var(--current); box-shadow: inset 0 0 0 var(--hairline-width) var(--current-edge); color: var(--on-current); }
+.notes-browse .num { font-size: var(--text-xs); }
+.notes-loose { align-self: flex-start; }
+.notes-loose[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+
+.notes-subject { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.notes-subject > div { min-width: 0; overflow-wrap: anywhere; }
+.notes-subject-title { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; line-height: 1.15; text-wrap: balance; }
+
+/* Link and Not related sit under the words they are about. */
+.notes-decide { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top)); }
+.notes-decide > .notes-saved { margin-bottom: var(--space-2); }
+.notes-decide > .notes-saved:not(:has(button)), .notes-decide > .notes-problem:empty { position: absolute; margin: 0; }
+.notes-answer { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
+
+/* Held still: the drawing takes no wheel or drag, so the page scrolls over it. */
+.notes-map { position: relative; height: clamp(12rem, 28svh, 15rem); padding: 0; overflow: hidden; }
+
+.notes-names { margin: 0; padding: 0; list-style: none; }
+.notes-names li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); overflow-wrap: anywhere; }
