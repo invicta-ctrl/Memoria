@@ -310,6 +310,11 @@ export class DeviceAdapter implements DataAdapter {
   }
 
   readonly sync: LocalSync = {
+    count: () => this.run(async () => {
+      await this.current();
+      await this.follow();
+      return this.saved?.sync?.outbox.length ?? 0;
+    }),
     peek: () => this.run(async () => {
       await this.current();
       await this.follow();

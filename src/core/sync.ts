@@ -12,7 +12,7 @@ import { EVENT_CAP, fuelDay } from './neural-bus';
 import { assemble, difference, identity, SINGLES, type Change, type Layout, type StoredRow } from './rows';
 import { emptyMuscleSets, hardest, KAWING_ACTIVE_LIMIT, kawingActiveCount } from './rules';
 import { createSeed } from './seed-data';
-import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from './shared';
+import { isLocal, MAX_DAY, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from './shared';
 import { foldTopic } from './topic-commands';
 import { foldName, linkId, topicNames } from './topics';
 import { MUSCLE_GROUPS } from './types';
@@ -698,6 +698,8 @@ export interface Taken {
 
 /** The adapter's side of a round. Each step waits its turn with the changes, and none uses the network. */
 export interface LocalSync {
+  /** How many changes wait to be sent; 0 while not joined. */
+  count(): Promise<number>;
   /** null while nothing can be saved. */
   peek(): Promise<Held | null>;
   /** The server took what `peek` gave: the outbox up to `seq` is done, and `base` is what it holds now. */
@@ -706,15 +708,24 @@ export interface LocalSync {
   take(taken: Taken): Promise<boolean>;
 }
 
-export type RoundResult = { ok: true; waiting: number; lost: number } | { ok: false; reason: 'newer' | 'full' | 'damaged' | 'later' | 'volatile' };
+export type RoundResult = { ok: true; waiting: number; lost: number } | { ok: false; reason: 'newer' | 'full' | 'big' | 'damaged' | 'later' | 'volatile' };
 
 const TURNS = 10;
 const PART_ROWS = 300;
 const PART_SIZE = 400 * 1024;
 
+/** What waits, as one push; null when there is nothing, or no base to compare with. */
+export function pushOf({ layout, base, record, device }: Held): SyncRequest | null {
+  if (!record || !base) return null;
+  const rows = stamp(outgoing(base, layout), record.outbox);
+  return rows.length ? { device, epoch: record.epoch, since: record.since, version: SCHEMA_VERSION, push: { seq: record.seq, rows } } : null;
+}
+
 /** Sends a push, in parts when it is large. */
-async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], seq: number): Promise<SyncAnswer> {
+async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], seq: number): Promise<SyncAnswer | { state: 'big' }> {
   if (!rows.length) return exchange(request);
+  // Parts that can never all fit would use up the day, every day, and stop the other devices too.
+  if (rows.length * STAGED_COST > MAX_DAY) return { state: 'big' };
   const parts: WireRow[][] = [[]];
   let size = 0;
   for (const row of rows) {

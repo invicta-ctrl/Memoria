@@ -142,7 +142,7 @@ export default function Setup({ only, data }: { only: 'all' | 'profile'; data: A
     );
   }
   return (
-    <Step mark at={at} title={profile.name ? `You’re all set, ${profile.name.split(' ')[0]}` : 'You’re all set'} lead="What you see next is sample data until you add your own. It stays on this device for now." next="Open Memoria" busy={busy} error={error} onNext={() => void finish()} onBack={back} />
+    <Step mark at={at} title={profile.name ? `You’re all set, ${profile.name.split(' ')[0]}` : 'You’re all set'} lead="What you see next is sample data until you add your own." next="Open Memoria" busy={busy} error={error} onNext={() => void finish()} onBack={back} />
   );
 }
 
