@@ -25,9 +25,9 @@ export type LivingCommand =
   | { type: 'living.use'; pageId: string; passageId: string }
   /**
    * The updater's offline pass, with no model: `passages` are all the page is about now, `gone` the ids of passages it
-   * quotes that are no longer there.
+   * quotes that are no longer there. A paused page is given no passages, so it only loses what is gone.
    */
-  | { type: 'living.refresh'; pageId: string; passages: Passage[]; gone: string[] }
+  | { type: 'living.refresh'; pageId: string; passages?: Passage[]; gone: string[] }
   /** The updater's answer for one new passage: checked steps, or the passage set aside. */
   | { type: 'living.apply'; pageId: string; steps: Step[]; read: string[]; aside?: Passage[] };
 
@@ -103,6 +103,7 @@ export function changeLiving(data: AppData, command: LivingCommand, ctx: Command
     case 'living.refresh': {
       const gone = new Set(command.gone);
       let next = gone.size ? sweep(living, (p) => gone.has(p.id), how) : living;
+      if (!command.passages) return to(next);
       next = copyLines(next, page!.id, command.passages, how);
       return to(attachRepeats(next, page!.id, command.passages.filter((p) => !how.isPrivate(p.source))));
     }
