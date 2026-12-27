@@ -3,6 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"],
+    "moduleSuffixes": [".worker", ""],
     "tsBuildInfoFile": "node_modules/.tmp/worker.tsbuildinfo"
   },
   "include": ["worker"]

@@ -118,7 +118,7 @@ export function noteStore(notes: () => Note[], watch: SourceStore['watch']): Sou
 
 /** The stores beside the notes. Connected folders and imported files are returned from here. */
 export async function otherStores(): Promise<SourceStore[]> {
-  return [];
+  return [(await import('./files')).library.store];
 }
 
 export interface Readable {
