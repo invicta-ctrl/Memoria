@@ -229,6 +229,18 @@ test('Mind shows topics, finds one by an old name, and draws suggestions only wh
   await expect.poll(async () => (await dots(page, '.mind-graph-canvas')).length).toBe(count);
 });
 
+test('Mind keeps its nodes where they were between visits', async ({ page }) => {
+  await openApp(page, '/#/mind');
+  await expect(page.locator('.mind-graph-canvas canvas')).toHaveCount(1);
+  const places = async () => new Map((await dots(page, '.mind-graph-canvas')).map((d) => [d.id, `${Math.round(d.x)},${Math.round(d.y)}`]));
+  await expect.poll(async () => (await places()).size).toBeGreaterThan(7);
+  const before = await places();
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await expect(page.getByRole('region', { name: 'Capture' })).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/mind'; });
+  await expect.poll(places).toEqual(before);
+});
+
 for (const theme of ['dark', 'light'] as const) {
   test(`the note, topic and browse screens pass in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });

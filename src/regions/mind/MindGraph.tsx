@@ -8,11 +8,14 @@ import { memoryNodes, mindByPillar, PILLAR_LABELS, pillarToken } from '../../cor
 import { namedEverywhere } from '../../core/suggest';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState, type Pillar } from '../../core/types';
-import { linkCounts, neighbours } from './graph-layout';
+import { linkCounts, neighbours, type Point } from './graph-layout';
 import { createGraph, type GraphView } from './graph-view';
 import { NodeRow } from './NodeRow';
 
 type Filter = Pillar | 'tags';
+
+/** Where each node was last drawn, so that the map holds still between visits while the app is open. */
+const places = new Map<string, Point>();
 
 /** The canvas host carries its view as `.graph`, so a browser test can ask `graph.dots()` where each node is. */
 type Host = HTMLDivElement & { graph?: GraphView };
@@ -86,7 +89,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     const made = createGraph(host, (id) => {
       setSelected(id);
       if (!id) setOnly(false);
-    });
+    }, places);
     host.graph = made;
     setView(made);
     return () => {

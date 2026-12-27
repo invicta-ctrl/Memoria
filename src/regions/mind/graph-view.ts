@@ -135,7 +135,8 @@ interface Press {
   offset: Point; // from the pointer to the node's centre, in graph units
 }
 
-export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void): GraphView {
+/** `known` holds where nodes were, and takes where they are when the view is disposed. */
+export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void, known = new Map<string, Point>()): GraphView {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab';
@@ -145,7 +146,6 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
   let colors: ReturnType<typeof readColors> | null = null;
   let sim: Sim | null = null;
   let key = '';
-  const known = new Map<string, Point>(); // where hidden nodes were, so they come back there
   let links = new Map<string, number>();
   let top = new Set<string>();
   let camera: Camera = { x: 0, y: 0, k: 1 };
@@ -534,6 +534,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     },
     dispose() {
       disposed = true;
+      // Hidden nodes come back where they were, also on the next visit.
+      for (const [id, p] of sim?.points ?? []) known.set(id, { ...p });
       cancelAnimationFrame(request);
       request = 0;
       resize.disconnect();
