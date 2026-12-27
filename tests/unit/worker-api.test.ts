@@ -434,7 +434,10 @@ describe('the PC', () => {
   });
 });
 
-const hashed = async (text: string) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).toString('base64url');
+const hashed = async (text: string) => {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...digest)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+};
 const sessionOf = (cookie: string) => hashed(/__Host-memoria=([^;]+)/.exec(cookie)![1]!);
 const NEW = 'new@example.com';
 const put = (app: ReturnType<typeof memoria>, cookie: string, more: object = {}) => app.ask('/api/email', { method: 'PUT', body: { email: NEW, code: app.last(), key: KEY, ...more }, cookie });

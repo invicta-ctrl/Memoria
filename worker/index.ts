@@ -114,7 +114,7 @@ export class OwnerObject extends DurableObject<Env> {
    * Counts the request, keeps the code if it is to be sent, and says whether to send it. For signing in and
    * recovering, nothing in the answer depends on whose address was given.
    */
-  async requestCode(use: CodeUse, email: string, code: string, client: string, session: string): Promise<{ state: 'exists' | 'signed-out' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
+  async requestCode(use: CodeUse, email: string, code: string, client: string, session: string): Promise<{ state: 'exists' } | { state: 'signed-out' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
     const salt = crypto.randomUUID();
     const hash = await codeHash(salt, use, email, code);
     // Nothing from here on waits, so two requests cannot both pass a limit, and a session that ended is seen.
