@@ -63,8 +63,11 @@ function toVersion6(data: AppData): AppData {
   return { ...data, rhythm: { ...data.rhythm, habits, logs: [] } };
 }
 
+/** Keeps living notes: pages of their own, their lines and history. Nothing that was there changes. */
+const addLiving = (data: AppData): AppData => ({ ...data, living: { pages: [], lines: [], changes: [] } });
+
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, addLiving];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 

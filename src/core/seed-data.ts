@@ -397,6 +397,7 @@ export function createSeed(now: Date): AppData {
       ],
     },
     notes: notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    living: { pages: [], lines: [], changes: [] },
     people,
     mind,
     core: {

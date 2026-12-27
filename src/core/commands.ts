@@ -1,5 +1,6 @@
 // Every change to the data is a Command. applyCommand holds the rules, so the Phase 1 server can run the
 // same function and the UI does not change.
+import { changeLiving, keepOut, type LivingCommand } from '../living/commands';
 import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
 import { changeHabits, type HabitCommand } from './habit-commands';
 import { tickDay } from './habits';
@@ -18,7 +19,9 @@ export type Command =
   | { type: 'settings.update'; patch: Partial<Settings> }
   /** Replaces the whole profile card, so a detail that is left out is gone. */
   | { type: 'me.save'; me: Me }
-  | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
+  | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey; private?: boolean }
+  /** Keeps a note from every model, or lets it be read again. Its words stay as they are. */
+  | { type: 'note.setPrivate'; noteId: string; private: boolean }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
   | { type: 'plan.start'; setup: Extract<PlanMark, { kind: 'setup' }>; split: SplitSession[]; exercises: Exercise[] }
@@ -42,6 +45,7 @@ export type Command =
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
   | HabitCommand
+  | LivingCommand
   | { type: 'reset.complete'; minutes: number }
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string }
   | { type: 'task.complete'; taskId: string }
@@ -190,7 +194,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const date = command.date ?? today;
       const derived = command.derived?.trim();
       const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
-      const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
+      const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec), ...optional('private', command.private) };
       const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
@@ -213,6 +217,30 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
       const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
+    }
+    case 'note.setPrivate': {
+      const note = data.notes.find((n) => n.id === command.noteId);
+      if (!note) return fail('not_found', 'That note no longer exists.');
+      const { private: _, ...open } = note;
+      const notes = data.notes.map((n) => (n.id === note.id ? (command.private ? { ...open, private: true } : open) : n));
+      // At once, so that no page holds a private note's words even for a moment.
+      const next = { ...data, notes };
+      return done(command.private ? keepOut(next, note.id, ctx) : next, [], note.id);
+    }
+    case 'living.create':
+    case 'living.rename':
+    case 'living.pause':
+    case 'living.delete':
+    case 'living.correct':
+    case 'living.remove':
+    case 'living.choose':
+    case 'living.putBack':
+    case 'living.seen':
+    case 'living.use':
+    case 'living.refresh':
+    case 'living.apply': {
+      const result = changeLiving(data, command, ctx);
+      return 'message' in result ? fail(result.code, result.message) : done(result.data, [], result.id);
     }
     case 'plan.start': {
       const { setup, split, exercises } = command;

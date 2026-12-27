@@ -1,4 +1,5 @@
 // Domain types for every region. Everything here is plain JSON so the Phase 1 API can carry it unchanged.
+import type { LivingState } from '../living/types';
 import type { HABIT_ICONS } from './habit-commands';
 
 export type RegionId = 'pulse' | 'mind' | 'notes' | 'body' | 'rhythm' | 'focus' | 'network';
@@ -521,6 +522,8 @@ export interface AppData {
   rhythm: RhythmState;
   focus: FocusState;
   notes: Note[];
+  /** Pages that Memoria writes from the notes. They are never notes themselves. */
+  living: LivingState;
   people: Person[];
   mind: MindState;
   core: CoreState;
