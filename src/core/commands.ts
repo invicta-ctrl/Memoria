@@ -3,8 +3,9 @@
 import { addDays, dayKey, isDayKey, weekday, weekStart } from './dates';
 import { changeHabits, type HabitCommand } from './habit-commands';
 import { tickDay } from './habits';
-import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
+import { addToMind, applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
+import { derivedVersion, noteTitle } from './notes';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
@@ -21,6 +22,8 @@ export type Command =
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
+  /** The words of a voice note: a machine's from the recording, once, or the person's own writing of them. */
+  | { type: 'note.addWords'; noteId: string; text: string; by: 'ai' | 'me' }
   | { type: 'plan.start'; setup: Extract<PlanMark, { kind: 'setup' }>; split: SplitSession[]; exercises: Exercise[] }
   | { type: 'plan.mark'; mark: PlanMark }
   | { type: 'plan.unmark'; markId: string }
@@ -184,21 +187,22 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
 
     case 'note.capture': {
       const own = command.text.trim();
-      if (!own) return fail('invalid', 'The note is empty.');
+      // A recording is a note before it has words.
+      if (!own && !(command.source === 'voice' && command.durationSec)) return fail('invalid', 'The note is empty.');
       const id = ctx.newId('note');
       const { tags, links, handles } = parseInput(own);
       const date = command.date ?? today;
       const derived = command.derived?.trim();
       const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
       const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
-      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'mind', tags, links, handles, day: date })];
+      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60) || 'Voice note', pillar: 'mind', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
     case 'note.undoCapture': {
       // The one way a note leaves: taking back what was saved a moment ago. AI tools do not get it.
       const note = data.notes.find((n) => n.id === command.noteId);
       if (!note) return fail('not_found', 'That note no longer exists.');
-      const untouched = note.blocks.every((b) => b.kind !== 'thought');
+      const untouched = note.blocks.every((b) => b.kind !== 'thought') && note.blocks.filter((b) => b.by === 'me').length < 2;
       if (!untouched || note !== data.notes[0] || ctx.now.getTime() - Date.parse(note.createdAt) > UNDO_MS) return fail('invalid', 'That note is no longer the one just saved, so it stays.');
       return done(withoutNote(data, note));
     }
@@ -213,6 +217,25 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
       const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'mind', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
+    }
+    case 'note.addWords': {
+      const note = data.notes.find((n) => n.id === command.noteId);
+      if (!note || note.source !== 'voice') return fail('not_found', 'That voice note no longer exists.');
+      const text = command.text.trim();
+      if (!text) return fail('invalid', 'Write the words first.');
+      const machine = command.by === 'ai';
+      if (machine && derivedVersion(note)) return fail('invalid', 'That note has its words already.');
+      const id = ctx.newId('words');
+      const block: TextBlock = machine ? { id, kind: 'derived', by: 'ai', text, at, from: { name: 'your voice' } } : { id, kind: 'original', by: 'me', text, at };
+      // What was said counts like what was typed: the same plain rules read its tags, people and links. No model files anything.
+      const parsed = parseInput(text);
+      const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+      const next: Note = { ...note, blocks: [...note.blocks, block], tags: merge(note.tags, parsed.tags), links: merge(note.links, parsed.links), handles: merge(note.handles, parsed.handles) };
+      // Mind shows the note by its words. Nothing else happened, so no event is kept and no habit is ticked.
+      const node = `note:${note.id}`;
+      const named = { ...data.mind, nodes: data.mind.nodes.map((n) => (n.id === node ? { ...n, label: noteTitle(next).slice(0, 60) } : n)) };
+      const mind = addToMind(named, { id, at: note.createdAt, day: note.date, kind: 'note.captured', region: 'notes', refId: note.id, title: noteTitle(next), pillar: 'mind', ...parsed }, data.people);
+      return done({ ...data, notes: data.notes.map((n) => (n.id === note.id ? next : n)), mind }, [], id);
     }
     case 'plan.start': {
       const { setup, split, exercises } = command;

@@ -6,9 +6,11 @@ import { useAppData } from '../../core/data-context';
 import { returnToDraft, useDraft } from '../../core/drafts';
 import { lead, thoughts } from '../../core/notes';
 import { searchNotes } from '../../core/recall';
+import { deleteRecording } from '../../core/recordings';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { holdKeyboard } from '../../core/viewport';
+import { useWords } from '../../core/words';
 import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
 import { allTags, formatWhen, FOUND_IN } from './logic';
@@ -18,11 +20,15 @@ import './notes.css';
 /** Rows drawn at once. Thousands of them would make the screen slow to open. */
 const PAGE = 60;
 
+/** Stands where a recording's words will be. */
+function NoWords({ noteId }: { noteId: string }) {
+  return <>{useWords(noteId) === 'silent' ? 'Nothing was heard' : 'Waiting for words'}</>;
+}
+
 export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
   const [sheet, setSheet] = useState<'text' | 'voice' | null>(null);
   const [draft, setDraft] = useDraft('note');
-  const [words, setWords] = useDraft('voice');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const [saved, setSaved] = useState<{ id: string; text: string; source: 'text' | 'voice' } | null>(null);
@@ -54,7 +60,14 @@ export default function NotesRegion({ path }: RegionProps) {
   const onSaved = (id: string, text: string) => {
     leave();
     setSheet(null);
-    setSaved({ id, text, source: mode === 'voice' ? 'voice' : 'text' });
+    setSaved({ id, text, source: 'text' });
+  };
+  // A recording's page is where its words arrive.
+  const onRecorded = (id: string) => {
+    leave();
+    setSheet(null);
+    setSaved({ id, text: '', source: 'voice' });
+    navigate(href('notes', id));
   };
   const undo = async () => {
     if (!saved) return;
@@ -62,9 +75,13 @@ export default function NotesRegion({ path }: RegionProps) {
     const result = await dispatch({ type: 'note.undoCapture', noteId: saved.id });
     setSaved(null);
     if (!result.ok) return;
+    if (saved.source === 'voice') {
+      void deleteRecording(saved.id);
+      return navigate(href('notes'), { replace: true });
+    }
     // The words go back to the box they came from.
-    returnToDraft(saved.source === 'voice' ? 'voice' : 'note', saved.text);
-    if (saved.source === 'text') setSheet('text');
+    returnToDraft('note', saved.text);
+    setSheet('text');
   };
 
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
@@ -127,10 +144,11 @@ export default function NotesRegion({ path }: RegionProps) {
                 <GroupedRow
                   key={n.id}
                   href={href('notes', n.id)}
-                  title={<span className="notes-clamp"><Highlighted text={lead(n).text} /></span>}
+                  title={<span className="notes-clamp">{lead(n).text ? <Highlighted text={lead(n).text} /> : <NoWords noteId={n.id} />}</span>}
                   subtitle={
                     <>
-                      {FOUND_IN[origin] && <span className="notes-origin">{FOUND_IN[origin]}</span>}
+                      {/* Not said when the words shown are the ones that matched. */}
+                      {FOUND_IN[origin] && !(origin === 'derived' && lead(n).kind === 'derived') && <span className="notes-origin">{FOUND_IN[origin]}</span>}
                       <span className="num">
                         <time dateTime={n.createdAt}>{formatWhen(n.createdAt)}</time>
                         {n.source === 'voice' && ` · Voice${n.durationSec === undefined ? '' : ` ${formatClock(n.durationSec)}`}`}
@@ -153,7 +171,7 @@ export default function NotesRegion({ path }: RegionProps) {
 
       <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) { leave(); setSheet(null); } }} title={kind === 'voice' ? 'Voice note' : 'New note'}>
         {kind === 'voice'
-          ? <VoiceCapture open={mode !== null} words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => { leave(); open('text'); }} />
+          ? <VoiceCapture open={mode !== null} onSaved={onRecorded} onWriteInstead={() => { leave(); open('text'); }} />
           : <TextCapture draft={draft} onDraft={setDraft} onSaved={onSaved} />}
       </Sheet>
     </div>

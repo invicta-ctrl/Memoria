@@ -1,11 +1,14 @@
-// MediaRecorder with honest states. The audio stays in memory for playback and is never stored.
+// MediaRecorder with honest states. It hands over the recording and keeps nothing itself.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { micFailure } from './logic';
 
 export type RecorderState =
   | { phase: 'idle' | 'requesting' | 'recording' | 'unsupported' }
   | { phase: 'denied' | 'failed'; message: string }
-  | { phase: 'recorded'; url: string; durationSec: number };
+  | { phase: 'recorded'; sound: Blob; durationSec: number };
+
+/** The longest recording that is turned into words (worker/transcribe.ts). It stops there by itself. */
+export const MAX_SECONDS = 10 * 60;
 
 const supported = () => typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 const release = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
@@ -34,12 +37,13 @@ export function useRecorder() {
 
   useEffect(() => {
     if (state.phase !== 'recording') return;
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)), 250);
+    const timer = window.setInterval(() => {
+      const seconds = Math.floor((Date.now() - startedAt.current) / 1000);
+      setElapsed(seconds);
+      if (seconds >= MAX_SECONDS && recorder.current?.state === 'recording') recorder.current.stop();
+    }, 250);
     return () => window.clearInterval(timer);
   }, [state.phase]);
-
-  const url = state.phase === 'recorded' ? state.url : null;
-  useEffect(() => (url ? () => URL.revokeObjectURL(url) : undefined), [url]);
 
   const start = useCallback(async () => {
     setState({ phase: 'requesting' });
@@ -48,15 +52,17 @@ export function useRecorder() {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       // The sheet may have closed while the browser was asking.
       if (!mounted.current) return release(stream);
-      const next = new MediaRecorder(stream);
+      // The two the server takes: webm, or mp4 on an iPhone. Speech needs no more than 32 kbit a second.
+      const mimeType = ['audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported?.(type));
+      const next = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
       const chunks: Blob[] = [];
       next.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       next.onstop = () => {
         release(next.stream);
         if (!mounted.current) return;
         if (!chunks.length) return setState({ phase: 'failed', message: 'No sound was captured. Nothing was saved.' });
-        const durationSec = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
-        setState({ phase: 'recorded', url: URL.createObjectURL(new Blob(chunks, { type: next.mimeType })), durationSec });
+        const durationSec = Math.min(MAX_SECONDS, Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
+        setState({ phase: 'recorded', sound: new Blob(chunks, { type: next.mimeType || mimeType }), durationSec });
       };
       next.start();
       recorder.current = next;

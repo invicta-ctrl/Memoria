@@ -14,9 +14,10 @@ const KINDS: Record<TextBlock['kind'], string> = { original: '', thought: 'added
 
 /** Every text under whose words it is and when, so the copy keeps that apart too. */
 function body(note: Note): string {
-  const [first, ...rest] = note.blocks;
+  const said = note.blocks.filter((b) => b.text);
+  const [first, ...rest] = said;
   if (first && !rest.length && first.by === 'me') return first.text;
-  return note.blocks
+  return said
     .map((b) => `## ${[authorLabel(b), KINDS[b.kind], b.at].filter(Boolean).join(', ')}\n\n${b.from?.link ? `Source: ${b.from.link}\n\n` : ''}${b.text}`)
     .join('\n\n');
 }
@@ -30,7 +31,7 @@ export function noteFile(note: Note): string {
     field('created', note.createdAt),
     field('date', note.date),
     field('source', note.source),
-    field('authors', [...new Set(note.blocks.map((b) => b.by))]),
+    field('authors', [...new Set(note.blocks.filter((b) => b.text).map((b) => b.by))]),
     field('tags', note.tags),
     field('links', note.links.map((l) => `[[${l}]]`)),
     field('handles', note.handles),

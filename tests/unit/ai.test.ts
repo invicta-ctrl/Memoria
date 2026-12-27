@@ -21,12 +21,19 @@ beforeEach(() => {
   allowance = new Allowance(memory(), () => now);
 });
 
-/** A made-up recording. */
-const recording = ({ bytes = 4000, seconds = '2', type = 'audio/webm;codecs=opus', length }: { bytes?: number; seconds?: string; type?: string; length?: string } = {}) =>
+const WEBM = [0x1a, 0x45, 0xdf, 0xa3];
+const MP4 = [0, 0, 0, 24, ...[...'ftyp'].map((c) => c.charCodeAt(0))];
+/** A made-up recording: how the file begins, then filler. */
+const sound = (bytes: number, head: number[]) => {
+  const made = new Uint8Array(bytes).fill(7);
+  if (bytes) made.set(head);
+  return made;
+};
+const recording = ({ bytes = 4000, seconds = '2', type = 'audio/webm;codecs=opus', length, head = WEBM }: { bytes?: number; seconds?: string; type?: string; length?: string; head?: number[] } = {}) =>
   new Request('https://memoria.example/api/transcribe', {
     method: 'POST',
     headers: { 'Content-Type': type, 'Content-Length': length ?? String(bytes), 'X-Audio-Seconds': seconds },
-    body: new Uint8Array(bytes).fill(7),
+    body: sound(bytes, head),
   });
 
 /** Stands in for the AI binding. */
@@ -80,7 +87,7 @@ describe('turning a recording into words', () => {
     expect(calls[0]!.model).toBe(WHISPER);
     expect(calls[0]!.input).toMatchObject({ task: 'transcribe', vad_filter: true });
     expect(calls[0]!.input).not.toHaveProperty('language');
-    expect(atob(calls[0]!.input.audio as string)).toBe('\u0007'.repeat(4000));
+    expect(Uint8Array.from(atob(calls[0]!.input.audio as string), (c) => c.charCodeAt(0))).toEqual(sound(4000, WEBM));
     expect(used()).toBe(3);
   });
 
@@ -108,6 +115,7 @@ describe('turning a recording into words', () => {
     ['too large', { length: String(MAX_AUDIO + 1) }, 413],
     ['no size', { length: 'unknown' }, 413],
     ['nothing', { bytes: 0, length: '5' }, 413],
+    ['bytes that are not a recording', { head: [1, 2, 3, 4] }, 415],
   ])('refuses %s', async (_, given, status) => {
     const { ai, calls } = fake(heard);
     expect((await transcribe(recording(given), ai, allowance)).status).toBe(status);
@@ -116,7 +124,7 @@ describe('turning a recording into words', () => {
   });
 
   it('takes an iPhone recording', async () => {
-    expect((await transcribe(recording({ type: 'audio/mp4' }), fake(heard).ai, allowance)).status).toBe(200);
+    expect((await transcribe(recording({ type: 'audio/mp4', head: MP4 }), fake(heard).ai, allowance)).status).toBe(200);
   });
 
   it.each([
@@ -129,6 +137,12 @@ describe('turning a recording into words', () => {
     // The error's own text, which may quote what was sent, stays here.
     expect(await response.text()).not.toContain('gatas');
     expect(used()).toBe(0);
+  });
+
+  it('keeps the count when the model ran out of time, as it may have done the work', async () => {
+    const response = await transcribe(recording(), fake(new Error('3007: Request timeout')).ai, allowance);
+    expect([response.status, response.headers.get('Retry-After')]).toEqual([503, '60']);
+    expect(used()).toBe(2);
   });
 
   it('keeps working without the binding', async () => {
@@ -145,7 +159,7 @@ describe('turning a recording into words', () => {
   });
 
   it('reads the reason a model gave no answer', () => {
-    expect(aiTrouble(new Error('3007: Request timeout'))).toBe('busy');
+    expect(aiTrouble(new Error('3007: Request timeout'))).toBe('slow');
     expect(aiTrouble(new Error('Binding AI needs to be run remotely'))).toBe('busy');
     expect(aiTrouble('something else')).toBe('failed');
   });

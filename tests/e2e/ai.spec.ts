@@ -1,7 +1,8 @@
 // The guards on the AI routes, on the real Worker. Wrangler runs with --local, so there is no model behind them.
 import { expect, test } from './support';
 
-const post = { method: 'POST', data: Buffer.alloc(2000, 1) };
+// How a webm file begins, then filler.
+const post = { method: 'POST', data: Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(2000, 1)]) };
 const audio = { 'Content-Type': 'audio/webm', 'X-Audio-Seconds': '2' };
 
 test('a recording is taken only from the signed-in owner, on this site, and nothing breaks without a model', async ({ request, baseURL, playwright }) => {

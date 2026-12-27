@@ -14,8 +14,14 @@ const TYPES = /^audio\/(mp4|webm)\s*(;|$)/i;
 
 export const FULL = 'Voice notes are full for today. The recording is kept here.';
 
-const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-const refuse = (status: number, message: string) => answer({ message }, status);
+const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
+const refuse = (status: number, message: string, headers?: Record<string, string>) => answer({ message }, status, headers);
+/** The day's allowance starts again at midnight UTC. */
+const full = () => refuse(429, FULL, { 'Retry-After': String(Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 1000)) });
+
+/** How a webm and an mp4 file begin. The type a request claims is not proof. */
+const isRecording = (b: Uint8Array) => (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) || String.fromCharCode(...b.subarray(4, 8)) === 'ftyp';
 
 function base64(bytes: Uint8Array): string {
   let text = '';
@@ -44,12 +50,13 @@ export async function transcribe(request: Request, ai: Model | undefined, allowa
   if (!(length > 0 && length <= MAX_AUDIO)) return refuse(413, 'That recording is too large to turn into words.');
   const sound = new Uint8Array(await request.arrayBuffer());
   if (!sound.length || sound.length > MAX_AUDIO) return refuse(413, 'That recording is too large to turn into words.');
+  if (!isRecording(sound)) return refuse(415, 'That is not a recording Memoria can read.');
 
   const charge = Math.max(claimed, Math.ceil(sound.length / TOP_BYTES_PER_SECOND));
-  if (!allowance.take('voice', charge)) return refuse(429, FULL);
-  const later = (why: 'busy' | 'failed') => why === 'busy'
-    ? refuse(503, 'Voice to words is busy. The recording is kept here.')
-    : refuse(502, 'That could not be turned into words. The recording is kept here.');
+  if (!allowance.take('voice', charge)) return full();
+  const later = (why: 'busy' | 'slow' | 'failed') => why === 'failed'
+    ? refuse(502, 'That could not be turned into words. The recording is kept here.')
+    : refuse(503, 'Voice to words is busy. The recording is kept here.', { 'Retry-After': '60' });
   if (!ai) {
     allowance.add('voice', -charge);
     return later('busy');
@@ -59,9 +66,10 @@ export async function transcribe(request: Request, ai: Model | undefined, allowa
     // No language is named, because one sentence may mix English and Tagalog, and nothing is translated.
     heard = (await ai.run(WHISPER, { audio: base64(sound), task: 'transcribe', vad_filter: true, condition_on_previous_text: false })) as Heard;
   } catch (error) {
-    allowance.add('voice', -charge);
     const why = aiTrouble(error);
-    return why === 'full' ? refuse(429, FULL) : later(why);
+    // A model that ran out of time may have done the work, so that stays counted.
+    if (why !== 'slow') allowance.add('voice', -charge);
+    return why === 'full' ? full() : later(why);
   }
   // The model's own length is the true one.
   const seconds = heard.transcription_info?.duration;
