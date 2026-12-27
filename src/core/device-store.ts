@@ -1,4 +1,5 @@
 // The browser's database, as the few steps the adapter needs. Nothing else touches IndexedDB.
+import type { Command } from './commands';
 import type { Change, StoredRow } from './rows';
 
 export interface Meta {
@@ -11,8 +12,33 @@ export interface Meta {
 /** A copy of something that was replaced or could not be read. Never deleted by the app. */
 export interface Aside {
   at: string;
-  reason: 'replaced' | 'upgraded' | 'unreadable' | 'conflict';
+  reason: 'replaced' | 'upgraded' | 'unreadable' | 'conflict' | 'joined';
   text: string;
+}
+
+/** A command that ran here and has not reached the shared copy, with what it was given. */
+export interface Waiting {
+  /** Goes up by one with each, for this device, so that the server can say which it has taken. */
+  seq: number;
+  command: Command;
+  now: string;
+  ids: string[];
+}
+
+/** What a synced device keeps beside its data. */
+export interface SyncRecord {
+  device: string;
+  /** Which shared copy this is, and the number of its last change seen here. */
+  epoch: string;
+  since: number;
+  /** The revision it was saved with. Another one means an older app wrote in between, and the base is not known. */
+  rev: number;
+  seq: number;
+  outbox: Waiting[];
+  /** The shared copy's value of each row that differs from it here; no `v` where it has no such row. */
+  undo: { c: string; p: number; v?: unknown }[];
+  /** The data was upgraded and the base is not known: everything is taken again, and the outbox runs on it. */
+  stale?: boolean;
 }
 
 export interface Save extends Change {
@@ -23,10 +49,12 @@ export interface Save extends Change {
   clear?: boolean;
   /** Kept in the same step, so nothing is replaced without its copy. */
   aside?: Aside;
+  /** Saved in the same step as the rows it describes. null removes it; left out leaves it. */
+  sync?: SyncRecord | null;
 }
 
 export interface DeviceStore {
-  read(): Promise<{ meta: Meta | null; rows: StoredRow[] }>;
+  read(): Promise<{ meta: Meta | null; rows: StoredRow[]; sync: SyncRecord | null }>;
   meta(): Promise<Meta | null>;
   /** All or nothing. False when another tab saved first; then nothing was written. */
   save(save: Save): Promise<boolean>;
@@ -46,6 +74,8 @@ export interface Space {
 }
 
 const META = 'now';
+/** One more key beside it, not a store or a version of the database: an older app must still open this one. */
+const SYNC = 'sync';
 
 const answer = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -109,10 +139,11 @@ export function deviceStore(name = 'memoria'): DeviceStore {
   return {
     read: () => step('readonly', async (t) => {
       const rows = answer(t.objectStore('rows').getAll() as IDBRequest<StoredRow[]>);
-      return { meta: await readMeta(t), rows: await rows };
+      const sync = answer(t.objectStore('meta').get(SYNC) as IDBRequest<SyncRecord | undefined>);
+      return { meta: await readMeta(t), rows: await rows, sync: (await sync) ?? null };
     }),
     meta: () => step('readonly', readMeta),
-    save: async ({ puts, gone, meta, expected, clear, aside }) => {
+    save: async ({ puts, gone, meta, expected, clear, aside, sync }) => {
       const saved = await step('readwrite', async (t) => {
         if (expected !== undefined && ((await readMeta(t))?.rev ?? 0) !== expected) return false;
         const rows = t.objectStore('rows');
@@ -121,6 +152,8 @@ export function deviceStore(name = 'memoria'): DeviceStore {
         for (const row of puts) rows.put(row);
         if (aside) t.objectStore('asides').add(aside);
         t.objectStore('meta').put(meta, META);
+        if (sync) t.objectStore('meta').put(sync, SYNC);
+        else if (sync === null) t.objectStore('meta').delete(SYNC);
         return true;
       });
       if (saved) channel?.postMessage(meta.rev);

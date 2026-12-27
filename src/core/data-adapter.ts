@@ -1,8 +1,9 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
 // keeps everything in the browser's database.
 import type { applyCommand, Command, CommandContext, CommandError } from './commands';
-import type { Aside, DeviceStore, Meta, Space } from './device-store';
+import type { Aside, DeviceStore, Meta, Space, SyncRecord } from './device-store';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
+import type { LocalSync } from './sync';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
 
 export type StorageStatus =
@@ -35,6 +36,8 @@ export interface DataAdapter {
   restore(text: string): Promise<DispatchResult>;
   /** How much room the saved data takes, and whether the browser promised to keep it. */
   space(): Promise<Space>;
+  /** For the connection to the shared copy. */
+  sync?: LocalSync;
 }
 
 /** Where everything was saved before it moved to the database. Read once, then left as it is until a later release. */
@@ -95,7 +98,7 @@ const ROWS: Record<string, string> = {
   'core.audit': 'id:string at:string actor:string action:string target:string allowed:boolean',
 };
 
-const LISTS = Object.keys(ROWS);
+export const LISTS = Object.keys(ROWS);
 
 const hasFields = (row: unknown, fields: string) =>
   isObject(row) &&
@@ -150,16 +153,20 @@ export interface DeviceOptions {
 }
 
 /** A command that ran, with what it was given, so that it can run again on what another tab saved. */
-interface Ran {
+export interface Ran {
   command: Command;
   now: Date;
   ids: string[];
+  /** On a synced device, the command as it waits to be sent; null for one that stays on the device. */
+  waits?: Command | null;
 }
 
 /** What is known to be in the database. */
 interface Saved {
   layout: Layout | null;
   meta: Meta;
+  /** null while the device is not synced. */
+  sync: SyncRecord | null;
 }
 
 const isFull = (error: unknown) => (error as { name?: string } | null)?.name === 'QuotaExceededError';
@@ -167,6 +174,8 @@ const isFull = (error: unknown) => (error as { name?: string } | null)?.name ===
 const loadRules = () => import('./commands').then((m) => m.applyCommand);
 /** Upgrades and backups are read seldom, so their code loads then. */
 const loadStored = () => import('./backup');
+/** Only a synced device needs it, or one about to be. */
+const loadSync = () => import('./sync');
 
 /** Two tabs saving at once settle in a try or two. */
 const TRIES = 8;
@@ -186,6 +195,11 @@ export class DeviceAdapter implements DataAdapter {
   private counter = 0;
   private asked = false;
   private rules: typeof applyCommand | null = null;
+  private merge: typeof import('./sync') | null = null;
+  /** A join under way: what it is made from, and what was done since, to run on its result. */
+  private joining: { data: AppData; layout: Layout; rev: number; upto: number; ran: Ran[]; device: string } | null = null;
+  /** Resets and restores, so that a round under way stops. */
+  private resets = 0;
 
   constructor({ store, seed, small = browserStorage(), now = () => new Date() }: DeviceOptions) {
     this.store = store;
@@ -220,7 +234,7 @@ export class DeviceAdapter implements DataAdapter {
 
       try {
         for (let tries = 0; this.saved && tries < TRIES; tries += 1) {
-          if (await this.write(result.data)) {
+          if (await this.write(result.data, [...this.unsaved, ran])) {
             // From the first change on there is something to lose.
             if (!this.asked) void this.store.protect().catch(() => undefined);
             this.asked = true;
@@ -231,6 +245,7 @@ export class DeviceAdapter implements DataAdapter {
           }
           // Another tab saved first. What ran here runs again on top of that.
           state = await this.reload();
+          await this.ready();
           const again = this.apply(state.data, ran);
           if (!again.ok) {
             this.emit([]);
@@ -294,6 +309,60 @@ export class DeviceAdapter implements DataAdapter {
     return this.store.space();
   }
 
+  readonly sync: LocalSync = {
+    peek: () => this.run(async () => {
+      await this.current();
+      await this.follow();
+      this.merge ??= await loadSync();
+      await this.ready();
+      if (!this.saved || this.unsaved.length) return null;
+      const { layout, meta: { rev }, sync } = this.saved;
+      const [data, resets] = [this.state!.data, this.resets];
+      if (sync) return { data, layout: layout!, base: sync.stale ? null : this.merge.lay(layout!, sync.undo), record: sync, rev, device: sync.device, resets };
+      // Until it is taken, a join is made from the same data, however often it has to be tried.
+      if (this.joining?.upto !== rev) this.joining = { data, layout: layout!, rev, upto: rev, ran: [], device: crypto.randomUUID() };
+      const join = this.joining;
+      return { data: join.data, layout: join.layout, base: null, record: null, rev: join.rev, device: join.device, resets };
+    }),
+    confirm: ({ device, seq, epoch, since, base }) => this.run(async () => {
+      await this.current();
+      await this.follow();
+      if (!this.saved?.sync || this.saved.sync.device !== device || this.unsaved.length) return;
+      const { layout, meta: { rev }, sync } = this.saved;
+      const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
+      // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
+      const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
+      if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
+    }),
+    take: ({ rev, device, data, base, epoch, since, seq, outbox, aside }) => this.run(async () => {
+      await this.current();
+      await this.follow();
+      const merge = this.merge!;
+      if (!this.saved || this.unsaved.length) return false;
+      const { layout: before, meta: { rev: now }, sync } = this.saved;
+      let next = { data, outbox, seq, lost: [] as unknown[] };
+      if (now !== rev) {
+        // Only a join goes on past a change: what was done meanwhile runs again on its result. Not when another tab
+        // has joined meanwhile, whose result holds more than this one.
+        const join = this.joining;
+        const meanwhile = !sync ? (join?.rev === rev && join.upto === now ? join.ran : null) : sync.device === device && sync.epoch !== epoch ? sync.outbox.filter((w) => w.seq > seq) : null;
+        if (aside?.reason !== 'joined' || !meanwhile) return false;
+        next = merge.caughtUp(data, base, meanwhile, seq);
+      }
+      const { data: placed, layout } = merge.settle(base, next.data, before!);
+      const meta = { version: SCHEMA_VERSION, rev: now + 1 };
+      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, undo: merge.undoOf(base, layout) };
+      if (!(await this.store.save({ ...merge.between(before!, layout), meta, expected: now, sync: record, ...(aside ? { aside: this.aside(aside.reason, aside.text) } : {}) }))) return false;
+      this.saved = { layout, meta, sync: record };
+      this.joining = null;
+      if (next.lost.length) await this.store.setAside(this.aside('conflict', JSON.stringify(next.lost))).catch(() => undefined);
+      this.set(placed, { state: 'ok' });
+      this.emit([]);
+      return true;
+    }),
+  };
+
   private run<T>(task: () => Promise<T>): Promise<T> {
     const next = this.queue.then(task);
     this.queue = next.catch(() => undefined);
@@ -304,6 +373,7 @@ export class DeviceAdapter implements DataAdapter {
 
   private async ready(): Promise<void> {
     this.rules ??= await loadRules();
+    if (this.saved?.sync) this.merge ??= await loadSync();
   }
 
   /** The ids a command was given the first time are given again, so links to its records keep working. */
@@ -313,6 +383,7 @@ export class DeviceAdapter implements DataAdapter {
       used += 1;
       return (ran.ids[used - 1] ??= this.newId(prefix));
     };
+    ran.waits = this.merge?.pin(ran.command, data, ran.now);
     // Nothing runs before ready().
     return this.rules!(data, ran.command, { now: ran.now, newId });
   }
@@ -334,13 +405,24 @@ export class DeviceAdapter implements DataAdapter {
     return this.state;
   }
 
-  /** Saves what changed. False when another tab saved first. */
-  private async write(data: AppData): Promise<boolean> {
-    const { layout: before, meta: { rev } } = this.saved!;
-    const { change, layout } = difference(before, data, LISTS);
+  /** Saves what changed, and on a synced device the commands that did it. False when another tab saved first. */
+  private async write(data: AppData, ran: Ran[]): Promise<boolean> {
+    const { layout: before, meta: { rev }, sync } = this.saved!;
+    let { change, layout } = difference(before, data, LISTS);
     const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
-    const wrote = await this.store.save({ ...change, meta, expected: rev, clear: !before });
-    if (wrote) this.saved = { layout, meta };
+    let record: SyncRecord | null = sync;
+    if (sync) {
+      this.merge ??= await loadSync();
+      ({ change, layout, record } = this.merge.written(before!, layout, change, sync, meta.rev, ran));
+    }
+    const wrote = await this.store.save({ ...change, meta, expected: rev, clear: !before, ...(record ? { sync: record } : {}) });
+    if (wrote) {
+      this.saved = { layout, meta, sync: record };
+      if (!record && this.joining?.upto === rev) {
+        this.joining.upto = meta.rev;
+        this.joining.ran.push(...ran);
+      }
+    }
     return wrote;
   }
 
@@ -348,9 +430,12 @@ export class DeviceAdapter implements DataAdapter {
   private async replace(data: AppData, aside?: Aside): Promise<void> {
     const { change, layout } = difference(null, data, LISTS);
     const meta = { version: SCHEMA_VERSION, rev: ((await this.store.meta())?.rev ?? 0) + 1 };
-    await this.store.save({ ...change, meta, clear: true, ...(aside ? { aside } : {}) });
-    this.saved = { layout, meta };
+    // Sync goes off in the same step: what is put here must not reach the other devices by itself.
+    await this.store.save({ ...change, meta, clear: true, sync: null, ...(aside ? { aside } : {}) });
+    this.saved = { layout, meta, sync: null };
     this.unsaved = [];
+    this.joining = null;
+    this.resets += 1;
     this.set(data, { state: 'ok' });
   }
 
@@ -361,7 +446,7 @@ export class DeviceAdapter implements DataAdapter {
   /** Reads the database, moving in or upgrading what an earlier version saved. */
   private async open(): Promise<AdapterState> {
     for (let tries = 0; tries < TRIES; tries += 1) {
-      let held: { meta: Meta | null; rows: StoredRow[] };
+      let held: { meta: Meta | null; rows: StoredRow[]; sync: SyncRecord | null };
       try {
         held = await this.store.read();
       } catch {
@@ -370,7 +455,7 @@ export class DeviceAdapter implements DataAdapter {
         const parsed = old === null ? null : (await loadStored()).parseStored(old);
         return this.set(parsed?.data ?? (await this.seed(this.now())), { state: 'volatile', reason: 'unavailable' });
       }
-      const state = await (held.meta?.version ? this.adopt(held.meta, held.rows) : this.moveIn(held.meta?.rev ?? 0));
+      const state = await (held.meta?.version ? this.adopt(held.meta, held.rows, held.sync) : this.moveIn(held.meta?.rev ?? 0));
       if (state) return state;
     }
     this.saved = null;
@@ -378,7 +463,9 @@ export class DeviceAdapter implements DataAdapter {
   }
 
   /** Takes over what the database holds. null when another tab changed it meanwhile. */
-  private async adopt(meta: Meta, rows: StoredRow[]): Promise<AdapterState | null> {
+  private async adopt(meta: Meta, rows: StoredRow[], kept: SyncRecord | null): Promise<AdapterState | null> {
+    // Saved with another revision, an older app has written since, and what the shared copy held is not known.
+    const sync = kept?.rev === meta.rev ? kept : null;
     if (meta.version > SCHEMA_VERSION) {
       this.saved = null;
       return this.set(await this.seed(this.now()), { state: 'volatile', reason: 'newer' });
@@ -394,11 +481,11 @@ export class DeviceAdapter implements DataAdapter {
       // Damaged, as below.
     }
     if (data && meta.version === SCHEMA_VERSION) {
-      this.saved = { layout, meta };
+      this.saved = { layout, meta, sync };
       return this.set(data, { state: 'ok' });
     }
     const aside = this.aside(data ? 'upgraded' : 'unreadable', JSON.stringify({ version: meta.version, data: raw }));
-    return this.fill(data ?? (await this.seed(this.now())), meta.rev, data ? { state: 'ok' } : { state: 'recovered' }, aside);
+    return this.fill(data ?? (await this.seed(this.now())), meta.rev, data ? { state: 'ok' } : { state: 'recovered' }, aside, sync);
   }
 
   /** An empty database: what was saved before it moves in, is read back and compared, and only then counts. */
@@ -417,7 +504,7 @@ export class DeviceAdapter implements DataAdapter {
       if (back.rows.length !== change.puts.length || JSON.stringify(assemble(back.rows, LISTS).data) !== JSON.stringify(assemble(change.puts, LISTS).data)) throw new Error('What was read back differs.');
       const meta = { version: SCHEMA_VERSION, rev: moving.rev + 1 };
       if (!(await this.store.save({ puts: [], gone: [], meta, expected: moving.rev }))) return null;
-      this.saved = { layout, meta };
+      this.saved = { layout, meta, sync: null };
       return this.set(parsed.data, { state: 'ok' });
     } catch (error) {
       // The old copy is untouched, and the next opening tries again.
@@ -426,12 +513,14 @@ export class DeviceAdapter implements DataAdapter {
     }
   }
 
-  private async fill(data: AppData, rev: number, status: StorageStatus, aside?: Aside): Promise<AdapterState | null> {
+  private async fill(data: AppData, rev: number, status: StorageStatus, aside?: Aside, sync?: SyncRecord | null): Promise<AdapterState | null> {
     const { change, layout } = difference(null, data, LISTS);
     const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
+    // The rows are new but the outbox still waits: everything is taken again, and the outbox runs on that.
+    const record = sync ? { ...sync, rev: meta.rev, since: 0, undo: [], stale: true } : null;
     try {
-      if (!(await this.store.save({ ...change, meta, expected: rev, clear: true, ...(aside ? { aside } : {}) }))) return null;
-      this.saved = { layout, meta };
+      if (!(await this.store.save({ ...change, meta, expected: rev, clear: true, ...(aside ? { aside } : {}), ...(record ? { sync: record } : {}) }))) return null;
+      this.saved = { layout, meta, sync: record };
       return this.set(data, status);
     } catch (error) {
       this.saved = null;
