@@ -95,12 +95,17 @@ export const notePassages = (note: Note): Passage[] =>
     note.blocks.filter((b) => b.kind !== 'derived' || note.source === 'voice').map((b) => ({ text: b.text, date: dayKey(new Date(b.at)), by: b.by })),
   );
 
+const noteItem = ({ id, tags, links, handles }: Note): SourceItem => ({ id: `note:${id}`, tags, links, handles });
+
+/** Every note that may be read, at once: for a screen, which cannot wait. */
+export const readNotes = (notes: Note[]): Readable[] => oldestFirst(notes.filter((n) => !n.private).map((note) => ({ item: noteItem(note), passages: notePassages(note) })));
+
 /** Notes as a source. A private note is not there at all. */
 export function noteStore(notes: () => Note[], watch: SourceStore['watch']): SourceStore {
   const open = () => notes().filter((note) => !note.private);
   return {
     prefix: 'note:',
-    list: () => open().map(({ id, tags, links, handles }) => ({ id: `note:${id}`, tags, links, handles })),
+    list: () => open().map(noteItem),
     read: (id) => {
       const note = open().find((n) => `note:${n.id}` === id);
       return note ? notePassages(note) : [];
@@ -111,14 +116,22 @@ export function noteStore(notes: () => Note[], watch: SourceStore['watch']): Sou
   };
 }
 
+/** The stores beside the notes. Connected folders and imported files are returned from here. */
+export async function otherStores(): Promise<SourceStore[]> {
+  return [];
+}
+
 export interface Readable {
   item: SourceItem;
   passages: Passage[];
 }
 
-/** Everything the stores may read, oldest first by each source's first passage. */
+/** By the day of each source's first passage; the list is turned over first, since the newest note is kept first. */
+const oldestFirst = (sources: Readable[]): Readable[] => sources.reverse().sort((a, b) => (a.passages[0]?.date ?? '').localeCompare(b.passages[0]?.date ?? ''));
+
+/** Everything the stores may read, oldest first. */
 export async function readAll(stores: SourceStore[]): Promise<Readable[]> {
   const all: Readable[] = [];
   for (const store of stores) for (const item of await store.list()) all.push({ item, passages: await store.read(item.id) });
-  return all.sort((a, b) => (a.passages[0]?.date ?? '').localeCompare(b.passages[0]?.date ?? ''));
+  return oldestFirst(all);
 }

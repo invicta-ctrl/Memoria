@@ -6,7 +6,7 @@ import type { Command } from '../core/commands';
 import type { AppData } from '../core/types';
 import { changeLiving, type LivingCommand } from './commands';
 import { answerCommand, nextRequest, readSources, refreshOf } from './engine';
-import { noteStore, type SourceStore } from './sources';
+import { noteStore, otherStores, type SourceStore } from './sources';
 import { onAsked, setStatus, type Problem } from './status';
 import type { ReviseAnswer, ReviseRequest } from './wire';
 
@@ -164,15 +164,17 @@ async function post(request: ReviseRequest): Promise<ReviseAnswer | { state: 'si
 }
 
 /** The updater in the browser. Returns what stops it. */
-export function startUpdater(first: AppData, subscribe: DataAdapter['subscribe'], dispatch: Deps['dispatch']): () => void {
+export async function startUpdater(first: AppData, subscribe: DataAdapter['subscribe'], dispatch: Deps['dispatch']): Promise<() => void> {
   let latest = first;
   // Listens before the updater does, so that it reads what was just saved.
   const unsubscribe = subscribe((state) => (latest = state.data));
+  const stores = await otherStores();
   const updater = createUpdater({
     data: () => latest,
     dispatch,
     subscribe,
     send: post,
+    stores,
     online: () => navigator.onLine,
     // Browsers without locks run one update per tab, and the saved data still takes only one change at a time.
     alone: async (work) => (navigator.locks ? await navigator.locks.request('memoria:living', work) : await work()),
