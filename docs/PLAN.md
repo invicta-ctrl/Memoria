@@ -55,6 +55,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 11 | Body: your own workouts | The three steps are built: the workout builder with its total time, the set-by-set session with the finish screen, and the new Today. Next they take Earl's new look, once its tokens and body figure are on `main`; the section in CURRENT.md says how | Part 1 of the [change](looks/run-lift/spec-change.md), one pull request for each step | Nothing |
 | 12 | Design tokens and shared components for the studio look | In progress, `feat/design-tokens` (cloud) | Every token follows the direction, contrast is computed for light and dark, findings of the `impeccable` and `hallmark` audits are fixed or answered, and every area still passes its checks | A look at pictures before it goes live |
 | 13 | Rhythm and Focus as rows that fill | Built: Rhythm (pull request 24) and Focus (`feat/focus-rows`), steps 1 to 4 in [build.md](looks/rhythm-focus/build.md) | Each screen matches its [drawing](looks/rhythm-focus/shots/) in light and dark, and its checks are green | Trying both on the live address |
+| 14 | Voice to words by Workers AI (SPEC.md, "AI") | Built (`feat/voice-to-words`). Search by meaning is not started | A mixed English and Tagalog recording on the live address gets its words | Trying it on the live address |
 
 ## Later
 

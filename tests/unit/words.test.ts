@@ -58,6 +58,17 @@ describe('sending recordings', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('does not send one the server has answered again because it was asked again meanwhile', async () => {
+    replies = [answer(503)];
+    await Promise.all([words.sendWords(dispatch), words.sendWords(dispatch)]);
+    expect(sent).toHaveLength(2);
+    expect([end('a'), end('b')]).toEqual([undefined, 'done']);
+    // The next time the app asks, it goes again.
+    await words.sendWords(dispatch);
+    expect(sent).toHaveLength(3);
+    expect(end('a')).toBe('done');
+  });
+
   it('waits while offline and sends when the connection returns', async () => {
     online = false;
     await words.sendWords(dispatch);
@@ -71,6 +82,7 @@ describe('sending recordings', () => {
   it.each([
     ['the day is full', answer(429)],
     ['signed out', answer(401)],
+    ['voice to words is off', answer(501)],
   ])('stops at the first when %s and keeps both', async (_, reply) => {
     replies = [reply];
     await words.sendWords(dispatch);

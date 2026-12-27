@@ -75,8 +75,7 @@ export function VoiceCapture({ open, onSaved, onWriteInstead }: VoiceProps) {
     const result = await dispatch({ type: 'note.capture', text: '', source: 'voice', durationSec: recording.seconds });
     if (result.ok) {
       const noteId = result.id!;
-      await keepRecording({ ...recording, noteId });
-      await deleteRecording(UNSAVED);
+      await keepRecording({ ...recording, noteId }, UNSAVED);
       setHeld(null);
       onSaved(noteId);
       void sendWords(dispatch);

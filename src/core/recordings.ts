@@ -36,16 +36,25 @@ function step<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () =
   });
 }
 
-/** False when the device would not store it; then it is held in memory. */
-export async function keepRecording(recording: Recording): Promise<boolean> {
+/**
+ * False when the device would not store it; then it is held in memory. With `from`, it moves from that id in one step:
+ * a device that will not take the new copy keeps the old one.
+ */
+export async function keepRecording(recording: Recording, from?: string): Promise<boolean> {
+  let kept = true;
   try {
-    await step('readwrite', (store) => { store.put(recording); return () => undefined; });
+    await step('readwrite', (store) => {
+      store.put(recording);
+      if (from) store.delete(from);
+      return () => undefined;
+    });
     held.delete(recording.noteId);
-    return true;
   } catch {
     held.set(recording.noteId, recording);
-    return false;
+    kept = false;
   }
+  if (from) held.delete(from);
+  return kept;
 }
 
 export async function getRecording(noteId: string): Promise<Recording | undefined> {

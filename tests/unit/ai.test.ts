@@ -145,8 +145,13 @@ describe('turning a recording into words', () => {
     expect(used()).toBe(2);
   });
 
-  it('keeps working without the binding', async () => {
-    expect((await transcribe(recording(), undefined, allowance)).status).toBe(503);
+  it.each([
+    ['there is no binding', undefined],
+    ['the binding has no model behind it', fake(new Error('Binding AI needs to be run remotely')).ai],
+  ])('says plainly that it is off when %s, and counts nothing', async (_, ai) => {
+    const response = await transcribe(recording(), ai, allowance);
+    expect(response.status).toBe(501);
+    expect(await response.json()).toEqual({ message: 'Voice to words is off. The recording is kept here.' });
     expect(used()).toBe(0);
   });
 
@@ -160,7 +165,8 @@ describe('turning a recording into words', () => {
 
   it('reads the reason a model gave no answer', () => {
     expect(aiTrouble(new Error('3007: Request timeout'))).toBe('slow');
-    expect(aiTrouble(new Error('Binding AI needs to be run remotely'))).toBe('busy');
+    expect(aiTrouble(new Error('3040: Capacity temporarily exceeded'))).toBe('busy');
+    expect(aiTrouble(new Error('Binding AI needs to be run remotely'))).toBe('off');
     expect(aiTrouble('something else')).toBe('failed');
   });
 });

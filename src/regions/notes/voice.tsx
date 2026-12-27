@@ -16,13 +16,14 @@ const WORDS_SAID: Record<WordsState, string> = {
   offline: 'Waiting until you are online.',
   'signed-out': 'Waiting until you sign in.',
   full: 'Voice notes are full for today. The recording is kept here.',
+  off: 'Voice to words is off. The recording is kept here.',
   busy: 'Voice to words is busy. The recording is kept here.',
   silent: 'Nothing was heard.',
   failed: 'It could not be turned into words. The recording is kept here.',
   done: 'Saved.',
 };
 /** Where pressing again can change the answer. */
-const RETRY: WordsState[] = ['offline', 'signed-out', 'full', 'busy', 'silent', 'failed', 'done'];
+const RETRY: WordsState[] = ['offline', 'signed-out', 'full', 'off', 'busy', 'silent', 'failed', 'done'];
 
 /** The note's recording, played from this device. Nothing when it is not here. */
 function Player({ noteId }: { noteId: string }) {

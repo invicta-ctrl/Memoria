@@ -55,13 +55,14 @@ export interface Model {
 }
 
 /**
- * Why a model did not answer: the account has used its free day ('full'), there is no room just now ('busy'), it ran
- * out of time ('slow', and may have been charged for), or it could not do this one ('failed'). The error's own text
- * is not passed on, since it may quote what was sent.
+ * Why a model did not answer: the account has used its free day ('full'), there is no room just now ('busy'), there is
+ * no model behind the binding, as in local development ('off'), it ran out of time ('slow', and may have been charged
+ * for), or it could not do this one ('failed'). The error's own text is not passed on, since it may quote what was sent.
  */
-export function aiTrouble(error: unknown): 'full' | 'busy' | 'slow' | 'failed' {
+export function aiTrouble(error: unknown): 'full' | 'busy' | 'off' | 'slow' | 'failed' {
   const text = String((error as { message?: unknown } | null)?.message ?? error);
   if (/\b3036\b|daily free allocation/i.test(text)) return 'full';
   if (/\b(3007|3008)\b|timeout|aborted/i.test(text)) return 'slow';
-  return /\b3040\b|capacity|needs to be run remotely/i.test(text) ? 'busy' : 'failed';
+  if (/needs to be run remotely/i.test(text)) return 'off';
+  return /\b3040\b|capacity/i.test(text) ? 'busy' : 'failed';
 }

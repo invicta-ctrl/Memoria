@@ -1,5 +1,5 @@
 // Serves dist/ with the real Worker for the browser tests, always starting without an account.
-// --local leaves out the AI binding, so no test can reach the real account.
+// --local puts no model behind the AI binding, so no test can reach the real account or needs a Cloudflare sign-in.
 // Wrangler is started with node directly: a nested npm lookup fails under the command shim on some Windows setups.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';

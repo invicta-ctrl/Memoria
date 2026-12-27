@@ -6,7 +6,7 @@ import { endRecording, getRecording, recordingIds, type Recording } from './reco
 import { sessionState } from './session';
 
 /** Where a note's recording stands. 'none' is a note whose recording is not on this device. */
-export type WordsState = 'none' | 'waiting' | 'sending' | 'offline' | 'signed-out' | 'full' | 'busy' | 'silent' | 'failed' | 'done';
+export type WordsState = 'none' | 'waiting' | 'sending' | 'offline' | 'signed-out' | 'full' | 'off' | 'busy' | 'silent' | 'failed' | 'done';
 type Dispatch = ReturnType<typeof useAppData>['dispatch'];
 
 const states = new Map<string, WordsState>();
@@ -21,7 +21,10 @@ let fullUntil = 0;
 
 /** Why nothing more is tried until something changes. */
 // shortcut: a shorter recording behind one that no longer fits the day waits too; send each if that is ever felt.
-const STOP: WordsState[] = ['offline', 'signed-out', 'full'];
+const STOP: WordsState[] = ['offline', 'signed-out', 'full', 'off'];
+
+/** Sent and answered, or given up on, since the run began: a run asked for meanwhile does not send these again. */
+const answered = new Set<string>();
 
 async function send(recording: Recording, dispatch: Dispatch): Promise<WordsState> {
   if (!navigator.onLine) return 'offline';
@@ -38,16 +41,21 @@ async function send(recording: Recording, dispatch: Dispatch): Promise<WordsStat
       headers: { 'Content-Type': recording.type, 'X-Audio-Seconds': String(recording.seconds) },
       body: recording.sound,
     });
+    answered.add(recording.noteId);
     if (sessionState(response) === 'out') return 'signed-out';
     if (response.status === 429) {
       fullUntil = Date.now() + 1000 * Number(response.headers.get('Retry-After') ?? 0);
       return 'full';
     }
     if ([400, 413, 415, 502].includes(response.status)) return 'failed';
+    if (response.status === 501) return 'off';
     if (!response.ok) return 'busy';
     ({ text } = (await response.json()) as { text?: unknown });
   } catch (error) {
-    return (error as Error).name === 'TimeoutError' ? 'busy' : 'offline';
+    // With no answer in time the server may have it all, so that counts as sent too.
+    if ((error as Error).name !== 'TimeoutError') return 'offline';
+    answered.add(recording.noteId);
+    return 'busy';
   }
   if (typeof text !== 'string') return 'busy';
   if (!text) return 'silent';
@@ -60,7 +68,7 @@ async function sendAll(dispatch: Dispatch): Promise<void> {
   let stopped: WordsState | undefined;
   for (const noteId of await recordingIds()) {
     const recording = await getRecording(noteId);
-    if (!recording || recording.end) continue;
+    if (!recording || recording.end || answered.has(noteId)) continue;
     const state = stopped ?? (await send(recording, dispatch));
     if (state === 'done' || state === 'silent' || state === 'failed') await endRecording(noteId, state);
     else if (STOP.includes(state)) stopped = state;
@@ -88,6 +96,7 @@ function run(): Promise<void> {
         again = false;
         return run();
       }
+      answered.clear();
     });
   return running;
 }
@@ -105,6 +114,7 @@ export function sendWords(dispatch: Dispatch): Promise<void> {
 /** Tries one again, also after nothing was heard or it could not be read. */
 export async function tryAgain(noteId: string, dispatch: Dispatch): Promise<void> {
   fullUntil = 0;
+  answered.delete(noteId);
   say(noteId, 'waiting');
   await endRecording(noteId, undefined);
   await sendWords(dispatch);
