@@ -47,7 +47,12 @@ export async function transcribe(request: Request, ai: Model | undefined, allowa
   const claimed = Number(request.headers.get('X-Audio-Seconds') ?? NaN);
   if (!(Number.isInteger(claimed) && claimed >= 1 && claimed <= MAX_SECONDS)) return refuse(400, 'A recording lasts up to 10 minutes.');
   const length = Number(request.headers.get('Content-Length') ?? NaN);
-  if (!(length > 0 && length <= MAX_AUDIO)) return refuse(413, 'That recording is too large to turn into words.');
+  if (!(length > 0 && length <= MAX_AUDIO)) {
+    // Read and dropped first: refusing with it unread can cut the connection before the answer arrives, and the app
+    // would take that for being offline and send it again and again.
+    await request.body?.pipeTo(new WritableStream()).catch(() => undefined);
+    return refuse(413, 'That recording is too large to turn into words.');
+  }
   const sound = new Uint8Array(await request.arrayBuffer());
   if (!sound.length || sound.length > MAX_AUDIO) return refuse(413, 'That recording is too large to turn into words.');
   if (!isRecording(sound)) return refuse(415, 'That is not a recording Memoria can read.');

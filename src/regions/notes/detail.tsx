@@ -11,7 +11,7 @@ import { href } from '../../core/router';
 import type { Note } from '../../core/types';
 import { formatWhen, noteMarks } from './logic';
 import { Found, Highlighted } from './parts';
-import { VoiceNote } from './voice';
+import { NoWords, VoiceNote } from './voice';
 
 export function BackToNotes() {
   return (
@@ -52,6 +52,13 @@ export function NoteDetail({ note }: { note: Note }) {
     setThought('');
   };
 
+  const meta = (who: string, at: string) => (
+    <p className="notes-muted num">
+      {who} · <time dateTime={at}>{formatWhen(at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
+      {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
+    </p>
+  );
+
   return (
     <div className="notes-detail">
       <BackToNotes />
@@ -61,14 +68,17 @@ export function NoteDetail({ note }: { note: Note }) {
       {/* The hero is the person's own words; words that are not theirs take a plain dashed card instead. */}
       {(derived ? [derived] : words).map((block) => (
         <section key={block.id} className={`${block.by === 'me' ? 'hero' : 'card'} notes-entry notes-words`} aria-label={derived ? (spoken ? 'Words from your voice' : 'Derived version') : mixed ? authorLabel(block) : 'Captured words'}>
-          <p className="notes-muted num">
-            {derived ? (spoken ? authorLabel(block) : 'Derived version · not your words') : mixed ? authorLabel(block) : recorded ? 'You' : 'Captured'} · <time dateTime={block.at}>{formatWhen(block.at)}</time> · {note.source === 'voice' ? 'Voice' : 'Text'}
-            {note.durationSec !== undefined && ` ${formatClock(note.durationSec)}`}
-          </p>
+          {meta(derived ? (spoken ? authorLabel(block) : 'Derived version · not your words') : mixed ? authorLabel(block) : recorded ? 'You' : 'Captured', block.at)}
           <p className="notes-text"><Highlighted text={block.text} /></p>
           {derived && !spoken && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
         </section>
       ))}
+      {!words.length && !machine && (
+        <section className="card notes-entry notes-words" aria-label="Recording">
+          {meta('You', note.createdAt)}
+          <p className="notes-text"><NoWords noteId={note.id} silent="No words" /></p>
+        </section>
+      )}
       {recorded && <VoiceNote note={note} />}
       {marks.length > 0 && (
         <ul className="notes-meta" aria-label="Tags, people and links">

@@ -16,11 +16,16 @@ function say(noteId: string, state: WordsState): void {
   for (const listener of listeners) listener();
 }
 
+/** When the server said the day is full until, so that the sound is not uploaded again just to hear it once more. */
+let fullUntil = 0;
+
 /** Why nothing more is tried until something changes. */
+// shortcut: a shorter recording behind one that no longer fits the day waits too; send each if that is ever felt.
 const STOP: WordsState[] = ['offline', 'signed-out', 'full'];
 
 async function send(recording: Recording, dispatch: Dispatch): Promise<WordsState> {
   if (!navigator.onLine) return 'offline';
+  if (Date.now() < fullUntil) return 'full';
   say(recording.noteId, 'sending');
   let response: Response;
   let text: unknown;
@@ -34,7 +39,10 @@ async function send(recording: Recording, dispatch: Dispatch): Promise<WordsStat
       body: recording.sound,
     });
     if (sessionState(response) === 'out') return 'signed-out';
-    if (response.status === 429) return 'full';
+    if (response.status === 429) {
+      fullUntil = Date.now() + 1000 * Number(response.headers.get('Retry-After') ?? 0);
+      return 'full';
+    }
     if ([400, 413, 415, 502].includes(response.status)) return 'failed';
     if (!response.ok) return 'busy';
     ({ text } = (await response.json()) as { text?: unknown });
@@ -96,6 +104,7 @@ export function sendWords(dispatch: Dispatch): Promise<void> {
 
 /** Tries one again, also after nothing was heard or it could not be read. */
 export async function tryAgain(noteId: string, dispatch: Dispatch): Promise<void> {
+  fullUntil = 0;
   say(noteId, 'waiting');
   await endRecording(noteId, undefined);
   await sendWords(dispatch);

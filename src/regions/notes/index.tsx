@@ -10,20 +10,16 @@ import { deleteRecording } from '../../core/recordings';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { holdKeyboard } from '../../core/viewport';
-import { useWords } from '../../core/words';
 import { TextCapture, VoiceCapture } from './capture';
 import { BackToNotes, NoteDetail } from './detail';
 import { allTags, formatWhen, FOUND_IN } from './logic';
 import { Highlighted } from './parts';
+import { NoWords } from './voice';
 import './notes.css';
 
 /** Rows drawn at once. Thousands of them would make the screen slow to open. */
 const PAGE = 60;
 
-/** Stands where a recording's words will be. */
-function NoWords({ noteId }: { noteId: string }) {
-  return <>{useWords(noteId) === 'silent' ? 'Nothing was heard' : 'Waiting for words'}</>;
-}
 
 export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();

@@ -4,14 +4,14 @@ import { Button, TextArea } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
 import { derivedVersion, originals } from '../../core/notes';
-import { getRecording } from '../../core/recordings';
+import { getRecording, type Recording } from '../../core/recordings';
 import type { Note } from '../../core/types';
 import { tryAgain, useWords, type WordsState } from '../../core/words';
-import { Found } from './parts';
+import { Found, Playback } from './parts';
 
-export const WORDS_SAID: Record<WordsState, string> = {
+const WORDS_SAID: Record<WordsState, string> = {
   none: 'The recording is not on this device.',
-  waiting: 'Waiting for words.',
+  waiting: 'Saved.',
   sending: 'Turning it into words.',
   offline: 'Waiting until you are online.',
   'signed-out': 'Waiting until you sign in.',
@@ -19,28 +19,23 @@ export const WORDS_SAID: Record<WordsState, string> = {
   busy: 'Voice to words is busy. The recording is kept here.',
   silent: 'Nothing was heard.',
   failed: 'It could not be turned into words. The recording is kept here.',
-  done: 'Waiting for words.',
+  done: 'Saved.',
 };
 /** Where pressing again can change the answer. */
 const RETRY: WordsState[] = ['offline', 'signed-out', 'full', 'busy', 'silent', 'failed', 'done'];
 
-/** The recording, played from this device. Nothing when it is not here. */
+/** Stands where a recording's words will be. */
+export function NoWords({ noteId, silent = 'Nothing was heard' }: { noteId: string; silent?: string }) {
+  return <>{useWords(noteId) === 'silent' ? silent : 'Waiting for words'}</>;
+}
+
+/** The note's recording, played from this device. Nothing when it is not here. */
 function Player({ noteId }: { noteId: string }) {
-  const [url, setUrl] = useState('');
+  const [recording, setRecording] = useState<Recording>();
   useEffect(() => {
-    let made = '';
-    let live = true;
-    void getRecording(noteId).then((recording) => {
-      if (!live || !recording) return;
-      made = URL.createObjectURL(new Blob([recording.sound], { type: recording.type }));
-      setUrl(made);
-    });
-    return () => {
-      live = false;
-      if (made) URL.revokeObjectURL(made);
-    };
+    void getRecording(noteId).then(setRecording);
   }, [noteId]);
-  return url ? <audio className="notes-player" controls src={url} aria-label="Your recording" /> : null;
+  return recording ? <Playback recording={recording} /> : null;
 }
 
 export function VoiceNote({ note }: { note: Note }) {

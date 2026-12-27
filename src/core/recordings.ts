@@ -10,6 +10,9 @@ export interface Recording {
   end?: 'done' | 'silent' | 'failed';
 }
 
+/** The one recording that has no note yet: a sheet closed on it, or its note could not be saved. Never sent. */
+export const UNSAVED = 'unsaved';
+
 /** What the database refused to take, kept until the app closes. */
 const held = new Map<string, Recording>();
 
@@ -57,7 +60,7 @@ export async function recordingIds(): Promise<string[]> {
     const request = store.getAllKeys();
     return () => request.result as string[];
   }).catch(() => []);
-  return [...new Set([...stored, ...held.keys()])];
+  return [...new Set([...stored, ...held.keys()])].filter((id) => id !== UNSAVED);
 }
 
 /** Marks what became of it. One that was deleted meanwhile stays deleted. */

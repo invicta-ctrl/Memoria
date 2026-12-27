@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Pill } from '../../components';
 import { parseInput } from '../../core/parse-input';
+import type { Recording } from '../../core/recordings';
 import type { Person } from '../../core/types';
 
 /** The text as typed, with its #tags, [[links]] and @handles picked out. */
@@ -28,4 +30,15 @@ export function Found({ text, people }: { text: string; people: Person[] }) {
       ))}
     </div>
   );
+}
+
+/** A recording, played from memory. */
+export function Playback({ recording }: { recording: Recording }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const made = URL.createObjectURL(new Blob([recording.sound], { type: recording.type }));
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [recording]);
+  return url ? <audio className="notes-player" controls src={url} aria-label="Your recording" /> : null;
 }

@@ -79,6 +79,15 @@ describe('sending recordings', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('does not upload again while the day is full, unless asked', async () => {
+    replies = [Response.json({}, { status: 429, headers: { 'Retry-After': '3600' } })];
+    await words.sendWords(dispatch);
+    await words.sendWords(dispatch);
+    expect(sent).toHaveLength(1);
+    await words.tryAgain('a', dispatch);
+    expect([end('a'), end('b')]).toEqual(['done', 'done']);
+  });
+
   it('keeps a busy one for next time, and one that was not saved', async () => {
     replies = [answer(503)];
     dispatch.mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: '' } });
