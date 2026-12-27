@@ -9,21 +9,23 @@ See the [specification](SPEC.md), the [plan](docs/PLAN.md), the [current state](
 ## How Memoria Fits Into the Astral Ecosystem
 
 ```text
-   +-------------------------------------------------------------+
-   |  Memoria (this repo: PWA + Cloudflare Worker + Desktop)     |
-   |  - Captures notes, voice, habits, tasks & renders 3D Spine  |
-   |  - Displays `kept` memories & owner-only proposal approvals |
-   +------------------------------+------------------------------+
-                                  | Frozen Contract v1.2.0
-                                  | Desktop: cortex ipc (stdio, 0 TCP ports)
-                                  | Mobile/PC-off: Cloudflare Worker
-                                  v
-   +-------------------------------------------------------------+
-   |  Astral MCPs (invicta-ctrl/Astral-MCPs)                     |
-   |  - Astral Cortex: 3-way cryptographic ledger (self/ai/oth), |
-   |    Two Shelves (`kept` vs `saved`), zero-AI SQLite FTS5     |
-   |  - Astral Router: skill routing + Scenario B auto-ingest    |
-   +-------------------------------------------------------------+
+   +---------------------------------------------------------------+
+   |  Astral MCPs (invicta-ctrl/Astral-MCPs)                       |
+   |  - Indexed catalog, registry manifest & launch/health control |
+   +--------+------------------------+--------------------+--------+
+            |                        |                    |
+            v                        v                    v
+   +-----------------+    +---------------------+   +--------------------+
+   | Astral Router   |--->| Astral Cortex       |   | Astral Bridge      |
+   | (skills + proxy)|    | (3-way ledger, FTS5)|   | (PRIVATE PC mesh)  |
+   +-----------------+    +----------+----------+   +--------------------+
+                                     | governed by Astral-Contracts (v1.2.0)
+                                     | Desktop: cortex ipc (stdio, 0 TCP ports)
+                                     v
+                          +---------------------+
+                          | Memoria (this repo: |
+                          | PWA + Worker + 3D)  |
+                          +---------------------+
 ```
 
 - **Two Shelves (`kept` vs. `saved`):** Explicit captures, pinned notes, and *"research & save"* results (Scenario A) land on the **`kept`** shelf and appear in Memoria's 3D Brainstem & Pulse. Auto-ingested AI conversations (Scenario B) land on the **`saved`** shelf—searchable everywhere in milliseconds without cluttering the 3D graph.
