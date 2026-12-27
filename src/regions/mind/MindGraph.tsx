@@ -8,7 +8,7 @@ import { memoryNodes, mindByPillar, PILLAR_LABELS, pillarToken } from '../../cor
 import { namedEverywhere } from '../../core/suggest';
 import { useThemeName } from '../../core/theme';
 import { PILLARS, type MindState, type Pillar } from '../../core/types';
-import { linkCounts, neighbours, type Point } from './graph-layout';
+import { LARGE, linkCounts, neighbours, type Point } from './graph-layout';
 import { createGraph, type GraphView } from './graph-view';
 import { NodeRow } from './NodeRow';
 
@@ -56,6 +56,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   const ghosts = useMemo(() => (suggest && data ? namedEverywhere(data) : []), [suggest, data]);
   const [view, setView] = useState<GraphView | null>(null);
   const [arranging, setArranging] = useState(false);
+  const [large] = useState(() => mind.nodes.length > LARGE);
   const [host] = useState<Host>(() => {
     const el: Host = document.createElement('div');
     el.className = 'mind-graph-canvas';
@@ -87,18 +88,28 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   }, [full, host]);
 
   useEffect(() => {
-    const made = createGraph(host, (id) => {
-      setSelected(id);
-      if (!id) setOnly(false);
-    }, places, setArranging);
-    host.graph = made;
-    setView(made);
+    let made: GraphView | undefined;
+    let frame = 0;
+    let timer = 0;
+    const make = () => {
+      made = createGraph(host, (id) => {
+        setSelected(id);
+        if (!id) setOnly(false);
+      }, places, setArranging);
+      host.graph = made;
+      setView(made);
+    };
+    // A large graph waits until the count and the search box are on screen.
+    if (large) frame = requestAnimationFrame(() => { timer = window.setTimeout(make); });
+    else make();
     return () => {
-      made.dispose();
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      made?.dispose();
       delete host.graph;
       setView(null);
     };
-  }, [host]);
+  }, [host, large]);
 
   useEffect(() => {
     host.setAttribute('aria-label', `Graph of ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`);

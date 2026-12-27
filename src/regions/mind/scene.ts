@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { pillarToken } from '../../core/rules';
 import { tokenRgb } from '../../core/theme';
+import { LARGE } from './graph-layout';
 import { positions, silhouette, type Frame, type Vec, type View } from './logic';
 
 const MORPH_MS = 420;
@@ -26,6 +27,8 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
   const edgeMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.35 });
   const lines = new LineSegments(edgeGeometry, edgeMaterial);
   const sphere = new SphereGeometry(1, full ? 16 : 8, full ? 12 : 6);
+  // Thousands of dots are each too small to show the finer shape, and drawing it would hold the screen.
+  const coarse = new SphereGeometry(1, 8, 6);
   const nodeMaterial = new MeshBasicMaterial();
   // Positions change under the cached bounds, so culling is off.
   lines.frustumCulled = false;
@@ -163,7 +166,7 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
           group.remove(mesh);
           mesh.dispose();
         }
-        mesh = new InstancedMesh(sphere, nodeMaterial, next.nodes.length);
+        mesh = new InstancedMesh(next.nodes.length > LARGE ? coarse : sphere, nodeMaterial, next.nodes.length);
         mesh.frustumCulled = false;
         group.add(mesh);
       }
@@ -206,7 +209,7 @@ export function createScene(host: HTMLElement, tier: 'full' | 'light', onLost: (
       document.removeEventListener('visibilitychange', show);
       canvas.removeEventListener('webglcontextlost', onLost);
       mesh?.dispose();
-      for (const owned of [dustGeometry, edgeGeometry, sphere, dustMaterial, edgeMaterial, nodeMaterial]) owned.dispose();
+      for (const owned of [dustGeometry, edgeGeometry, sphere, coarse, dustMaterial, edgeMaterial, nodeMaterial]) owned.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

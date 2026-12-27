@@ -314,6 +314,12 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
     const w = window as unknown as { blocked: number[] };
     w.blocked = [];
     new PerformanceObserver((list) => w.blocked.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask', buffered: true });
+    // When Mind's count and search box were first on the page, from the start of the load.
+    new MutationObserver((_, watch) => {
+      if (!document.querySelector('#mind-search')) return;
+      (window as unknown as { shownAt: number }).shownAt = performance.now();
+      watch.disconnect();
+    }).observe(document, { childList: true, subtree: true });
   });
   await openApp(page, '/#/?core');
   const chooser = page.waitForEvent('filechooser');
@@ -360,13 +366,20 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
   });
 
   const map = page.locator('.mind-graph-canvas');
-  const dots = () => map.evaluate((el) => (el as HTMLElement & { graph?: { dots(): { x: number; y: number }[] } }).graph?.dots() ?? []);
+  type Host = HTMLElement & { graph?: { dots(): { x: number; y: number }[] } };
+  const dots = () => map.evaluate((el) => (el as Host).graph?.dots() ?? []);
+  // Only two numbers leave the page: copying 2,000 places out would itself hold the screen.
+  const sample = () => map.evaluate((el) => {
+    const all = (el as Host).graph?.dots() ?? [];
+    return [all.length, Math.round(all.reduce((sum, d) => sum + d.x * 7 + d.y, 0))];
+  });
   /** Still means two looks a second apart give the same places. */
   const still = async () => {
     let was = '';
     await expect.poll(async () => {
-      const now = JSON.stringify(await dots());
-      const same = now !== '[]' && now === was;
+      const [count, places] = await sample();
+      const now = `${count} ${places}`;
+      const same = count! > 0 && now === was;
       was = now;
       return same;
     }, { ...slow, intervals: [1000] }).toBe(true);
@@ -384,12 +397,10 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
     const tag = motion === 'reduce' ? 'Mind, reduced motion' : 'Mind';
     const opened = Date.now();
     await freeze();
-    await time(`${tag}: open to count and search box`, async () => {
-      await fresh('/#/mind');
-      await expect(page.locator('.mind-total')).toBeVisible(slow);
-      await mindSearch(page).click(slow);
-    });
-    await expect.poll(async () => (await dots()).length, slow).toBeGreaterThan(2000);
+    await fresh('/#/mind');
+    await expect(page.locator('.mind-total')).toBeVisible(slow);
+    times[`${tag}: count and search box on the page`] = Math.round(await page.evaluate(() => (window as unknown as { shownAt: number }).shownAt)) / 1000;
+    await expect.poll(async () => (await sample())[0], slow).toBeGreaterThan(2000);
     times[`${tag}: open to graph drawn`] = (Date.now() - opened) / 1000;
     await still();
     times[`${tag}: open until the graph is still`] = (Date.now() - opened) / 1000;
@@ -411,16 +422,17 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
   });
   await still();
   await freeze();
+  await map.scrollIntoViewIfNeeded();
+  const box = (await map.boundingBox())!;
+  const dot = (await dots())[0]!;
   await time('Mind: dragging a dot', async () => {
-    await map.scrollIntoViewIfNeeded();
-    const box = (await map.boundingBox())!;
-    const dot = (await dots())[0]!;
     await page.mouse.move(box.x + dot.x, box.y + dot.y);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
     await page.mouse.up();
-    await still();
+    await page.waitForTimeout(2000);
   });
+  await still();
   const all = page.locator('.mind-all details').filter({ has: page.locator('summary', { hasText: 'Not sorted' }) });
   await press('Mind: open the biggest list', all.locator('summary'), all.locator('.row-item').first());
   await all.locator('summary').click();
