@@ -223,7 +223,6 @@ test('finishing by keyboard keeps the focus with the row, the last one too', asy
 
 test('with no project to add to, the form says so instead of failing', async ({ page }) => {
   await open(page);
-  await button(page, 'Finish Send the sample quotation').click();
   // As a restored copy without projects would be.
   await page.evaluate(() => new Promise<void>((resolve) => {
     const db = indexedDB.open('memoria', 1);
@@ -312,8 +311,6 @@ test('a task’s sheet opens its project’s statistics, and Focus still answers
 test('a missed day is said on the row, at the project and in the calendar', async ({ page }) => {
   // The sample is saved on the 11th, then read again on the 14th.
   await open(page);
-  await button(page, 'Finish Send the sample quotation').click();
-  await button(page, 'Undo: Send the sample quotation').click();
   await page.clock.setFixedTime(sample(14));
   await page.reload();
   await expect(row(page, 'Beam design problem set')).toContainText('was due yesterday');
