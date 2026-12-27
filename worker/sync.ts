@@ -1,6 +1,6 @@
 // The shared copy: one table of rows with one order of changes. The server never merges and never reads a record.
 // Kept apart from the Durable Object, over a tiny interface to SQLite, so it is tested without Cloudflare.
-import { isLocal, MAX_PUSH_ROWS, MAX_ROW, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
+import { isLocal, MAX_DAY, MAX_PUSH_ROWS, MAX_ROW, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
 
 export interface Sql {
   all(query: string, ...values: (string | number | null)[]): Record<string, unknown>[];
@@ -8,14 +8,9 @@ export interface Sql {
   atomic<T>(work: () => T): T;
 }
 
-/**
- * Rows written in one UTC day, as SQLite really counts them: a row and its index entry are 2, and one that waits in
- * parts first is about 5. Well under the free 100,000, past which the sign-in in the same object would stop too.
- */
-export const MAX_DAY = 60_000;
+export { MAX_DAY };
 // shortcut: a first upload of more than about 12,000 records does not fit one day; then keep its parts over days.
 const DIRECT = 2;
-const STAGED = 5;
 export const PAGE_ROWS = 500;
 export const PAGE_SIZE = 512 * 1024;
 
@@ -58,14 +53,14 @@ export class Shared {
       const takes = !fresh && seenUpTo === head && (known === epoch || head === 0);
       const { part, rows, seq } = push;
       if (part && !part.last) {
-        if (!this.spend(rows.length * STAGED, now)) return { state: 'full' };
+        if (!this.spend(rows.length * STAGED_COST, now)) return { state: 'full' };
         this.stage(device, part.id, part.index, rows, now);
         return ok(false, [], since, false);
       }
       // A missing part would leave the copy half changed.
       const whole = !part || Number(this.sql.all('SELECT COUNT(DISTINCT part) AS n FROM shared_staged WHERE device = ? AND id = ? AND part < ?', device, part.id, part.index)[0]!.n) === part.index;
       if (takes && whole) {
-        if (!this.spend(rows.length * (part ? STAGED : DIRECT), now)) return { state: 'full' };
+        if (!this.spend(rows.length * (part ? STAGED_COST : DIRECT), now)) return { state: 'full' };
         if (part) {
           this.stage(device, part.id, part.index, rows, now);
           this.sql.all(`INSERT INTO shared (c, p, v, at, n) SELECT c, p, v, at, ? + ROW_NUMBER() OVER (ORDER BY part, rowid) FROM shared_staged WHERE device = ? AND id = ? ${CHANGE}`, head, device, part.id);
@@ -121,7 +116,7 @@ export class Shared {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const matches = (v: unknown, pattern: RegExp): v is string => typeof v === 'string' && pattern.test(v);
-const DEVICE = /^[A-Za-z0-9-]{8,64}$/;
+export const DEVICE = /^[A-Za-z0-9-]{8,64}$/;
 const LIST = /^[a-z][A-Za-z.]{0,40}$/;
 /** Only the values of these say whether they may be sent. */
 const READ = ['mind.nodes', 'mind.edges', 'noteLinks'];
@@ -130,7 +125,8 @@ function readRow(value: unknown): WireRow | null {
   if (!isObject(value)) return null;
   const { c, p, v, at } = value;
   if (!matches(c, LIST) || typeof p !== 'number' || !Number.isFinite(p) || (at !== undefined && !whole(at))) return null;
-  if (v !== null && !(typeof v === 'string' && v.length <= MAX_ROW)) return null;
+  // Also in bytes: a database row holds only so many, and three characters in four may be three bytes each.
+  if (v !== null && !(typeof v === 'string' && v.length <= MAX_ROW && (v.length * 3 <= MAX_ROW || new TextEncoder().encode(v).length <= MAX_ROW))) return null;
   if (c === 'people') return null;
   if (v !== null && READ.includes(c)) {
     try {
@@ -159,4 +155,50 @@ export function readRequest(value: unknown): SyncRequest | null {
   if (!matches(id, DEVICE) || !whole(index) || typeof last !== 'boolean') return null;
   request.push.part = { id, index, last };
   return request;
+}
+
+/* Over HTTP, as the Durable Object answers it */
+
+/** The signed-in session's hash. The Worker writes it over whatever the browser sent. */
+export const SESSION_HEADER = 'X-Memoria-Session';
+export const MAX_BODY = 4 * 1024 * 1024;
+
+export const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+
+export interface Serving {
+  signedIn: (session: string) => boolean;
+  shared: Shared;
+  /** After a push was taken: the new head, and the device that sent it. */
+  taken: (head: number, device: string) => void;
+}
+
+/** `POST /api/sync`. The session is looked at once the body is here, in the same turn as the exchange. */
+export async function serveExchange(request: Request, { signedIn, shared, taken }: Serving): Promise<Response> {
+  const refuse = (status: number, message: string) => answer({ message }, status);
+  const tooLarge = 'That is too much to sync at once.';
+  try {
+    if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY) {
+      // Read and dropped first: refusing with it unread can cut the connection before the answer arrives.
+      await request.body?.pipeTo(new WritableStream()).catch(() => undefined);
+      return refuse(400, tooLarge);
+    }
+    const sent = await request.arrayBuffer();
+    if (sent.byteLength > MAX_BODY) return refuse(400, tooLarge);
+    if (!signedIn(request.headers.get(SESSION_HEADER) ?? '')) return refuse(401, 'Sign in first.');
+    let value: unknown = null;
+    try {
+      value = JSON.parse(new TextDecoder().decode(sent));
+    } catch {
+      // Refused below.
+    }
+    const read = readRequest(value);
+    if (!read) return refuse(400, 'That could not be read. A record may be too large to sync.');
+    const result = shared.exchange(read);
+    if (result.state === 'ok' && result.applied) taken(result.head, read.device);
+    return answer(result);
+  } catch {
+    // The error's own words may quote what was sent, so none of it is logged.
+    console.error('Sync failed.');
+    return refuse(500, 'Sync did not work. Try again.');
+  }
 }

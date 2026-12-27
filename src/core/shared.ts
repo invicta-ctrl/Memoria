@@ -16,6 +16,12 @@ export function isLocal(c: string, v: unknown): boolean {
 /** A record's JSON may be this long, in characters. */
 export const MAX_ROW = 1_500_000;
 export const MAX_PUSH_ROWS = 1000;
+/**
+ * Rows written in one UTC day, as SQLite really counts them: a row and its index entry are 2, and one that waits in
+ * parts first is about 5. Well under the free 100,000, past which the sign-in in the same object would stop too.
+ */
+export const MAX_DAY = 60_000;
+export const STAGED_COST = 5;
 
 /** One record. `v` is its JSON, already made, so the server never builds or reads it; null for a removed one. */
 export interface WireRow {
