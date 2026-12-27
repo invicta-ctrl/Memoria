@@ -323,6 +323,7 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 15. **Writing within the tap.** An iPhone opens its keyboard only for a focus inside the tap, so `holdKeyboard()` in `src/core/viewport.ts` focuses an unseen box first, and a sheet moves the focus to its `data-first-focus` box. The Add sheet's code loads shortly after opening.
 16. **One search.** `searchAll` runs on the device. Your own words count most, then others', then an AI's. A word that is nowhere is tried with one letter changed, a time such as "last night" (six to six) or "dec 12" narrows it, and question words are left out. `tests/unit/search.test.ts` asks 30 everyday questions, and at least 27 must be answered in the first three results.
 17. **Sign-in state** is not app data either: screens call `src/core/account.ts` for it, never the network.
+18. **Living notes.** Accepted by Earl on 2026-12-27 ([how they work](docs/living/spec.md)). AI may write living notes only, never a note of Earl's. What is sent to Workers AI: a page's name, its lines with the passages under them, and the new or changed passages that touch it; nothing is stored or logged on the server. Private notes and switched-off folders are never sent.
 
 ## Assumptions to confirm
 

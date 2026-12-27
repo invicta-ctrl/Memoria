@@ -1,5 +1,7 @@
 # Living notes
 
+**Accepted by Earl, 2026-12-27:** "Yes, build it so". That covers AI writing these separate pages, and sending the related parts of the notes to Cloudflare.
+
 Earl, 2026-12-27: "Implement self-updating notes that automatically rewrite and revise their own lines as your personal record grows. Instead of requiring manual edits like a traditional static document synthesize data from imported or updated notes and local folders". The same day: "no ai organising of notes".
 
 ## What it is
