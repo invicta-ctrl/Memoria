@@ -109,7 +109,7 @@ test('a large graph is never settled in one go, and shows nothing until its plac
   const page = stubBrowser();
   const busy = vi.fn();
   Object.assign(layout, { large: true, steps: 3, settled: 0 });
-  const view = createGraph(host, () => {}, busy);
+  const view = createGraph(host, () => {}, undefined, busy);
   view.set({ ...frame, still: true });
   expect(busy.mock.calls).toEqual([[true]]);
   expect(view.dots()).toEqual([]);

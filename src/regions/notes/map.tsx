@@ -20,19 +20,22 @@ export function NoteMap({ noteId }: { noteId: string }) {
     if (!links) return;
     let live = true;
     let view: { dispose(): void } | undefined;
+    // As in Mind, the host carries its view, so a browser test can ask where each node is.
+    const box = host.current as HTMLDivElement & { graph?: unknown };
     // The drawing loads after the words, and a note without it still has its list.
     import('../mind/graph-view').then(({ createGraph }) => {
       if (!live) return;
-      const made = createGraph(host.current!, (pressed) => {
+      const made = createGraph(box, (pressed) => {
         const node = near.nodes.find((n) => n.id === pressed);
         if (node && node.id !== id) navigate(recordHref(node, mind) ?? subjectHref(node.id));
       });
       made.set({ ...near, lit: null, selected: id, still: true, onePan: false, fixed: true });
-      view = made;
+      box.graph = view = made;
     }, () => undefined);
     return () => {
       live = false;
       view?.dispose();
+      delete box.graph;
     };
   }, [near, links, mind, id, theme]);
 

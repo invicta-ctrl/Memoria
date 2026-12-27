@@ -30,13 +30,15 @@
   backdrop-filter: var(--blur);
 }
 
-.mind-loose { align-self: flex-start; }
 .mind-loose[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
 
 /* Over the empty map while a large graph finds its places. */
 .mind-graph-stage { position: relative; }
 .mind-graph-arranging { position: absolute; inset-inline: 0; top: var(--space-6); text-align: center; color: var(--text-2); pointer-events: none; }
 .mind-graph-arranging:empty { width: 1px; height: 1px; overflow: hidden; }
+
+/* Four lens tabs fit across a 320px phone. */
+.mind-screen [role="tab"] { padding-inline: var(--space-2); }
 
 .mind-try { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 

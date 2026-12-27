@@ -160,7 +160,8 @@ interface Press {
   offset: Point; // from the pointer to the node's centre, in graph units
 }
 
-export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void, onArranging: (arranging: boolean) => void = () => {}): GraphView {
+/** `known` holds where nodes were, and takes where they are when the view is disposed. */
+export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void, known = new Map<string, Point>(), onArranging: (arranging: boolean) => void = () => {}): GraphView {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab';
@@ -170,7 +171,6 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
   let colors: ReturnType<typeof readColors> | null = null;
   let sim: Sim | null = null;
   let key = '';
-  const known = new Map<string, Point>(); // where hidden nodes were, so they come back there
   let links = new Map<string, number>();
   let top = new Set<string>();
   let camera: Camera = { x: 0, y: 0, k: 1 };
@@ -223,6 +223,12 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     // Under reduced motion a large graph is drawn once it has come to rest.
     if (!(frame?.still && settling)) draw();
     if (settling || move) run();
+  };
+
+  /** Keeps the dots' places. A large graph left while still finding them keeps none, so it starts over. */
+  const remember = () => {
+    if (!sim || (sim.large && settling)) return;
+    for (const [id, p] of sim.points) known.set(id, { ...p });
   };
 
   const tell = () => {
@@ -538,7 +544,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       const wanted = `${next.nodes.map((n) => n.id).join(' ')}|${next.edges.map((e) => e.id).join(' ')}`;
       if (wanted !== key) {
         key = wanted;
-        for (const [id, p] of sim?.points ?? []) known.set(id, { ...p });
+        remember();
         sim = createSim(next.nodes, next.edges, known.size ? new Map(known) : undefined, host.clientWidth / host.clientHeight || 1);
         dragged = null;
         if (press) press.node = null;
@@ -557,6 +563,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       }
       tell();
       camera = follow && !move ? fitted() : keep(camera);
+      // Under reduced motion the dots already in place show while the few new ones find theirs.
+      if (next.still && settling) draw();
       run();
     },
     zoom(factor) {
@@ -581,6 +589,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     },
     dispose() {
       disposed = true;
+      // Hidden nodes come back where they were, also on the next visit.
+      remember();
       cancelAnimationFrame(request);
       request = 0;
       resize.disconnect();

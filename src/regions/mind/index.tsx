@@ -85,8 +85,9 @@ export default function MindRegion({ path }: RegionProps) {
                 value={brain ? 'brain' : 'graph'}
                 onChange={(next) => navigate(next === 'brain' ? href('mind', 'brain') : href('mind'))}
               />
+              {/* In a box of its own, so that a wide window sizes the box and not the button. */}
               {loose.size > 0 && (
-                <Button className="mind-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{loose.size}</span></Button>
+                <div><Button className="mind-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{loose.size}</span></Button></div>
               )}
               <Field mind={mapped!} lit={lit} onTag={tag} />
               <AllNodes mind={mapped!} onTag={tag} />

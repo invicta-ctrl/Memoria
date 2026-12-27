@@ -88,6 +88,11 @@ export function NoteDetail({ note }: { note: Note }) {
         </section>
       )}
       <p className="group-footer">New thoughts are added below. Earlier entries are never rewritten.</p>
+      <form className="notes-composer" onSubmit={add}>
+        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
+        <Found text={thought} people={all.people} />
+        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
+      </form>
       <Decide
         heading="Suggested links"
         items={suggested.map(({ to, title, why }) => ({
@@ -107,11 +112,6 @@ export function NoteDetail({ note }: { note: Note }) {
           ))}
         </GroupedList>
       )}
-      <form className="notes-composer" onSubmit={add}>
-        <TextArea label="Add a thought" rows={2} error={error} value={thought} onChange={(e) => setThought(e.target.value)} />
-        <Found text={thought} people={all.people} />
-        <Button type="submit" variant="primary" disabled={busy}>Add thought</Button>
-      </form>
     </div>
   );
 }

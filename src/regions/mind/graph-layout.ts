@@ -350,8 +350,8 @@ export function createSim(nodes: MindNode[], edges: MindEdge[], previous?: Map<s
     }
   };
 
-  // A large graph's hot steps run later, a few at each tick.
-  let unseen = large && heat > SHOWN;
+  // A large graph's hot steps run later, a few at each tick. With most dots in place already, they show at once.
+  let unseen = large && heat > SHOWN && kept * 2 < count;
   if (!large) while (heat > SHOWN) step();
 
   const list = nodes.map((_, i): Point => ({ x: x[i]!, y: y[i]! }));
