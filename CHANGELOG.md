@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Voice notes write their own words. Record, stop, and it is saved; Workers AI (Whisper) turns the sound into words, mixed English and Tagalog included, and the recording stays on the device and plays from the note. Closing the sheet while recording keeps it as unsaved, with Save and Discard when voice is opened again. The words are marked as made by AI from your voice, and you can correct them without replacing them. Offline or over the day's 60 minutes the note waits and sends itself later, once. No AI files, tags, links or changes a note. Local development runs with `--local`, so it never reaches the real account.
 - Fix five faults in Body's workout screens: every run can be reached from Train; a finished session saves once, even from two tabs, takes in sets done after it was saved without ever losing one, and is dated the day of its first set; a double press on Copy makes one copy; and Skip rest, Start and Stop keep the keyboard's place.
 - Home and the profile have the studio look: today's workout with its muscles lit and one Start, three large numbers, and a profile figure lit by the last seven days of training.
 - Body's workouts take the studio look: tall figure cards on Train and Today, a new workout detail screen, set by set with muscle pictures, a smoked panel and a sets-done line, and an orange arc on the finish screen. Memoria has its own anatomy figure.

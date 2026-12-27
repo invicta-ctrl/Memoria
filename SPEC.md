@@ -1,12 +1,12 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend. Its only server part is the owner's sign-in and profile. All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its server parts are the owner's sign-in and profile, and turning a recording into words ([AI](#ai)). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds a Cloudflare backend under the same screens.
 
 ## Scope
 
 In Phase 0: the shell with its Home overview, seven regions and the Core sheet, a PWA that opens offline, the owner's sign-in with a first-time setup, and hosting on Cloudflare Workers.
 
-Not in Phase 0: a server for the app's data, more than one account, sync, an offline outbox, real AI or transcription, and real devices or vault access. Cloudflare deploys every push to `main`.
+Not in Phase 0: a server for the app's data, more than one account, sync, an offline outbox, any AI beyond what [AI](#ai) says, and real devices or vault access. Cloudflare deploys every push to `main`.
 
 ## Slices
 
@@ -27,7 +27,7 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 |---|---|---|---|
 | `pulse` | Pulse | Hours slept, against the 6.5 h gate that narrows the screen | Current mission, a Today rail in time order whose rows each go to their place (a due session has Log beside it), fuel with one-tap usual meals, open loops grouped by due date with swipe to Done (a task row opens its task), 14-day strips that go to Rhythm. `#/pulse/sleep` opens the sleep form. Three columns on wide screens |
 | `mind` | Mind | Node count, region hubs left out | Two views of the same nodes: by default a linked-notes graph on a 2D canvas, laid out by its links (pan, zoom, full screen, chips that hide a pillar or the tags, one node with only its links), and at `#/mind/brain` the 3D brainfield in three quality tiers with a 2D canvas fallback and a pillar cluster view. Then a search that looks inside notes, and Open Loops, Treemap and Days lenses. A picked dot, pillar or tag brings its rows into view, people and tasks open their own screen, and nothing is drawn while the drawing cannot be seen |
-| `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a derived transcript marked apart, added thoughts, search with own words first, related notes. A recording can be discarded; `#/notes/voice` opens voice capture without asking for the microphone before a press |
+| `notes` | Notes | Number of notes, with New note | Text and voice capture, live `#tag`, `[[link]]` and `@handle` parsing, a note that opens on your own words with a machine's version marked apart, added thoughts, search with own words first, related notes. Stopping a recording saves it, closing the sheet keeps it unsaved and only Discard throws it away; its words arrive by themselves ([AI](#ai)), and it plays from the note. `#/notes/voice` opens voice capture without asking for the microphone before a press |
 | `body` | Body | Today: kcal and protein left, and sessions done this week. Eat: calories left | Today (the week as tall pills, today in orange, with a tick for done, a ring for still to do and "rest" on an empty day; today's sessions with how many are done, the next one with Start and Change and the others as rows that open it or what was logged; "A rest day." with a way to start a workout; then kcal and protein left, opening Eat; then Your day, what was logged and what is still planned in time order, with Log food and Add a run; with no workout and no plan, one line and New workout), Train (pill filters by the groups the workouts really have, then a card for each saved workout and weekly run with its worked muscles, time, days, Start and Change for this week; New workout; what is still open; runs typed in at `#/body/run`; earlier workouts to change or delete at `#/body/session/<id>`; runs and BJJ of the weekly plan under Also every week), a workout's detail at `#/body/workout/<id>/details` (figure front or back, sets, minutes, exercises, muscles, the exercise list, Start and Edit), the builder at `#/body/workout/new` and `#/body/workout/<id>` (name, total time, one rest for all, exercises with sets, reps or seconds, weight and rest, days of the week; the tabs are hidden, and an unsaved workout is kept as a draft), a lift set by set at `#/body/train/<split or workout id>` (see below), the logger for a run or a BJJ class (heat adjust for a run), Eat at `#/body/fuel` (1,500, 1,750 or 2,000 kcal, protein, one-tap usuals), Progress at `#/body/3d` (muscle heatmap, week scrubber, neglected alerts, monthly shape, muscle XP). Memoria changes no weight, set or rep by itself. A split row made by saving a workout keeps that day as `since` and counts as planned only from then on. The week is worked out in `src/regions/body/plan.ts`, which also keeps the parked planning rules, and the time estimate in `src/core/workouts.ts` |
 | `rhythm` | Rhythm | How many of today's habits are left, the week, and a row for each habit that fills with its progress | A sheet for each habit (amount, skip, undo, last 7 days, sleep form), new, edit and archive, mental reset timer. `#/rhythm/statistics` and `#/rhythm/statistics/<habit id>` show the month, four numbers, the week and the year |
 | `focus` | Focus | Days left to the next deadline | The deadlines that follow it, projects as one card each with their state in words (academic, Kawing & Co. with at most four active tasks and delegation, Astral pointers), Calendar (month grid and day agenda) and the notes that name the next deadline. `#/focus/new` and `#/focus/task/<id>` open the task sheet |
@@ -59,6 +59,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 | `POST /api/session`, `DELETE /api/session` | Signs in and out |
 | `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
 | `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
+| `POST /api/transcribe` | A recording in, its words out. See [AI](#ai) |
 
 - **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
 - **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
@@ -69,6 +70,35 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 - **Profile** (`src/core/profile.ts`): nickname, picture (a square JPEG of 384 px as a `data:` address), birth date, groups and facts `{ "text": "...", "guess": true }`. A fact is a guess unless it says `false`. A prepared one comes from the Worker secret `PROFILE_DRAFT` until the owner has saved a profile; it never enters Git or the build. Once checked, it becomes the `is_self` person on each device, with `picture` and `birthDate`; what is still a guess is stored as a derived fact.
 - **Offline:** the saved app opens without a connection, also when the session has ended meanwhile. After signing out it does not. Signing out leaves the data on the device.
 - **Older releases:** a browser that has never signed in gets a `/sw.js` that removes the old service worker and its caches, since that one would never show the sign-in.
+
+## AI
+
+Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". AI turns speech into words. It never files, tags, links, summarises or changes a note, and the app works without it.
+
+**A voice note.** Record, stop, and it is saved: the note at once, with its sound kept on the device. Then the sound goes to `POST /api/transcribe` and the words come back.
+
+**A sheet closed while recording** (X, swipe, Back, Escape, a tap outside) keeps what was said as the one unsaved recording, also over a reload. Opening voice again shows it with Save and Discard, and nothing else can be recorded until one of the two is pressed. Only Discard, or a reset, throws it away. A reload or a closed app **while the recorder is still running** loses that recording: nothing is written until it stops.
+
+**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, on "Delete and reset" in Core, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words, again only if no answer came or "Try again" is pressed, and is not stored there.
+
+- The words are a `derived` block by `ai`, "from your voice", labelled "Made by AI from your voice". A correction is a new block by `me`; neither replaces the other, and no command changes a `me` block. A correction starts from the machine's words and cannot be saved unchanged.
+- Tags, links and `@handles` in the words are read by the same plain rules as in typed text. No model reads a note for filing.
+- A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
+- Silence gets no words: an answer with under one second of speech, or fewer than two letters or numbers, adds nothing.
+
+**The server** (`worker/transcribe.ts`). The same sign-in and `Origin` checks as other writes, then the request goes unread to the Durable Object, which may use 30 s of CPU where a free Worker has 10 ms. It takes `audio/webm` or `audio/mp4` whose first bytes agree, at most 10 minutes and 10 MiB, and asks `@cf/openai/whisper-large-v3-turbo` to transcribe, never translate, with no language named (one sentence may mix English and Tagalog), the voice-activity filter on. Nothing is stored or logged, neither sound nor words; Cloudflare lists the model as keeping no data. The app shows the words as text only.
+
+**Limits** (`worker/ai.ts`), our own, per UTC day, whatever the account's plan:
+
+| Use | A day |
+|---|---|
+| Voice to words | 60 minutes of audio (about 2,800 of the account's 10,000 free neurons, which another app shares) |
+| Living notes (not built yet) | 1,500 neurons |
+| Search by meaning (not built yet) | 500 neurons |
+
+A recording is counted before the model runs, by the claimed length or what its size shows, whichever is more, then put right to the model's own length. A model that fails counts nothing, except one that ran out of time. Answers: 429 full for today, 503 busy (both with `Retry-After`), 502 could not, 400, 413 or 415 refused. A client that lied about a length could pass the limit by one recording, once.
+
+**Local development** runs Wrangler with `--local`, which leaves the `AI` binding out, so neither a test nor a preview reaches the real account.
 
 ## Contracts for region writers
 
@@ -117,9 +147,10 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 | `priority.toggle` | `done` | No priority. Marking a linked priority done also completes its Focus task; undoing leaves the task done |
 | `sleep.log` | `hours`, `quality`, `date?` | Hours outside 0 to 24 |
 | `settings.update` | `patch` of `Settings` | Unknown theme, heat index outside 0 to 70, rest outside 5 to 3600 s, protein outside 0 to 500 g |
-| `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text |
+| `note.capture` | `text`, `source`, `derived?`, `durationSec?`, `date?` | Empty text, unless it is a recording (`voice` with `durationSec`), which starts with an empty block of the person's |
 | `note.undoCapture` | `noteId` | Not the note saved last, older than two minutes, or added to since. Never offered to AI tools |
 | `note.addThought` | `noteId`, `text` | Unknown note, empty text |
+| `note.addWords` | `noteId`, `text`, `by` (`ai` or `me`) | Not a voice note, empty text, a second machine version. It keeps no event |
 | `routine.save` | `workout` (`name`, `restSec`, `items`; with `id` to edit), `weekdays` | No name or exercise, unknown exercise, both or neither of reps and seconds, a number out of range (sets 1 to 20, reps 1 to 1000, seconds 5 to 3600, rest 0 to 900, load 0 to 1000), a day twice or not 0 to 6, a gone workout. It writes one row of the weekly split for each weekday; a row that stays keeps its id and time |
 | `routine.delete` | `workoutId` | Gone workout. Its rows of the split go, logged sessions stay |
 | `workout.complete` | `sessionType`, `title`, `sets`, `durationMin`, `splitId?`, `workoutId?`, `run?`, `date?`, `key?` (one finished session: sent again, it is saved once; what differs changes the saved one as `workout.edit` does, the one with more sets winning, and no set of either is lost) | Unknown exercise, reps, seconds or load out of range, run without a positive distance and time |
@@ -147,7 +178,7 @@ Types are in `src/core/types.ts`. Regions never write storage. Every change is o
 
 A `date` is `YYYY-MM-DD`, today or earlier; it defaults to today. A `due` date may be ahead. Error codes are `invalid`, `not_found`, `task_limit` and `unavailable`, and each message is written to be shown.
 
-- A voice note keeps the words and the length, not the audio. Phase 0 has no transcription, so the person types what they said.
+- A voice note keeps its words and length in the saved data, and its audio on the device that recorded it, with no time limit, outside the saved data ([AI](#ai) says where and until when). `src/core/words.ts` sends what waits and `src/core/recordings.ts` keeps it; screens call those, never the network or storage.
 - A priority belongs to its `date`. Show it only when that is today.
 
 ### Derived values
@@ -340,7 +371,7 @@ These were not specified and are placeholders:
 
 ## Phase 1
 
-The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, transcription, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
+The same `DataAdapter` gets a Worker implementation: D1, R2 and Drive lifecycle, event-sourced merging, linking, remote MCP, push reminders and PC sync. Each needs its own accepted specification.
 
 ## Verification
 
