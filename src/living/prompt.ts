@@ -8,7 +8,7 @@ export const FALLBACK = '@cf/aisingapore/gemma-sea-lion-v4-27b-it';
 /** Answers yes-or-no questions with a probability. */
 export const CHECKER = '@cf/cloudflare/clef-2';
 
-const RULES = `You keep a short page of facts about one subject. You get JSON: the page's "title", its "lines", and one "new" note with its date and who wrote it. "old" holds earlier notes under the lines.
+const RULES = `You keep a short page of facts about one subject. You get JSON: the page's "title", its "lines", and one "new" note with its date and who wrote it.
 
 Work out what the new note changes. Answer with JSON only: {"steps":[...]}. Each step is one of
 {"do":"revise","line":"L1","section":"now","text":"..."} when the new note changes, finishes or adds to what a line says
@@ -18,7 +18,7 @@ Work out what the new note changes. Answer with JSON only: {"steps":[...]}. Each
 Rules:
 1. Prefer revise to add: when a line is about the same matter, revise that line, so that the page never holds both the old and the new.
 2. One fact in a line, at most 140 characters, a statement of how things stand now, in your own plain words. Do not copy the note. Use the note's language: English, Tagalog or Taglish.
-3. Say only what the notes say. Copy names, numbers, amounts and dates as written, and add none. Leave out words like "tomorrow", "bukas" or "sa Lunes".
+3. Say only what the lines and the note say. Copy names, numbers, amounts and dates as written, and add none. Leave out words like "tomorrow", "bukas" or "sa Lunes".
 4. "section" is "decided" for a decision, "open" for what is still to do or unanswered, "now" for the rest.
 5. When the note was written by "ai" or "other", begin the line with "An AI said" or "Someone else wrote".
 6. Leave out greetings and what is not about the title. When the note only repeats a line, or adds nothing, answer {"steps":[]}.`;
@@ -45,7 +45,8 @@ const SCHEMA = {
 
 export const MAX_TOKENS = 600;
 
-export const writerInput = (model: string, { title, lines, old, new: fresh }: ReviseRequest) => ({
+/** No earlier passage goes to the writing model: they were not checked for this request. */
+export const writerInput = (model: string, { title, lines, new: fresh }: ReviseRequest) => ({
   messages: [
     { role: 'system', content: RULES },
     {
@@ -53,7 +54,6 @@ export const writerInput = (model: string, { title, lines, old, new: fresh }: Re
       content: JSON.stringify({
         title,
         lines: lines.map(({ id, section, text }) => ({ id, section, text })),
-        old: old.map(({ date, by, text }) => ({ date, by, text })),
         new: { date: fresh.date, by: fresh.by, text: fresh.text },
       }),
     },

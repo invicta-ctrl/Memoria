@@ -72,3 +72,7 @@ Results in `tests/unit/fixtures/living/check-a.results.json` and `writer.answers
 - **Checks b and c:** 8 of 8 right, 0.94 and more against 0.06 and less. 0.7 stays.
 - **Writing:** the lines were good. The case with an AI's note came back without "An AI said", so code adds it.
 - **Cost:** clef-2 reports `usage.input_tokens` and no neurons, so it is counted at 21,818 neurons a million (164 tokens is 3.6). Gemma reports `usage.neurons`.
+
+## The writer gets no earlier notes
+
+A security review found that the earlier notes under the lines ("old" above) reached the writing model without check a, among them notes that had been left out or were careful. They are no longer sent to it: the sentence about "old" left the prompt, and rule 3 reads "Say only what the lines and the note say." Tried on the account with the four cases of several notes: the pages were as good or better, at 15 to 28 neurons a page. The checking model still gets the passages under a line, for checks b and c.

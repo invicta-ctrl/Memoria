@@ -127,7 +127,7 @@ describe('what is sent', () => {
     });
     expect(readReviseRequest(JSON.parse(JSON.stringify(built.request)))).toEqual(built.request);
     // The model is not given which passage is under which line, nor anything else.
-    expect(Object.keys(JSON.parse(writerInput(WRITER, built.request).messages[1]!.content))).toEqual(['title', 'lines', 'old', 'new']);
+    expect(Object.keys(JSON.parse(writerInput(WRITER, built.request).messages[1]!.content))).toEqual(['title', 'lines', 'new']);
   });
 
   it('puts short passages of one note together, and only those', () => {
