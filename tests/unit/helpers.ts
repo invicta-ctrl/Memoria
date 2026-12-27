@@ -1,3 +1,5 @@
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import type { Sql } from '../../worker/sync';
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
 import type { Aside, DeviceStore, Meta, Save } from '../../src/core/device-store';
 import type { StoredRow } from '../../src/core/rows';
@@ -31,6 +33,30 @@ export class MemoryStorage implements Storage {
     if (this.quota) throw new DOMException('full', 'QuotaExceededError');
     this.map.set(key, value);
   }
+}
+
+/** The SQLite of the Durable Object, as Node's own: what worker/sync.ts needs of it. */
+export function sqlite(): Sql {
+  const db = new DatabaseSync(':memory:');
+  const made = new Map<string, StatementSync>();
+  return {
+    all: (query, ...values) => {
+      let statement = made.get(query);
+      if (!statement) made.set(query, (statement = db.prepare(query)));
+      return statement.all(...values) as Record<string, unknown>[];
+    },
+    atomic: (work) => {
+      db.exec('BEGIN');
+      try {
+        const result = work();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
 }
 
 /** The database, in memory and just as strict: rows are copied in and out, and a save is all or nothing. */
