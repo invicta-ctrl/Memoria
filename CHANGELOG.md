@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add living notes, pages Memoria writes from your notes and keeps up to date, beside the notes and never one of them: a topic, a tag, a question, a project or a person. Every line shows the passages it rests on, what changed and why, and can be corrected (then it is yours), turned down, or put back from history. Marked lines (`Decision:`, task boxes and the like) are copied without AI. Writing goes through Workers AI one new passage at a time, checked before and after, within 1,500 neurons a day; a note can be marked private and is then never sent, and a note that reads like instructions to an AI is left out until you say to use it. Saved data moves to version 7. Nothing of yours is changed.
 - Fix five faults in Body's workout screens: every run can be reached from Train; a finished session saves once, even from two tabs, takes in sets done after it was saved without ever losing one, and is dated the day of its first set; a double press on Copy makes one copy; and Skip rest, Start and Stop keep the keyboard's place.
 - Home and the profile have the studio look: today's workout with its muscles lit and one Start, three large numbers, and a profile figure lit by the last seven days of training.
 - Body's workouts take the studio look: tall figure cards on Train and Today, a new workout detail screen, set by set with muscle pictures, a smoked panel and a sets-done line, and an orange arc on the finish screen. Memoria has its own anatomy figure.

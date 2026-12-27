@@ -120,10 +120,13 @@ Task 13. Handed over on 2026-12-26 at Earl's word, with no app code written yet.
 
 ### `feat/living-notes`: pages that rewrite their own lines
 
-[The accepted behaviour](living/spec.md) (Earl, 2026-12-27). Worktree `worktrees/living`, `E2E_PORT` 8891.
+[The accepted behaviour](living/spec.md) (Earl, 2026-12-27), and [what the models really did](living/model-tests.md). Worktree `worktrees/living`, `E2E_PORT` 8891.
 
-- **Built:** nothing yet beyond the accepted spec and decision 18.
-- **Next step:** the engine in `src/living/`, then `POST /api/revise`, the saved data, the updater and the screens.
+- **Built:** the engine in `src/living/`, `POST /api/revise` (`worker/revise.ts`, with the voice branch's `worker/ai.ts`), the saved data (version 7), the updater, and the screens under Notes, Living.
+- **Joining:** the version number clashes with the topics branch (renumber `addLiving` in `src/core/migrate.ts`); `OwnerObject.fetch` must route by path once voice is in; first-load JavaScript is at its limit, so a join will need room found; file sources plug in through `otherStores()` in `src/living/sources.ts`.
+- **Not verified:** no real model has been called by the app itself, only by hand with its request bodies; nothing was tried on an iPhone or in Safari.
+- **Next step:** merge after topics, Mind fixes and voice, renumber the data version, and let a page hang on a topic.
+- **Skills:** `ponytail` (invoked). `security-review`, `ecc/regex-vs-llm-structured-text`, `ecc/cost-aware-llm-pipeline` and `accessibility-engineering` (read through the Astral Router). `impeccable` (invoked: context and craft floor, with its write hook; no separate design audit).
 
 ## Skills used
 
