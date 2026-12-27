@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { clampCamera, createGraph, placeLabels, short, toScreen, zoomAt, type GraphFrame } from '../../src/regions/mind/graph-view';
 
-const layout = vi.hoisted(() => ({ steps: 2 }));
+const layout = vi.hoisted(() => ({ steps: 2, large: false, settled: 0 }));
 
 // A still layout that reports moving for a set number of ticks, so the frame counting does not depend on the forces.
 vi.mock('../../src/regions/mind/graph-layout', async (original) => ({
@@ -10,8 +10,10 @@ vi.mock('../../src/regions/mind/graph-layout', async (original) => ({
     let left = layout.steps;
     return {
       points: new Map(nodes.map((n, i) => [n.id, { x: i * 100, y: 0 }])),
+      large: layout.large,
+      arranging: () => layout.large && left > 0,
       tick: () => --left > 0,
-      settle: () => void (left = 0),
+      settle: () => void ((left = 0), (layout.settled += 1)),
       pin: () => void (left = layout.steps),
     };
   },
@@ -101,6 +103,23 @@ test('frames are asked for only while something moves and can be seen', () => {
   view.zoom(2);
   view.fit();
   expect(page.frames).not.toHaveBeenCalled();
+});
+
+test('a large graph is never settled in one go, and shows nothing until its places are worked out', () => {
+  const page = stubBrowser();
+  const busy = vi.fn();
+  Object.assign(layout, { large: true, steps: 3, settled: 0 });
+  const view = createGraph(host, () => {}, busy);
+  view.set({ ...frame, still: true });
+  expect(busy.mock.calls).toEqual([[true]]);
+  expect(view.dots()).toEqual([]);
+  page.flush();
+  expect(page.frames).toHaveBeenCalledTimes(3);
+  expect(busy.mock.calls).toEqual([[true], [false]]);
+  expect(view.dots()).toHaveLength(2);
+  expect(layout.settled).toBe(0);
+  view.dispose();
+  Object.assign(layout, { large: false, steps: 2 });
 });
 
 test('a press selects, and one that travels or is one finger in the page does not move the map', () => {

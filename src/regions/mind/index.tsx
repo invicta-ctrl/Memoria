@@ -1,6 +1,6 @@
 // Mind: search, then the graph, the brain or one of the list lenses. It only reads: the Neural Bus feeds it.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
+import { Button, EmptyState, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
@@ -12,7 +12,7 @@ import { Brainfield } from './Brainfield';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
 import { isBrain, lensOf } from './logic';
 import { MindGraph } from './MindGraph';
-import { NodeRow } from './NodeRow';
+import { NodeList } from './NodeRow';
 import './mind.css';
 
 export default function MindRegion({ path }: RegionProps) {
@@ -20,6 +20,7 @@ export default function MindRegion({ path }: RegionProps) {
   const today = useToday();
   const [query, setQuery] = useState('');
   const results = useRef<HTMLDivElement>(null);
+  const found = useMemo(() => (data ? searchMemories(data, query) : []), [data, query]);
   const [onlyLoose, setOnlyLoose] = useState(false);
   const loose = useMemo(() => (data ? new Set([...unlinkedNotes(data)].map((id) => `note:${id}`)) : new Set<string>()), [data]);
   // The same filter as in Notes: the notes that nothing is linked to, on their own.
@@ -35,7 +36,6 @@ export default function MindRegion({ path }: RegionProps) {
 
   const { mind } = data;
   const searching = query.trim() !== '';
-  const found = searchMemories(data, query);
   const tag = (label: string) => {
     setQuery(label);
     document.getElementById('mind-search')?.focus();
@@ -61,9 +61,8 @@ export default function MindRegion({ path }: RegionProps) {
       {searching && (
         <div className="mind-results" ref={results}>
           {found.length ? (
-            <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
-              {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
-            </GroupedList>
+            // A new search starts from the first page.
+            <NodeList key={query} header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`} nodes={found} mind={mind} onTag={tag} />
           ) : (
             <EmptyState
               title="No matches"

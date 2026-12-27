@@ -1,13 +1,13 @@
 // The list lenses: every node by pillar, open loops, the pillar treemap and memories by day.
 import { useRef, useState } from 'react';
-import { EmptyState, GroupedList, GroupedRow } from '../../components';
+import { Button, EmptyState, GroupedList, GroupedRow } from '../../components';
 import { CaretRightIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { mindByDay, mindByPillar, openLoops, PILLAR_LABELS, pillarToken } from '../../core/rules';
 import { href } from '../../core/router';
 import { PILLARS, type AppData, type DayKey, type MindState, type Pillar } from '../../core/types';
 import { treemap } from './logic';
-import { NodeRow } from './NodeRow';
+import { NodeList, NodeRow, PAGE } from './NodeRow';
 
 const dayName = (day: DayKey) => fromDayKey(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -35,7 +35,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
               <CaretRightIcon className="mind-all-caret" size={18} />
             </summary>
             {shown && (nodes.length ? (
-              <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}</GroupedList>
+              <NodeList nodes={nodes} mind={mind} onTag={onTag} />
             ) : <p className="group-footer">No nodes in this pillar yet.</p>)}
           </details>
         );
@@ -92,9 +92,7 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
       <p className="group-footer">Larger areas hold more nodes. Small pillars are drawn larger than their share so they stay easy to tap.</p>
       <p className="visually-hidden" role="status">{picked ? `${PILLAR_LABELS[chosen]} selected, ${groups[chosen].length} ${groups[chosen].length === 1 ? 'node' : 'nodes'} listed below` : ''}</p>
       <div className="mind-treemap-list" ref={list}>
-        <GroupedList header={PILLAR_LABELS[chosen]}>
-          {groups[chosen].map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}
-        </GroupedList>
+        <NodeList key={chosen} header={PILLAR_LABELS[chosen]} nodes={groups[chosen]} mind={mind} onTag={onTag} />
       </div>
     </>
   );
@@ -102,14 +100,23 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
 
 export function Days({ mind, onTag }: { mind: MindState; onTag: TagHandler }) {
   const days = mindByDay(mind);
+  const [limit, setLimit] = useState(PAGE);
   if (!days.length) return <EmptyState title="No days yet" description="Notes, workouts and finished tasks show here by day." />;
+  // The newest days first, up to a page of rows in all.
+  let left = limit;
+  const shown = days.flatMap(({ day, nodes }) => {
+    const part = nodes.slice(0, Math.max(0, left));
+    left -= part.length;
+    return part.length ? [{ day, nodes: part }] : [];
+  });
   return (
     <>
-      {days.map(({ day, nodes }) => (
+      {shown.map(({ day, nodes }) => (
         <GroupedList key={day} header={dayName(day)}>
           {nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}
         </GroupedList>
       ))}
+      {days.reduce((sum, d) => sum + d.nodes.length, 0) > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
     </>
   );
 }

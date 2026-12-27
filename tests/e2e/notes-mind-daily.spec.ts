@@ -361,24 +361,79 @@ test('times with 2,000 notes on a phone at a quarter of the CPU speed', async ({
 
   const map = page.locator('.mind-graph-canvas');
   const dots = () => map.evaluate((el) => (el as HTMLElement & { graph?: { dots(): { x: number; y: number }[] } }).graph?.dots() ?? []);
-  const opened = Date.now();
-  await time('Mind: open to count and graph drawn', async () => {
-    await fresh('/#/mind');
-    await expect(page.locator('.mind-total')).toBeVisible(slow);
+  /** Still means two looks a second apart give the same places. */
+  const still = async () => {
+    let was = '';
+    await expect.poll(async () => {
+      const now = JSON.stringify(await dots());
+      const same = now !== '[]' && now === was;
+      was = now;
+      return same;
+    }, { ...slow, intervals: [1000] }).toBe(true);
+  };
+  /** A press, then the screen answering it. */
+  const press = (name: string, locator: ReturnType<Page['locator']>, seen: ReturnType<Page['locator']>) =>
+    time(name, async () => {
+      await locator.click(slow);
+      await expect(seen).toBeVisible(slow);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+    });
+
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion: motion });
+    const tag = motion === 'reduce' ? 'Mind, reduced motion' : 'Mind';
+    const opened = Date.now();
+    await freeze();
+    await time(`${tag}: open to count and search box`, async () => {
+      await fresh('/#/mind');
+      await expect(page.locator('.mind-total')).toBeVisible(slow);
+      await mindSearch(page).click(slow);
+    });
     await expect.poll(async () => (await dots()).length, slow).toBeGreaterThan(2000);
-  });
-  // Still means two looks a second apart give the same places.
-  let was = '';
-  await expect.poll(async () => {
-    const now = JSON.stringify(await dots());
-    const same = now === was;
-    was = now;
-    return same;
-  }, { ...slow, intervals: [1000] }).toBe(true);
-  times['Mind: open until the graph stops moving'] = (Date.now() - opened) / 1000;
-  await time('Mind: then typing one word to its match', async () => {
+    times[`${tag}: open to graph drawn`] = (Date.now() - opened) / 1000;
+    await still();
+    times[`${tag}: open until the graph is still`] = (Date.now() - opened) / 1000;
+    times[`${tag}: longest freeze while it arranges`] = await freeze();
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  await time('Mind: one word to its match', async () => {
     await mindSearch(page).fill('karayom', slow);
     await expect(page.getByRole('heading', { name: '1 match', exact: true })).toBeVisible(slow);
   });
+  await time('Mind: a word in every note', async () => {
+    await mindSearch(page).fill('tandaan', slow);
+    await expect(page.getByRole('heading', { name: /^\d{4} matches$/ })).toBeVisible(slow);
+  });
+  await time('Mind: emptying the search', async () => {
+    await mindSearch(page).fill('', slow);
+    await expect(page.locator('.mind-results')).toHaveCount(0, slow);
+  });
+  await still();
+  await freeze();
+  await time('Mind: dragging a dot', async () => {
+    await map.scrollIntoViewIfNeeded();
+    const box = (await map.boundingBox())!;
+    const dot = (await dots())[0]!;
+    await page.mouse.move(box.x + dot.x, box.y + dot.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await still();
+  });
+  const all = page.locator('.mind-all details').filter({ has: page.locator('summary', { hasText: 'Not sorted' }) });
+  await press('Mind: open the biggest list', all.locator('summary'), all.locator('.row-item').first());
+  await all.locator('summary').click();
+  const loose = page.getByRole('button', { name: /^No links yet/ });
+  if (await loose.count()) {
+    await press('Mind: only notes with no links', loose, map);
+    await press('Mind: all notes again', loose, map);
+  }
+  await press('Mind: show suggestions', page.getByRole('switch', { name: 'Show suggestions' }), map);
+  await press('Mind: Days', page.getByRole('tab', { name: 'Days' }), page.locator('.tab-panel:visible .row-item').first());
+  await press('Mind: Treemap', page.getByRole('tab', { name: 'Treemap' }), page.locator('.tab-panel:visible .row-item').first());
+  await press('Mind: Open Loops', page.getByRole('tab', { name: 'Open Loops' }), page.locator('.tab-panel:visible .row-item').first());
+  await press('Mind: Map again', page.getByRole('tab', { name: 'Map', exact: true }), map);
+  await press('Mind: Brain', page.getByRole('radiogroup', { name: 'View' }).getByText('Brain', { exact: true }), page.locator('.mind-canvas canvas'));
   console.log(`2,000 notes, 390x844, CPU x4, seconds: ${JSON.stringify(times, null, 2)}`);
 });

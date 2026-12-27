@@ -118,6 +118,36 @@ describe('the graph layout', () => {
   });
 });
 
+describe('the layout of a large graph', () => {
+  // One hub with most nodes, many groups of two or three, and some with no link.
+  const nodes = Array.from({ length: 2000 }, (_, i) => node(`n${i}`));
+  const edges = [
+    ...Array.from({ length: 1200 }, (_, i) => edge(`n${i + 1}`, i % 3 ? `n${(i % 30) + 1201}` : 'n0')),
+    ...Array.from({ length: 30 }, (_, i) => edge(`n${i + 1201}`, 'n0')),
+    ...Array.from({ length: 300 }, (_, i) => edge(`n${1300 + i * 2}`, `n${1301 + i * 2}`)),
+  ];
+
+  it('takes its unseen steps a few at a time, ends with no dot on another, and is the same every time', () => {
+    const sim = createSim(nodes, edges);
+    expect(sim.large).toBe(true);
+    expect(sim.arranging()).toBe(true);
+    let ticks = 0;
+    while (sim.tick() && ticks < 1000) ticks += 1;
+    expect(sim.arranging()).toBe(false);
+    expect(ticks).toBeLessThan(250);
+    expect(overlaps(sim, edges)).toBe(0);
+    expect([...settled(nodes, edges).points]).toEqual([...sim.points]);
+  }, 60_000);
+
+  it('keeps known places without arranging again', () => {
+    const before = copy(settled(nodes, edges).points);
+    const sim = createSim(nodes, edges, before);
+    expect(sim.arranging()).toBe(false);
+    expect(sim.tick()).toBe(false);
+    expect(sim.points).toEqual(before);
+  }, 60_000);
+});
+
 describe('neighbours and link counts', () => {
   const edges = [edge('a', 'b'), edge('c', 'b'), edge('c', 'd'), edge('d', 'e')];
 

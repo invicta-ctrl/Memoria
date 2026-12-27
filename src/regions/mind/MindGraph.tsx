@@ -52,6 +52,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   const { data } = useAppData();
   const ghosts = useMemo(() => (suggest && data ? namedEverywhere(data) : []), [suggest, data]);
   const [view, setView] = useState<GraphView | null>(null);
+  const [arranging, setArranging] = useState(false);
   const [host] = useState<Host>(() => {
     const el: Host = document.createElement('div');
     el.className = 'mind-graph-canvas';
@@ -86,7 +87,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     const made = createGraph(host, (id) => {
       setSelected(id);
       if (!id) setOnly(false);
-    });
+    }, setArranging);
     host.graph = made;
     setView(made);
     return () => {
@@ -192,6 +193,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     <div className="mind-graph" ref={box}>
       <div className="mind-graph-stage">
         <div ref={inline} />
+        <p className="mind-graph-arranging" role="status">{arranging && 'Arranging the map…'}</p>
         <div className="mind-graph-controls">
           {controls}
           <Button variant="plain" onClick={open}>Full screen</Button>

@@ -39,6 +39,7 @@ const MAX_FIT = 2;
 const TOP_LABELS = 8;
 const LABEL = 20;
 const LINE = 15; // a label's height, px
+const CELL = 64; // px, the squares that labels and dots are filed under to find what is near
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -92,18 +93,42 @@ export function clampCamera(camera: Camera, size: Size, points: Iterable<Point>)
 
 /** Where each label goes, highest rank first: below its dot, else above it, else nowhere. None covers a label already taken or another dot. */
 export function placeLabels(labels: Label[], dots: Dot[]): Map<string, number> {
-  const taken: (Point & { width: number; height: number })[] = [];
+  const taken = squares<Point & { width: number; height: number }>();
+  const near = squares<Dot>();
+  for (const d of dots) near.add(d, d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r);
   const out = new Map<string, number>();
   for (const { id, x, y, above, width, height } of [...labels].sort((a, b) => b.rank - a.rank)) {
     const free = (top: number) =>
-      !taken.some((t) => x < t.x + t.width && t.x < x + width && top < t.y + t.height && t.y < top + height) &&
-      !dots.some((d) => d.id !== id && Math.hypot(d.x - clamp(d.x, x, x + width), d.y - clamp(d.y, top, top + height)) < d.r);
+      !taken.some(x, top, x + width, top + height, (t) => x < t.x + t.width && t.x < x + width && top < t.y + t.height && t.y < top + height) &&
+      !near.some(x, top, x + width, top + height, (d) => d.id !== id && Math.hypot(d.x - clamp(d.x, x, x + width), d.y - clamp(d.y, top, top + height)) < d.r);
     const top = [y, above].find(free);
     if (top === undefined) continue;
-    taken.push({ x, y: top, width, height });
+    taken.add({ x, y: top, width, height }, x, top, x + width, top + height);
     out.set(id, top);
   }
   return out;
+}
+
+/** Things filed by the squares their box covers. */
+function squares<T>() {
+  const kept = new Map<string, T[]>();
+  const keys = (left: number, top: number, right: number, bottom: number) => {
+    const out: string[] = [];
+    for (let x = Math.floor(left / CELL); x <= Math.floor(right / CELL); x += 1) {
+      for (let y = Math.floor(top / CELL); y <= Math.floor(bottom / CELL); y += 1) out.push(`${x},${y}`);
+    }
+    return out;
+  };
+  return {
+    add(item: T, left: number, top: number, right: number, bottom: number) {
+      for (const key of keys(left, top, right, bottom)) {
+        const list = kept.get(key);
+        if (list) list.push(item);
+        else kept.set(key, [item]);
+      }
+    },
+    some: (left: number, top: number, right: number, bottom: number, test: (item: T) => boolean) => keys(left, top, right, bottom).some((key) => kept.get(key)?.some(test)),
+  };
 }
 
 // Never more than the layout's own size times the zoom, so dots keep apart; slower past 1 so they do not balloon.
@@ -135,7 +160,7 @@ interface Press {
   offset: Point; // from the pointer to the node's centre, in graph units
 }
 
-export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void): GraphView {
+export function createGraph(host: HTMLElement, onSelect: (id: string | null) => void, onArranging: (arranging: boolean) => void = () => {}): GraphView {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab';
@@ -153,6 +178,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
   let follow: 'all' | Set<string> | null = 'all';
   let move: { from: Camera; to: Camera | null; start: number } | null = null; // null `to` means `follow`
   let settling = false;
+  let arranging = false; // a large graph whose places are not worked out yet
   let hovered: string | null = null;
   const pointers = new Map<number, Point>();
   let press: Press | null = null;
@@ -182,7 +208,10 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
 
   const tick = () => {
     request = 0;
-    if (settling) settling = sim!.tick();
+    if (settling) {
+      settling = sim!.tick();
+      tell();
+    }
     if (move) {
       const share = Math.min(1, (performance.now() - move.start) / MOVE_MS);
       const ease = 1 - (1 - share) ** 3;
@@ -191,8 +220,13 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       camera = { x: from.x + (to.x - from.x) * ease, y: from.y + (to.y - from.y) * ease, k: from.k + (to.k - from.k) * ease };
       if (share === 1) move = null;
     } else if (follow) camera = fitted();
-    draw();
+    // Under reduced motion a large graph is drawn once it has come to rest.
+    if (!(frame?.still && settling)) draw();
     if (settling || move) run();
+  };
+
+  const tell = () => {
+    if (arranging !== sim!.arranging()) onArranging((arranging = !arranging));
   };
 
   const draw = () => {
@@ -208,12 +242,17 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, view.width, view.height);
+    if (arranging) return;
 
     const { nodes, edges, lit, selected } = frame;
     const focus = hovered ?? selected;
     const near = focus ? neighbours(edges, focus) : null;
     const strong = (id: string) => id === selected || (near ? near.has(id) : !lit || lit.has(id));
     const at = new Map(nodes.flatMap((n) => (sim!.points.has(n.id) ? [[n.id, toScreen(camera, view, sim!.points.get(n.id)!)] as const] : [])));
+
+    // A line with both ends past one side of the view crosses none of it.
+    const unseen = (a: Point, b: Point) => (a.x < 0 && b.x < 0) || (a.y < 0 && b.y < 0) || (a.x > view.width && b.x > view.width) || (a.y > view.height && b.y > view.height);
+    const inView = (p: Point, r: number) => p.x > -r && p.y > -r && p.x < view.width + r && p.y < view.height + r;
 
     context.lineWidth = 1;
     const stroke = (color: string, alpha: number, wanted: (e: MindEdge) => boolean) => {
@@ -223,7 +262,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       for (const edge of edges) {
         const a = at.get(edge.source);
         const b = at.get(edge.target);
-        if (!a || !b || !wanted(edge)) continue;
+        if (!a || !b || !wanted(edge) || unseen(a, b)) continue;
         context.moveTo(a.x, a.y);
         context.lineTo(b.x, b.y);
       }
@@ -241,7 +280,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       for (const { source, target } of frame.ghosts) {
         const a = at.get(source);
         const b = at.get(target);
-        if (!a || !b) continue;
+        if (!a || !b || unseen(a, b)) continue;
         context.moveTo(a.x, a.y);
         context.lineTo(b.x, b.y);
       }
@@ -253,6 +292,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       const p = at.get(node.id);
       if (!p) continue;
       const r = radius(links.get(node.id) ?? 0, camera.k);
+      if (!inView(p, r + 4)) continue;
       context.globalAlpha = strong(node.id) ? 1 : 0.18;
       context.fillStyle = colors.pillar[node.pillar];
       context.beginPath();
@@ -285,9 +325,10 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       const r = radius(count, camera.k);
       wanted.push({ id: node.id, rank: tier * 1e6 + count, x: p.x - wide / 2, y: p.y + r + 4, above: p.y - r - 4 - LINE, width: wide, height: LINE, text, alpha, forced: tier > 0, cx: p.x });
     }
+    // A label reaches a little past the view, so dots just outside it still count.
     const chosen = placeLabels(wanted, nodes.flatMap((n) => {
       const p = at.get(n.id);
-      return p ? [{ id: n.id, ...p, r: radius(links.get(n.id) ?? 0, camera.k) }] : [];
+      return p && inView(p, CELL * 3) ? [{ id: n.id, ...p, r: radius(links.get(n.id) ?? 0, camera.k) }] : [];
     }));
     context.lineWidth = 3;
     context.lineJoin = 'round';
@@ -328,8 +369,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     if (!dragged) return;
     sim?.pin(dragged, null);
     dragged = null;
-    if (frame?.still) sim?.settle();
-    else wake();
+    if (frame?.still && !sim?.large) sim?.settle();
+    else settling = true;
     run();
   };
 
@@ -339,6 +380,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
   };
 
   const nodeAt = (at: Point): string | null => {
+    if (arranging) return null;
     let found: string | null = null;
     let best = Infinity;
     const view = size();
@@ -506,10 +548,14 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
         settling = true;
       }
       if (next.still) {
-        if (settling) sim!.settle();
-        settling = false;
+        // A large graph is never run to rest in one go: the ticks do it, undrawn.
+        if (settling && !sim!.large) {
+          sim!.settle();
+          settling = false;
+        }
         move = null;
       }
+      tell();
       camera = follow && !move ? fitted() : keep(camera);
       run();
     },
@@ -526,6 +572,7 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       travel(null);
     },
     dots() {
+      if (arranging) return [];
       const view = size();
       return (frame?.nodes ?? []).flatMap((n) => {
         const p = sim?.points.get(n.id);
