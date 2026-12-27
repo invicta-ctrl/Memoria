@@ -127,7 +127,9 @@ export function sweep(living: LivingState, gone: (passage: Passage) => boolean, 
  */
 export function copyLines(living: LivingState, pageId: string, passages: Passage[], ctx: Ctx): LivingState {
   const marked = new Map<string, Extracted & { quotes: Passage[] }>();
-  for (const found of extract(passages.filter((p) => !ctx.isPrivate(p.source)))) {
+  // Nothing from a passage that was left out, nor from a copy of it, until Earl says to use it.
+  const out = new Set(living.pages.find((p) => p.id === pageId)?.aside?.map((a) => textKey(a.id)));
+  for (const found of extract(passages.filter((p) => !ctx.isPrivate(p.source) && !out.has(textKey(p.id))))) {
     const quotes = [...(marked.get(found.key)?.quotes ?? []).filter((q) => q.id !== found.quote.id), found.quote].slice(-MAX_QUOTES);
     // Kept in the order last said, so the newest are the ones that fit.
     marked.delete(found.key);
@@ -197,8 +199,11 @@ export function once(passages: Passage[]): Passage[] {
 const change = (living: LivingState, pageId: string, to: (page: LivingPage) => LivingPage): LivingState => ({ ...living, pages: living.pages.map((p) => (p.id === pageId ? to(p) : p)) });
 
 /** Keeps passages the server would not give to the writing model, so Earl can see them. They count as read. */
-export const setAside = (living: LivingState, pageId: string, passages: Passage[], ctx: Pick<Ctx, 'isPrivate'>): LivingState =>
-  change(living, pageId, (page) => {
+export const setAside = (living: LivingState, pageId: string, passages: Passage[], ctx: Pick<Ctx, 'isPrivate'>): LivingState => {
+  const out = new Set(passages.map((p) => textKey(p.id)));
+  // A line copied from it before the check ran goes with it.
+  const lines = living.lines.filter((l) => !(l.pageId === pageId && l.by === 'rule' && !l.removed && l.quotes.every((q) => out.has(textKey(q.id)))));
+  return change({ ...living, lines }, pageId, (page) => {
     const aside = passages.filter((p) => !ctx.isPrivate(p.source));
     return {
       ...page,
@@ -206,6 +211,7 @@ export const setAside = (living: LivingState, pageId: string, passages: Passage[
       read: [...new Set([...page.read, ...passages.map((p) => p.id)])],
     };
   });
+};
 
 /** "Use it": the passage is sent again, and may add lines. */
 export const useAside = (living: LivingState, pageId: string, passageId: string): LivingState =>
