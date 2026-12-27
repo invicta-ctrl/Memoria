@@ -157,7 +157,7 @@ describe('a sent email', () => {
   it('goes to Resend once, with its own key against doubles, and nothing of it is logged', async () => {
     const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
     const app = memoria(LIVE_ENV, LIVE);
-    await app.code(' Ana@Example.com ', 'create');
+    await app.code(' ANA@example.com ', 'create');
     answers = 403;
     later(60);
     await app.code(EMAIL, 'create');
