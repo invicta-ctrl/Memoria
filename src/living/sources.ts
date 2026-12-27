@@ -87,13 +87,20 @@ export const textKey = (passageId: string): string => passageId.slice(passageId.
 
 /**
  * Captured words and added thoughts. A machine's version is read only for a voice note, where it is the words of the
- * recording; a cleanup of typed words would say everything twice.
+ * recording; a cleanup of typed words would say everything twice. What was said into a recording is the person's, in a
+ * machine's wording, and their own writing of it takes its place.
  */
-export const notePassages = (note: Note): Passage[] =>
-  passagesOf(
+export const notePassages = (note: Note): Passage[] => {
+  // A note saved as a recording starts with an empty block of the person's; each later one is the words written again.
+  const recorded = note.source === 'voice' && !note.blocks[0]?.text;
+  const written = recorded ? note.blocks.filter((b) => b.kind === 'original' && b.text).at(-1) : undefined;
+  return passagesOf(
     `note:${note.id}`,
-    note.blocks.filter((b) => b.kind !== 'derived' || note.source === 'voice').map((b) => ({ text: b.text, date: dayKey(new Date(b.at)), by: b.by })),
+    note.blocks
+      .filter((b) => (b.kind === 'derived' ? note.source === 'voice' && !written : !recorded || b.kind !== 'original' || b === written))
+      .map((b) => ({ text: b.text, date: dayKey(new Date(b.at)), by: b.from?.name === 'your voice' ? ('me' as const) : b.by })),
   );
+};
 
 const noteItem = ({ id, tags, links, handles }: Note): SourceItem => ({ id: `note:${id}`, tags, links, handles });
 

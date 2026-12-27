@@ -113,13 +113,14 @@ Each branch adds its own section, on that branch. The one here is work that no b
 
 ### `feat/living-notes`: pages that rewrite their own lines
 
-[The accepted behaviour](living/spec.md) (Earl, 2026-12-27, decision 20), and [what the models really did](living/model-tests.md). Worktree `worktrees/living`, `E2E_PORT` 8891.
+[The accepted behaviour](living/spec.md) (Earl, 2026-12-27, decision 20), and [what the models really did](living/model-tests.md). Worktree `worktrees/living`, `E2E_PORT` 8891. This branch is joining the other branches into one that can be merged; saved at Earl's word, part way.
 
-- **Built:** the engine in `src/living/`, `POST /api/revise` (`worker/revise.ts`, with the voice branch's `worker/ai.ts`), the saved data (version 8, one step `addLiving` in `src/core/migrate.ts`), the updater, and the screens under Notes, Living. A page can hang on a topic, person, project or tag. `main` with topics and Focus is merged in.
-- **Joining:** voice may take version 8 first, so renumber `addLiving`; `OwnerObject.fetch` must then route by path; first-load JavaScript is at its limit; file sources plug in through `otherStores()` in `src/living/sources.ts`.
-- **Not verified:** the app has called no real model itself, only its request bodies were run by hand; nothing was tried on an iPhone or in Safari.
-- **Next step:** hand back; the lead runs the complete local check on the final commit.
-- **Skills:** `ponytail` (invoked). `security-review`, `ecc/regex-vs-llm-structured-text`, `ecc/cost-aware-llm-pipeline` and `accessibility-engineering` (read through the Astral Router). `impeccable` (invoked: context and craft floor, with its write hook and detector, no findings; no separate design audit).
+- **In:** living notes, voice to words and `main` as of `8d22248`. Saved data is version 9 (7 `main`'s before voice, 8 voice, 9 living). One AI route by path, one allowance table, private recordings are never sent, words from a recording count as Earl's and a correction replaces them.
+- **Checks on the saved commit:** typecheck, tokens and unit tests (693) pass. **Not run:** build, budget, script tests, any browser test.
+- **Not in yet:** `fix/mind-daily` and `feat/living-sources` (`64ca6d2`), and what follows them.
+- **Next step:** merge `fix/mind-daily` (its newest commit), then `feat/living-sources`; the file route is `href('notes', 'file', passage.source.slice(5), textKey(passage.id))`. Then the tests and changes listed in this commit's handover: the private sheet in the browser, search and Mind, "removed means removed", matching speed, first-load size, the two page changes, the spec, the full local proof and pictures.
+- **Not verified:** no real model was called; nothing was tried on an iPhone or in Safari.
+- **Skills:** `ponytail` (invoked). `security-review`, `ecc/regex-vs-llm-structured-text`, `ecc/cost-aware-llm-pipeline` and `accessibility-engineering` (read through the Astral Router). `impeccable` (invoked on the first screens; not on the joined ones).
 
 ## Skills used
 

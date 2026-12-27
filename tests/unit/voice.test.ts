@@ -82,6 +82,14 @@ describe('a voice note', () => {
     expect(run(data, { type: 'note.addWords', noteId: id, text: '  ', by: 'ai' }).ok).toBe(false);
   });
 
+  it('takes no machine words once it is private, and can still be written by hand', () => {
+    const { data, id } = recorded();
+    const hidden = apply(data, { type: 'note.setPrivate', noteId: id, private: true });
+    expect(run(hidden, { type: 'note.addWords', noteId: id, text: 'heard', by: 'ai' })).toMatchObject({ ok: false, error: { message: 'Kept private, no words made.' } });
+    const typed = apply(hidden, { type: 'note.addWords', noteId: id, text: 'typed by me', by: 'me' });
+    expect(lead(typed.notes[0]!).text).toBe('typed by me');
+  });
+
   it('is exported with its words and who made them', () => {
     const { data, id } = recorded();
     expect(noteFiles([data.notes[0]!])[0]!.path).toMatch(/Voice note\.md$/);

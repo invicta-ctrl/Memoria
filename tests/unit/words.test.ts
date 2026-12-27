@@ -133,4 +133,59 @@ describe('sending recordings', () => {
     await words.sendWords(dispatch, read);
     expect(sent).toHaveLength(2);
   });
+
+  it('never sends a private one, and marks it so that nothing sends it later by itself', async () => {
+    notes = [{ id: 'a', private: true }, { id: 'b' }];
+    await words.sendWords(dispatch, read);
+    expect(sent.map((r) => r.init.body)).toHaveLength(1);
+    expect([end('a'), end('b')]).toEqual(['private', 'done']);
+    notes = [{ id: 'a' }, { id: 'b' }];
+    await words.sendWords(dispatch, read);
+    expect(sent).toHaveLength(1);
+    // Until it is asked for.
+    await words.tryAgain('a', dispatch, read);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('cancels one that is waiting when its note is made private', async () => {
+    online = false;
+    await words.sendWords(dispatch, read);
+    notes = [{ id: 'a', private: true }, { id: 'b', private: true }];
+    await words.keepPrivate('a');
+    online = true;
+    listeners.online!();
+    await vi.waitFor(() => expect([end('a'), end('b')]).toEqual(['private', 'private']));
+    expect(sent).toHaveLength(0);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('stops one on its way and keeps no words when its note is made private meanwhile', async () => {
+    kept.delete('b');
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      signal = init.signal!;
+      return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError'))));
+    });
+    const run = words.sendWords(dispatch, read);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    notes = [{ id: 'a', private: true }];
+    await words.keepPrivate('a');
+    await run;
+    expect(signal!.aborted).toBe(true);
+    expect(end('a')).toBe('private');
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps no words that arrive after the note was made private in another tab', async () => {
+    kept.delete('b');
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      notes = [{ id: 'a', private: true }];
+      return answer(200, { text: 'too late' });
+    });
+    await words.sendWords(dispatch, read);
+    expect(end('a')).toBe('private');
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 });
