@@ -6,9 +6,10 @@ import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
 import { trackPillar, withMap } from './mind-map';
+import { derivedVersion } from './notes';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
-import { changeTopics, retarget, type TopicCommand } from './topic-commands';
+import { changeTopics, foldTopic, type TopicCommand } from './topic-commands';
 import { foldName, topicNames } from './topics';
 import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
@@ -16,7 +17,8 @@ import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell,
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
-  | { type: 'priority.toggle'; done: boolean }
+  /** `of` is put in a waiting command: the priority it was for. */
+  | { type: 'priority.toggle'; done: boolean; of?: { date: DayKey; title: string } }
   | { type: 'sleep.log'; hours: number; quality: SleepLog['quality']; date?: DayKey }
   | { type: 'settings.update'; patch: Partial<Settings> }
   /** Replaces the whole profile card, so a detail that is left out is gone. */
@@ -24,6 +26,8 @@ export type Command =
   | { type: 'note.capture'; text: string; source: 'text' | 'voice'; derived?: string; durationSec?: number; date?: DayKey }
   | { type: 'note.undoCapture'; noteId: string }
   | { type: 'note.addThought'; noteId: string; text: string }
+  /** The words of a voice note: a machine's from the recording, once, or the person's own writing of them. */
+  | { type: 'note.addWords'; noteId: string; text: string; by: 'ai' | 'me' }
   | { type: 'plan.start'; setup: Extract<PlanMark, { kind: 'setup' }>; split: SplitSession[]; exercises: Exercise[] }
   | { type: 'plan.mark'; mark: PlanMark }
   | { type: 'plan.unmark'; markId: string }
@@ -73,6 +77,8 @@ export interface CommandContext {
   now: Date;
   /** A new unique id that starts with the prefix. */
   newId: (prefix: string) => string;
+  /** The command runs again, on data that other devices changed: what was done is kept, not refused. */
+  replay?: boolean;
 }
 
 export type CommandResult =
@@ -82,7 +88,7 @@ export type CommandResult =
 const fail = (code: CommandErrorCode, message: string): CommandResult => ({ ok: false, error: { code, message } });
 const done = (data: AppData, events: MemoryEvent[] = [], id?: string): CommandResult => ({ ok: true, data: events.reduce(applyMemoryEvent, data), events, ...(id ? { id } : {}) });
 
-const AUDIT_CAP = 100;
+export const AUDIT_CAP = 100;
 const limitMessage = `Kawing & Co. already has ${KAWING_ACTIVE_LIMIT} active tasks. Finish, park or delete one first.`;
 
 const trackOf = (data: AppData, projectId: string): Track | undefined => data.focus.projects.find((p) => p.id === projectId)?.track;
@@ -201,26 +207,30 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
 
     case 'note.capture': {
       const own = command.text.trim();
-      if (!own) return fail('invalid', 'The note is empty.');
+      // A recording is a note before it has words.
+      if (!own && !(command.source === 'voice' && command.durationSec)) return fail('invalid', 'The note is empty.');
       const id = ctx.newId('note');
       const { tags, links, handles } = parseInput(own);
       const date = command.date ?? today;
       const derived = command.derived?.trim();
       const blocks: TextBlock[] = [{ id: `${id}-1`, kind: 'original', by: 'me', text: own, at }, ...(derived ? [{ id: `${id}-2`, kind: 'derived', by: 'ai', text: derived, at } as const] : [])];
       const note: Note = { id, createdAt: at, date, source: command.source, blocks, tags, links, handles, ...optional('durationSec', command.durationSec) };
-      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60), pillar: 'none', tags, links, handles, day: date })];
+      const events = [event({ kind: 'note.captured', region: 'notes', refId: id, title: own.slice(0, 60) || 'Voice note', pillar: 'none', tags, links, handles, day: date })];
       return done({ ...data, notes: [note, ...data.notes] }, events, id);
     }
     case 'note.undoCapture': {
       // The one way a note leaves: taking back what was saved a moment ago. AI tools do not get it.
       const note = data.notes.find((n) => n.id === command.noteId);
       if (!note) return fail('not_found', 'That note no longer exists.');
-      const untouched = note.blocks.every((b) => b.kind !== 'thought');
-      if (!untouched || note !== data.notes[0] || ctx.now.getTime() - Date.parse(note.createdAt) > UNDO_MS) return fail('invalid', 'That note is no longer the one just saved, so it stays.');
+      const untouched = note.blocks.every((b) => b.kind !== 'thought') && note.blocks.filter((b) => b.by === 'me').length < 2;
+      // Another device's note may have come before it by the time it runs again.
+      if (!untouched || (!ctx.replay && note !== data.notes[0]) || ctx.now.getTime() - Date.parse(note.createdAt) > UNDO_MS) return fail('invalid', 'That note is no longer the one just saved, so it stays.');
       return done(withoutNote(data, note));
     }
     case 'note.addThought': {
       const note = data.notes.find((n) => n.id === command.noteId);
+      // The note was taken back elsewhere, and the thought stays as a note of its own.
+      if (!note && ctx.replay) return applyCommand(data, { type: 'note.capture', text: command.text, source: 'text' }, ctx);
       if (!note) return fail('not_found', 'That note no longer exists.');
       const text = command.text.trim();
       if (!text) return fail('invalid', 'The thought is empty.');
@@ -230,6 +240,24 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const notes = data.notes.map((n) => (n.id === note.id ? { ...n, blocks: [...n.blocks, { id, kind: 'thought', by: 'me', text, at } as const], tags: merge(n.tags, parsed.tags), links: merge(n.links, parsed.links), handles: merge(n.handles, parsed.handles) } : n));
       const events = [event({ kind: 'note.thought_added', region: 'notes', refId: id, parentId: note.id, title: text.slice(0, 60), pillar: 'none', tags: parsed.tags, links: parsed.links, handles: parsed.handles })];
       return done({ ...data, notes }, events, id);
+    }
+    case 'note.addWords': {
+      const note = data.notes.find((n) => n.id === command.noteId);
+      // The person's own words for a recording taken back elsewhere are kept as a note; a machine's go with it.
+      if (!note && ctx.replay && command.by === 'me') return applyCommand(data, { type: 'note.capture', text: command.text, source: 'text' }, ctx);
+      if (!note || note.source !== 'voice') return fail('not_found', 'That voice note no longer exists.');
+      const text = command.text.trim();
+      if (!text) return fail('invalid', 'Write the words first.');
+      const machine = command.by === 'ai';
+      if (machine && derivedVersion(note)) return fail('invalid', 'That note has its words already.');
+      const id = ctx.newId('words');
+      const block: TextBlock = machine ? { id, kind: 'derived', by: 'ai', text, at, from: { name: 'your voice' } } : { id, kind: 'original', by: 'me', text, at };
+      // What was said counts like what was typed: the same plain rules read its tags, people and links. No model files anything.
+      const parsed = parseInput(text);
+      const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+      const next: Note = { ...note, blocks: [...note.blocks, block], tags: merge(note.tags, parsed.tags), links: merge(note.links, parsed.links), handles: merge(note.handles, parsed.handles) };
+      // Nothing else happened, so no event is kept and no habit is ticked; the map follows from the saved note.
+      return done(withMap({ ...data, notes: data.notes.map((n) => (n.id === note.id ? next : n)) }), [], id);
     }
     case 'plan.start': {
       const { setup, split, exercises } = command;
@@ -338,7 +366,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (!name) return fail('invalid', 'Name the exercise.');
       if (!primary.length || [...primary, ...secondary].some((m) => !MUSCLE_GROUPS.includes(m))) return fail('invalid', 'Pick the muscles it works.');
       if (id && !data.body.exercises.some((e) => e.id === id)) return fail('not_found', 'That exercise no longer exists.');
-      if (data.body.exercises.some((e) => e.id !== id && e.name.toLowerCase() === name.toLowerCase())) return fail('invalid', 'An exercise already has that name.');
+      // Two devices may each have added it, and each may have logged it.
+      if (!ctx.replay && data.body.exercises.some((e) => e.id !== id && e.name.toLowerCase() === name.toLowerCase())) return fail('invalid', 'An exercise already has that name.');
       const exercise = { id: id ?? ctx.newId('exercise'), name, primary: [...new Set(primary)], secondary: [...new Set(secondary)].filter((m) => !primary.includes(m)) };
       const exercises = id ? data.body.exercises.map((e) => (e.id === id ? exercise : e)) : [...data.body.exercises, exercise];
       return done({ ...data, body: { ...data.body, exercises } }, [], exercise.id);
@@ -413,7 +442,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     case 'habit.skip':
     case 'habit.save':
     case 'habit.archive': {
-      const result = changeHabits(data, command, today, ctx.newId);
+      const result = changeHabits(data, command, today, ctx.newId, ctx.replay);
       return 'message' in result ? fail(result.code, result.message) : done(result.data, [], result.id);
     }
     case 'reset.complete': {
@@ -435,12 +464,13 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       if (!title) return fail('invalid', 'Name the task.');
       if (!trackOf(data, command.projectId)) return fail('not_found', 'That project does not exist.');
       if (command.due && !isDayKey(command.due)) return fail('invalid', badDue);
-      if (overLimit(data, command.projectId)) return fail('task_limit', limitMessage);
+      const over = overLimit(data, command.projectId);
+      if (over && !ctx.replay) return fail('task_limit', limitMessage);
       const { target, unit, step } = command;
       const amount = target === undefined && unit === undefined && step === undefined ? {} : cleanAmount(target, unit, step);
       if (typeof amount === 'string') return fail('invalid', amount);
       const id = ctx.newId('task');
-      const task: Task = { id, projectId: command.projectId, title, status: 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()), ...amount };
+      const task: Task = { id, projectId: command.projectId, title, status: over ? 'parked' : 'active', createdAt: at, ...optional('due', command.due), ...optional('delegateTo', command.delegateTo?.trim()), ...amount };
       return done(tasks([...data.focus.tasks, task]), [], id);
     }
     case 'task.complete': {
@@ -452,14 +482,15 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const task = findTask(command.taskId);
       if (!task) return fail('not_found', 'That task no longer exists.');
       const { patch } = command;
-      if (patch.status === 'active' && task.status !== 'active' && overLimit(data, task.projectId)) return fail('task_limit', limitMessage);
+      const over = patch.status === 'active' && task.status !== 'active' && overLimit(data, task.projectId);
+      if (over && !ctx.replay) return fail('task_limit', limitMessage);
       if (patch.title !== undefined && !patch.title.trim()) return fail('invalid', 'Name the task.');
       if (patch.due && !isDayKey(patch.due)) return fail('invalid', badDue);
       const updated: Task = { ...task };
       if (patch.title !== undefined) updated.title = patch.title.trim();
       if (patch.due !== undefined) { if (patch.due) updated.due = patch.due; else delete updated.due; }
       if (patch.delegateTo !== undefined) { if (patch.delegateTo?.trim()) updated.delegateTo = patch.delegateTo.trim(); else delete updated.delegateTo; }
-      if (patch.status !== undefined) { updated.status = patch.status; delete updated.completedAt; }
+      if (patch.status !== undefined && !over) { updated.status = patch.status; delete updated.completedAt; }
       const { target, unit, step } = patch;
       if (target === null && unit === null && step === null) {
         delete updated.target;
@@ -526,7 +557,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const before = data.people.find((p) => p.id === id);
       // A topic with the person's name was this person all along.
       const same = data.topics.find((t) => topicNames(t).some((n) => foldName(n) === foldName(name)));
-      const also = [...new Set([...(before?.also ?? []), ...(before ? [before.name] : []), ...(same ? topicNames(same) : [])])].filter((n) => foldName(n) !== foldName(name));
+      const also = [...new Set([...(before?.also ?? []), ...(before ? [before.name] : [])])].filter((n) => foldName(n) !== foldName(name));
       if (also.length) person.also = also;
       // A rename carries over to everyone whose relations name this person.
       const relink = (other: Person): Person => {
@@ -543,9 +574,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const known = data.mind.nodes.some((n) => n.id === node.id);
       const nodes = known ? data.mind.nodes.map((n) => (n.id === node.id ? { ...node, createdAt: n.createdAt } : n)) : [...data.mind.nodes, node];
       const edges = known ? data.mind.edges : [...data.mind.edges, { id: `${node.id}>hub:network`, source: node.id, target: 'hub:network', kind: 'belongs' as const }];
-      const topics = same ? data.topics.filter((t) => t !== same) : data.topics;
-      const noteLinks = same ? retarget(data.noteLinks, `topic:${same.id}`, node.id) : data.noteLinks;
-      return done(withMap({ ...data, people, topics, noteLinks, mind: { nodes, edges } }), [], id);
+      const next = { ...data, people, mind: { nodes, edges } };
+      return done(withMap(same ? foldTopic(next, person, same) : next), [], id);
     }
     case 'agents.setAccess': {
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };

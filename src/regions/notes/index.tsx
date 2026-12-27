@@ -4,6 +4,7 @@ import { Button, EmptyState, GroupedList, ScreenHeader, SelectField, Sheet, Text
 import { useAppData } from '../../core/data-context';
 import { returnToDraft, useDraft } from '../../core/drafts';
 import { searchNotes } from '../../core/recall';
+import { deleteRecording } from '../../core/recordings';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { unlinkedNotes } from '../../core/topics';
@@ -20,7 +21,6 @@ export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
   const [sheet, setSheet] = useState<'text' | 'voice' | null>(null);
   const [draft, setDraft] = useDraft('note');
-  const [words, setWords] = useDraft('voice');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const [onlyLoose, setOnlyLoose] = useState(false);
@@ -57,7 +57,14 @@ export default function NotesRegion({ path }: RegionProps) {
   const onSaved = (id: string, text: string) => {
     leave();
     setSheet(null);
-    setSaved({ id, text, source: mode === 'voice' ? 'voice' : 'text' });
+    setSaved({ id, text, source: 'text' });
+  };
+  // A recording's page is where its words arrive.
+  const onRecorded = (id: string) => {
+    leave();
+    setSheet(null);
+    setSaved({ id, text: '', source: 'voice' });
+    navigate(href('notes', id));
   };
   const undo = async () => {
     if (!saved) return;
@@ -65,9 +72,13 @@ export default function NotesRegion({ path }: RegionProps) {
     const result = await dispatch({ type: 'note.undoCapture', noteId: saved.id });
     setSaved(null);
     if (!result.ok) return;
+    if (saved.source === 'voice') {
+      void deleteRecording(saved.id);
+      return navigate(href('notes'), { replace: true });
+    }
     // The words go back to the box they came from.
-    returnToDraft(saved.source === 'voice' ? 'voice' : 'note', saved.text);
-    if (saved.source === 'text') setSheet('text');
+    returnToDraft('note', saved.text);
+    setSheet('text');
   };
 
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
@@ -154,7 +165,7 @@ export default function NotesRegion({ path }: RegionProps) {
 
       <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) { leave(); setSheet(null); } }} title={kind === 'voice' ? 'Voice note' : 'New note'}>
         {kind === 'voice'
-          ? <VoiceCapture open={mode !== null} words={words} onWords={setWords} onSaved={onSaved} onWriteInstead={() => { leave(); open('text'); }} />
+          ? <VoiceCapture open={mode !== null} onSaved={onRecorded} onWriteInstead={() => { leave(); open('text'); }} />
           : <TextCapture draft={draft} onDraft={setDraft} onSaved={onSaved} />}
       </Sheet>
     </div>

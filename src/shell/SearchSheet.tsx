@@ -3,7 +3,7 @@ import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet, TextField } from '../components';
 import { BarbellIcon, CheckSquareIcon, NotePencilIcon, UserIcon, type IconType } from '../components/icons';
 import { useAppData } from '../core/data-context';
-import { lead } from '../core/notes';
+import { noteTitle } from '../core/notes';
 import { lineWith, pieces, searchAll, topMarks, type Found, type FoundKind } from '../core/search';
 import { href } from '../core/router';
 import type { RegionId } from '../core/types';
@@ -44,7 +44,7 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
   const settled = useDeferredValue(query);
   const results = useMemo(() => (data ? searchAll(data, settled, new Date()) : null), [data, settled]);
   const recent = useMemo(
-    () => (data?.notes ?? []).slice(0, RECENT).map((note): Found => ({ kind: 'note', id: note.id, title: lineWith(lead(note).text, []), at: note.createdAt, href: href('notes', note.id) })),
+    () => (data?.notes ?? []).slice(0, RECENT).map((note): Found => ({ kind: 'note', id: note.id, title: lineWith(noteTitle(note), []), at: note.createdAt, href: href('notes', note.id) })),
     [data],
   );
   const marks = useMemo(() => (data ? topMarks(data) : []), [data]);

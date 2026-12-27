@@ -8,6 +8,7 @@ import { AccountPanel } from '../../setup/AccountPanel';
 import { AppControls } from './AppControls';
 import { Copies } from './Copies';
 import { Status } from './Status';
+import { Sync } from './Sync';
 import './core-hub.css';
 
 export interface CoreSheetProps {
@@ -55,6 +56,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
         <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
       </section>
       <AccountPanel />
+      <Sync />
       <Copies />
       <AppControls />
       {/* What can be acted on comes first; these lists are sample data to read. */}

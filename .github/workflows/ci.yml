@@ -1,5 +1,5 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size, one for the sign-in and one for updates;
+# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size, one each for the sign-in, sync and updates;
 # "checks" covers the repository and requires both.
 # scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          package-manager-cache: false
+          cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm run check:tokens
@@ -38,12 +38,13 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
+    needs: [app]
     strategy:
       fail-fast: false
       matrix:
         # Every project in playwright.config.ts. "update" rewrites dist/, so it gets a build of its own here.
-        project: [iphone, ipad, desktop, account, update]
+        project: [iphone, ipad, desktop, account, sync, update]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,9 +52,19 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          package-manager-cache: false
+          cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright system dependencies
+        run: npx playwright install-deps chromium
+      - name: Install Playwright Chromium (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
       - run: npm run test:e2e -- --project=${{ matrix.project }} --no-deps
 
   checks:
@@ -73,7 +84,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          package-manager-cache: false
+          cache: npm
       - name: Test the repository scripts
         run: node --test scripts/*.test.mjs
       - name: Check the repository
@@ -82,3 +93,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Scan for personal data
         run: node scripts/privacy-scan.mjs
+      - name: Lint GitHub Actions workflows with zizmor
+        run: |
+          python3 -m pip install --quiet --user zizmor==1.5.2
+          ~/.local/bin/zizmor --persona=regular .github/workflows/

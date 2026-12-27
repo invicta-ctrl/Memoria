@@ -1,5 +1,7 @@
+import { vi } from 'vitest';
+import type { Sql } from '../../worker/sync';
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
-import type { Aside, DeviceStore, Meta, Save } from '../../src/core/device-store';
+import type { Aside, DeviceStore, Meta, Save, SyncRecord } from '../../src/core/device-store';
 import type { StoredRow } from '../../src/core/rows';
 import { createSeed } from '../fixtures/sample';
 import type { AppData } from '../../src/core/types';
@@ -33,11 +35,43 @@ export class MemoryStorage implements Storage {
   }
 }
 
+interface Database {
+  exec(query: string): void;
+  prepare(query: string): { all(...values: (string | number | null)[]): unknown[] };
+}
+// Imported this way because the app's type check does not know Node's modules.
+const { DatabaseSync } = await vi.importActual<{ DatabaseSync: new (path: string) => Database }>('node:sqlite');
+
+/** The SQLite of the Durable Object, as Node's own: what worker/sync.ts needs of it. */
+export function sqlite(): Sql {
+  const db = new DatabaseSync(':memory:');
+  const made = new Map<string, ReturnType<Database['prepare']>>();
+  return {
+    all: (query, ...values) => {
+      let statement = made.get(query);
+      if (!statement) made.set(query, (statement = db.prepare(query)));
+      return statement.all(...values) as Record<string, unknown>[];
+    },
+    atomic: (work) => {
+      db.exec('BEGIN');
+      try {
+        const result = work();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}
+
 /** The database, in memory and just as strict: rows are copied in and out, and a save is all or nothing. */
 export class MemoryStore implements DeviceStore {
   rows = new Map<string, StoredRow>();
   now: Meta | null = null;
   asides: Aside[] = [];
+  sync: SyncRecord | null = null;
   /** Rows written by each save. */
   wrote: number[] = [];
   quota = false;
@@ -54,19 +88,20 @@ export class MemoryStore implements DeviceStore {
   async read() {
     this.ready();
     const rows = structuredClone([...this.rows.values()]).sort((a, b) => (a.c === b.c ? a.p - b.p : a.c < b.c ? -1 : 1));
-    return { meta: this.now, rows };
+    return { meta: this.now, rows, sync: structuredClone(this.sync) };
   }
   async meta() {
     this.ready();
     return this.now;
   }
-  async save({ puts, gone, meta, expected, clear, aside }: Save) {
+  async save({ puts, gone, meta, expected, clear, aside, sync }: Save) {
     this.room();
     if (expected !== undefined && (this.now?.rev ?? 0) !== expected) return false;
     if (clear) this.rows.clear();
     for (const [c, p] of gone) this.rows.delete(`${c}|${p}`);
     for (const row of structuredClone(puts)) this.rows.set(`${row.c}|${row.p}`, row);
     if (aside) this.asides.push(aside);
+    if (sync !== undefined) this.sync = structuredClone(sync);
     this.now = meta;
     this.wrote.push(puts.length);
     return true;

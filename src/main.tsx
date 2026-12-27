@@ -20,10 +20,14 @@ startPwa();
 startSession();
 
 if (isSignedOut()) goToSignIn();
-else createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <DataProvider adapter={adapter}>
-      <App />
-    </DataProvider>
-  </StrictMode>,
-);
+else {
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <StrictMode>
+      <DataProvider adapter={adapter}>
+        <App />
+      </DataProvider>
+    </StrictMode>,
+  );
+  // Only a built app has a server beside it. The connection loads once the data is in, and waits while sync is off.
+  if (import.meta.env.PROD) void adapter.load().then(() => import('./core/sync-client')).then((sync) => sync.startSync(adapter)).catch(() => undefined);
+}

@@ -65,6 +65,8 @@ test('a note suggests a link by its words, and Link and Not related can both be 
   await suggested.getByRole('button', { name: 'Undo' }).click();
   await expect(suggested.getByRole('listitem')).toHaveCount(2);
   await suggested.getByRole('button', { name: 'Not related: Lola Sample' }).click();
+  // Said once it is saved, so the reload cannot come first.
+  await expect(suggested.getByRole('status')).toHaveText('Hidden.');
   await page.reload();
   await expect(suggested.getByRole('listitem')).toHaveCount(1);
   await expect(suggested).not.toContainText('Lola');

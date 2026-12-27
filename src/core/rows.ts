@@ -17,7 +17,7 @@ export interface Change {
 /** Where each row of each list was saved. */
 export type Layout = Record<string, { list: unknown[]; at: number[] }>;
 
-const SINGLES = ['settings', 'priority', 'core.access'];
+export const SINGLES = ['settings', 'priority', 'core.access'];
 
 type Tree = Record<string, unknown>;
 const read = (data: unknown, path: string): unknown => path.split('.').reduce<unknown>((o, key) => (o as Tree | undefined)?.[key], data);
@@ -28,7 +28,8 @@ const put = (data: Tree, path: string, value: unknown) => {
   parent[last] = value;
 };
 
-const identity = (row: unknown): unknown => {
+/** What tells one row of a list from another. */
+export const identity = (row: unknown): unknown => {
   const r = (row ?? {}) as Tree;
   return r.id ?? r.date ?? r.weekStart ?? r.month;
 };

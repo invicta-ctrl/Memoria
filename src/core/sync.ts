@@ -1,0 +1,851 @@
+// Sync on this device: what to send, how to take what others did, and one round of both. A synced device keeps the
+// BASE (the shared copy as it last saw it) and the OUTBOX (the commands run since). Current is the base, then the
+// outbox, then the rows that stay here. When the server is further on, the outbox runs again on its newer copy.
+// Pure but for `round`, which goes through the adapter's `sync` and an exchange function. Loaded only with import().
+import { applyCommand, AUDIT_CAP, type Command, type CommandResult } from './commands';
+import { isAppData, LISTS, SCHEMA_VERSION, type Ran, type Stored } from './data-adapter';
+import { dayKey, weekStart } from './dates';
+import type { Aside, SyncRecord, Waiting } from './device-store';
+import { migrate } from './migrate';
+import { withMap } from './mind-map';
+import { EVENT_CAP, fuelDay } from './neural-bus';
+import { assemble, difference, identity, SINGLES, type Change, type Layout, type StoredRow } from './rows';
+import { emptyMuscleSets, hardest, KAWING_ACTIVE_LIMIT, kawingActiveCount } from './rules';
+import { createSeed } from './seed-data';
+import { isLocal, MAX_DAY, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from './shared';
+import { foldTopic } from './topic-commands';
+import { foldName, linkId, topicNames } from './topics';
+import { MUSCLE_GROUPS } from './types';
+import type { AppData, FuelDay, Habit, HabitLog, MuscleSets, Note, NoteLink, Person, Priority, Topic, WorkoutSession } from './types';
+
+type Row = Record<string, unknown>;
+
+const key = (c: string, p: number) => `${c}|${p}`;
+const listAt = (data: AppData, path: string) => path.split('.').reduce<unknown>((o, k) => (o as Row)[k], data);
+/** What names a record: its list and id. A single value has no id. */
+const rowKey = (c: string, v: unknown) => `${c}|${SINGLES.includes(c) ? '' : identity(v)}`;
+const find = (data: AppData, c: string, id: string): Row | undefined => {
+  const value = listAt(data, c);
+  return Array.isArray(value) ? (value as Row[]).find((r) => identity(r) === id) : ((value ?? undefined) as Row | undefined);
+};
+
+/** Equal as saved: the order of keys does not count, and a field left out is one that is undefined. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  return Object.keys({ ...a, ...b }).every((k) => same((a as Row)[k], (b as Row)[k]));
+}
+
+/* Rows */
+
+/** The rows of a layout that travel, by list and position. */
+export function sharedRows(layout: Layout): Map<string, StoredRow> {
+  const rows = new Map<string, StoredRow>();
+  for (const [c, { list, at }] of Object.entries(layout)) {
+    list.forEach((v, i) => { if (!isLocal(c, v)) rows.set(key(c, at[i]!), { c, p: at[i]!, v }); });
+  }
+  return rows;
+}
+
+const layoutOf = (rows: Iterable<StoredRow>): Layout => assemble([...rows].sort((a, b) => a.p - b.p), LISTS).layout;
+/** The shared records of a layout as data. People are none, and the rest of this device's own rows are left out. */
+export const dataOf = (layout: Layout): AppData => assemble([...sharedRows(layout).values()], LISTS).data as AppData;
+
+/**
+ * The rows of the base that are missing here only because a person here has a topic's name: the topic, and what links
+ * to it. They count as unchanged, so that folding a topic into a person never takes it from the other devices.
+ */
+function folded(base: Layout, now: Layout): Set<string> {
+  const out = new Set<string>();
+  const names = new Set((now.people!.list as Person[]).flatMap((p) => [p.name, ...(p.also ?? [])]).map(foldName));
+  if (!names.size) return out;
+  const here = new Set((now.topics!.list as Topic[]).flatMap(topicNames).map(foldName));
+  const gone = new Set<string>();
+  const { topics, noteLinks } = base;
+  (topics!.list as Topic[]).forEach((topic, i) => {
+    const mine = topicNames(topic).map(foldName);
+    // A topic whose name another topic here has went into that one, and its removal is sent.
+    if (!mine.some((n) => names.has(n)) || mine.some((n) => here.has(n))) return;
+    gone.add(`topic:${topic.id}`);
+    out.add(key('topics', topics!.at[i]!));
+  });
+  const notes = new Set((now.notes!.list as Note[]).map((n) => n.id));
+  (noteLinks!.list as NoteLink[]).forEach((link, i) => { if (gone.has(link.to) && notes.has(link.noteId)) out.add(key('noteLinks', noteLinks!.at[i]!)); });
+  return out;
+}
+
+/** What to send: each shared row that differs from the base, null where the base has one and this device does not. */
+export function outgoing(base: Layout, now: Layout): WireRow[] {
+  const before = sharedRows(base);
+  const after = sharedRows(now);
+  const kept = folded(base, now);
+  const rows: WireRow[] = [];
+  for (const [id, { c, p, v }] of after) {
+    const old = before.get(id);
+    if (old && old.v === v) continue;
+    const text = JSON.stringify(v);
+    if (!old || JSON.stringify(old.v) !== text) rows.push({ c, p, v: text });
+  }
+  for (const [id, { c, p }] of before) if (!after.has(id) && !kept.has(id)) rows.push({ c, p, v: null });
+  return rows;
+}
+
+/** The base with the server's rows applied. */
+export function advance(base: Layout, rows: WireRow[]): Layout {
+  const all = sharedRows(base);
+  for (const { c, p, v } of rows) {
+    const value: unknown = v === null ? null : JSON.parse(v);
+    if (v === null || isLocal(c, value)) all.delete(key(c, p));
+    else all.set(key(c, p), { c, p, v: value });
+  }
+  return layoutOf(all.values());
+}
+
+/** What the server holds after taking this device's rows: its shared rows, and the folded ones it never lost. */
+export function sent(base: Layout, now: Layout): Layout {
+  const rows = sharedRows(now);
+  const old = sharedRows(base);
+  for (const id of folded(base, now)) rows.set(id, old.get(id)!);
+  return layoutOf(rows.values());
+}
+
+/** A layout with no row where a folded one stays in the shared copy: a new row there would be sent over it. */
+function avoid(layout: Layout, base: Layout): Layout {
+  const taken = folded(base, layout);
+  if (!taken.size) return layout;
+  return Object.fromEntries(Object.entries(layout).map(([c, held]) => {
+    let last = -Infinity;
+    const at = held.at.map((p, i) => {
+      let free = p > last ? p : last + 1;
+      while (taken.has(key(c, free))) free = held.at[i + 1]! > free ? (free + held.at[i + 1]!) / 2 : free + 1;
+      return (last = free);
+    });
+    return [c, at.every((p, i) => p === held.at[i]) ? held : { list: held.list, at }];
+  }));
+}
+
+/** The lists that hold both shared rows and this device's own. Their order means nothing. */
+const MIXED = ['mind.nodes', 'mind.edges', 'noteLinks'];
+
+/**
+ * Where the rows of `data` go: a row the base has stays at its position, and this device's own stay where they are
+ * saved, so that taking one change does not write them all again. Gives the data in the order of those positions.
+ */
+export function settle(base: Layout, data: AppData, saved: Layout): { data: AppData; layout: Layout } {
+  const held = sharedRows(base);
+  const own = Object.entries(saved).flatMap(([c, { list, at }]) => list.flatMap((v, i) => (isLocal(c, v) && !held.has(key(c, at[i]!)) ? [{ c, p: at[i]!, v }] : [])));
+  const from = layoutOf([...held.values(), ...own]);
+  let next = data;
+  for (const path of MIXED) {
+    const place = new Map(from[path]!.list.map((v, i) => [identity(v), from[path]!.at[i]!]));
+    const at = (row: unknown) => place.get(identity(row)) ?? Number.MAX_SAFE_INTEGER;
+    next = put(next, path, [...(listAt(next, path) as unknown[])].sort((a, b) => at(a) - at(b)));
+  }
+  return { data: next, layout: avoid(difference(from, next, LISTS).layout, base) };
+}
+
+/** What to write to bring the saved rows from one layout to another. */
+export function between(before: Layout, after: Layout): Change {
+  const change: Change = { puts: [], gone: [] };
+  for (const [c, { list, at }] of Object.entries(after)) {
+    if (after[c] === before[c]) continue;
+    const old = new Map(before[c]!.at.map((p, i) => [p, before[c]!.list[i]]));
+    list.forEach((v, i) => {
+      if (!old.has(at[i]!) || old.get(at[i]!) !== v) change.puts.push({ c, p: at[i]!, v });
+      old.delete(at[i]!);
+    });
+    for (const p of old.keys()) change.gone.push([c, p]);
+  }
+  return change;
+}
+
+/** What turns the saved rows back into the base. */
+export function undoOf(base: Layout, layout: Layout): SyncRecord['undo'] {
+  const before = sharedRows(base);
+  const after = sharedRows(layout);
+  const undo: SyncRecord['undo'] = [];
+  for (const [id, row] of before) if (!after.has(id) || after.get(id)!.v !== row.v) undo.push(row);
+  for (const [id, { c, p }] of after) if (!before.has(id)) undo.push({ c, p });
+  return undo;
+}
+
+/** The base: the saved rows with `undo` laid over them. */
+export function lay(layout: Layout, undo: SyncRecord['undo']): Layout {
+  const rows = sharedRows(layout);
+  for (const row of undo) {
+    if ('v' in row) rows.set(key(row.c, row.p), row as StoredRow);
+    else rows.delete(key(row.c, row.p));
+  }
+  return layoutOf(rows.values());
+}
+
+/* This device's own rows */
+
+/** The shared data with this device's own rows after it. */
+function unfolded(shared: AppData, mine: AppData): AppData {
+  return {
+    ...shared,
+    people: mine.people,
+    noteLinks: [...shared.noteLinks, ...mine.noteLinks.filter((l) => isLocal('noteLinks', l))],
+    mind: { nodes: [...shared.mind.nodes, ...mine.mind.nodes.filter((n) => isLocal('mind.nodes', n))], edges: [...shared.mind.edges, ...mine.mind.edges.filter((e) => isLocal('mind.edges', e))] },
+  };
+}
+
+/** Topics with the name of a person here are folded into them, and the part of Mind made here is made again. */
+function finish(data: AppData): AppData {
+  let next = data;
+  for (const topic of data.topics) {
+    const names = new Set(topicNames(topic).map(foldName));
+    const person = next.people.find((p) => [p.name, ...(p.also ?? [])].some((n) => names.has(foldName(n))));
+    if (person) next = foldTopic(next, person, topic);
+  }
+  return withMap(next);
+}
+
+/** The shared data as this device holds it. */
+export const withLocal = (shared: AppData, mine: AppData): AppData => finish(unfolded(shared, mine));
+
+/** Puts back the exercises that are used and missing, from the first of `from` that has each. */
+function putBack(data: AppData, used: string[], ...from: (AppData | null)[]): AppData {
+  const have = new Set(data.body.exercises.map((e) => e.id));
+  const back = [...new Set(used)].filter((id) => !have.has(id)).flatMap((id) => from.map((d) => d?.body.exercises.find((e) => e.id === id)).find(Boolean) ?? []);
+  return back.length ? { ...data, body: { ...data.body, exercises: [...data.body.exercises, ...back] } } : data;
+}
+
+/* The outbox */
+
+/** A command as it waits: what it did here, said so that it does the same again. null for one that stays here. */
+export function pin(command: Command, data: AppData, now: Date): Command | null {
+  switch (command.type) {
+    case 'person.save':
+      return null;
+    case 'link.accept':
+    case 'link.dismiss':
+      return command.to.startsWith('person:') ? null : command;
+    case 'link.undo':
+      return command.linkId.includes('>person:') ? null : command;
+    case 'habit.toggle': {
+      const date = command.date ?? dayKey(now);
+      return { ...command, date, done: command.done ?? !data.rhythm.habits.find((h) => h.id === command.habitId)?.history.includes(date) };
+    }
+    case 'priority.toggle':
+      return data.priority ? { ...command, of: { date: data.priority.date, title: data.priority.title } } : command;
+    default:
+      return command;
+  }
+}
+
+/** The commands that ran here, numbered after `seq`, as the outbox keeps them. */
+const waiting = (ran: Ran[], seq: number): Waiting[] =>
+  ran.flatMap(({ command, waits = command, now, ids }) => (waits ? [{ command: waits, now: now.toISOString(), ids }] : [])).map((w, i) => ({ seq: seq + i + 1, ...w }));
+
+/** What a save on a joined device writes: the rows, and the record with its outbox. */
+export function written(before: Layout, layout: Layout, change: Change, sync: SyncRecord, rev: number, ran: Ran[]) {
+  const added = waiting(ran, sync.seq);
+  const record: SyncRecord = { ...sync, rev, seq: sync.seq + added.length, outbox: [...sync.outbox, ...added] };
+  if (sync.stale) return { change, layout, record };
+  const base = lay(before, sync.undo);
+  const clear = avoid(layout, base);
+  return { change: clear === layout ? change : between(before, clear), layout: clear, record: { ...record, undo: undoOf(base, clear) } };
+}
+
+/* Running the outbox again */
+
+/** What a command changes that another device may have changed too. */
+interface Aim {
+  /** The records it changes, as rowKey names them, for their times. */
+  rows: string[];
+  /** The fields it sets. Without it nothing can clash, and the aim only dates its records. */
+  read?: (data: AppData) => unknown;
+  /** The command without what it sets here, or null when nothing is left of it. */
+  without?: (command: Command) => Command | null;
+  /** A deletion happens whatever was changed. */
+  wins?: boolean;
+}
+
+const pick = (row: Row | undefined, fields?: readonly string[]) => (row && fields ? fields.map((f) => row[f]) : row);
+const aim = (c: string, id: string, fields?: readonly string[]): Aim => ({ rows: [`${c}|${id}`], read: (d) => pick(find(d, c, id), fields) });
+const dated = (c: string, id: string): Aim => ({ rows: [`${c}|${id}`] });
+const deletion = (c: string, id: string): Aim => ({ ...aim(c, id), wins: true });
+const unpatched = (fields: readonly string[]) => (command: Command): Command | null => {
+  const patch = { ...(command as unknown as { patch: Row }).patch };
+  for (const field of fields) delete patch[field];
+  return Object.keys(patch).length ? ({ ...command, patch } as Command) : null;
+};
+/** An amount's target, unit and step are one field. */
+const TASK_FIELDS = [['title'], ['due'], ['delegateTo'], ['status'], ['target', 'unit', 'step']];
+
+function aimsOf(command: Command, now: Date): Aim[] {
+  const day = ('date' in command && command.date) || dayKey(now);
+  switch (command.type) {
+    case 'task.update':
+      return TASK_FIELDS.filter((fields) => fields.some((f) => (command.patch as Row)[f] !== undefined)).map((fields) => ({ ...aim('focus.tasks', command.taskId, fields), without: unpatched(fields) }));
+    case 'task.progress':
+      return [command.amount === undefined ? dated('focus.tasks', command.taskId) : aim('focus.tasks', command.taskId, ['amount'])];
+    case 'task.complete':
+      return [dated('focus.tasks', command.taskId)];
+    case 'task.remove':
+      return [deletion('focus.tasks', command.taskId)];
+    case 'settings.update':
+      return Object.keys(command.patch).map((field) => ({ ...aim('settings', '', [field]), without: unpatched([field]) }));
+    case 'me.save':
+      return [aim('settings', '', ['me'])];
+    case 'agents.setAccess':
+      return (['read', 'write'] as const).filter((f) => command[f] !== undefined).map((field) => ({
+        ...aim('core.access', '', [field]),
+        without: (c: Command) => {
+          const next = { ...(c as typeof command) };
+          delete next[field];
+          return next.read === undefined && next.write === undefined ? null : next;
+        },
+      }));
+    case 'priority.set':
+      return [aim('priority', '')];
+    case 'priority.toggle':
+      return [dated('priority', '')];
+    case 'sleep.log':
+      return [aim('sleep', day, ['hours', 'quality'])];
+    case 'meal.edit':
+      return [aim('body.meals', command.mealId, ['name', 'kcal', 'proteinG', 'date'])];
+    case 'meal.remove':
+      return [deletion('body.meals', command.mealId)];
+    case 'workout.edit':
+      return [aim('body.sessions', command.sessionId, ['title', 'sets', 'run', 'durationMin', 'effort', 'note', 'date'])];
+    case 'workout.remove':
+      return [deletion('body.sessions', command.sessionId)];
+    case 'exercise.save':
+      return command.exercise.id ? [aim('body.exercises', command.exercise.id, ['name', 'primary', 'secondary'])] : [];
+    case 'exercise.remove':
+      return [deletion('body.exercises', command.exerciseId)];
+    case 'routine.save': {
+      const { id } = command.workout;
+      // Its days are rows of the weekly split.
+      return id ? [{ rows: [`body.workouts|${id}`], read: (d) => [find(d, 'body.workouts', id), d.body.split.filter((s) => s.workoutId === id).map((s) => s.weekday)] }] : [];
+    }
+    case 'routine.delete':
+      return [deletion('body.workouts', command.workoutId)];
+    case 'body.saveSnapshot':
+      return [aim('body.monthly', command.snapshot.month)];
+    case 'matrix.update':
+      return [aim('focus.thesisMatrix', command.cellId, ['status', 'strengthMpa'])];
+    case 'plan.slot':
+      return [{ ...aim('body.split', command.splitId, ['weekday', 'time']), wins: !command.slot }];
+    case 'fuel.setIntensity':
+      // Only the level chosen by hand: a workout logged elsewhere raises the level without choosing one.
+      return [aim('body.fuelDays', day, ['hand'])];
+    case 'habit.add':
+    case 'habit.set':
+    case 'habit.skip':
+    case 'habit.toggle': {
+      const log = `${command.habitId}:${day}`;
+      const rows = [`rhythm.logs|${log}`, `rhythm.habits|${command.habitId}`];
+      if (command.type === 'habit.add') return [{ rows }];
+      return [{
+        rows,
+        read: (d) => {
+          const held = find(d, 'rhythm.logs', log) as HabitLog | undefined;
+          return [held?.amount, held?.skipped, (find(d, 'rhythm.habits', command.habitId) as Habit | undefined)?.history.includes(day)];
+        },
+      }];
+    }
+    case 'habit.save':
+      return command.habit.id ? [aim('rhythm.habits', command.habit.id, ['label', 'detail', 'icon', 'target', 'unit', 'step', 'days'])] : [];
+    case 'habit.archive':
+      return [aim('rhythm.habits', command.habitId, ['archivedOn'])];
+    case 'topic.rename':
+      // An earlier name that lost is kept as another name.
+      return [{ ...aim('topics', command.topicId, ['name']), without: () => ({ type: 'topic.addName', topicId: command.topicId, name: command.name }) }];
+    case 'topic.addName':
+    case 'topic.removeName':
+      return [dated('topics', command.topicId)];
+    case 'topic.merge':
+      return [dated('topics', command.topicId), dated('topics', command.intoId)];
+    case 'link.accept':
+    case 'link.dismiss':
+      return [aim('noteLinks', linkId(command.noteId, command.to), ['state'])];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Puts on each row the time the person changed it, so that the later change can win whichever is sent first. A row
+ * that changed on the side of a command takes the latest command's time, which is still earlier than the sending.
+ */
+function stamp(rows: WireRow[], outbox: Waiting[]): WireRow[] {
+  const times = new Map<string, number>();
+  let latest = 0;
+  for (const { command, now } of outbox) {
+    const at = new Date(now);
+    latest = Math.max(latest, at.getTime());
+    for (const { rows: ids } of aimsOf(command, at)) for (const id of ids) times.set(id, Math.max(at.getTime(), times.get(id) ?? 0));
+  }
+  if (!latest) return rows;
+  return rows.map((row) => ({ ...row, at: (row.v === null ? undefined : times.get(rowKey(row.c, JSON.parse(row.v)))) ?? latest }));
+}
+
+/** Runs a command as it ran before: with its time and the ids it was given. */
+function apply(data: AppData, command: Command, now: Date, ids: string[]): CommandResult {
+  let used = 0;
+  const newId = (prefix: string) => {
+    const i = used++;
+    // A new id only where there was none, or where the command now makes another kind of record.
+    if (!ids[i]?.startsWith(`${prefix}-`)) ids[i] = `${prefix}-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    return ids[i]!;
+  };
+  try {
+    return applyCommand(data, command, { now, newId, replay: true });
+  } catch {
+    return { ok: false, error: { code: 'invalid', message: 'That change could not be made again.' } };
+  }
+}
+
+const REMOVALS: Command['type'][] = ['task.remove', 'meal.remove', 'workout.remove', 'exercise.remove', 'routine.delete', 'note.undoCapture', 'link.undo'];
+/** `data` with these commands run on it again. */
+const rerun = (data: AppData, commands: Waiting[]): AppData =>
+  commands.reduce((held, { command, now, ids }) => {
+    const result = apply(held, command, new Date(now), [...ids]);
+    return result.ok ? result.data : held;
+  }, data);
+
+/** Refusals that lose nothing: the thing to remove is gone already, or a machine's words are no longer needed. */
+const needless = (command: Command, code: string) =>
+  (command.type === 'note.addWords' && command.by === 'ai') || (code === 'not_found' && (REMOVALS.includes(command.type) || (command.type === 'plan.slot' && !command.slot)));
+
+const exercisesOf = (command: Command): string[] => {
+  if (command.type === 'workout.complete' || command.type === 'workout.edit') return command.sets.map((s) => s.exerciseId);
+  if (command.type === 'routine.save') return command.workout.items.map((i) => i.exerciseId);
+  return command.type === 'plan.start' ? command.split.flatMap((s) => s.exercises.map((e) => e.exerciseId)) : [];
+};
+
+/** A change that did not last, with the record it met. It is copied aside, never dropped. */
+export interface Lost {
+  command: Command;
+  at: string;
+  reason: string;
+  met?: unknown;
+}
+
+/**
+ * The outbox run again on the shared data as it is now. `was` is the shared data the commands last ran on, null when
+ * that is not known, and `changes` are the server's rows since then, with their times.
+ */
+export function rebase({ was, base, changes, mine, outbox }: { was: AppData | null; base: AppData; changes: (WireRow & { at: number })[]; mine: AppData; outbox: Waiting[] }) {
+  const times = new Map<string, number>();
+  for (const { c, v, at } of changes) {
+    if (v === null) continue;
+    const id = rowKey(c, JSON.parse(v));
+    times.set(id, Math.max(at, times.get(id) ?? 0));
+  }
+  let data = unfolded(base, mine);
+  const kept: Waiting[] = [];
+  const lost: Lost[] = [];
+  const noted = new Set<string>();
+
+  for (const entry of outbox) {
+    const now = new Date(entry.now);
+    const ids = [...entry.ids];
+    const lose = (reason: string, met: unknown) => void lost.push({ command: entry.command, at: entry.now, reason, met });
+    let command: Command | null = entry.command;
+    /** Fields both sides changed, where this command is the later. */
+    const over: Aim[] = [];
+    for (const goal of aimsOf(command, now)) {
+      if (!goal.read || (was && same(goal.read(was), goal.read(base)))) continue;
+      if (goal.wins || Math.max(0, ...goal.rows.map((id) => times.get(id) ?? 0)) <= now.getTime()) {
+        over.push(goal);
+        continue;
+      }
+      // Theirs is later. Where both did the same, nothing is lost.
+      const tried = apply(data, command, now, ids);
+      if (tried.ok && same(goal.read(tried.data), goal.read(data))) continue;
+      lose('A later change from another device stands.', goal.read(base));
+      command = goal.without?.(command) ?? null;
+      if (!command) break;
+    }
+    if (command?.type === 'priority.set') {
+      const { taskId, ...rest }: Extract<Command, { type: 'priority.set' }> = command;
+      if (base.priority && base.priority.date > dayKey(now)) {
+        lose('The priority is already set for a later day.', base.priority);
+        command = null;
+      } else if (taskId && !data.focus.tasks.some((t) => t.id === taskId)) command = rest;
+    }
+    if (command?.type === 'priority.toggle' && command.of && !(data.priority?.title === command.of.title && data.priority.date === command.of.date)) {
+      lose('The priority is another one now.', data.priority);
+      command = null;
+    }
+    if (!command) continue;
+
+    data = putBack(data, exercisesOf(command), was, mine);
+    const result = apply(data, command, now, ids);
+    if (!result.ok) {
+      if (!needless(command, result.error.code)) lose(result.error.message, aimsOf(command, now)[0]?.read?.(data));
+      continue;
+    }
+    data = result.data;
+    kept.push({ ...entry, command, ids });
+    for (const goal of over) {
+      const met = goal.read!(base);
+      const id = `${goal.rows[0]}|${JSON.stringify(met)}`;
+      if (noted.has(id) || same(goal.read!(data), met)) continue;
+      noted.add(id);
+      lose('Replaced by a later change from this device.', met);
+    }
+  }
+  return { data: finish(data), outbox: kept, lost };
+}
+
+/** A join's result with what was done while it was on its way run on it. */
+export function caughtUp(data: AppData, base: Layout, since: Ran[] | Waiting[], seq: number) {
+  const outbox = since.length && 'seq' in since[0]! ? (since as Waiting[]) : waiting(since as Ran[], seq);
+  const shared = dataOf(base);
+  return { ...rebase({ was: shared, base: shared, changes: [], mine: data, outbox }), seq: outbox.at(-1)?.seq ?? seq };
+}
+
+/* Joining: a device with no base meets a shared copy that has data */
+
+/** The sample a device started from, rebuilt from the time its Mind was made. null when that is not known. */
+export function sampleOf(data: AppData): AppData | null {
+  const at = new Date(data.mind.nodes.find((n) => n.id === 'hub:pulse')?.createdAt ?? Number.NaN);
+  return Number.isNaN(at.getTime()) ? null : createSeed(at);
+}
+
+/** An id the app gave: a prefix, the time in base 36, and more. */
+const APP_ID = /^[a-z]+-[0-9a-z]{8,}-/;
+/** Without a sample to compare with, these are taken to be the person's. Single values have no id. */
+const made = (row: Row) => typeof row.id !== 'string' || 'habitId' in row || APP_ID.test(row.id);
+
+type Merge = (s: Row, m: Row, a: Row | undefined, b: Row | undefined) => Row;
+
+/** Joined lists keep their order, and what is added takes its place in these. */
+const ORDER: Record<string, (a: Row, b: Row) => number> = {
+  notes: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
+  events: (a, b) => String(a.at).localeCompare(String(b.at)),
+  'body.sessions': (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.completedAt).localeCompare(String(b.completedAt)),
+  sleep: (a, b) => String(a.date).localeCompare(String(b.date)),
+  'body.monthly': (a, b) => String(a.month).localeCompare(String(b.month)),
+};
+/** people stay here; devices, vault and telemetry are the shared copy's; weekly sums follow the sessions. */
+const NOT_JOINED = ['people', 'core.devices', 'core.vault', 'core.telemetry', 'body.weekly'];
+
+const union = (a: string[], b: string[]) => {
+  const all = [...new Set([...a, ...b])];
+  return all.length === a.length ? a : all;
+};
+const put = (data: AppData, path: string, value: unknown): AppData => {
+  const [first, second] = path.split('.') as [keyof AppData, string?];
+  return { ...data, [first]: second ? { ...(data[first] as object), [second]: value } : value };
+};
+
+function addSets(weekly: AppData['body']['weekly'], session: WorkoutSession, sign: 1 | -1) {
+  const start = weekStart(session.date);
+  const held = weekly.find((w) => w.weekStart === start);
+  const sets: MuscleSets = { ...(held?.sets ?? emptyMuscleSets()) };
+  for (const muscle of MUSCLE_GROUPS) sets[muscle] = Math.max(0, sets[muscle] + sign * (session.muscles[muscle] ?? 0));
+  return held ? weekly.map((w) => (w === held ? { ...held, sets } : w)) : [...weekly, { weekStart: start, sets }].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+}
+
+/**
+ * The shared data with what is this device's own added: what the person made, and what they changed in the sample
+ * it started from. Nothing shared is removed, and joining again with the result changes nothing.
+ */
+export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: AppData; mine: AppData; sampleOf?: typeof sampleOf }): AppData {
+  const [a, b] = [sample(mine), sample(shared)];
+  /** Whether the person made or changed this row, or one field of it, and not the sample. */
+  const touched = (of: AppData | null, row: Row, was: Row | undefined, field?: string) =>
+    of ? !same(field ? row[field] : row, field ? was?.[field] : was) : made(row);
+  /** Field by field: mine where it was changed here and the shared one is as the sample had it. */
+  const fields = (s: Row, m: Row, was: Row | undefined, theirWas: Row | undefined, skip: string[] = []) => {
+    let out = s;
+    for (const field of Object.keys({ ...s, ...m })) {
+      if (skip.includes(field) || same(s[field], m[field]) || !touched(a, m, was, field) || touched(b, s, theirWas, field)) continue;
+      out = { ...out, [field]: m[field] };
+      if (m[field] === undefined) delete out[field];
+    }
+    return out;
+  };
+  const merges: Record<string, Merge> = {
+    notes: (s, m, was, theirWas) => {
+      const out = fields(s, m, was, theirWas, ['blocks', 'tags', 'links', 'handles']) as unknown as Note;
+      const [theirs, ours] = [s as unknown as Note, m as unknown as Note];
+      const have = new Set(theirs.blocks.map((x) => x.id));
+      const more = ours.blocks.filter((x) => !have.has(x.id));
+      const [tags, links, handles] = [union(theirs.tags, ours.tags), union(theirs.links, ours.links), union(theirs.handles, ours.handles)];
+      if (!more.length && tags === theirs.tags && links === theirs.links && handles === theirs.handles) return out as unknown as Row;
+      const blocks = more.length ? [...theirs.blocks, ...more].sort((x, y) => x.at.localeCompare(y.at)) : theirs.blocks;
+      return { ...out, blocks, tags, links, handles } as unknown as Row;
+    },
+    'rhythm.habits': (s, m, was, theirWas) => {
+      const out = fields(s, m, was, theirWas, ['history']);
+      const had = new Set((was as Habit | undefined)?.history);
+      const history = union((s as unknown as Habit).history, (m as unknown as Habit).history.filter((d) => !had.has(d)));
+      return history === (s as unknown as Habit).history ? out : { ...out, history: [...history].sort() };
+    },
+    topics: (s, m, was, theirWas) => {
+      const out = fields(s, m, was, theirWas, ['also']) as unknown as Topic;
+      const ours = m as unknown as Topic;
+      // A name that did not win is kept as another name.
+      const also = union((s as unknown as Topic).also, [...ours.also, ours.name].filter((n) => n !== out.name));
+      return (also === (s as unknown as Topic).also ? out : { ...out, also }) as unknown as Row;
+    },
+    'body.fuelDays': (s, m, was, theirWas) => {
+      if (!touched(a, m, was)) return s;
+      if (!touched(b, s, theirWas)) return m;
+      const [theirs, ours] = [s as unknown as FuelDay, m as unknown as FuelDay];
+      const next = fuelDay(theirs.date, hardest(theirs.intensity, ours.intensity)!, theirs.hand ?? ours.hand) as unknown as Row;
+      return same(next, s) ? s : next;
+    },
+  };
+
+  let out = shared;
+  const fromMine = new Set<unknown>();
+  for (const path of LISTS.filter((p) => !NOT_JOINED.includes(p))) {
+    const byId = (data: AppData | null) => new Map(data ? (listAt(data, path) as Row[]).map((r) => [identity(r), r]) : []);
+    const [wasMine, wasTheirs] = [byId(a), byId(b)];
+    const theirs = listAt(shared, path) as Row[];
+    const place = new Map(theirs.map((r, i) => [identity(r), i]));
+    let list = theirs;
+    const added: Row[] = [];
+    for (const row of listAt(mine, path) as Row[]) {
+      if (isLocal(path, row)) continue;
+      const id = identity(row);
+      const i = place.get(id);
+      if (i === undefined) {
+        if (touched(a, row, wasMine.get(id))) added.push(row);
+        continue;
+      }
+      const next = (merges[path] ?? fields)(theirs[i]!, row, wasMine.get(id), wasTheirs.get(id));
+      if (next === theirs[i]) continue;
+      if (list === theirs) list = [...theirs];
+      list[i] = next;
+      if (next.status !== theirs[i]!.status) fromMine.add(id);
+    }
+    if (added.length) {
+      list = [...list];
+      for (const row of added) {
+        const at = ORDER[path] ? list.findIndex((other) => ORDER[path]!(other, row) > 0) : -1;
+        list.splice(at < 0 ? list.length : at, 0, row);
+        fromMine.add(identity(row));
+      }
+    }
+    if (path === 'events' && list.length > EVENT_CAP) list = list.slice(-EVENT_CAP);
+    if (path === 'core.audit' && list.length > AUDIT_CAP) list = list.slice(-AUDIT_CAP);
+    if (list !== theirs) out = put(out, path, list);
+  }
+
+  // Only the sessions that are new or differ move the weekly sums, so a second join adds nothing.
+  const before = new Map(shared.body.sessions.map((s) => [s.id, s]));
+  let { weekly } = out.body;
+  for (const session of out.body.sessions) {
+    const old = before.get(session.id);
+    if (old && old.date === session.date && same(old.muscles, session.muscles)) continue;
+    if (old) weekly = addSets(weekly, old, -1);
+    weekly = addSets(weekly, session, 1);
+  }
+  if (weekly !== out.body.weekly) out = put(out, 'body.weekly', weekly);
+
+  const madeUp = (p: Priority, of: AppData | null) => p.title === of?.priority?.title && p.date === of.priority.date;
+  const priority = (s: Priority | null, m: Priority | null): Priority | null => {
+    if (!m || !s) return s ?? m;
+    const [mineMade, theirsMade] = [madeUp(m, a), madeUp(s, b)];
+    if (mineMade !== theirsMade) return mineMade ? s : m;
+    if (!mineMade) return m.date > s.date ? m : s;
+    return m.date === s.date ? (fields(s as unknown as Row, m as unknown as Row, a!.priority as unknown as Row, b!.priority as unknown as Row) as unknown as Priority) : s;
+  };
+  const single = (path: string) => fields(listAt(shared, path) as Row, listAt(mine, path) as Row, a ? (listAt(a, path) as Row) : undefined, b ? (listAt(b, path) as Row) : undefined);
+  for (const path of ['settings', 'core.access']) out = put(out, path, single(path));
+  out = { ...out, priority: priority(shared.priority, mine.priority) };
+
+  // Kawing never has a fifth: only tasks that came from this device are parked, the newest first.
+  const kawing = new Set(out.focus.projects.filter((p) => p.track === 'kawing').map((p) => p.id));
+  const extra = out.focus.tasks
+    .filter((t) => t.status === 'active' && kawing.has(t.projectId) && fromMine.has(t.id))
+    .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+    .slice(0, Math.max(0, kawingActiveCount(out) - KAWING_ACTIVE_LIMIT));
+  if (extra.length) out = put(out, 'focus.tasks', out.focus.tasks.map((t) => (extra.includes(t) ? { ...t, status: 'parked' } : t)));
+
+  const used = [...out.body.sessions.flatMap((s) => s.sets), ...out.body.split.flatMap((s) => s.exercises), ...out.body.workouts.flatMap((w) => w.items)];
+  return withLocal(putBack(out, used.map((u) => u.exerciseId), mine), mine);
+}
+
+/* One round */
+
+export type Exchange = (request: SyncRequest) => Promise<SyncAnswer>;
+
+/** What the device holds, as one step of a round sees it. */
+export interface Held {
+  data: AppData;
+  layout: Layout;
+  /** null when not joined, or when an upgrade lost track of it. */
+  base: Layout | null;
+  record: SyncRecord | null;
+  rev: number;
+  device: string;
+  /** Goes up with each reset or restore. */
+  resets: number;
+}
+
+export interface Taken {
+  rev: number;
+  device: string;
+  data: AppData;
+  base: Layout;
+  epoch: string;
+  since: number;
+  seq: number;
+  outbox: Waiting[];
+  aside?: Pick<Aside, 'reason' | 'text'>;
+}
+
+/** The adapter's side of a round. Each step waits its turn with the changes, and none uses the network. */
+export interface LocalSync {
+  /** How many changes wait to be sent; 0 while not joined. */
+  count(): Promise<number>;
+  /** null while nothing can be saved. */
+  peek(): Promise<Held | null>;
+  /** The server took what `peek` gave: the outbox up to `seq` is done, and `base` is what it holds now. */
+  confirm(taken: { device: string; seq: number; epoch: string; since: number; base: Layout }): Promise<void>;
+  /** Puts a rebased or joined result in place, unless something changed since `rev`. */
+  take(taken: Taken): Promise<boolean>;
+}
+
+export type RoundResult = { ok: true; waiting: number; lost: number } | { ok: false; reason: 'newer' | 'full' | 'big' | 'damaged' | 'later' | 'volatile' };
+
+const TURNS = 10;
+const PART_ROWS = 300;
+const PART_SIZE = 400 * 1024;
+
+/** What waits, as one push; null when there is nothing, or no base to compare with. */
+export function pushOf({ layout, base, record, device }: Held): SyncRequest | null {
+  if (!record || !base) return null;
+  const rows = stamp(outgoing(base, layout), record.outbox);
+  return rows.length ? { device, epoch: record.epoch, since: record.since, version: SCHEMA_VERSION, push: { seq: record.seq, rows } } : null;
+}
+
+/** Sends a push, in parts when it is large. */
+async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], seq: number): Promise<SyncAnswer | { state: 'big' }> {
+  if (!rows.length) return exchange(request);
+  // Parts that can never all fit would use up the day, every day, and stop the other devices too.
+  if (rows.length * STAGED_COST > MAX_DAY) return { state: 'big' };
+  const parts: WireRow[][] = [[]];
+  let size = 0;
+  for (const row of rows) {
+    const length = row.v?.length ?? 0;
+    const full = parts.at(-1)!;
+    if (full.length >= PART_ROWS || (full.length && size + length > PART_SIZE)) {
+      parts.push([]);
+      size = 0;
+    }
+    parts.at(-1)!.push(row);
+    size += length;
+  }
+  const id = parts.length > 1 ? crypto.randomUUID() : null;
+  let answer!: SyncAnswer;
+  for (const [index, part] of parts.entries()) {
+    answer = await exchange({ ...request, push: { seq, rows: part, ...(id ? { part: { id, index, last: index === parts.length - 1 } } : {}) } });
+    if (answer.state !== 'ok') break;
+  }
+  return answer;
+}
+
+/** The shared data in a layout, upgraded to this app's version; null when it cannot be used. */
+function readShared(layout: Layout, version: number): AppData | null {
+  try {
+    const data = version < SCHEMA_VERSION ? migrate(version, dataOf(layout)) : dataOf(layout);
+    return data && isAppData(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A device's own data as a backup file, to copy aside before it joins. */
+const copy = (data: AppData) => JSON.stringify({ version: SCHEMA_VERSION, savedAt: new Date().toISOString(), data } satisfies Stored);
+
+/** Syncs until everything is sent and seen. An exchange that throws passes on; nothing waiting is lost by it. */
+export async function round(local: LocalSync, exchange: Exchange): Promise<RoundResult> {
+  const empty = layoutOf([]);
+  let lost = 0;
+  let first: Held | null = null;
+  /** All the server holds has been taken here. */
+  let caught = false;
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const held = await local.peek();
+    if (!held) return { ok: false, reason: 'volatile' };
+    // A reset or a restore turns sync off: a round under way must neither put the old data back nor send the new.
+    if (first && (held.resets !== first.resets || (first.record && !held.record))) return { ok: false, reason: 'later' };
+    first ??= held;
+    const { data, layout, base, record, rev, device } = held;
+    const rows = record && base ? stamp(outgoing(base, layout), record.outbox) : [];
+    if (caught && record && !rows.length && !record.outbox.length) return { ok: true, waiting: 0, lost };
+
+    const request: SyncRequest = { device, epoch: record?.epoch ?? null, since: record && base ? record.since : 0, version: SCHEMA_VERSION };
+    let answer = await send(exchange, request, rows, record?.seq ?? 0);
+    if (answer.state !== 'ok') return { ok: false, reason: answer.state };
+    if (answer.applied) {
+      await local.confirm({ device, seq: record!.seq, epoch: answer.epoch, since: answer.head, base: sent(base!, layout) });
+      caught = true;
+      continue;
+    }
+    const { epoch, fresh } = answer;
+    const changes = [...answer.rows];
+    while (answer.more) {
+      const next = await exchange({ ...request, epoch, since: answer.cursor });
+      if (next.state !== 'ok') return { ok: false, reason: next.state };
+      // Emptied between two pages: from the start again.
+      if (next.fresh) break;
+      answer = next;
+      changes.push(...next.rows);
+    }
+    if (answer.more) continue;
+
+    // No base here, or another shared copy than the one it was from: join, which never removes anything here.
+    if (!record || fresh || epoch !== record.epoch || !answer.head) {
+      const theirs = advance(empty, changes);
+      let joined = data;
+      let at = layout;
+      // An empty copy takes everything as it is.
+      if (answer.head) {
+        const shared = readShared(theirs, answer.version);
+        if (!shared) return { ok: false, reason: 'damaged' };
+        joined = join({ shared, mine: data });
+        if (!isAppData(joined)) return { ok: false, reason: 'damaged' };
+        at = settle(theirs, joined, layout).layout;
+      }
+      const out = outgoing(theirs, at);
+      let since = answer.cursor;
+      if (out.length) {
+        const pushed = await send(exchange, { device, epoch, since, version: SCHEMA_VERSION }, out, record?.seq ?? 0);
+        if (pushed.state !== 'ok') return { ok: false, reason: pushed.state };
+        if (!pushed.applied) continue;
+        since = pushed.head;
+      }
+      // The device keeps the result only now that the server has it.
+      caught = await local.take({ rev, device, data: joined, base: sent(theirs, at), epoch, since, seq: record?.seq ?? 0, outbox: [], aside: { reason: 'joined', text: copy(data) } });
+      continue;
+    }
+
+    // What the server took already must not run again, so it leaves the outbox first.
+    const outbox = record.outbox.filter((w) => w.seq > (answer as Extract<SyncAnswer, { state: 'ok' }>).seen);
+    if (base && !changes.length && outbox.length === record.outbox.length) {
+      // Not taken though nothing was missed: once more.
+      if (rows.length) continue;
+      if (!record.outbox.length) return { ok: true, waiting: 0, lost };
+      // Commands that left nothing to send.
+      await local.confirm({ device, seq: record.seq, epoch, since: answer.cursor, base: sent(base, layout) });
+      caught = true;
+      continue;
+    }
+    const theirs = advance(base ?? empty, changes);
+    const shared = readShared(theirs, answer.version);
+    if (!shared) return { ok: false, reason: 'damaged' };
+    // What the server took from here is no other device's change, so it counts as known before the rest.
+    const was = base && rerun(dataOf(base), record.outbox.filter((w) => !outbox.includes(w)));
+    const next = rebase({ was, base: shared, changes, mine: data, outbox });
+    if (!isAppData(next.data)) return { ok: false, reason: 'damaged' };
+    caught = await local.take({
+      rev, device, data: next.data, base: theirs, epoch, since: answer.cursor, seq: record.seq, outbox: next.outbox,
+      ...(next.lost.length ? { aside: { reason: 'conflict' as const, text: JSON.stringify(next.lost) } } : {}),
+    });
+    if (caught) lost += next.lost.length;
+  }
+  return { ok: false, reason: 'later' };
+}

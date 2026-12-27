@@ -1,5 +1,5 @@
-// Holds the first load small and keeps the 3D libraries out of it. Run after a build: node scripts/check-bundle-budget.mjs [dist]
-import { readFileSync } from 'node:fs';
+// Holds the first load small, keeps the 3D libraries out of it, and keeps the WebGPU renderer out of every file. Run after a build: node scripts/check-bundle-budget.mjs [dist]
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -20,7 +20,8 @@ export function initialFiles(read) {
   return [...files];
 }
 
-export function budget(read) {
+/** `all` names every built script, the ones loaded later included. */
+export function budget(read, all = []) {
   const found = [];
   const total = { js: 0, css: 0 };
   const files = initialFiles(read);
@@ -30,6 +31,7 @@ export function budget(read) {
     const marker = file.endsWith('.js') && THREE_D.find((m) => text.includes(m));
     if (marker) found.push(`${file}: a 3D library is in the first load (found "${marker}"). Import it with import() from the screen that draws it.`);
   }
+  for (const file of all) if (read(file).includes('GPUShaderStage')) found.push(`${file}: holds the WebGPU renderer, which nothing uses. See src/regions/network/no-webgpu.ts.`);
   if (!files.some((f) => f.endsWith('.js'))) found.push('index.html names no script');
   if (total.js > MAX_JS_GZIP) found.push(`first-load JavaScript is ${total.js} bytes gzipped, over ${MAX_JS_GZIP}`);
   if (total.css > MAX_CSS_GZIP) found.push(`first-load CSS is ${total.css} bytes gzipped, over ${MAX_CSS_GZIP}`);
@@ -38,7 +40,7 @@ export function budget(read) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dist = resolve(process.argv[2] ?? 'dist');
-  const { found, total, files } = budget((file) => readFileSync(join(dist, file), 'utf8'));
+  const { found, total, files } = budget((file) => readFileSync(join(dist, file), 'utf8'), readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js')).map((f) => `assets/${f}`));
   if (found.length) { console.error(found.map((x) => `FAIL ${x}`).join('\n')); process.exitCode = 1; }
   else console.log(`PASS first load: ${files.join(', ')}; JS ${(total.js / 1024).toFixed(1)} kB of ${MAX_JS_GZIP / 1024}, CSS ${(total.css / 1024).toFixed(1)} kB of ${MAX_CSS_GZIP / 1024} (gzip)`);
 }

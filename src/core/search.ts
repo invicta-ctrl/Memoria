@@ -261,7 +261,7 @@ export function searchAll(data: AppData, query: string, now: Date, limit = 40): 
   const found = matches.slice(0, limit).map(({ entry, index }): Found => {
     const at = index >= 0 ? entry.texts[index]! : entry.texts[0]!;
     const isNote = entry.found.kind === 'note';
-    const text = index >= 0 ? lineWith(at.text(), marked) : isNote ? lineWith(lead(entry.record as Note).text, marked) : at.text();
+    const text = index >= 0 ? lineWith(at.text(), marked) : isNote ? lineWith(lead(entry.record as Note).text || 'Voice note', marked) : at.text();
     // A person or task is known by its name, wherever the words were.
     const name = entry.texts[0]!.text();
     return isNote || text === name
