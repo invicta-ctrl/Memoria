@@ -1,6 +1,6 @@
-// The end of the journey, inside the app: a quick profile, then "This device is linked". A device that has just signed
-// in gets only that last screen. #/setup/profile edits the profile alone.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+// The end of the journey, inside the app: a quick profile, then "This device is linked", which asks about sync. A
+// device that has just signed in gets only that last screen. #/setup/profile edits the profile alone.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { TextArea, TextField } from '../components/Field';
 import { Pill } from '../components/Pill';
@@ -9,7 +9,7 @@ import { useAppData } from '../core/data-context';
 import { dayKey } from '../core/dates';
 import { asPerson, emptyProfile, PROFILE_LIMITS, readProfile, type Profile } from '../core/profile';
 import { navigate } from '../core/router';
-import { onSyncChoice, syncChosen } from '../core/sync-choice';
+import { onSyncChoice, setSync, syncChosen } from '../core/sync-choice';
 import { deviceKind } from '../core/device-kind';
 import { useSync } from '../core/sync-client';
 import type { AppData } from '../core/types';
@@ -40,7 +40,7 @@ export default function Setup({ only, data }: { only: 'all' | 'profile' | 'linke
   }, []);
 
   // A device that only signed in needs no profile to say that it is linked.
-  if (step === 'linked') return <Linked onOpen={() => navigate(only === 'linked' && !confirmed ? '#/setup' : '#/')} />;
+  if (step === 'linked') return <Linked onOpen={() => navigate(only === 'linked' && !confirmed ? '#/setup' : wanted() ?? '#/')} />;
   if (!profile) return <p className="loading" role="status">Loading your profile</p>;
 
   const go = (to: StepId) => {
@@ -109,21 +109,47 @@ export default function Setup({ only, data }: { only: 'all' | 'profile' | 'linke
   );
 }
 
-/** The last screen. It says how the first sync stands, and never holds anyone back. */
+/** Long enough to read that the first sync is done. */
+const DONE_PAUSE = 1500;
+
+/** Where signing in was on its way to, or nothing for the start. Only an address inside the app counts. */
+function wanted(): string | null {
+  const to = new URLSearchParams(window.location.hash.split('?')[1]).get('to');
+  return to?.startsWith('#/') ? to : null;
+}
+
+/**
+ * The last screen. Nothing syncs until "Turn on sync" is pressed here or in Core. After the press it shows the first
+ * round, and enters when that is done; it never holds anyone back.
+ */
 function Linked({ onOpen }: { onOpen: () => void }) {
   const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
-  const { state, at: synced } = useSync();
-  const done = chosen && state === 'ok' && synced !== null;
-  const status = !chosen
-    ? 'Sync is off on this device. You can turn it on in Core.'
-    : done
-      ? 'Sync is ready.'
-      : ['offline', 'trouble', 'signed-out', 'update', 'full', 'too-big'].includes(state)
-        ? 'Sync will catch up later. You can go on.'
-        : 'Getting sync ready.';
+  const { state, at, waiting } = useSync();
+  const [asked] = useState(!chosen);
+  const done = chosen && state === 'ok' && at !== null && waiting === 0;
+  const late = ['offline', 'trouble', 'signed-out', 'update', 'full', 'too-big'].includes(state);
+  const open = useRef(onOpen);
+  useEffect(() => { open.current = onOpen; });
+  useEffect(() => {
+    if (!asked || !done) return;
+    const timer = setTimeout(() => open.current(), DONE_PAUSE);
+    return () => clearTimeout(timer);
+  }, [asked, done]);
+  const device = deviceKind();
+  const status = !chosen ? '' : done ? 'Sync is done.' : late ? 'Sync will catch up later. You can go on.' : 'The first sync is running.';
   return (
-    <Step id="linked" center at={PROGRESS.linked} art={<Constellation show={done ? 'linked' : 'pair'} device={deviceKind()} />} title="This device is linked" next="Open Memoria" onNext={onOpen}>
-      <p className="setup-status" role="status" data-done={done ? '' : undefined} data-off={chosen ? undefined : ''}>{status}</p>
+    <Step
+      id="linked"
+      center
+      at={PROGRESS.linked}
+      art={<Constellation show={done ? 'linked' : 'pair'} device={device === 'pc' ? 'phone' : device} />}
+      title="This device is linked"
+      lead="Sync copies your notes, tasks and logs to your private server and your other devices. People stay on each device."
+      next={chosen ? 'Open Memoria' : 'Turn on sync'}
+      onNext={() => (chosen ? onOpen() : setSync(true))}
+      asides={chosen ? [] : [{ label: 'Not now', onClick: onOpen }]}
+    >
+      <p className={chosen ? 'setup-status' : 'visually-hidden'} role="status" data-done={done ? '' : undefined}>{status}</p>
     </Step>
   );
 }

@@ -18,6 +18,8 @@ interface Fake {
   /** Answers that take the place of the usual ones, by "POST /api/email/code". */
   answers: Record<string, Reply | undefined>;
   profile: { profile: unknown; confirmed: boolean };
+  /** Rounds of sync that were tried. Each is refused, so no test writes to the server the screens share. */
+  syncs: number;
 }
 
 async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fake> {
@@ -26,7 +28,12 @@ async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fak
     calls: [],
     answers: {},
     profile: { profile: null, confirmed: false },
+    syncs: 0,
   };
+  await page.route(/\/api\/sync/, async (handled: Route) => {
+    fake.syncs += 1;
+    await handled.fulfill({ status: 503, json: { message: 'Not now.' } });
+  });
   const enter = () => Object.assign(fake.state, { setUp: true, signedIn: true, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
   if (fake.state.setUp) fake.state.salt = 'AAAAAAAAAAAAAAAAAAAAAA';
   const usual = (route: string, body: Record<string, unknown>): Reply => {
@@ -136,9 +143,13 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await press(page, 'Continue');
   await expect(title(page, 'This device is linked')).toBeFocused();
   expect(fake.profile).toMatchObject({ confirmed: true, profile: { name: 'Sam' } });
+  await expect(page.getByText('People stay on each device.')).toBeVisible();
   await look(page, '06-linked');
-  await press(page, 'Open Memoria');
+  await press(page, 'Not now');
   await expect(page.locator('.app[data-ready]')).toBeAttached();
+  // Nothing syncs without the press.
+  expect(fake.syncs).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('memoria:sync'))).toBeNull();
   forget(errors);
 });
 
@@ -222,7 +233,7 @@ test('a server that turns out to send no email asks for a username instead', asy
   forget(errors);
 });
 
-test('signing in: by passphrase with the older username, or by an emailed code', async ({ page }) => {
+test('signing in: by passphrase with the older username, or by an emailed code', async ({ page, errors }) => {
   test.setTimeout(120_000);
   const fake = await serve(page, { setUp: true, pcReady: false });
   await page.goto('/signin');
@@ -244,9 +255,29 @@ test('signing in: by passphrase with the older username, or by an emailed code',
   await expect(page).toHaveURL(/#\/setup\/linked$/);
   expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ email: ADDRESS, code: MOCK_CODE, device: { kind: 'pc' } });
   await look(page, '12-sign-in-linked');
+  expect(fake.syncs).toBe(0);
+  await press(page, 'Turn on sync');
+  await expect(page.getByRole('status').filter({ hasText: 'Sync will catch up later. You can go on.' })).toBeVisible();
+  expect(fake.syncs).toBeGreaterThan(0);
+  await look(page, '12b-sync-later');
   // A device whose profile was never settled goes on to it.
   await press(page, 'Open Memoria');
   await expect(title(page, 'About you')).toBeVisible();
+  forget(errors);
+});
+
+test('a device that syncs already goes straight to the screen it asked for', async ({ page, errors }) => {
+  const fake = await serve(page, { setUp: true });
+  fake.profile = { profile: null, confirmed: true };
+  await page.addInitScript(() => localStorage.setItem('memoria:sync', 'on'));
+  await page.goto('/signin#/focus');
+  await press(page, 'I Already Have an Account');
+  await page.getByLabel('Email or username').fill('tester');
+  await press(page, 'Continue');
+  await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
+  await press(page, 'Sign in');
+  await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
+  forget(errors);
 });
 
 test('a screen that was asked for is where signing in ends', async ({ page }) => {
@@ -258,6 +289,9 @@ test('a screen that was asked for is where signing in ends', async ({ page }) =>
   await press(page, 'Continue');
   await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await page.getByLabel('Passphrase', { exact: true }).press('Enter');
+  // This device does not sync yet, so it is asked first.
+  await expect(title(page, 'This device is linked')).toBeVisible();
+  await press(page, 'Not now');
   await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ username: 'tester' });
 });

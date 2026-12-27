@@ -8,6 +8,7 @@ import { TextField } from '../components/Field';
 import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
+import { syncChosen } from '../core/sync-choice';
 import { applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
@@ -77,8 +78,13 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     return answer;
   };
 
-  /** A device that opened a certain screen goes back to it; any other hears that it is linked. */
-  const finish = () => enterApp(['', '#', '#/'].includes(window.location.hash) ? '#/setup/linked' : window.location.hash);
+  /** A device that syncs already goes back to the screen it asked for. Any other is told that it is linked, and asked
+   * about sync, on the way there. */
+  const finish = () => {
+    const to = ['', '#', '#/'].includes(window.location.hash) ? null : window.location.hash;
+    if (to && syncChosen()) return enterApp(to);
+    enterApp(to ? `#/setup/linked?to=${encodeURIComponent(to)}` : '#/setup/linked');
+  };
   /** Someone else, such as a second tab, made the account first. */
   const taken = async () => {
     await refresh();

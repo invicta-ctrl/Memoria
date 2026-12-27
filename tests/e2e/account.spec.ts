@@ -88,9 +88,18 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await look(page);
   await next(page, 'Looks good');
   await expect(step(page, 'This device is linked')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Sync is ready.' })).toBeVisible();
   await look(page);
-  await next(page, 'Open Memoria');
+
+  // Until the PC syncs, a phone is asked to set it up, and can never make a second account.
+  const other = await context.browser()!.newContext({ baseURL: origin(), userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true });
+  const phone = await other.newPage();
+  await phone.goto('/');
+  await next(phone, 'Get Started');
+  await expect(step(phone, 'Set up your PC first')).toBeVisible();
+  await expect(phone.getByRole('status').filter({ hasText: 'Now turn on sync on your PC.' })).toBeVisible();
+
+  await next(page, 'Turn on sync');
+  await expect(page.getByRole('status').filter({ hasText: 'Sync is done.' })).toBeVisible();
 
   await expect(homeHeading(page)).toBeVisible();
   await expect(page.getByRole('link', { name: /^Sample/ })).toBeVisible();
@@ -117,12 +126,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // The PC has synced, so a phone is not asked to set one up, and can never make a second account.
-  const other = await context.browser()!.newContext({ baseURL: origin(), userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true });
-  const phone = await other.newPage();
-  await phone.goto('/');
-  await expect(step(phone, 'Welcome to Memoria')).toBeVisible();
-  await next(phone, 'Get Started');
+  // The PC has synced, and the waiting phone goes on by itself.
   await expect(step(phone, 'Welcome back')).toBeVisible();
   await phone.getByLabel('Email or username').fill(EMAIL);
   await next(phone, 'Continue');
@@ -133,8 +137,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await phone.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await next(phone, 'Sign in');
   await expect(step(phone, 'This device is linked')).toBeVisible();
-  await expect(phone.getByRole('status').filter({ hasText: 'Sync is ready.' })).toBeVisible();
-  await next(phone, 'Open Memoria');
+  await next(phone, 'Turn on sync');
+  await expect(phone.getByRole('status').filter({ hasText: 'Sync is done.' })).toBeVisible();
   // The profile followed; the setup does not come back.
   await expect(phone.getByRole('link', { name: /^Sample/ })).toBeVisible();
 
