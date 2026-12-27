@@ -59,7 +59,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 13 | Rhythm and Focus as rows that fill | Built: Rhythm (pull request 24) and Focus (`feat/focus-rows`), steps 1 to 4 in [build.md](looks/rhythm-focus/build.md) | Each screen matches its [drawing](looks/rhythm-focus/shots/) in light and dark, and its checks are green | Trying both on the live address |
 | 14 | Voice to words by Workers AI (SPEC.md, "AI") | Built (`feat/voice-to-words`). Search by meaning is not started | A mixed English and Tagalog recording on the live address gets its words | Trying it on the live address |
 | 15 | Sync between the iPhone, iPad and PC | In progress, `feat/device-sync` | SPEC.md, "Sync" on that branch, works on two devices, offline edits and clashes included | Trying it on the real devices |
-| 16 | The connection to Astral Cortex | Not started. The contract is frozen (version 1.0.0) | Memoria's types match the contract, and the web app is no larger for it | Nothing |
+| 16 | The connection to Astral Cortex | Not started. The contract has no way yet to approve or reject a proposal | Memoria's types match the contract, and the web app is no larger for it | Nothing |
 
 ## Later
 

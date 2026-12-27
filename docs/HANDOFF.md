@@ -17,7 +17,7 @@ This section is newer than everything below it, and wins over it. Paths below th
 | Router | Finds the fitting skill or tool for a task | Antigravity |
 | Bridge | Connects the PC to other machines | Antigravity |
 
-So heavy memory work (importing chat archives, embeddings, scrubbing secrets, the ledger) is Cortex's, and is not built again in Memoria's server. The agreement between them is `..\contracts\CORTEX_CONTRACT.md`, version 1.0.0, frozen.
+So heavy memory work (importing chat archives, embeddings, scrubbing secrets, the ledger) is Cortex's, and is not built again in Memoria's server. The agreement between them is `..\contracts\CORTEX_CONTRACT.md`. It went from 1.0.0 to 1.1.0 on the evening it was frozen, so read its version first. It has no way yet to approve or reject a proposal; Memoria's screen for that waits for it.
 
 **Nothing was lost in the move.** Everything that existed only on the laptop, the unsaved edits of `Memoria-graph` and `Memoria-signin` among it, is on GitHub in `backup/laptop-2026-12-27`. Never merge or delete that branch. The full table is in `D:\Documents\Projects\Astral\STATUS-CLAUDE.md`.
 
