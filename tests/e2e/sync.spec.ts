@@ -1,0 +1,422 @@
+// Two devices of one owner, each with its own session, on a server of their own: what one does shows on the other,
+// and nothing is lost over going offline, reloading, closing, resetting or signing out. In order, in one worker: each
+// test starts from what the ones before it left on the server.
+import { readFileSync } from 'node:fs';
+import { expect, request as api, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { createSeed } from '../../src/core/seed-data';
+import { isLocal, type SyncRequest } from '../../src/core/shared';
+import { cookiesOf } from './owner.setup';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, readSaved } from './support';
+
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
+
+interface Device {
+  context: BrowserContext;
+  page: Page;
+  errors: string[];
+}
+
+/** What the page keeps of each live connection it made. */
+interface Connections { made: WebSocket[]; codes: number[] }
+declare global {
+  interface Window { connections: Connections }
+}
+
+let url = '';
+let a: Device;
+let b: Device;
+/** Every body any device sent to the shared copy, over the whole run. */
+const bodies: string[] = [];
+const devices: Device[] = [];
+
+const owner = () => JSON.parse(readFileSync(test.info().config.metadata.syncOwner as string, 'utf8')) as { username: string; key: string };
+
+/** A new session's cookies, as a device that signs in gets its own. */
+async function signIn() {
+  const request = await api.newContext({ baseURL: url });
+  const answer = await request.post('/api/session', { headers: { Origin: url }, data: owner() });
+  expect(answer.status(), await answer.text()).toBe(200);
+  const cookies = cookiesOf(answer);
+  await request.dispose();
+  return cookies;
+}
+
+function watch(device: Device, page: Page) {
+  device.page = page;
+  page.on('console', (message) => { if (message.type() === 'error') device.errors.push(message.text()); });
+  page.on('pageerror', (error) => device.errors.push(error.message));
+}
+
+/** A browser of its own, signed in. `off`: with sync turned off before the app first opens. */
+async function device(browser: Browser, { off = false, wide = false } = {}): Promise<Device> {
+  const context = await browser.newContext({
+    baseURL: url,
+    viewport: wide ? { width: 1440, height: 900 } : { width: 390, height: 844 },
+    hasTouch: !wide,
+    isMobile: !wide,
+    storageState: { cookies: [], origins: off ? [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'off' }] }] : [] },
+  });
+  await context.addCookies(await signIn());
+  context.on('request', (sent) => {
+    if (new URL(sent.url()).pathname === '/api/sync' && sent.method() === 'POST') bodies.push(sent.postData() ?? '');
+  });
+  await context.addInitScript(() => {
+    const connections: Connections = (window.connections = { made: [], codes: [] });
+    window.WebSocket = class extends window.WebSocket {
+      constructor(address: string | URL) {
+        super(address);
+        connections.made.push(this);
+        this.addEventListener('close', (event) => connections.codes.push(event.code));
+      }
+    };
+  });
+  const made: Device = { context, page: null as unknown as Page, errors: [] };
+  watch(made, await context.newPage());
+  await openApp(made.page);
+  // The app's files are saved from here on, so it opens and works without a connection.
+  await made.page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  });
+  devices.push(made);
+  return made;
+}
+
+/** The browser logs refused and offline requests itself; only exactly those are let through. */
+const expected = (made: Device, pattern: RegExp) => made.errors.splice(0, made.errors.length, ...made.errors.filter((e) => !pattern.test(e)));
+const OFFLINE = /^Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/;
+
+test.beforeAll(async () => {
+  url = test.info().project.use.baseURL!;
+});
+test.afterEach(() => {
+  for (const made of devices) expect(made.errors).toEqual([]);
+});
+test.afterAll(async () => {
+  for (const made of devices) await made.context.close();
+});
+
+/* What a device holds and shows */
+
+interface Kept { device: string; outbox: unknown[]; since: number }
+const readSync = (page: Page) =>
+  page.evaluate(() => new Promise<Kept | null>((resolve, reject) => {
+    const open = indexedDB.open('memoria', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction('meta').objectStore('meta').get('sync');
+      get.onsuccess = () => { open.result.close(); resolve((get.result as Kept | undefined) ?? null); };
+    };
+  }));
+
+/** Joined, and nothing waiting to go. */
+const sent = (page: Page) => expect.poll(async () => (await readSync(page))?.outbox.length, { timeout: 15_000 }).toBe(0);
+
+const go = async (page: Page, hash: string) => {
+  await page.evaluate((to) => { window.location.hash = to; }, hash);
+};
+const note = (page: Page, text: string) => page.getByRole('link', { name: new RegExp(text) });
+
+async function writeNote(page: Page, text: string) {
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add' });
+  await sheet.getByLabel('Note').fill(text);
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet).toBeHidden();
+}
+
+const tasks = async (page: Page) => (await readSaved(page, 'focus.tasks')).map((r) => r.v as { id: string; title: string; status: string });
+const notes = async (page: Page) => (await readSaved(page, 'notes')).map((r) => (r.v as { blocks: { text: string }[] }).blocks[0]!.text);
+const task = async (page: Page, id: string) => (await tasks(page)).find((t) => t.id === id);
+
+const core = (page: Page) => page.getByRole('dialog', { name: 'Core' });
+const row = (page: Page) => core(page).locator('.row-item').filter({ hasText: 'Your devices' });
+const toggle = (page: Page) => core(page).getByRole('switch', { name: 'Sync this device' });
+const openCore = async (page: Page) => {
+  // Over the screen that is up, so that closing comes back to it.
+  await page.evaluate(() => { window.location.hash = `${window.location.hash.split('?')[0] || '#/'}?core`; });
+  await expect(core(page)).toBeVisible();
+};
+const closeCore = async (page: Page) => {
+  await page.keyboard.press('Escape');
+  await expect(core(page)).toBeHidden();
+};
+
+/** Connections that are open. There is never more than one. */
+const live = (made: Device) => made.page.evaluate(() => window.connections.made.filter((s) => s.readyState === 1).length);
+
+/* The tests */
+
+test('1: a second device joins, and both have everything once', async ({ browser }) => {
+  a = await device(browser);
+  await go(a.page, '#/notes');
+  await writeNote(a.page, 'Made up on the first');
+  await sent(a.page);
+
+  b = await device(browser, { off: true });
+  await go(b.page, '#/notes');
+  await writeNote(b.page, 'Made up on the second');
+  expect(await readSync(b.page)).toBeNull();
+  await openCore(b.page);
+  await expect(row(b.page)).toContainText('Off on this device');
+  await toggle(b.page).click();
+  await expect(row(b.page)).toContainText(/Up to date, \d/);
+  await closeCore(b.page);
+  await go(b.page, '#/notes');
+
+  const sample = createSeed(new Date()).focus.tasks.map((t) => t.title).sort();
+  for (const made of [a, b]) {
+    await expect(note(made.page, 'Made up on the first')).toBeVisible();
+    await expect(note(made.page, 'Made up on the second')).toBeVisible();
+    await sent(made.page);
+    expect((await tasks(made.page)).map((t) => t.title).sort()).toEqual(sample);
+  }
+});
+
+test('2: a note saved on one shows on the other without touching it', async () => {
+  await expect.poll(async () => [await live(a), await live(b)]).toEqual([1, 1]);
+  const delays: number[] = [];
+  for (let i = 1; i <= 10; i += 1) {
+    const text = `Made up to be timed, number ${i}.`;
+    await a.page.getByRole('button', { name: 'Add', exact: true }).click();
+    const sheet = a.page.getByRole('dialog', { name: 'Add' });
+    await sheet.getByLabel('Note').fill(text);
+    // Timed in the page: a locator's own waiting looks only every so often.
+    const shown = b.page.evaluate((wanted) => new Promise<number>((done) => {
+      const look = () => {
+        if (![...document.querySelectorAll('a')].some((link) => link.textContent?.includes(wanted))) return;
+        watcher.disconnect();
+        done(Date.now());
+      };
+      const watcher = new MutationObserver(look);
+      watcher.observe(document.body, { subtree: true, childList: true, characterData: true });
+      look();
+    }), `number ${i}.`);
+    const save = sheet.getByRole('button', { name: 'Save note' });
+    // The sheet has slid in, so the time starts at the press itself.
+    await save.click({ trial: true });
+    const pressed = Date.now();
+    await save.click();
+    delays.push((await shown) - pressed);
+    await expect(sheet).toBeHidden();
+  }
+  const sorted = [...delays].sort((x, y) => x - y);
+  const median = (sorted[4]! + sorted[5]!) / 2;
+  console.log(`Delay between two devices, 10 times: median ${median} ms, worst ${sorted.at(-1)} ms (${delays.join(', ')})`);
+  expect(sorted.at(-1)).toBeLessThan(5000);
+});
+
+test('3: both work offline, and everything is on both afterwards', async () => {
+  await go(a.page, '#/focus');
+  await go(b.page, '#/focus');
+  await expect(a.page.getByRole('button', { name: 'Finish Send the sample quotation', exact: true })).toBeVisible();
+  await expect(b.page.getByRole('button', { name: 'Finish Surveying mock exam', exact: true })).toBeVisible();
+  await a.context.setOffline(true);
+  await b.context.setOffline(true);
+
+  await a.page.getByRole('button', { name: 'Finish Send the sample quotation', exact: true }).click();
+  await b.page.getByRole('button', { name: 'Finish Surveying mock exam', exact: true }).click();
+  await writeNote(a.page, 'Made up offline on the first');
+  await writeNote(b.page, 'Made up offline on the second');
+  await openCore(a.page);
+  await expect(row(a.page)).toContainText('2 changes waiting. They go when you are online.');
+  await closeCore(a.page);
+
+  await a.context.setOffline(false);
+  await b.context.setOffline(false);
+  for (const made of [a, b]) {
+    await expect.poll(() => notes(made.page), { timeout: 15_000 }).toEqual(expect.arrayContaining(['Made up offline on the first', 'Made up offline on the second']));
+    await expect.poll(async () => [(await task(made.page, 'task-kawing-1'))?.status, (await task(made.page, 'task-mste'))?.status], { timeout: 15_000 }).toEqual(['done', 'done']);
+    await sent(made.page);
+    expected(made, OFFLINE);
+  }
+});
+
+test('4: a task deleted on one stays deleted after the other edited it offline', async () => {
+  await a.context.setOffline(true);
+  await a.page.getByRole('button', { name: 'Beam design problem set', exact: true }).click();
+  await a.page.getByRole('button', { name: 'Edit task' }).click();
+  await a.page.getByLabel('Task', { exact: true }).fill('Beam design, renamed offline');
+  await a.page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(async () => (await task(a.page, 'task-steel-1'))?.title).toBe('Beam design, renamed offline');
+  await a.page.keyboard.press('Escape');
+
+  await b.page.getByRole('button', { name: 'Beam design problem set', exact: true }).click();
+  await b.page.getByRole('button', { name: 'Edit task' }).click();
+  await b.page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await b.page.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect.poll(() => task(b.page, 'task-steel-1')).toBeUndefined();
+  await sent(b.page);
+
+  await a.context.setOffline(false);
+  await sent(a.page);
+  for (const made of [a, b]) await expect.poll(() => task(made.page, 'task-steel-1')).toBeUndefined();
+  await openCore(a.page);
+  await expect(core(a.page).getByText('1 older change was replaced by a newer one. A copy is kept on this device.')).toBeVisible();
+  await closeCore(a.page);
+  expected(a, OFFLINE);
+});
+
+test('5: a change still waiting is sent after a reload, and after closing the app', async () => {
+  await go(a.page, '#/notes');
+  await go(b.page, '#/notes');
+  const before = (await readSync(a.page))!;
+
+  await a.context.setOffline(true);
+  await writeNote(a.page, 'Made up before a reload');
+  await a.page.reload();
+  await expect(note(a.page, 'Made up before a reload')).toBeVisible();
+  // The record that says what waits is in the database, and is the same one after the reload.
+  const kept = (await readSync(a.page))!;
+  expect([kept.device, kept.outbox.length]).toEqual([before.device, 1]);
+  await a.context.setOffline(false);
+  await expect(note(b.page, 'Made up before a reload')).toBeVisible();
+  await sent(a.page);
+
+  await a.context.setOffline(true);
+  await writeNote(a.page, 'Made up before closing offline');
+  await a.page.close();
+  await a.context.setOffline(false);
+  watch(a, await a.context.newPage());
+  await openApp(a.page, '/#/notes');
+  await expect(note(b.page, 'Made up before closing offline')).toBeVisible();
+
+  // Closed right after saving, with the connection on: whether it went before the page did or after the next opening.
+  await sent(a.page);
+  await writeNote(a.page, 'Made up and closed at once');
+  await a.page.close();
+  watch(a, await a.context.newPage());
+  await openApp(a.page, '/#/notes');
+  await expect(note(b.page, 'Made up and closed at once')).toBeVisible();
+  await sent(a.page);
+  expect((await notes(b.page)).filter((text) => text === 'Made up and closed at once')).toHaveLength(1);
+  expected(a, OFFLINE);
+});
+
+test('6: a reset leaves the other device as it was, and turning sync on brings everything back', async () => {
+  const others = await notes(b.page);
+  const theirTasks = await tasks(b.page);
+  await openCore(a.page);
+  await core(a.page).getByRole('button', { name: 'Reset sample data' }).click();
+  await expect(core(a.page).getByText('Sync turns off on this device, and your other devices keep what they have.', { exact: false })).toBeVisible();
+  await core(a.page).getByRole('button', { name: 'Delete and reset' }).click();
+  await expect(core(a.page).getByText('Sample data restored. Sync is off on this device.')).toBeVisible();
+  await expect(row(a.page)).toContainText('Off on this device');
+  await expect(toggle(a.page)).not.toBeChecked();
+  expect(await readSync(a.page)).toBeNull();
+  expect(await notes(a.page)).not.toContain('Made up on the first');
+
+  // A change on the other side still goes to the shared copy, and nothing of the reset reaches it.
+  await writeNote(b.page, 'Made up after the reset');
+  await sent(b.page);
+  expect((await notes(b.page)).sort()).toEqual([...others, 'Made up after the reset'].sort());
+  expect(await tasks(b.page)).toEqual(theirTasks);
+
+  await toggle(a.page).click();
+  await expect(row(a.page)).toContainText(/Up to date, \d/);
+  await expect.poll(async () => (await notes(a.page)).sort()).toEqual((await notes(b.page)).sort());
+  const titles = (await tasks(a.page)).map((t) => t.title).sort();
+  expect(titles).toEqual((await tasks(b.page)).map((t) => t.title).sort());
+  expect(new Set(titles).size).toBe(titles.length);
+  await closeCore(a.page);
+});
+
+test('7: signed out, the row says so, saving still works and signing in sends it', async () => {
+  await go(a.page, '#/notes');
+  await expect.poll(() => live(a)).toBe(1);
+  expect(await live(b)).toBe(1);
+  await a.page.evaluate(() => { window.connections.codes.length = 0; });
+  expect(await a.page.evaluate(async () => (await fetch('/api/session', { method: 'DELETE' })).status)).toBe(200);
+  // The server closed this session's connection, and no other's.
+  await expect.poll(() => a.page.evaluate(() => window.connections.codes)).toEqual([4001]);
+  expect(await live(a)).toBe(0);
+  expect(await live(b)).toBe(1);
+  await openCore(a.page);
+  await expect(row(a.page)).toContainText('Sign in to sync');
+  await closeCore(a.page);
+  await writeNote(a.page, 'Made up while signed out');
+  await expect(note(a.page, 'Made up while signed out')).toBeVisible();
+  expect((await readSync(a.page))!.outbox).toHaveLength(1);
+  expect(await notes(b.page)).not.toContain('Made up while signed out');
+
+  await a.context.addCookies(await signIn());
+  await a.page.reload();
+  await expect(note(b.page, 'Made up while signed out')).toBeVisible();
+  await sent(a.page);
+  expected(a, /status of 401/);
+});
+
+test('8: the addresses refuse who they should, are never cached and never answered by the service worker', async ({ playwright }) => {
+  const nobody = await playwright.request.newContext({ baseURL: url });
+  const Cookie = (await signIn()).map((c) => `${c.name}=${c.value}`).join('; ');
+  const data = { device: 'looking-on', epoch: null, since: 0, version: 99 };
+  const upgrade = { Connection: 'Upgrade', Upgrade: 'websocket' };
+  const elsewhere = 'https://elsewhere.example';
+  const post = (headers: Record<string, string>) => nobody.post('/api/sync', { headers, data });
+  const socket = (headers: Record<string, string>) => nobody.get('/api/sync/live?device=looking-on', { headers });
+
+  const answers = {
+    'post, no session': [await post({ Origin: url }), 401],
+    'post, a session header of its own': [await post({ Origin: url, 'X-Memoria-Session': 'made-up' }), 401],
+    'post, another origin': [await post({ Origin: elsewhere, Cookie }), 403],
+    'post, no origin': [await post({ Cookie }), 403],
+    'post, signed in': [await post({ Origin: url, Cookie, 'X-Memoria-Session': 'made-up' }), 200],
+    'live, no session': [await socket({ Origin: url, ...upgrade }), 401],
+    'live, another origin': [await socket({ Origin: elsewhere, Cookie, ...upgrade }), 403],
+    'live, no origin': [await socket({ Cookie, ...upgrade }), 403],
+    'live, not a socket': [await socket({ Origin: url, Cookie }), 426],
+  } as const;
+  for (const [what, [answer, status]] of Object.entries(answers)) {
+    expect(answer.status(), what).toBe(status);
+    expect(answer.headers()['cache-control'], what).toBe('no-store');
+    expect(answer.headers()['x-content-type-options'], what).toBe('nosniff');
+  }
+  await nobody.dispose();
+
+  const fromWorker: boolean[] = [];
+  b.page.on('response', (answer) => { if (new URL(answer.url()).pathname.startsWith('/api/sync')) fromWorker.push(answer.fromServiceWorker()); });
+  await writeNote(b.page, 'Made up with a service worker in front');
+  await sent(b.page);
+  await b.page.evaluate(() => fetch('/api/sync/live?device=looking-on'));
+  await expect.poll(() => fromWorker.length).toBeGreaterThan(1);
+  expect(fromWorker).not.toContain(true);
+  const cached = await b.page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname)))).flat());
+  expect(cached).toContain('/');
+  expect(cached.filter((path) => path.startsWith('/api'))).toEqual([]);
+  expected(b, /status of 426/);
+});
+
+test('9: no request of the whole run held anything that stays on a device', () => {
+  const rows = bodies.flatMap((body) => (JSON.parse(body) as SyncRequest).push?.rows ?? []);
+  expect(rows.length).toBeGreaterThan(100);
+  expect(createSeed(new Date()).people.length).toBeGreaterThan(0);
+  expect(rows.filter((r) => r.c === 'people')).toEqual([]);
+  expect(rows.filter((r) => r.v !== null && isLocal(r.c, JSON.parse(r.v)))).toEqual([]);
+});
+
+test('10: Core with the sync row fits, is reachable by touch and passes WCAG 2.2 AA in both themes', async ({ browser }) => {
+  const pc = await device(browser, { wide: true });
+  for (const made of [a, pc]) {
+    for (const theme of ['dark', 'light'] as const) {
+      await made.page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+      await openCore(made.page);
+      await core(made.page).getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true }).click();
+      await expect(made.page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(row(made.page)).toContainText(/Up to date, \d/);
+      await toggle(made.page).scrollIntoViewIfNeeded();
+      // The sheet has finished sliding in.
+      await made.page.waitForTimeout(300);
+      await checkNoOverflow(made.page);
+      await checkTapTargets(made.page);
+      await checkAccessibility(made.page);
+      await made.page.screenshot({ path: `test-results/screens/sync-${made === pc ? 'desktop' : 'iphone'}-${theme}.png` });
+      await closeCore(made.page);
+    }
+  }
+  await a.page.setViewportSize({ width: 320, height: 640 });
+  await openCore(a.page);
+  await toggle(a.page).scrollIntoViewIfNeeded();
+  await a.page.waitForTimeout(300);
+  await checkNoOverflow(a.page);
+  await checkTapTargets(a.page);
+});
