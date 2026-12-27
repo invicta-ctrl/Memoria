@@ -82,11 +82,11 @@ export class Owner {
     return this.attempt(() => proof() && account.email === email, address, () => this.replaceKey(account, key, session));
   }
 
-  /** A signed-in owner's new address, proved by a code sent to it. */
-  setEmail(email: string, proof: () => boolean, address: string): Outcome {
+  /** A signed-in owner's new address: proved by a code sent to it, and by the passphrase asked for again. */
+  setEmail(email: string, keyHash: string, proof: () => boolean, address: string): Outcome {
     const account = this.store.get<Account>('account');
     if (!account) return { ok: false, reason: 'none' };
-    return this.attempt(proof, address, () => this.store.put<Account>('account', { ...account, email }));
+    return this.attempt(() => account.keyHash === keyHash && proof(), address, () => this.store.put<Account>('account', { ...account, email }));
   }
 
   /** Any other code. A wrong one counts with the sign-in's wrong tries. */

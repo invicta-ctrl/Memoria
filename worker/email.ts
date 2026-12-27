@@ -56,5 +56,9 @@ export const codeMail = (code: string, minutes: number): Mail =>
 const DEVICES: Record<DeviceKind, string> = { pc: 'A computer', phone: 'A phone', tablet: 'A tablet' };
 const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
 
+/** To the address that was there before. The new one is not said. */
+export const changedMail = (now: Date): Mail =>
+  written('Your Memoria email address was changed', [`The email address of your Memoria was changed on ${when.format(now)} (UTC). Codes no longer come here.`, 'If that was not you, sign in with your passphrase or your recovery code and set a new passphrase.']);
+
 export const deviceMail = (kind: DeviceKind | null, now: Date): Mail =>
   written('A new sign-in to Memoria', [`${kind ? DEVICES[kind] : 'A device'} signed in to your Memoria on ${when.format(now)} (UTC).`, 'If that was not you, reset your password now. That signs every other device out.']);

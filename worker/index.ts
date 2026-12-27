@@ -5,7 +5,7 @@ import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type Code
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
-import { codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { changedMail, codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
 import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
@@ -110,27 +110,35 @@ export class OwnerObject extends DurableObject<Env> {
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
   recover(...args: Parameters<Owner['recover']>) { return this.ended(this.owner.recover(...args)); }
 
-  /** Counts the request, keeps the code if it is to be sent, and says whether to send it. */
-  async requestCode(use: CodeUse, email: string, code: string): Promise<{ state: 'exists' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
+  /**
+   * Counts the request, keeps the code if it is to be sent, and says whether to send it. For signing in and
+   * recovering, nothing in the answer depends on whose address was given.
+   */
+  async requestCode(use: CodeUse, email: string, code: string, client: string, session: string): Promise<{ state: 'exists' | 'signed-out' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
     const salt = crypto.randomUUID();
     const hash = await codeHash(salt, use, email, code);
-    // Nothing from here on waits, so two requests cannot both pass a limit.
+    // Nothing from here on waits, so two requests cannot both pass a limit, and a session that ended is seen.
+    if (use === 'add' && !this.owner.isSignedIn(session)) return { state: 'signed-out' };
     const account = this.owner.account;
     if (use === 'create' && account) return { state: 'exists' };
-    const seconds = this.codes.ask();
+    const seconds = this.codes.ask(client);
     if (seconds) return { state: 'wait', seconds };
-    const send = use === 'create' || use === 'add' || account?.email === email;
+    const secret = use === 'signin' || use === 'recover';
+    const room = this.codes.room(use);
+    // A full day is said only where the address is no secret.
+    if (!room && !secret) return { state: 'wait', seconds: this.codes.untilTomorrow() };
+    const send = room && (!secret || account?.email === email) && !this.codes.onItsWay(use, email, session);
     if (send) {
-      this.codes.keep(use, email, salt, hash);
+      this.codes.keep(use, email, salt, hash, session);
       this.codes.spendEmail();
     }
     return { state: 'ok', send };
   }
 
   /** Makes the hash of a given code first. What it returns uses the code up, inside the caller's synchronous part. */
-  private async proof(use: CodeUse, email: string, code: string): Promise<() => boolean> {
+  private async proof(use: CodeUse, email: string, code: string, session?: string): Promise<() => boolean> {
     const hash = await codeHash(this.codes.salt(use, email) ?? '', use, email, code);
-    return () => this.codes.check(use, email, hash);
+    return () => this.codes.check(use, email, hash, session);
   }
 
   /** A code for an account not made yet, changed for a ticket. */
@@ -156,9 +164,16 @@ export class OwnerObject extends DurableObject<Env> {
     return this.ended(this.owner.recoverByCode(email, proof, key, session, address));
   }
 
-  async setEmail(email: string, code: string, address: string) {
-    const proof = await this.proof('add', email, code);
-    return this.owner.setEmail(email, proof, address);
+  /** `old`: the address that was replaced, to be told, with that email already counted. */
+  async setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<Outcome | { ok: true; old: string } | { ok: false; reason: 'signed-out' }> {
+    const proof = await this.proof('add', email, code, session);
+    // Looked at again, with nothing waiting between it and the write.
+    if (!this.owner.isSignedIn(session)) return { ok: false, reason: 'signed-out' };
+    const old = this.owner.account?.email;
+    const outcome = this.owner.setEmail(email, keyHash, proof, address);
+    if (!outcome.ok) return outcome;
+    this.codes.forget();
+    return old && old !== email && this.codes.spendEmail() ? { ok: true, old } : outcome;
   }
 
   /** Where to tell of a new sign-in, counted as sent. null: there is no address, or enough was said today. */
@@ -167,17 +182,26 @@ export class OwnerObject extends DurableObject<Env> {
     return email && this.codes.spendNotice() ? email : null;
   }
 
-  /** A recovery ends every session. */
+  /** A recovery ends every session, and every code and ticket still waiting. */
   private ended(outcome: Outcome): Outcome {
-    if (outcome.ok) this.hangUp();
+    if (outcome.ok) {
+      this.codes.forget();
+      this.hangUp();
+    }
     return outcome;
   }
   signOut(session: string) {
     this.owner.signOut(session);
+    this.codes.forgetSession(session);
     this.hangUp(session);
   }
   getProfile() { return this.owner.profile; }
-  setProfile(value: Owner['profile']) { this.owner.profile = value; }
+  /** False when the session has ended since the Worker looked. */
+  setProfile(session: string, value: Owner['profile']) {
+    if (!this.owner.isSignedIn(session)) return false;
+    this.owner.profile = value;
+    return true;
+  }
 }
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -264,7 +288,8 @@ async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owne
   const email = readEmail(sent.email);
   if (!email) return refuse(400, 'That does not look like an email address.');
   const code = mode === 'mock' ? MOCK_CODE : newCode();
-  const asked = await owner.requestCode(use, email, code);
+  const asked = await owner.requestCode(use, email, code, addressOf(request.headers.get('CF-Connecting-IP')), session ?? '');
+  if (asked.state === 'signed-out') return refuse(401, 'Sign in first.');
   if (asked.state === 'exists') return problem({ ok: false, reason: 'exists' }, '');
   if (asked.state === 'wait') return json({ message: 'Too many codes for now. Try again later.' }, 429, { 'Retry-After': String(asked.seconds) });
   if (asked.send && mode === 'live') {
@@ -370,10 +395,12 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   if (route === 'PUT /api/email') {
     const sent = await body(request);
     const email = readEmail(sent?.email);
-    if (!sent || !email || !matches(sent.code, CODE)) return unread();
+    if (!sent || !email || !matches(sent.code, CODE) || !matches(sent.key, KEY)) return unread();
     if (!mode) return noEmail();
-    const outcome = await owner.setEmail(email, sent.code, address);
-    return outcome.ok ? json({}) : problem(outcome, WRONG_CODE);
+    const outcome = await owner.setEmail(session, email, sent.code, await sha256(sent.key), address);
+    if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That code or passphrase is not right.');
+    if ('old' in outcome && mode === 'live') ctx.waitUntil(sendMail(env, outcome.old, changedMail(new Date())));
+    return json({});
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));
@@ -395,8 +422,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     const sent = await body(request);
     const profile = sent && readProfile(sent.profile);
     if (!profile || typeof sent.confirmed !== 'boolean') return refuse(400, 'That profile could not be read.');
-    await owner.setProfile({ profile, confirmed: sent.confirmed });
-    return json({});
+    return (await owner.setProfile(session, { profile, confirmed: sent.confirmed })) ? json({}) : refuse(401, 'Sign in first.');
   }
   return refuse(404, 'There is nothing here.');
 }

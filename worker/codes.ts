@@ -3,13 +3,23 @@
 import { LIMITS, type CodeUse } from '../src/core/account-api';
 import type { Store } from './owner';
 
-interface Held { salt: string; hash: string; until: number; tries: number }
+interface Held {
+  salt: string;
+  hash: string;
+  until: number;
+  tries: number;
+  /** For 'add': the session that asked, which alone may use it. */
+  session?: string;
+}
 interface Ticket { email: string; until: number }
 /** How many in one UTC day or month. */
 interface Count { period: string; count: number }
+interface Asked extends Count { last: number }
 
 const MINUTE = 60_000;
 export const NOTICES_A_DAY = 3;
+/** Of the day's codes, how many only a signed-in owner's new address can have. */
+export const KEPT_FOR_ADD = 4;
 
 /** Six digits, each number as likely as any other. */
 export function newCode(): string {
@@ -34,19 +44,32 @@ export class Codes {
   constructor(private readonly store: Store, private readonly now: () => number = Date.now) {}
 
   /**
-   * Counts one request for a code, or says how many seconds until it may be made. Counted whether or not anything is
-   * sent, so that the answers do not say whose address it was.
+   * Counts one request from a network address, or says how many seconds until it may make one. Counted whether or not
+   * anything is sent, and before anyone looks whose address it names, so that the answers say nothing about that.
    */
-  ask(): number {
-    const last = this.store.get<number>('codes:last') ?? -Infinity;
-    const early = last + LIMITS.codeAgain * 1000 - this.now();
+  ask(client: string): number {
+    for (const [key, { last }] of [...this.store.list<Asked>({ prefix: 'asked:' })]) if (last + 86_400_000 <= this.now()) this.store.delete(key);
+    const key = `asked:${client}`;
+    const held = this.store.get<Asked>(key);
+    const early = (held?.last ?? -Infinity) + LIMITS.codeAgain * 1000 - this.now();
     if (early > 0) return Math.ceil(early / 1000);
-    if (this.counted('codes:day', this.day()) >= LIMITS.codesADay) return this.untilTomorrow();
+    const count = held?.period === this.day() ? held.count : 0;
+    if (count >= LIMITS.codesADayEach) return this.untilTomorrow();
     const full = this.emailWait();
     if (full) return full;
-    this.store.put('codes:last', this.now());
-    this.count('codes:day', this.day());
+    this.store.put<Asked>(key, { period: this.day(), count: count + 1, last: this.now() });
     return 0;
+  }
+
+  /** Whether the day still has a code for this use. Only codes that are sent count, so a stranger's guesses do not. */
+  room(use: CodeUse): boolean {
+    return this.counted('codes:day', this.day()) < LIMITS.codesADay - (use === 'add' ? 0 : KEPT_FOR_ADD);
+  }
+
+  /** A code made less than a minute ago is still on its way, and no second email follows it, whoever asks. */
+  onItsWay(use: CodeUse, email: string, session: string): boolean {
+    const held = this.live(use, email);
+    return !!held && held.session === (use === 'add' ? session : undefined) && held.until - (LIMITS.codeMinutes * 60 - LIMITS.codeAgain) * 1000 > this.now();
   }
 
   /** Counts one email before it is sent, and never gives it back. False: the day or the month is full. */
@@ -64,10 +87,21 @@ export class Codes {
     return true;
   }
 
-  /** A new code takes the place of an older one for the same address and use. */
-  keep(use: CodeUse, email: string, salt: string, hash: string): void {
+  /** Counts a code that is to be sent. A new one takes the place of an older one for the same address and use. */
+  keep(use: CodeUse, email: string, salt: string, hash: string, session: string): void {
     this.purge();
-    this.store.put<Held>(`code:${use}:${email}`, { salt, hash, until: this.now() + LIMITS.codeMinutes * MINUTE, tries: 0 });
+    this.count('codes:day', this.day());
+    this.store.put<Held>(`code:${use}:${email}`, { salt, hash, until: this.now() + LIMITS.codeMinutes * MINUTE, tries: 0, ...(use === 'add' ? { session } : {}) });
+  }
+
+  /** After a recovery or a change of address, nothing that was waiting is good any more. */
+  forget(): void {
+    for (const prefix of ['code:', 'ticket:']) for (const [key] of [...this.store.list({ prefix })]) this.store.delete(key);
+  }
+
+  /** The codes a session asked for go with it. */
+  forgetSession(session: string): void {
+    for (const [key, held] of [...this.store.list<Held>({ prefix: 'code:add:' })]) if (held.session === session) this.store.delete(key);
   }
 
   salt(use: CodeUse, email: string): string | null {
@@ -75,9 +109,9 @@ export class Codes {
   }
 
   /** True once for the right code. Too many wrong tries end it. */
-  check(use: CodeUse, email: string, hash: string): boolean {
+  check(use: CodeUse, email: string, hash: string, session?: string): boolean {
     const held = this.live(use, email);
-    if (!held) return false;
+    if (!held || held.session !== session) return false;
     const key = `code:${use}:${email}`;
     if (equal(held.hash, hash)) {
       this.store.delete(key);
@@ -120,7 +154,7 @@ export class Codes {
     return this.counted('mail:day', this.day()) >= LIMITS.emailsADay ? this.untilTomorrow() : 0;
   }
 
-  private untilTomorrow(): number {
+  untilTomorrow(): number {
     return Math.ceil((86_400_000 - (this.now() % 86_400_000)) / 1000);
   }
 
