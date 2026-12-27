@@ -25,6 +25,16 @@ export interface Waiting {
   ids: string[];
 }
 
+/** A record too large for the shared copy. It stays here, and is sent once it is small enough. */
+export interface Paused {
+  c: string;
+  /** Empty for a single value. */
+  id: string;
+  /** When it last changed, so that the later change can win, and how long it was then. */
+  at: number;
+  size: number;
+}
+
 /** What a synced device keeps beside its data. */
 export interface SyncRecord {
   device: string;
@@ -37,6 +47,8 @@ export interface SyncRecord {
   outbox: Waiting[];
   /** The shared copy's value of each row that differs from it here; no `v` where it has no such row. */
   undo: { c: string; p: number; v?: unknown }[];
+  /** What waits for being too large. The shared copy still has its older version, if any. */
+  paused?: Paused[];
   /** The data was upgraded and the base is not known: everything is taken again, and the outbox runs on it. */
   stale?: boolean;
 }

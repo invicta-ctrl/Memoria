@@ -82,11 +82,11 @@ export class Owner {
     return this.attempt(() => proof() && account.email === email, address, () => this.replaceKey(account, key, session));
   }
 
-  /** A signed-in owner's new address, proved by a code sent to it. */
-  setEmail(email: string, proof: () => boolean, address: string): Outcome {
+  /** A signed-in owner's new address: proved by a code sent to it, and by the passphrase asked for again. */
+  setEmail(email: string, keyHash: string, proof: () => boolean, address: string): Outcome {
     const account = this.store.get<Account>('account');
     if (!account) return { ok: false, reason: 'none' };
-    return this.attempt(proof, address, () => this.store.put<Account>('account', { ...account, email }));
+    return this.attempt(() => account.keyHash === keyHash && proof(), address, () => this.store.put<Account>('account', { ...account, email }));
   }
 
   /** Any other code. A wrong one counts with the sign-in's wrong tries. */
@@ -132,7 +132,10 @@ export class Owner {
       enter();
       return { ok: true };
     }
-    for (const [id, times] of [...this.store.list<number[]>({ prefix: 'wrong:' })]) if ((times.at(-1) ?? 0) + LIMITS.address.window <= this.now()) this.store.delete(id);
+    // Old rows go with the first wrong try of a day, not with every one. The limit for all holds how many a day makes.
+    if (dayOf(this.store.get<number[]>('wrong-all')?.at(-1)) !== dayOf(this.now())) {
+      for (const [id, times] of [...this.store.list<number[]>({ prefix: 'wrong:' })]) if ((times.at(-1) ?? 0) + LIMITS.address.window <= this.now()) this.store.delete(id);
+    }
     this.store.put(`wrong:${address}`, [...mine, this.now()]);
     this.store.put('wrong-all', [...all, this.now()]);
     return { ok: false, reason: 'wrong' };
@@ -146,6 +149,8 @@ export class Owner {
     return times.length < tries ? 0 : (times.at(-tries) as number) + window - this.now();
   }
 }
+
+const dayOf = (at: number | undefined) => Math.floor((at ?? -1) / 86_400_000);
 
 /** Where wrong tries are counted. A home or phone gets a whole /64 of IPv6 addresses, so they count as one. */
 export function addressOf(ip: string | null): string {
