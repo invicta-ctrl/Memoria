@@ -73,7 +73,7 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 
 ## Sync
 
-Earl's word of 2026-12-26: "I want them to all sync and share data right now". **Not built yet:** the plan is in [docs/sync](docs/sync/step-1-data.md), and this line goes when it works. Every signed-in device keeps a whole copy, works offline, and trades changes with one shared copy on the server.
+Earl's word of 2026-12-26: "I want them to all sync and share data right now". Every signed-in device keeps a whole copy, works offline, and trades changes with one shared copy on the server.
 
 - **Where:** the `OwnerObject` that already holds the account gets a table of rows, the same rows as the browser's database: list, position, value. Not D1, which has the same free limits (100,000 rows written and 5 million read a day, 5 GB): the object needs no new Cloudflare resource, takes changes strictly one at a time, and can tell the other devices at once over a WebSocket that sleeps for free. The rules are in `worker/sync.ts`, unit tested without Cloudflare.
 - **One order.** Every changed row gets the next number. A device sends its changes together with the number it has seen. If another device was first, nothing is taken: the device gets what it missed, runs its own unsent commands again on top, and sends the result. So totals, ticks and limits are worked out on everything, and the server never merges.
@@ -87,9 +87,10 @@ Earl's word of 2026-12-26: "I want them to all sync and share data right now". *
 - **First time on a device:** its data is copied aside first. An empty server takes everything. Otherwise the device takes the shared copy and adds what is its own: entries made by a person, and what was changed in the sample data, found by comparing with the sample that device started from. So nothing is lost or doubled, sample rows appear once, and joining never deletes anything from the shared copy.
 - **Reset and restore** change this device only and turn its sync off, which the screen says. Turning it on again joins as for the first time. No device can empty the shared copy.
 - **Versions:** the shared copy has the version of the saved data. An older app neither reads nor writes a newer one: it keeps saving on the device and asks for the update. The first updated device upgrades the shared copy.
-- **Stays on the device:** people and what Mind knows of them (`isLocal` in `src/core/shared.ts`, checked by the server too), unsent words, and the choice to sync. The owner's own profile already follows through its own route. There are no body photos in the app.
+- **Stays on the device:** people, links to them, and the part of Mind's map that is made from notes, which each device makes again for itself (`isLocal` in `src/core/shared.ts`, checked by the server too); the sound of recordings; unsent words and a workout still open; and the choice to sync. The owner's own profile already follows through its own route. There are no body photos in the app.
 - **When:** just after a change, on opening, on return, on reconnecting, and when the server says that another device saved. Without that connection, every 30 seconds while the app is open.
-- **Limits:** the object stops taking changes for the day before the free limit is reached, because past it the sign-in would stop too. One record may be up to 1.5 MB.
+- **Limits:** the object stops taking changes for the day before the free limit is reached, because past it the sign-in would stop too. One record may be up to 1.5 MB; a larger one stops this device's changes until it is smaller. A push of more than 12,000 records can never fit one day, so it is not sent and Core says "Too much here to sync".
+- **On and off:** on by itself once signed in, with a switch in Core. The connection and its rules load after the first data, never in the first load.
 
 | Route | What it does |
 |---|---|

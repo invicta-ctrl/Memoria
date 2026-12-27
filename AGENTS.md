@@ -14,7 +14,8 @@ Do not load the whole of SPEC.md, the changelog or `src/` to get started.
 ## Where things are
 
 - **GitHub:** `invicta-ctrl/Memoria`, private. Everything needed to continue is here. Setup and commands are in the [README](README.md).
-- **Earl's laptop (Makina):** the main checkout is `D:\Documents\Projects\Memoria`. A preview of `main` is served from its `dist/` on `127.0.0.1:8788`, so do not build, switch branches or stop anything there. Work in a separate worktree, with its own `npm ci` and its own `E2E_PORT` (8788, 8790 and 8791 are taken; `npm run preview` always uses 8788).
+- **Earl's laptop (Makina):** the main checkout is `D:\Documents\Projects\Astral\memoria`, moved there on 2026-12-27. Keep it on `main`. Work in a worktree under its `worktrees\`, with its own `npm ci` and its own `E2E_PORT` (each run also takes the next port; 8788 is Astral Bridge and 8791 Astral Router, so never use or stop those; `npm run preview` uses 8800).
+- **Beside it in `D:\Documents\Projects\Astral`:** `mcps` is another repository, kept by Antigravity, with `router`, `bridge`, `cortex` and `contracts` in it. From here it is read only. What Memoria and Cortex say to each other is in `mcps\contracts\CORTEX_CONTRACT.md`. `Astral` itself is not a repository.
 - **`Plan/`** in that checkout is Earl's private planning folder. It never enters Git. If a task needs it and you only have GitHub, ask Earl.
 
 ## A task, from start to finish

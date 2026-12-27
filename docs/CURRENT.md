@@ -111,44 +111,17 @@ Each branch adds its own section, on that branch. The one here is work that no b
 - Nothing was tried on a real iPhone or in Safari: keeping the screen awake, the rest timer after a lock, and typing in the number fields come first. An iPhone cannot vibrate from a web page, so the end of a rest is silent there.
 - No separate design audit was run on the workout screens. The new look needs one.
 
-### `feat/device-sync`: one set of data on every device
+### Sync, from `feat/device-sync`
 
-**State, 2026-12-27 21:40:** Earl asked for this next ("Implement cross-device sync"), before the other open branches. `main` is merged in up to `1b5c657` (pull request 31), and the rules for everything added since are at the end of [step 1](sync/step-1-data.md). Step 1 is being built. Nothing syncs yet, and nothing on Cloudflare has changed.
-
-**In Earl's words:**
-
-- 15:29: "Fix the biggest gap, I want them to all sync and share data right now". It answered a message that named the gap: "each device keeps its own data today. Your iPhone and iPad don't share anything yet."
-- 13:49, asked about installing the project's packages in a separate folder on the PC and merging finished changes: "Yes to both, also merge to main when each functionalities are finished. Make sure to use sonnet 5.6 high reasoning writer instead of opus".
-- 14:38, as the channel's notes have it: "Retain the sample data for now".
-- 15:50: "Prepare for handoff to claude code, create a new session."
-- From Earl's own system design (15:17, not yet confirmed as a whole): "syncs live iPhone <-> iPad even when PC is powered OFF"; "Works 100% offline"; "Service Worker NEVER caches /api/* or /mcp"; "Raw user text/transcript (`mark: 'own'`) is NEVER overwritten by AI"; and, never synced to the cloud, "Restricted company/client folders, `.env`, raw chat archives, `private: true` notes, `Network` person profiles (`private = 1` by default), body photos."
-
-**Decisions, all made by the session and open to Earl's correction:**
-
-| Decision | Why |
-|---|---|
-| The shared copy is a table in the existing `OwnerObject`, not D1, which Earl's design names | Same free limits, no new resource, one change at a time without extra code, and it can tell the other devices at once. The rules sit apart from Cloudflare, so moving to D1 later changes one adapter |
-| Devices resend commands on top of what others saved; the server never merges | The adapter already does this between two tabs, and totals, ticks and the Kawing limit come out right |
-| A number per device for each waiting command, remembered by the server | An answer lost on the way would otherwise double an entry |
-| Nothing is raised or added in the browser's database (one more key in `meta`) | An older release must still open it, so a rollback loses nothing |
-| Joining never deletes from the shared copy; reset and restore turn sync off on that device only | No device can wipe the others |
-| People, and what Mind knows of them, stay on each device | Earl's design. One function, `isLocal`, changes it. Earl was told and has not objected |
-| Sync is on by itself once signed in, with a switch in Core | "right now". The browser tests also need the switch, or they would share data |
-
-**Not shared either, by the plan:** unsent words and a workout that is still open, because both are drafts kept on the device. A finished workout is shared.
-
-**Not settled:** whether the free plan's 10 ms applies inside a Durable Object. Cloudflare's Durable Objects limits page says 30 s a request, its FAQ says the same limits as any Worker. So the plan keeps the server's work small and sends large first uploads in parts. The free limits of 100,000 rows written a day are shared with the sign-in, so sync stops itself before them.
-
-**Next, in order:**
-
-1. Build step 1 with its unit tests, review, commit, push. Then step 2 the same way. On the laptop the worktree is `D:\Documents\Projects\Astral\memoria\worktrees\sync` (`npm ci` done, `E2E_PORT` 8820, which also takes 8821 and 8822).
-2. An independent review by a session that wrote none of it: lost or doubled entries, the session and `Origin` checks, rollback.
-3. Changelog entry, documents as they should read after the merge, pull request, all CI jobs green on the latest commit, merge. The merge deploys to the live app.
-4. Tell Earl the measured delay and the steps for the iPhone, iPad and PC. The planned steps: open Memoria on each, press Update, sign in, and look for "Up to date" in Core. Check them against the finished app first.
-
-**Must pass before it goes live:** the whole set in SPEC.md "Verification"; the scenarios listed under TESTS in step 1, the random three-device test included; every numbered browser test in step 2, with a delay under 5 s between two devices; and a check that the release before this one still opens a synced device's data. Tests use a throwaway owner on a local server and made-up data. Trying it on the real devices needs Earl's own sign-in and stays with Earl.
-
-**Skills:** none invoked or read.
+- **Holds:** one set of data on every signed-in device (SPEC.md, "Sync"). The rules are `worker/sync.ts` and `src/core/sync.ts`, the connection is `src/core/sync-client.ts`, and Core has the row and the switch. The briefs it was built from stay in [docs/sync](sync/step-1-data.md).
+- **Measured** on a local server, from pressing Save to seeing it on the other device, ten times: median 0.41 s, worst 0.43 s.
+- **Tested** with made-up data: 97 tests of the rules, 20 random runs with three devices among them; the connection's timing; and ten browser tests with two devices. By hand once: the release before sync opens a synced device's data and saves to it, and this one takes that up again.
+- **Not verified:** a real iPhone, iPad or Safari, above all the live connection and sending as the app is hidden. The real Cloudflare account's limits.
+- **Known gaps:**
+  - A first upload of more than 12,000 records does not go at all, and one record over 1.5 MB stops the changes of its device. Both keep everything on the device.
+  - When a device has to join again (the server emptied, or an older release wrote in between), a change to an existing entry can go back to the shared version. A copy is kept aside, but no screen shows such copies yet.
+  - The count of replaced changes starts again when the app opens.
+  - A command added later needs its own clash rule in `aimsOf` in `src/core/sync.ts`, and a data upgrade must not need people, because it also runs on the shared copy.
 
 ## Skills used
 
