@@ -327,7 +327,11 @@ export function searchNotes(data: AppData, query: string, now: Date): NoteHit[] 
     .filter((m) => m.hits === words.length)
     .map(({ entry, loose, in: held }) => {
       // The first level of words, the person's own first, by which every word has been seen.
-      const level = Math.max(...held.map((texts) => Math.min(...texts.map((i) => ORIGINS.indexOf(entry.texts[i]!.origin ?? 'own')))));
+      // The texts say whose a word is. The marks stand for one only when no text has it, as a name behind a handle.
+      const level = Math.max(...held.map((texts) => {
+        const whose = texts.flatMap((i) => entry.texts[i]!.origin ?? []);
+        return whose.length ? Math.min(...whose.map((origin) => ORIGINS.indexOf(origin))) : 0;
+      }));
       return { note: entry.record as Note, origin: ORIGINS[level]!, loose, level };
     })
     .sort((a, b) => a.loose - b.loose || a.level - b.level)
@@ -402,7 +406,7 @@ export function searchAll(data: AppData, query: string, now: Date, limit = 40): 
   const found = matches.slice(0, limit).map(({ entry, index }): Found => {
     const at = index >= 0 ? entry.texts[index]! : entry.texts[0]!;
     const isNote = entry.found.kind === 'note';
-    const text = index >= 0 ? lineWith(at.text(), shown) : isNote ? lineWith(lead(entry.record as Note).text, shown) : at.text();
+    const text = index >= 0 ? lineWith(at.text(), shown) : isNote ? lineWith(lead(entry.record as Note).text || 'Voice note', shown) : at.text();
     // A person or task is known by its name, wherever the words were.
     const name = entry.texts[0]!.text();
     return isNote || text === name

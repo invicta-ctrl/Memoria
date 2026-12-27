@@ -226,28 +226,23 @@ test('the one search takes a word, any order, capitals, accents, a tag, a person
   await expect(rows(page)).toHaveAttribute('href', exam);
 });
 
-test('a saved voice note is still listed after a reload, and its sound is not kept', async ({ page }) => {
+test('a saved voice note is still listed and still plays after a reload', async ({ page }) => {
+  // No model in a test: the words come from here.
+  await page.route('**/api/transcribe', (route) => route.fulfill({ json: { text: 'Diligan ang halaman' } }));
   await openApp(page, '/#/notes');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   const dialog = sheet(page, 'Voice note');
   await dialog.getByRole('button', { name: 'Start recording' }).click();
   await expect(dialog.getByRole('timer')).toHaveText('0:01');
-  await dialog.getByRole('button', { name: 'Stop recording' }).click();
-  // Before it is saved it can be played back.
-  const player = dialog.getByLabel('Your recording');
-  await player.evaluate((el) => (el as HTMLAudioElement).play());
-  await expect.poll(() => player.evaluate((el) => (el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
-  await dialog.getByRole('textbox', { name: 'What you said' }).fill('Diligan ang halaman');
-  await dialog.getByRole('button', { name: 'Save voice note' }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByRole('button', { name: 'Stop and save' }).click();
+  await expect(page.getByRole('region', { name: 'Words from your voice' })).toContainText('Diligan ang halaman');
 
   await page.reload();
-  const row = page.getByRole('link', { name: /Diligan ang halaman/ });
-  await expect(row).toContainText(/Voice 0:0\d/);
-  await row.click();
-  await expect(page.locator('.notes-words')).toContainText('Voice 0:0');
-  // SPEC.md: "A voice note keeps the words and the length, not the audio."
-  await expect(page.locator('audio')).toHaveCount(0);
+  const player = page.getByLabel('Your recording');
+  await player.evaluate((el) => (el as HTMLAudioElement).play());
+  await expect.poll(() => player.evaluate((el) => (el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+  await page.getByRole('link', { name: 'All notes' }).click();
+  await expect(page.getByRole('link', { name: /Diligan ang halaman/ })).toContainText(/Voice 0:0\d/);
 });
 
 test('a note written without a connection is found, is in Mind, and is there once when back online', async ({ page, context, errors }) => {
