@@ -252,9 +252,19 @@ describe('the checker', () => {
     expect(lines(round(living(), [supplier], add('An AI said: Cruz Trading is the supplier.')).state)[0]!.text).toBe('Cruz Trading is the supplier.');
   });
 
-  it('only adds when the passage reads partly like an instruction', () => {
-    const { checked } = round(started(), [supplier, moved], ({ l }) => ({ steps: [{ do: 'retire', line: l('Cruz') }, { do: 'add', section: 'now', text: 'The payment moved to Jan 21.' }] }), ctx(), true);
-    expect(checked!.steps.map((s) => s.do)).toEqual(['add']);
+  it('takes an addition from a doubtful note, and asks Earl before it changes a line', () => {
+    const before = started();
+    const both = (answer: Parameters<typeof round>[2]) => round(before, [supplier, moved], answer, ctx(), true);
+    const { checked, state } = both(({ l }) => ({ steps: [{ do: 'retire', line: l('Cruz') }, { do: 'add', section: 'now', text: 'The payment moved to Jan 21.' }] }));
+    expect(checked!.steps.map((s) => s.do)).toEqual(['disagree', 'add']);
+    const waiting = lines(state)[0]!;
+    expect([waiting.text, waiting.by, waiting.disagrees?.text]).toEqual([lines(before)[0]!.text, 'ai', '']);
+    // Earl's yes does it, and his no leaves the line alone.
+    expect(lines(choose(state, waiting.id, 'newer', ctx())).map((l) => l.text)).toEqual(['The payment moved to Jan 21.']);
+    expect(lines(choose(state, waiting.id, 'mine', ctx()))[0]).toEqual({ ...waiting, disagrees: undefined });
+    const revised = both(revise('Cruz Trading payment of 12,500 is due Jan 21.')).state;
+    expect(lines(revised)[0]!.disagrees?.text).toBe('Cruz Trading payment of 12,500 is due Jan 21.');
+    expect(lines(choose(revised, lines(revised)[0]!.id, 'newer', ctx()))[0]).toMatchObject({ text: 'Cruz Trading payment of 12,500 is due Jan 21.', by: 'ai' });
   });
 
   it('cuts a long line at a word', () => {

@@ -59,7 +59,10 @@ export interface Line {
   quotes: Passage[];
   /** Earl said "Not this". It is kept so it does not come back from the same passages, and is never shown or sent. */
   removed?: boolean;
-  /** A newer passage disagrees with a line of Earl's. An empty text means it may no longer hold. */
+  /**
+   * A change that waits for Earl's yes: a newer passage disagrees with a line in his words, or the note behind it reads
+   * partly like an instruction. An empty text means the line may no longer hold.
+   */
   disagrees?: { text: string; quotes: Passage[] };
   /** It once rested on a private note, so it is never sent again. */
   held?: boolean;

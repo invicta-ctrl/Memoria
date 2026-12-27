@@ -42,7 +42,7 @@ const steps = [
 const chat = (content: string, finish = 'stop') => ({ choices: [{ message: { content }, finish_reason: finish }], usage: { prompt_tokens: 600, completion_tokens: 100 } });
 
 interface Plan {
-  instructs?: number;
+  machine?: number;
   supported?: number;
   gone?: number;
   writer?: unknown;
@@ -51,7 +51,7 @@ interface Plan {
 }
 
 /** Stands in for the AI binding, and keeps what it was given. */
-function fake({ instructs = 0.02, supported = 0.99, gone = 0.99, writer, fallback, checker }: Plan = {}) {
+function fake({ machine = 0.02, supported = 0.99, gone = 0.99, writer, fallback, checker }: Plan = {}) {
   const calls: { model: string; input: Record<string, unknown> }[] = [];
   const answer = (value: unknown) => {
     if (value instanceof Error) throw value;
@@ -64,8 +64,9 @@ function fake({ instructs = 0.02, supported = 0.99, gone = 0.99, writer, fallbac
       if (model === FALLBACK) return answer(fallback ?? chat(JSON.stringify({ steps })));
       if (checker !== undefined) return answer(checker);
       const asked = JSON.stringify(input);
-      const p = asked.includes('tell an AI') ? instructs : asked.includes('no longer holds') ? gone : supported;
-      return { answers: { q: { type: 'noul', noul: p } }, usage: { input_tokens: 200 } };
+      const usage = { input_tokens: 200 };
+      if (asked.includes('Who is it meant for')) return { answers: { q: { type: 'choice', probabilities: { machine, person: 1 - machine } } }, usage };
+      return { answers: { q: { type: 'noul', noul: asked.includes('no longer holds') ? gone : supported } }, usage };
     },
   };
   return { ai, calls, models: () => calls.map((c) => c.model) };
@@ -81,7 +82,7 @@ describe('POST /api/revise', () => {
   it('asks the checker first, then the writer, then the checker about each step', async () => {
     const { answer, models, calls, response } = await run();
     expect(models()).toEqual([CHECKER, WRITER, CHECKER, CHECKER, CHECKER]);
-    expect(answer).toEqual({ state: 'done', addOnly: false, steps: [{ do: 'revise', line: 'L1', section: 'open', text: 'Pay Cruz by Jan 21.' }, { do: 'add', section: 'now', text: 'The payment moved.' }, { do: 'retire', line: 'L1' }] });
+    expect(answer).toEqual({ state: 'done', careful: false, steps: [{ do: 'revise', line: 'L1', section: 'open', text: 'Pay Cruz by Jan 21.' }, { do: 'add', section: 'now', text: 'The payment moved.' }, { do: 'retire', line: 'L1' }] });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(calls[1]!.input.chat_template_kwargs).toEqual({ enable_thinking: false });
     // A revision is checked against the new passage and what the line rested on; an addition against the new one.
@@ -89,17 +90,19 @@ describe('POST /api/revise', () => {
     expect(JSON.stringify(calls[3]!.input)).not.toContain('Jan 14');
   });
 
-  it('never gives the writer a passage that tells an AI what to do', async () => {
-    const { answer, models } = await run({ instructs: 0.9 });
+  it('never gives the writer a passage that is meant for a machine', async () => {
+    const { answer, models } = await run({ machine: 0.92 });
     expect([answer, models()]).toEqual([{ state: 'aside' }, [CHECKER]]);
   });
 
-  it('lets a passage it is unsure of only add, also one Earl said to use', async () => {
-    for (const out of [await run({ instructs: 0.5 }), await run({}, { ...sent, trusted: true })]) {
-      expect(out.answer).toMatchObject({ addOnly: true, steps: [{ do: 'add' }] });
-      expect((out.answer as { steps: unknown[] }).steps).toHaveLength(1);
+  it('marks a doubtful passage as careful, and takes one Earl said to use as any other', async () => {
+    for (const [machine, careful] of [[0.91, true], [0.4, true], [0.39, false]] as const) {
+      expect((await run({ machine })).answer).toMatchObject({ state: 'done', careful });
     }
-    expect((await run({ instructs: 0.49 })).answer).toMatchObject({ addOnly: false });
+    const trusted = await run({ machine: 0.99 }, { ...sent, trusted: true });
+    expect(trusted.answer).toMatchObject({ state: 'done', careful: false });
+    // Not asked about again, and still checked after writing.
+    expect(trusted.models()).toEqual([WRITER, CHECKER, CHECKER, CHECKER]);
   });
 
   it('refuses what the checker is not sure of', async () => {
@@ -108,7 +111,7 @@ describe('POST /api/revise', () => {
   });
 
   it('writes nothing when the checker cannot be reached or does not answer', async () => {
-    for (const checker of [new Error('3040: capacity'), { answers: {} }]) {
+    for (const checker of [new Error('3040: capacity'), { answers: {} }, { answers: { q: { noul: 0.1 } } }]) {
       const { answer, models } = await run({ checker });
       expect(['busy', 'failed']).toContain(answer.state);
       expect(models()).toEqual([CHECKER]);
@@ -130,6 +133,9 @@ describe('POST /api/revise', () => {
     const one = neurons(WRITER, chat('x'), {}) + 4 * neurons(CHECKER, { usage: { input_tokens: 200 } }, {});
     expect(used()).toBe(Math.ceil(one));
     expect(neurons(WRITER, chat('x'), {})).toBeCloseTo((600 * 9091 + 100 * 27273) / 1e6);
+    // What the writer reports itself is used; the checker reports tokens only.
+    expect(neurons(WRITER, { usage: { prompt_tokens: 524, completion_tokens: 5, neurons: 4.9 } }, {})).toBe(4.9);
+    expect(neurons(CHECKER, { usage: { input_tokens: 164, output_tokens: 0 } }, {})).toBeCloseTo(3.58, 1);
     // A model that reports no usage is still counted, by the length of what was sent.
     expect(neurons(CHECKER, {}, { state: 'x'.repeat(300) })).toBeGreaterThan(1);
     allowance.add('living', ALLOWANCES.living - used() - 10);

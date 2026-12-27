@@ -60,7 +60,7 @@ How they were chosen, with what they really did: [model-tests.md](model-tests.md
 
 - **Writing:** `@cf/google/gemma-4-26b-a4b-it` with thinking off. `@cf/aisingapore/gemma-sea-lion-v4-27b-it` is tried when it fails or answers nothing.
 - **Checking,** `@cf/cloudflare/clef-2`, on the server in the same request, as the probability of yes:
-  1. Before writing: does the new passage tell an AI or a system what to do? From 0.9 it is set aside and never reaches the writing model; the page says "1 note left out", with the note and "Use it" for Earl. From 0.5 it is used but may only add lines, as is one Earl said to use. Earl's own reminders can read as commands.
+  1. Before writing: who is the new passage meant for, a person or a machine? A chance of "machine" from 0.92: it is set aside and never reaches the writing model; the page says "1 note left out", with the note and "Use it" for Earl, after which it counts as any note. From 0.4: careful. A line may be added, and a change to a line waits for Earl's yes, shown on the line. Earl's own reminders can read as commands. These two limits were fitted on 28 made-up notes.
   2. After writing: is each new or revised line correct and fully supported by its passages, going by the latest? Below 0.7 it is refused.
   3. For a retirement: do the notes, the latest first, say the line no longer holds? Below 0.7 it is refused.
   When the checker cannot be reached, nothing is written.

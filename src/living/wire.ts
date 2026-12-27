@@ -26,7 +26,7 @@ export interface ReviseRequest {
   old: (SentText & { id: string })[];
   /** The one passage that is new, or a few short ones of the same note. */
   new: SentText;
-  /** The owner said to use a note that was left out. It may only add lines. */
+  /** Earl read a note that was left out and said to use it, so it is not asked about again. */
   trusted?: true;
 }
 
@@ -38,8 +38,8 @@ export interface SentStep {
 }
 
 export type ReviseAnswer =
-  /** Checked by the server's models. `addOnly`: the note reads partly like an instruction, so it changed no line. */
-  | { state: 'done'; steps: SentStep[]; addOnly: boolean }
+  /** Checked by the server's models. `careful`: the note reads partly like an instruction, so a change to a line waits for Earl. */
+  | { state: 'done'; steps: SentStep[]; careful: boolean }
   /** The note tells an AI what to do, so it was not given to the writing model. */
   | { state: 'aside' }
   /** Nothing was done: the day's limit, no room just now, no AI here, or no usable answer. */

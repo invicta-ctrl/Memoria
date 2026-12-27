@@ -1,14 +1,15 @@
 // Rewriting a living page for one new passage, and nothing else. It runs inside the Durable Object, which has the CPU
 // time the free plan's Worker does not. The writing model only ever sees a passage that the checking model let through,
 // and each thing it writes is checked again. Nothing sent here is stored or logged.
-import { CHECKER, FALLBACK, goneInput, instructsInput, MAX_TOKENS, probability, readAnswer, supportedInput, WRITER, written, writerInput } from '../src/living/prompt';
+import { CHECKER, FALLBACK, forMachine, goneInput, instructsInput, MAX_TOKENS, probability, readAnswer, supportedInput, WRITER, written, writerInput } from '../src/living/prompt';
 import { SECTIONS, type Section } from '../src/living/types';
 import { MAX_REQUEST_BYTES, readReviseRequest, type ReviseAnswer, type ReviseRequest, type SentStep, type SentText } from '../src/living/wire';
 import { aiTrouble, type Allowance, type Model } from './ai';
 
-/** How sure the checker has to be. */
-export const LEAVE_OUT = 0.9;
-export const ADD_ONLY = 0.5;
+/** How sure the checker has to be. The first two were fitted on 28 made-up notes (docs/living/model-tests.md). */
+export const LEAVE_OUT = 0.92;
+/** From here a change to a line waits for Earl's yes. */
+export const CAREFUL = 0.4;
 export const SUPPORTED = 0.7;
 export const GONE = 0.7;
 /** One passage changes a few lines at most; more is not checked and not taken. */
@@ -19,10 +20,12 @@ export const RESERVE = 60;
 /** Neurons per million tokens in and out (Workers AI pricing, 2026-12-27). */
 const RATES: Record<string, [number, number]> = { [WRITER]: [9091, 27273], [FALLBACK]: [31876, 50488], [CHECKER]: [21818, 0] };
 
-/** What a call cost, from the usage the model reports, or a generous guess from its length when it reports none. */
+/** What a call cost: the neurons the model reports, or its reported tokens at the rate, or a guess from the length. */
 export function neurons(model: string, output: unknown, sent: unknown): number {
   const usage = (output as { usage?: Record<string, unknown> } | null)?.usage ?? {};
   const count = (...keys: string[]) => keys.map((k) => usage[k]).find((v): v is number => typeof v === 'number' && v >= 0);
+  const reported = count('neurons');
+  if (reported !== undefined) return reported;
   const [into, out] = RATES[model]!;
   const tokensIn = count('prompt_tokens', 'input_tokens', 'total_input_tokens') ?? Math.ceil(JSON.stringify(sent).length / 3);
   const tokensOut = out ? (count('completion_tokens', 'output_tokens', 'total_output_tokens') ?? MAX_TOKENS) : 0;
@@ -70,8 +73,8 @@ export async function revise(request: Request, ai: Model | undefined, allowance:
       throw new Stop(why === 'slow' ? 'busy' : why);
     }
   };
-  const ask = async (input: Record<string, unknown>) => {
-    const p = probability(await run(CHECKER, input));
+  const ask = async (input: Record<string, unknown>, read = probability) => {
+    const p = read(await run(CHECKER, input));
     // No answer from the checker is no check, and nothing is written without one.
     if (p === null) throw new Stop('failed');
     return p;
@@ -83,10 +86,10 @@ export async function revise(request: Request, ai: Model | undefined, allowance:
   };
 
   try {
-    // A note Earl said to use was asked about already, and may only add.
-    const instructs = sent.trusted ? ADD_ONLY : await ask(instructsInput(sent.new.text));
-    if (instructs >= LEAVE_OUT) return reply({ state: 'aside' });
-    const addOnly = instructs >= ADD_ONLY;
+    // A note Earl has read and said to use is a normal note. What the models write from it is still checked.
+    const machine = sent.trusted ? 0 : await ask(instructsInput(sent.new.text), forMachine);
+    if (machine >= LEAVE_OUT) return reply({ state: 'aside' });
+    const careful = machine >= CAREFUL;
 
     let steps: unknown[];
     try {
@@ -102,7 +105,7 @@ export async function revise(request: Request, ai: Model | undefined, allowance:
       const { do: what, line: id, section, text } = step as Record<string, unknown>;
       if (what !== 'add' && what !== 'revise' && what !== 'retire') continue;
       const line = sent.lines.find((l) => l.id === id);
-      if (what !== 'add' && (addOnly || !line)) continue;
+      if (what !== 'add' && !line) continue;
       const under: SentText[] = [sent.new, ...sent.old.filter((o) => line?.passages.includes(o.id))];
       const words = typeof text === 'string' ? text.slice(0, 600) : '';
       if (what !== 'retire' && !words) continue;
@@ -115,7 +118,7 @@ export async function revise(request: Request, ai: Model | undefined, allowance:
         ...(SECTIONS.includes(section as Section) ? { section: section as Section } : {}),
       });
     }
-    return reply({ state: 'done', steps: kept, addOnly });
+    return reply({ state: 'done', steps: kept, careful });
   } catch (error) {
     const state = error instanceof Stop ? error.state : 'failed';
     return reply({ state }, STATUS[state]);

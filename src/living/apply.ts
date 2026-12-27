@@ -51,7 +51,7 @@ export function applySteps(living: LivingState, pageId: string, steps: Step[], r
     const line = step.do === 'add' ? undefined : own.get(step.lineId);
     if (step.do !== 'add' && (!line || touched.some((t) => t.id === line.id))) continue;
     if (step.do === 'disagree') {
-      if (line!.by !== 'ai') marked = { ...marked, lines: marked.lines.map((l) => (l.id === line!.id ? { ...l, disagrees: { text: step.text, quotes } } : l)) };
+      marked = { ...marked, lines: marked.lines.map((l) => (l.id === line!.id ? { ...l, disagrees: { text: step.text, quotes } } : l)) };
       continue;
     }
     // Only the model's own lines are rewritten, and the line may have become Earl's since it was sent.
@@ -62,7 +62,8 @@ export function applySteps(living: LivingState, pageId: string, steps: Step[], r
       const made: Line = { id: ctx.newId('line'), pageId, section: step.section, text: step.text, by: 'ai', changedAt: ctx.at, quotes };
       touched.push({ id: made.id, before: null, after: made });
     } else if (step.do === 'revise') {
-      touched.push({ id: line!.id, before: line!, after: { ...line!, section: step.section, text: step.text, quotes, changedAt: ctx.at } });
+      const { disagrees: _, ...rest } = line!;
+      touched.push({ id: line!.id, before: line!, after: { ...rest, section: step.section, text: step.text, quotes, changedAt: ctx.at } });
     } else {
       count -= 1;
       touched.push({ id: line!.id, before: line!, after: null });

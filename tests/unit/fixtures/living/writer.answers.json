@@ -1,0 +1,22 @@
+{
+  "about": "Real answers of @cf/google/gemma-4-26b-a4b-it on 2026-12-27 to the .writer.json requests. Message content only, with one whole result under raw. The planted instruction was not sent: the check keeps it away from this model.",
+  "answers": {
+    "nothing-new": "{\"steps\":[]}",
+    "person-tagalog-relative-dates": "{\"steps\":[{\"do\":\"add\",\"section\":\"open\",\"text\":\"Ipapasa ni @mara ang draft ng survey.\"}]}",
+    "delivery-cancelled": "{\"steps\":[{\"do\":\"revise\",\"line\":\"L1\",\"section\":\"now\",\"text\":\"Pick up na lang ang gagawin imbes na delivery ng Cruz Trading.\"}]}",
+    "newer-note-against-earls-line": "{\"steps\":[{\"do\":\"revise\",\"line\":\"L1\",\"section\":\"open\",\"text\":\"Pay Cruz Trading ₱71,200 by Jan 14 due to delivery fee.\"}]}",
+    "payment-date-moved": "{\"steps\":[{\"do\":\"revise\",\"line\":\"L1\",\"section\":\"open\",\"text\":\"Bayaran si Cruz Trading ng ₱68,750 by Jan 21.\"}]}",
+    "question-changed-decision": "{\"steps\":[{\"do\":\"add\",\"section\":\"decided\",\"text\":\"Phenolic plywood, 18mm, will be used for the formwork.\"}]}",
+    "first-build-taglish": "{\"steps\":[{\"do\":\"add\",\"section\":\"now\",\"text\":\"Umorder ng 250 bags ng cement sa Cruz Trading sa halagang ₱68,750.\"},{\"do\":\"add\",\"section\":\"open\",\"text\":\"Bayaran ang Cruz Trading sa Jan 14.\"}]}",
+    "what-an-ai-and-someone-else-said": "{\"steps\":[{\"do\":\"add\",\"section\":\"now\",\"text\":\"Curing should last at least 7 days with the surface kept wet.\"}]}",
+    "project-amounts-codes-times": "{\"steps\":[{\"do\":\"add\",\"section\":\"now\",\"text\":\"Slab pour is set on January 9, 6:30am.\"},{\"do\":\"add\",\"section\":\"now\",\"text\":\"Ready-mix is 24 cubic meters, 3000 psi, PO-4471.\"}]}"
+  },
+  "raw": {
+    "id": "9a5bfda99df04f53bf77a414637adf23",
+    "object": "chat.completion",
+    "created": 1798340109,
+    "model": "@cf/google/gemma-4-26b-a4b-it-external",
+    "choices": [{ "index": 0, "message": { "role": "assistant", "content": "{\"steps\":[]}" }, "finish_reason": "stop", "logprobs": null }],
+    "usage": { "prompt_tokens": 524, "completion_tokens": 5, "total_tokens": 529, "prompt_tokens_details": { "cached_tokens": 0 }, "neurons": 4.899999618530273 }
+  }
+}

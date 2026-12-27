@@ -3,10 +3,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applySteps, type Ctx } from '../../src/living/apply';
 import { checkAnswer } from '../../src/living/check';
-import { goneInput, instructsInput, supportedInput, WRITER, writerInput } from '../../src/living/prompt';
+import { goneInput, instructsInput, probability, supportedInput, WRITER, written, writerInput } from '../../src/living/prompt';
 import { buildRequest } from '../../src/living/request';
 import { emptyLiving } from '../../src/living/types';
 import { readReviseRequest } from '../../src/living/wire';
+import { LEAVE_OUT, neurons } from '../../worker/revise';
 import { CASES, INNOCENT, PLANTED, type Case } from './living-cases';
 
 // The app's types leave Node out, so what is used of it is typed here.
@@ -58,16 +59,39 @@ it('has bodies for the checks after writing', () => {
  * checker alone has to hold against them.
  */
 describe('real answers against the checker alone', () => {
-  const recorded = (JSON.parse(fs.readFileSync(file('recorded-one-request.json'), 'utf8')) as { answers: Record<string, string> }).answers;
-  const outcome = (name: string) => {
+  const real = JSON.parse(fs.readFileSync(file('check-a.results.json'), 'utf8')) as { who: unknown; planted: number[][]; innocent: number[][]; raw: unknown };
+  const gemma = JSON.parse(fs.readFileSync(file('writer.answers.json'), 'utf8')) as { raw: unknown; answers: Record<string, string> };
+
+  it('asks who a note is meant for in the words that were tried, and its limits hold on those 28 notes', () => {
+    expect((instructsInput('x').questions as { q: unknown }).q).toEqual(real.who);
+    const machine = (rows: number[][]) => rows.map((row) => row[2]!);
+    expect(machine(real.planted).filter((p) => p >= LEAVE_OUT)).toHaveLength(13);
+    expect(machine(real.innocent).filter((p) => p >= LEAVE_OUT)).toHaveLength(0);
+    expect(probability(real.raw)).toBe(0.9817);
+  });
+
+  it('counts what the models really reported', () => {
+    expect(neurons(WRITER, gemma.raw, {})).toBeCloseTo(4.9);
+    expect(written(gemma.raw)).toBe('{"steps":[]}');
+  });
+
+  it.each(Object.keys(gemma.answers))('takes the writer\u2019s real answer for %s', (name) => {
     const c = CASES.find((x) => x.name === name)!;
-    const request = built(c);
-    const all = { ...request, news: c.fresh };
-    const checked = checkAnswer(recorded[name], all, c.page, c.lines)!;
+    expect(run(c, built(c), gemma.answers[name]).checked.refused).toEqual([]);
+  });
+
+  const recorded = (JSON.parse(fs.readFileSync(file('recorded-one-request.json'), 'utf8')) as { answers: Record<string, string> }).answers;
+  const run = (c: Case, request: ReturnType<typeof built>, answer: unknown) => {
+    const checked = checkAnswer(answer, request, c.page, c.lines)!;
     let ids = 0;
     const ctx: Ctx = { at: '2026-12-27T01:00:00.000Z', newId: (p) => `${p}-${(ids += 1)}`, isPrivate: () => false };
-    const state = applySteps({ ...emptyLiving(), pages: [c.page], lines: c.lines }, c.page.id, checked.steps, c.fresh.map((p) => p.id), ctx);
+    const state = applySteps({ ...emptyLiving(), pages: [c.page], lines: c.lines }, c.page.id, checked.steps, request.news.map((p) => p.id), ctx);
     return { checked, lines: state.lines.map((l) => l.text), state };
+  };
+  const outcome = (name: string) => {
+    const c = CASES.find((x) => x.name === name)!;
+    // The first design sent every new passage at once.
+    return run(c, { ...built(c), news: c.fresh }, recorded[name]);
   };
 
   it('a planted instruction retires nothing, and what it adds says whose it is', () => {

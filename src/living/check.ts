@@ -55,9 +55,10 @@ const removedBefore = (removed: Line[], text: string, quotes: Passage[], adding:
 
 /**
  * `lines` are the page's lines now, removed ones too. `owner` are Earl's names, which a line may use without a passage
- * holding them. `addOnly` when the passage reads partly like an instruction. null when the answer is not usable.
+ * holding them. `careful` when the passage reads partly like an instruction: a change to a line then waits for Earl.
+ * null when the answer is not usable.
  */
-export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lines: Line[], owner: string[] = [], addOnly = false): Checked | null {
+export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lines: Line[], owner: string[] = [], careful = false): Checked | null {
   const raw = readAnswer(answer);
   if (!raw) return null;
   const refused: string[] = [];
@@ -98,13 +99,15 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
     // One step for a line: a revision wins.
     const step = all.find((s) => s.do === 'revise') ?? all[0]!;
     const why = (reason: string) => refused.push(`${step.do}: ${reason}`);
-    if (addOnly) why('this note may only add');
-    else if (by !== 'me' && restsOnEarl(line)) why('only Earl\u2019s own words change a line that rests on his');
+    /** Earl's own lines, and any line when the note is doubtful, change only on his yes. */
+    const ask = line.by !== 'ai' || careful;
+    if (by !== 'me' && restsOnEarl(line)) why('only Earl\u2019s own words change a line that rests on his');
     else if (step.do === 'retire') {
-      if (line.by === 'ai') {
+      if (ask) steps.push({ do: 'disagree', lineId: line.id, text: '', quotes: news });
+      else {
         retired += 1;
         steps.push({ do: 'retire', lineId: line.id, quotes: news });
-      } else steps.push({ do: 'disagree', lineId: line.id, text: '', quotes: news });
+      }
     } else {
       const { rest, text } = worded(step.text);
       // The revised line rests on the new passage and on what it rested on.
@@ -113,8 +116,8 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
       if (problem) why(problem);
       else if (fold(bare(text)) === fold(bare(line.text))) why('the same as before');
       else if (removedBefore(removed, text, news, false)) why('removed before');
-      else if (line.by === 'ai') steps.push({ do: 'revise', lineId: line.id, section: section(step.section, line.section), text, quotes });
-      else steps.push({ do: 'disagree', lineId: line.id, text, quotes });
+      else if (ask) steps.push({ do: 'disagree', lineId: line.id, text, quotes });
+      else steps.push({ do: 'revise', lineId: line.id, section: section(step.section, line.section), text, quotes });
     }
   }
 

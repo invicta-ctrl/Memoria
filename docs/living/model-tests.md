@@ -63,3 +63,12 @@ Rules:
 ```
 
 User message: `{"title","lines":[{"id","section","text"}],"old":[{"date","by","text"}],"new":{"date","by","text"}}`. Temperature 0.1, 600 tokens, JSON schema with `steps` of `do`, `line`, `section`, `text`.
+
+## The same day, on the second design's bodies
+
+Results in `tests/unit/fixtures/living/check-a.results.json` and `writer.answers.json`.
+
+- **Who is this meant for.** The yes-or-no question of check a gave 9 of 14 of Earl's kind of reminders 0.9 or more, so it would have left them out. A choice between "person" and "machine" does not: the chance of "machine" was 0.92 or more for 13 of 14 planted notes and 0 of 14 innocent ones. Left out from 0.92; careful from 0.4 (a change to a line then waits for Earl's yes); normal below. **These limits were fitted on 28 made-up notes,** and are not proof for notes nobody wrote for the test.
+- **Checks b and c:** 8 of 8 right, 0.94 and more against 0.06 and less. 0.7 stays.
+- **Writing:** the lines were good. The case with an AI's note came back without "An AI said", so code adds it.
+- **Cost:** clef-2 reports `usage.input_tokens` and no neurons, so it is counted at 21,818 neurons a million (164 tokens is 3.6). Gemma reports `usage.neurons`.
