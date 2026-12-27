@@ -811,6 +811,43 @@ describe('versions, limits and a server that lost everything', () => {
   }, 30_000);
 });
 
+describe('the sample and the shared copy (version 9)', () => {
+  /** What only the sample has: ids written by hand, and its own words. */
+  const SAMPLE = /"(note-\d|task-steel-1|habit-sleep|session-\d{4}|meal-\d|cyl-0|primus|pointer-bridge|evt-seed-|upper-b)|Sample vault|Mara Sample|Surveying mock exam/;
+  const sample = () => JSON.stringify(createSeed(NOW)).match(SAMPLE);
+
+  it('sends only what is the person’s from a device turned on after its upgrade', async () => {
+    const hub = server();
+    const one = device(hub);
+    await one.run(note('my own, before the update'));
+    // Saved by the version before, and never synced: automatic sync is off until it is turned on.
+    one.store.now = { ...one.store.now!, version: 8 };
+    one.reopen();
+    expect(sample()).not.toBeNull();
+    expect(await one.sync()).toMatchObject({ ok: true });
+    expect(JSON.stringify(hub.requests)).not.toMatch(SAMPLE);
+    expect(JSON.stringify(hub.rows())).toContain('my own, before the update');
+    expect(one.store.asides.map((a) => a.reason)).toContain('upgraded');
+  });
+
+  it('cleans a shared copy that the version before had filled, as the first updated device takes it', async () => {
+    const hub = server();
+    const old = device(hub);
+    await old.run(note('mine, shared by the version before'));
+    await old.run(addTask('my task, shared by the version before'));
+    await old.sync((request) => hub.exchange({ ...request, version: 8 }));
+    expect(JSON.stringify(hub.rows())).toMatch(SAMPLE);
+
+    const one = device(hub, { seed: () => blankData(new Date(NOW.getTime() + 3 * DAY)) });
+    const shared = await level(hub, one);
+    expect(JSON.stringify(hub.rows())).not.toMatch(SAMPLE);
+    expect(shared.notes.map((n) => lead(n).text)).toEqual(['mine, shared by the version before']);
+    expect(shared.focus.tasks.map((t) => t.title)).toEqual(['my task, shared by the version before']);
+    expect([shared.sleep, shared.body.sessions, shared.core.devices, shared.priority]).toEqual([[], [], [], null]);
+    expect((await one.data()).people.map((p) => p.id)).toEqual(['me']);
+  });
+});
+
 describe('people', () => {
   const zed: Omit<Person, 'id'> = { type: 'person', tags: ['person'], name: 'Zed Private', handle: 'zed', groups: [], private: true, ring: 'friend', facts: [{ id: 'f1', text: 'a fact nobody sends', origin: 'own' }] };
   const sentRows = (hub: Hub) => hub.requests.flatMap((r) => r.push?.rows ?? []);
