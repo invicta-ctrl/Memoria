@@ -125,7 +125,7 @@ test('every quality and both shapes draw one canvas', async ({ page }) => {
   }
   await pick(page, 'Quality', 'Full');
   await pick(page, 'Shape', 'Pillar clusters');
-  await expect(page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem')).toHaveCount(7);
   await checkScreen(page);
 });
 
@@ -164,6 +164,8 @@ test('pressing a person in a list opens their sheet', async ({ page }) => {
 test('pressing a tag deep in a list brings the search box and its matches into view', async ({ page }) => {
   await openApp(page, '/#/mind');
   for (const summary of await page.locator('.mind-all summary').all()) await summary.click();
+  // Each section draws its rows after its press, and the last tag must be the last of them all.
+  await expect(page.locator('.mind-all .row-item')).toHaveCount(Number(/^\d+/.exec(await page.locator('.mind-total').innerText())![0]));
   const tag = page.locator('.mind-all button.row').filter({ hasText: 'Tag ·' }).last();
   const label = await tag.locator('.row-title').innerText();
   await tag.scrollIntoViewIfNeeded();

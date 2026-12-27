@@ -188,7 +188,7 @@ export function bloodline(data: AppData): Set<string> {
 
 /* Mind */
 
-export const PILLAR_LABELS: Record<Pillar, string> = { academic: 'Academic', kawing: 'Kawing & Co.', astral: 'Astral', body: 'Body', mind: 'Mind', people: 'People' };
+export const PILLAR_LABELS: Record<Pillar, string> = { academic: 'Academic', kawing: 'Kawing & Co.', astral: 'Astral', body: 'Body', mind: 'Mind', people: 'People', none: 'Not sorted' };
 
 /** The --pillar-* color token. */
 export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar}`;

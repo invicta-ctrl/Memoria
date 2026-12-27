@@ -163,13 +163,14 @@ test('a note shows what it shares with others, and nothing when it shares nothin
   await expect(related).toHaveCount(0);
 });
 
-test('a person named in a note opens their profile, and other marks are plain', async ({ page }) => {
+test('a note’s marks open what they name, and a person’s opens their profile', async ({ page }) => {
   await openApp(page, '/#/notes');
   const marks = page.getByRole('list', { name: 'Tags, people and links' });
   await page.getByRole('link', { name: /Price sheet/ }).click();
   await expect(marks).toContainText('#kawing');
   await expect(marks).toContainText('Price sheet');
-  await expect(marks.getByRole('link')).toHaveCount(0);
+  await expect(marks.getByRole('link', { name: 'Price sheet' })).toHaveAttribute('href', '#/notes/topic/topic-price-sheet');
+  await expect(marks.getByRole('link', { name: '#kawing' })).toHaveAttribute('href', '#/notes/topic/tag%3Akawing');
   await page.getByRole('link', { name: 'All notes' }).click();
 
   await page.getByRole('link', { name: /tempo kahapon/ }).click();

@@ -1,11 +1,12 @@
 // Mind: search, then the graph, the brain or one of the list lenses. It only reads: the Neural Bus feeds it.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { memoryNodes } from '../../core/rules';
+import { unlinkedNotes } from '../../core/topics';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
@@ -19,6 +20,10 @@ export default function MindRegion({ path }: RegionProps) {
   const today = useToday();
   const [query, setQuery] = useState('');
   const results = useRef<HTMLDivElement>(null);
+  const [onlyLoose, setOnlyLoose] = useState(false);
+  const loose = useMemo(() => (data ? new Set([...unlinkedNotes(data)].map((id) => `note:${id}`)) : new Set<string>()), [data]);
+  // The same filter as in Notes: the notes that nothing is linked to, on their own.
+  const mapped = useMemo(() => data && (onlyLoose && loose.size ? { nodes: data.mind.nodes.filter((n) => loose.has(n.id)), edges: [] } : data.mind), [data, loose, onlyLoose]);
   // Searching from far down a lens: bring the answer up under the pinned box. Instant, so no motion to reduce.
   const reveal = () => {
     const box = results.current;
@@ -81,8 +86,12 @@ export default function MindRegion({ path }: RegionProps) {
                 value={brain ? 'brain' : 'graph'}
                 onChange={(next) => navigate(next === 'brain' ? href('mind', 'brain') : href('mind'))}
               />
-              <Field mind={mind} lit={lit} onTag={tag} />
-              <AllNodes mind={mind} onTag={tag} />
+              {/* In a box of its own, so that a wide window sizes the box and not the button. */}
+              {loose.size > 0 && (
+                <div><Button className="mind-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{loose.size}</span></Button></div>
+              )}
+              <Field mind={mapped!} lit={lit} onTag={tag} />
+              <AllNodes mind={mapped!} onTag={tag} />
             </div>
           ) },
           { value: 'loops', label: 'Open Loops', content: <OpenLoops data={data} today={today} /> },

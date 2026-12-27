@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isAppData } from '../../src/core/data-adapter';
+import { readBackup } from '../../src/core/backup';
+import { DeviceAdapter, isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { noteFile, noteFiles } from '../../src/core/export';
+import { CURRENT_VERSION, migrate } from '../../src/core/migrate';
+import { rebuildMind } from '../../src/core/mind-map';
 import { authorLabel, lead, noteTitle } from '../../src/core/notes';
 import { searchNotes } from '../../src/core/recall';
-import { apply, run, seed } from './helpers';
+import { apply, MemoryStorage, MemoryStore, NOW, run, seed } from './helpers';
 
 const recorded = () => {
   const data = apply(seed(), { type: 'note.capture', text: '', source: 'voice', durationSec: 4 });
@@ -39,6 +42,8 @@ describe('a voice note', () => {
     expect(noteTitle(note)).toBe('Bili ng #semento sa [[Price sheet]]');
     expect(heard.mind.nodes.find((n) => n.refId === id)!.label).toBe('Bili ng #semento sa [[Price sheet]]');
     expect(run(heard, { type: 'note.addWords', noteId: id, text: 'again', by: 'ai' }).ok).toBe(false);
+    // What the command built is what a rebuild from the saved records builds.
+    expect(rebuildMind(heard)).toEqual(heard.mind);
     expect(searchNotes(heard.notes, 'semento')[0]).toMatchObject({ note: { id }, origin: 'derived' });
   });
 
@@ -62,10 +67,12 @@ describe('a voice note', () => {
 
   it('can be taken back at once, also after its words arrived, with the tags they brought', () => {
     const { data, id } = recorded();
-    const heard = apply(data, { type: 'note.addWords', noteId: id, text: 'oo nga #brandnewtag', by: 'ai' });
+    const heard = apply(data, { type: 'note.addWords', noteId: id, text: 'oo nga #brandnewtag [[Brand new thing]]', by: 'ai' });
+    expect(heard.topics.some((t) => t.name === 'Brand new thing')).toBe(true);
     const undone = apply(heard, { type: 'note.undoCapture', noteId: id });
     expect(undone.notes).toEqual(seed().notes);
     expect(undone.mind).toEqual(seed().mind);
+    expect(undone.topics).toEqual(seed().topics);
   });
 
   it('refuses words for a note that is not a recording, or gone, or empty words', () => {
@@ -83,5 +90,36 @@ describe('a voice note', () => {
     expect(noteFile(heard.notes[0]!)).toMatch(/## Made by AI from your voice, .+\n\nheard words/);
     const fixed = apply(heard, { type: 'note.addWords', noteId: id, text: 'typed words', by: 'me' });
     expect(noteFile(fixed.notes[0]!)).toMatch(/## You, .+\n\ntyped words/);
+  });
+});
+
+describe('saved data version 8', () => {
+  /** As version 7 kept a recording: with the words typed by hand under it, as the person's own. */
+  const seven = () => apply(seed(), { type: 'note.capture', text: 'typed under the recording', source: 'voice', durationSec: 9 });
+
+  it('reads version 7 and changes nothing in it', () => {
+    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([8, 8]);
+    const before = seven();
+    expect(migrate(7, before)).toEqual(before);
+    expect(readBackup(JSON.stringify({ version: 7, data: before }))).toMatchObject({ ok: true, data: before });
+  });
+
+  it('upgrades a version 7 database in place, with a copy of what it was', async () => {
+    const store = new MemoryStore();
+    const open = () => new DeviceAdapter({ store, seed, small: new MemoryStorage(), now: () => NOW });
+    await open().dispatch({ type: 'note.capture', text: 'typed under the recording', source: 'voice', durationSec: 9 });
+    const notes = (await open().load()).data.notes;
+    store.now = { version: 7, rev: store.now!.rev };
+    const { data, status } = await open().load();
+    expect(status).toEqual({ state: 'ok' });
+    expect(data.notes).toEqual(notes);
+    expect(store.now).toMatchObject({ version: 8 });
+    expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
+  });
+
+  it('carries a recording without words through a copy, under the new number', () => {
+    const { data } = recorded();
+    expect(readBackup(JSON.stringify({ version: 8, data }))).toMatchObject({ ok: true, data });
+    expect(readBackup(JSON.stringify({ version: 9, data }))).toMatchObject({ ok: false, message: expect.stringContaining('newer version') });
   });
 });

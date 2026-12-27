@@ -24,11 +24,6 @@ const WORDS_SAID: Record<WordsState, string> = {
 /** Where pressing again can change the answer. */
 const RETRY: WordsState[] = ['offline', 'signed-out', 'full', 'busy', 'silent', 'failed', 'done'];
 
-/** Stands where a recording's words will be. */
-export function NoWords({ noteId, silent = 'Nothing was heard' }: { noteId: string; silent?: string }) {
-  return <>{useWords(noteId) === 'silent' ? silent : 'Waiting for words'}</>;
-}
-
 /** The note's recording, played from this device. Nothing when it is not here. */
 function Player({ noteId }: { noteId: string }) {
   const [recording, setRecording] = useState<Recording>();

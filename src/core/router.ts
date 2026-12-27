@@ -1,7 +1,6 @@
 // A hash router: every screen has a link, and the browser's back button works. No server rules needed.
 import { useSyncExternalStore } from 'react';
-import { REGION_IDS } from './neural-bus';
-import type { RegionId } from './types';
+import { REGION_IDS, type RegionId } from './types';
 
 export interface Route {
   /** null on the launcher home. */
