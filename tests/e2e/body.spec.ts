@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/core/data-adapter';
+import { createSeed } from '../fixtures/sample';
 import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
@@ -884,7 +886,7 @@ for (const scheme of ['dark', 'light'] as const) {
   });
 }
 
-test('the monthly shape follows the saved data after a reset', async ({ page }) => {
+test('the monthly shape follows the saved data after a restore', async ({ page }) => {
   await openApp(page, '/#/body/3d');
   const height = page.getByLabel('Height (cm)');
   const sample = await height.inputValue();
@@ -895,9 +897,11 @@ test('the monthly shape follows the saved data after a reset', async ({ page }) 
   // The Core sheet opens over the screen, which stays mounted.
   await page.goto('/#/body/3d?core');
   const sheet = page.getByRole('dialog', { name: 'Core' });
-  await sheet.getByRole('button', { name: 'Reset sample data' }).click();
-  await sheet.getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(sheet.getByText('Sample data restored.')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: SCHEMA_VERSION, data: createSeed(new Date()) })) });
+  await sheet.getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(sheet.getByText('Copy restored.')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(height).toHaveValue(sample);

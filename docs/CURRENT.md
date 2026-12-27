@@ -38,6 +38,11 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 ## Open branches
 
+### `feat/fresh-start`: Memoria starts like a new app
+
+- **State:** claimed on 2026-12-27. Building, in order: no sample data, good empty screens, the first run, Start from scratch, and keeping what people have.
+- **On the laptop:** worktree `worktrees/fresh`, `E2E_PORT=8941`.
+
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 
 - **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure. The set-by-set session from `main` was merged in afterwards and has not been looked at in the new colors.

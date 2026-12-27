@@ -7,7 +7,7 @@ import type { AppData, MemoryEvent, ThemePreference } from './types';
 
 export type StorageStatus =
   | { state: 'ok' }
-  /** Saved data could not be read. It was copied aside and sample data was loaded. */
+  /** Saved data could not be read. It was copied aside and the app started empty. */
   | { state: 'recovered' }
   /** Changes live in memory only and are lost when the app closes. "newer" data is from a later version of the app. */
   | { state: 'volatile'; reason: 'unavailable' | 'quota' | 'newer' };
@@ -27,7 +27,7 @@ export interface DataAdapter {
   dispatch(command: Command): Promise<DispatchResult>;
   /** Called after every change, including one made in another tab. Returns the unsubscribe function. */
   subscribe(listener: AdapterListener): () => void;
-  /** Deletes saved data and starts again from the seed. */
+  /** Replaces saved data with what a new app starts with. */
   reset(): Promise<void>;
   /** Everything as the text of a backup file. */
   backup(): Promise<string>;

@@ -3,6 +3,9 @@ import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, homeHeadi
 import type { Page } from '@playwright/test';
 
 const PASSWORD = 'made up words for a test';
+
+// Nobody has anything here yet.
+test.use({ sample: false });
 const step = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const next = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 

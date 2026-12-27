@@ -1,11 +1,15 @@
-// Makes a throwaway owner on the test server, so every other test opens the app signed in and past the setup.
+// Makes a throwaway owner on the test server, so every other test opens the app signed in and past the setup, and
+// builds the made-up sample that the tests load.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { expect, request as api, type FullConfig } from '@playwright/test';
+import { build } from 'vite';
+import { SAMPLE_SCRIPT } from './sample-script';
 
 export default async function owner({ metadata }: FullConfig) {
   const { url, signedIn } = metadata as { url: string; signedIn: string };
+  await build({ configFile: false, publicDir: false, logLevel: 'warn', build: { outDir: dirname(SAMPLE_SCRIPT), minify: false, lib: { entry: 'tests/fixtures/sample-browser.ts', formats: ['iife'], name: 'memoriaFixture', fileName: () => basename(SAMPLE_SCRIPT) } } });
   const request = await api.newContext({ baseURL: url });
   const headers = { Origin: url };
   // Any 32 bytes will do for the password's hash: nobody signs in with it again.

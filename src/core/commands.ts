@@ -100,6 +100,7 @@ const SETTING_OK: { [K in Exclude<keyof Settings, 'me'>]-?: (value: Required<Set
   heatIndexC: (v) => between(v, 0, 70),
   restSeconds: (v) => Number.isInteger(v) && between(v, 5, 3600),
   proteinTargetG: (v) => between(v, 0, 500),
+  kcalTargets: (v) => (['rest', 'moderate', 'heavy'] as const).every((day) => Number.isInteger(v?.[day]) && between(v[day], 500, 10000)),
   copiedAt: (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)),
 };
 const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);

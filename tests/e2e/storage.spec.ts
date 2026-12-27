@@ -1,4 +1,4 @@
-import { createSeed } from '../../src/core/seed-data';
+import { createSeed } from '../fixtures/sample';
 import { expect, openApp, readSaved, test, writeSaved } from './support';
 
 const openAdd = async (page: import('@playwright/test').Page, text: string) => {
@@ -9,18 +9,23 @@ const openAdd = async (page: import('@playwright/test').Page, text: string) => {
   await expect(sheet).toBeHidden();
 };
 
-test('what was saved before the database moves in, and the old copy stays', async ({ page }) => {
-  const data = createSeed(new Date());
-  data.notes[0]!.blocks[0]!.text = 'Written before the move';
-  const old = JSON.stringify({ version: 3, data });
-  await page.addInitScript((raw) => { if (!localStorage.getItem('memoria:data')) localStorage.setItem('memoria:data', raw); }, old);
-  await openApp(page, '/#/notes');
-  await expect(page.getByRole('link', { name: /Written before the move/ })).toBeVisible();
-  await openAdd(page, 'Written after the move');
-  await page.reload();
-  await expect(page.getByRole('link', { name: /Written after the move/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Written before the move/ })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('memoria:data'))).toBe(old);
+test.describe('an old save', () => {
+  // This test puts its own there.
+  test.use({ sample: false });
+
+  test('what was saved before the database moves in, and the old copy stays', async ({ page }) => {
+    const data = createSeed(new Date());
+    data.notes[0]!.blocks[0]!.text = 'Written before the move';
+    const old = JSON.stringify({ version: 3, data });
+    await page.addInitScript((raw) => { if (!localStorage.getItem('memoria:data')) localStorage.setItem('memoria:data', raw); }, old);
+    await openApp(page, '/#/notes');
+    await expect(page.getByRole('link', { name: /Written before the move/ })).toBeVisible();
+    await openAdd(page, 'Written after the move');
+    await page.reload();
+    await expect(page.getByRole('link', { name: /Written after the move/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Written before the move/ })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('memoria:data'))).toBe(old);
+  });
 });
 
 test('ten thousand notes and a thousand long conversations stay quick and survive a reload', async ({ page }) => {

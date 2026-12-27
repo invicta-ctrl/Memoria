@@ -29,7 +29,10 @@ export interface Settings {
   heatAdjust: boolean;
   heatIndexC: number;
   restSeconds: number;
+  /** 0 while no food targets are set, as in a new app. */
   proteinTargetG: number;
+  /** The person's own calories for each kind of day. Without them, 1500, 1750 and 2000. */
+  kcalTargets?: Record<DayIntensity, number>;
   /** When a copy was last saved outside the app. */
   copiedAt?: IsoDateTime;
 }

@@ -38,6 +38,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-26 | The profile has a photo, nickname and a bar for the share of life lived. Neat, few words, no technical details, and no thesis there for now ([direction.md](looks/player/direction.md)). The game-style look first chosen with it, with an avatar and floating 3D pieces, was dropped the same day |
 | 2026-12-26 | The whole app gets a formal, modern look: "Use a more photorealistic anatomy natural and realistic. More formal and modern", "palantir/anduril design langiage mixed with Apple HIG", and, with six pictures, "For the workout app and the launcher theme i want this exact look and feel of UI/UX". Rules: [studio/direction.md](looks/studio/direction.md) |
 | 2026-12-27 | The brain and notes come first, and no AI organises notes: they organise themselves by plain rules, and Earl decides |
+| 2026-12-27 | No sample data in the app: it starts like a newly downloaded one. "make sure to reset and strip the app clean so that it will be started from scratch and set up like how a new app is downloaded and everything". This ends the earlier "Retain the sample data for now". What people have already saved is kept |
 
 ## Tasks now
 
