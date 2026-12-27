@@ -39,6 +39,10 @@ async function closeSheet(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+// Chromium's own fake microphone, which makes its sound without any audio hardware. A tone from an AudioContext
+// follows the machine's sound clock, which can stand still on a busy one and leave the recording empty.
+test.use({ permissions: ['microphone'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
@@ -223,18 +227,6 @@ test('the one search takes a word, any order, capitals, accents, a tag, a person
 });
 
 test('a saved voice note is still listed after a reload, and its sound is not kept', async ({ page }) => {
-  // A real stream and a real MediaRecorder, without a real microphone.
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const audio = new AudioContext();
-      const out = audio.createMediaStreamDestination();
-      const tone = audio.createOscillator();
-      tone.connect(out);
-      tone.start();
-      await audio.resume();
-      return out.stream;
-    };
-  });
   await openApp(page, '/#/notes');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   const dialog = sheet(page, 'Voice note');
