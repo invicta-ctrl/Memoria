@@ -1,0 +1,20 @@
+.sources { min-width: 0; }
+.sources .screen-header h1 { overflow-wrap: anywhere; }
+.sources .screen-header > div { min-width: 0; }
+.sources[data-over] { outline: 2px dashed var(--tint); outline-offset: var(--space-2); border-radius: var(--radius-md); }
+.sources-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sources-said { font-weight: 600; overflow-wrap: anywhere; }
+.sources-said:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+/* A phone has nothing to drag from. */
+@media (pointer: coarse) { .sources-drop { display: none; } }
+.sources-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.sources-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.sources-card .switch-row { align-self: stretch; }
+.sources-name { max-width: 100%; font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.sources-warning { color: var(--warning); font-weight: 600; }
+.sources-text { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.sources-text .notes-text { line-height: 1.55; scroll-margin: var(--space-8); }
+/* A full edge and a tint, so the quoted passage is not told apart by color alone. */
+.sources-quoted { padding: var(--space-3) var(--space-4); border: 2px solid var(--tint); border-radius: var(--radius-md); background: var(--accent-soft); }
+/* It is focused when the page opens, and its edge already shows where that is. */
+.sources-quoted:focus-visible { outline: none; }

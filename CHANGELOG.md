@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add sources for living notes: import Markdown and plain text files, or connect a folder that is only ever read (Chrome or Edge on a PC). What they hold stays on the device, outside backups, and each has its own "May be read by AI" switch, off until chosen. Sources is reached from Core, and each file has a read-only page. Hidden files, keys and files named as secrets are never read.
 - Fix five faults in Body's workout screens: every run can be reached from Train; a finished session saves once, even from two tabs, takes in sets done after it was saved without ever losing one, and is dated the day of its first set; a double press on Copy makes one copy; and Skip rest, Start and Stop keep the keyboard's place.
 - Home and the profile have the studio look: today's workout with its muscles lit and one Start, three large numbers, and a profile figure lit by the last seven days of training.
 - Body's workouts take the studio look: tall figure cards on Train and Today, a new workout detail screen, set by set with muscle pictures, a smoked panel and a sets-done line, and an orange arc on the finish screen. Memoria has its own anatomy figure.

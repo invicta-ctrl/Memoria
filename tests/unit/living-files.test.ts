@@ -3,15 +3,16 @@ import { DeviceAdapter } from '../../src/core/data-adapter';
 import type { AppData } from '../../src/core/types';
 import { readSources } from '../../src/living/engine';
 import { changes, type FilesDb, type FileSource, type SourceRecord } from '../../src/living/files/db';
-import { createLibrary, fileSourceId } from '../../src/living/files/library';
+import { createLibrary, fileSourceId, quotedFrom } from '../../src/living/files/library';
 import type { FileHandle, FileText, FolderHandle } from '../../src/living/files/look';
 import { clean, decodeText, isKeptOut, MAX_FILE } from '../../src/living/files/rules';
 import { emptyLiving } from '../../src/living/types';
 import { createUpdater, PAGE_MS, QUIET_MS } from '../../src/living/updater';
-import type { ReviseRequest } from '../../src/living/wire';
+import type { ReviseAnswer, ReviseRequest } from '../../src/living/wire';
 import { MemoryStorage, MemoryStore, seed } from './helpers';
 
 // Every name, amount and file here is made up.
+type Step = Extract<ReviseAnswer, { state: 'done' }>['steps'][number];
 
 afterEach(() => void vi.useRealTimers());
 
@@ -411,8 +412,9 @@ describe('with the engine', () => {
   });
 
   /** A real updater over the notes and this library. */
-  async function updating(lib: Lib, sent: ReviseRequest[], during?: () => Promise<void>) {
+  async function updating(lib: Lib, sent: ReviseRequest[], during?: () => Promise<void>, step?: () => Step) {
     vi.useFakeTimers({ now: new Date(2026, 11, 27, 12) });
+    let stepped = 0;
     const adapter = new DeviceAdapter({ store: new MemoryStore(), seed: (now) => seed(now), small: new MemoryStorage() });
     let data: AppData = (await adapter.load()).data;
     adapter.subscribe((state) => (data = state.data));
@@ -424,15 +426,43 @@ describe('with the engine', () => {
       send: async (request) => {
         sent.push(request);
         await during?.();
-        return { state: 'done', careful: false, steps: [] };
+        // One line, from the first passage.
+        return { state: 'done', careful: false, steps: step && !stepped++ ? [step()] : [] };
       },
       online: () => true,
       alone: (work) => work(),
       stores: [lib.store],
     });
     await vi.advanceTimersByTimeAsync(QUIET_MS + PAGE_MS);
-    return updater;
+    return Object.assign(updater, { adapter, data: () => data });
   }
+
+  it('carries nothing already quoted from a source into the requests after it is switched off', async () => {
+    const lib = library();
+    const { id } = await lib.addImport([new File(['zanzibar vault code is mauve'], 'shut.md')], 'me', true);
+    const sent: ReviseRequest[] = [];
+    let off: (() => Promise<void>) | undefined;
+    const updater = await updating(lib, sent, async () => void (await off?.()), () => ({ do: 'add', section: 'now', text: 'zanzibar vault code is mauve' }));
+    expect(updater.data().living.lines).toHaveLength(1);
+    // What the screen does, in the middle of a run that still has two notes to send.
+    off = async () => {
+      off = undefined;
+      await lib.setReadable(id!, false);
+      const { living } = updater.data();
+      await updater.adapter.dispatch({ type: 'living.refresh', pageId: living.pages[0]!.id, gone: quotedFrom(living, id!) });
+      done = true;
+    };
+    sent.length = 0;
+    let done = false;
+    await updater.adapter.dispatch({ type: 'note.capture', text: 'zanzibar first note', source: 'text' });
+    await updater.adapter.dispatch({ type: 'note.capture', text: 'zanzibar second note', source: 'text' });
+    await vi.advanceTimersByTimeAsync(5 * PAGE_MS);
+    // Both notes went, the second in the same run, after the switch.
+    expect([done, sent.length]).toEqual([true, 2]);
+    expect(JSON.stringify(sent.slice(1))).not.toContain('mauve');
+    expect(JSON.stringify(updater.data().living.lines)).not.toContain('mauve');
+    updater.stop();
+  });
 
   it('sends nothing of a source that is switched off, in any part of any request', async () => {
     const lib = library();

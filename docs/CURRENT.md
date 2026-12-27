@@ -125,6 +125,15 @@ Task 13. Handed over on 2026-12-26 at Earl's word, with no app code written yet.
 - **Built:** nothing yet beyond the accepted spec and decision 18.
 - **Next step:** the engine in `src/living/`, then `POST /api/revise`, the saved data, the updater and the screens.
 
+### `feat/living-sources`: imports and local folders for living notes
+
+The "Sources" part of [the accepted behaviour](living/spec.md). Worktree `worktrees/folders`, `E2E_PORT` 8931.
+
+- **Built:** reading in `src/living/files/` (its own `memoria-files` database, returned from `otherStores()`), the Sources screen at `#/notes/sources` with a link in Core and in the Living list, and a file page at `#/notes/file/<source>/<path>/<passage key>`.
+- **Waits for `feat/living-notes`:** its screens and updater are not wired into the app yet, so the Living list link and the path from a folder to a request have been tried only in unit tests. The quote's "Open note" still has to link to the file page, and the living page does not yet say "Folder not connected".
+- **Not tried:** a real folder through the real picker, the permission prompt after a restart, Edge, Safari or an iPhone, a screen reader, or 2,000 real files.
+- **Skills:** `security-review`, `impeccable` (with its craft floor; its context launcher was not run) and `accessibility-engineering` (its pinned audit tools were not run; axe ran in the browser tests) were read as guidance. No design audit.
+
 ## Skills used
 
 From the session records on the laptop, and Body's cloud session for its own row. The cloud session behind the note search was not checked.

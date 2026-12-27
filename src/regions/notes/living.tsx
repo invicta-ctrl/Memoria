@@ -81,6 +81,7 @@ export function LivingList({ data }: { data: AppData }) {
     navigate(href('notes', 'living', result.id!));
   };
   const start = <Button variant="primary" onClick={() => setAdding(true)}>New living note</Button>;
+  const sources = <a className={buttonVariants({ variant: 'secondary' })} href={href('notes', 'sources')}>Sources</a>;
 
   return (
     <>
@@ -97,10 +98,10 @@ export function LivingList({ data }: { data: AppData }) {
               />
             ))}
           </GroupedList>
-          {start}
+          <div className="living-actions">{start}{sources}</div>
         </>
       ) : (
-        <EmptyState icon={NotePencilIcon} title="No living notes yet" description="A page that Memoria writes from your notes and keeps up to date." action={start} />
+        <EmptyState icon={NotePencilIcon} title="No living notes yet" description="A page that Memoria writes from your notes and keeps up to date." action={<div className="living-actions">{start}{sources}</div>} />
       )}
       <Sheet open={adding} onOpenChange={setAdding} title="New living note">
         <form className="notes-form" onSubmit={add}>

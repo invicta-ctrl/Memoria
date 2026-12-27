@@ -3,7 +3,7 @@ import { dayKey } from '../../core/dates';
 import { parseInput } from '../../core/parse-input';
 import type { Author } from '../../core/types';
 import { passagesOf, type SourceStore } from '../sources';
-import type { Passage } from '../types';
+import type { LivingState, Passage } from '../types';
 import type { FilesDb, FileSource, SourceRecord } from './db';
 import { look, readBytes, type FileText, type FolderHandle } from './look';
 import { isKeptOut, isTextName, MAX_BYTES, MAX_FILE, MAX_FILES } from './rules';
@@ -264,3 +264,12 @@ export function createLibrary(db: FilesDb, { now = () => new Date(), newId = sho
 }
 
 export type Library = ReturnType<typeof createLibrary>;
+
+/**
+ * The quoted passages on the pages that came from one source: what comes off them at the moment it is switched off or
+ * removed, so that a run under way cannot send them again with its lines.
+ */
+export const quotedFrom = ({ lines, pages }: LivingState, id: string): string[] =>
+  [...lines.flatMap((l) => [...l.quotes, ...(l.disagrees?.quotes ?? [])]), ...pages.flatMap((p) => p.aside ?? [])]
+    .filter((q) => q.source.startsWith(`file:${id}/`))
+    .map((q) => q.id);

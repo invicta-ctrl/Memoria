@@ -1,5 +1,5 @@
 import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
@@ -18,7 +18,14 @@ import './notes.css';
 /** Rows drawn at once. Thousands of them would make the screen slow to open. */
 const PAGE = 60;
 
+const Sources = lazy(() => import('./sources'));
+
+/** #/notes/sources and #/notes/file/... are screens of their own. */
 export default function NotesRegion({ path }: RegionProps) {
+  return path[0] === 'sources' || path[0] === 'file' ? <Sources path={path} /> : <Notes path={path} />;
+}
+
+function Notes({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
   const [sheet, setSheet] = useState<'text' | 'voice' | null>(null);
   const [draft, setDraft] = useDraft('note');

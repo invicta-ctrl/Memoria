@@ -14,7 +14,11 @@ export function AppControls() {
 
   const confirm = () => {
     setStep('busy');
-    reset().then(() => setStep('done'), () => setStep('failed'));
+    reset()
+      // The imported files and connected folders are kept apart, and go too.
+      .then(() => import('../../living/files'))
+      .then((files) => files.library.forgetAll())
+      .then(() => setStep('done'), () => setStep('failed'));
   };
   // Read after the reset has rendered, so a save that failed is never reported as done.
   const message = step === 'failed' ? 'The reset did not work. Try again.'
@@ -35,7 +39,7 @@ export function AppControls() {
         <h3 className="row-title">Danger zone</h3>
         {asking ? (
           <>
-            <p className="core-hub-text" id="core-hub-reset-warning">This deletes your notes, logs and settings on this device and loads sample data. It cannot be undone, so save a copy first if anything here is yours.</p>
+            <p className="core-hub-text" id="core-hub-reset-warning">This deletes your notes, logs, settings and imported files on this device and loads sample data. It cannot be undone, so save a copy first if anything here is yours.</p>
             <div className="core-hub-actions" role="group" aria-labelledby="core-hub-reset-warning">
               <Button autoFocus onClick={() => setStep('cancelled')} disabled={step === 'busy'}>Cancel</Button>
               <Button onClick={() => void copy.save()} disabled={step === 'busy' || copy.saving}>Save a copy first</Button>
