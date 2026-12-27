@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Note, TextBlock } from '../../src/core/types';
-import { applySteps, choose, correct, putBack, remove, sweep, type Ctx } from '../../src/living/apply';
+import { applySteps, attachRepeats, choose, copyLines, correct, once, putBack, remove, sweep, type Ctx } from '../../src/living/apply';
 import { checkAnswer, readAnswer, tidy } from '../../src/living/check';
 import { counted } from '../../src/living/counted';
+import { extract } from '../../src/living/extract';
 import { unsupported } from '../../src/living/facts';
 import { passagesFor, unread } from '../../src/living/match';
 import { buildRequest, MAX_NEW, readReviseRequest } from '../../src/living/request';
 import { cut, noteStore, PASSAGE_CHARS, passagesOf, readAll } from '../../src/living/sources';
-import { emptyLiving, MAX_CHANGES, MAX_LINES, type LivingPage, type LivingState, type Passage } from '../../src/living/types';
+import { emptyLiving, MAX_CHANGES, MAX_COPIED, MAX_LINES, type LivingPage, type LivingState, type Passage } from '../../src/living/types';
 import { seed } from './helpers';
 
 // Every name, amount and date here is made up.
@@ -297,6 +298,106 @@ describe('sources that go', () => {
   });
 });
 
+const marked = [
+  '## Decisions',
+  '- Steel forms for the slab',
+  'Decision: Cruz Trading stays',
+  'Desisyon: **lingguhan** ang bayad',
+  '## Open',
+  '- Who signs the permit?',
+  '- [ ] Order gravel',
+  '- [x] Pay the deposit',
+  'Blocked: waiting for the permit',
+  'Bukas pa: the schedule',
+  '## Notes',
+  '- just a remark',
+  'Plain sentence about a decision.',
+].join('\n');
+
+describe('copied lines', () => {
+  it('copies what a note marks, in his words, under Now, Decided or Open', () => {
+    expect(extract([passage(marked)]).map((f) => [f.section, f.text, f.done])).toEqual([
+      ['decided', 'Steel forms for the slab', false],
+      ['decided', 'Decision: Cruz Trading stays', false],
+      ['decided', 'Desisyon: **lingguhan** ang bayad', false],
+      ['open', 'Who signs the permit?', false],
+      ['open', 'Order gravel', false],
+      ['now', 'Pay the deposit', true],
+      ['open', 'Blocked: waiting for the permit', false],
+      ['open', 'Bukas pa: the schedule', false],
+    ]);
+    expect(extract([{ ...passage(marked), by: 'ai' }])).toEqual([]);
+  });
+
+  const open = passage('- [ ] Order gravel\nDecision: steel forms', 'note:a', '2026-12-01');
+  const ticked = passage('- [x] Order gravel', 'note:b', '2026-12-05');
+
+  it('follows a box that is ticked later, and keeps his correction and "Not this"', () => {
+    let state = copyLines(living(), 'page-1', [open], ctx());
+    expect(lines(state).map((l) => [l.by, l.section, l.text])).toEqual([['rule', 'open', 'Order gravel'], ['rule', 'decided', 'Decision: steel forms']]);
+    expect(copyLines(state, 'page-1', [open], ctx())).toBe(state);
+    state = copyLines(state, 'page-1', [open, ticked], ctx());
+    expect(lines(state).find((l) => l.text === 'Order gravel')).toMatchObject({ section: 'now', done: true });
+    const [order, forms] = [lines(state).find((l) => l.text === 'Order gravel')!, lines(state).find((l) => l.text !== 'Order gravel')!];
+    state = remove(state, order.id, ctx());
+    state = correct(state, forms.id, 'Steel forms, rented.', ctx());
+    state = copyLines(state, 'page-1', [open, ticked], ctx());
+    expect(lines(state).map((l) => l.text)).toEqual(['Steel forms, rented.']);
+  });
+
+  it('leaves with its note, also a private one, and is never rewritten by the model', () => {
+    const state = copyLines(living(), 'page-1', [open], ctx());
+    expect(lines(sweep(state, () => true, ctx()))).toEqual([]);
+    expect(lines(sweep(state, () => false, ctx(['note:a'])))).toEqual([]);
+    const fresh = passage('Order of gravel cancelled.', 'note:c', '2026-12-09');
+    const after = round(state, [fresh], ({ p, l }) => ({ steps: [{ do: 'retire', line: l('Order gravel'), passages: [p('cancelled')] }] })).state;
+    expect(lines(after).find((l) => l.text === 'Order gravel')?.disagrees).toBeDefined();
+    const sent = buildRequest(state.pages[0]!, state.lines, [fresh], '2026-12-27', () => false)!.request;
+    expect(sent.lines.map((l) => l.by)).toEqual(['me', 'me']);
+    // The model saying the same without the leading word is not a second line.
+    expect(round(state, [fresh, passage('steel forms it is, gravel next', 'note:d')], ({ p }) => ({ steps: [{ do: 'add', section: 'decided', text: 'Steel forms.', passages: [p('next')] }] })).checked!.steps).toEqual([]);
+  });
+
+  it('takes at most half a page', () => {
+    const many = Array.from({ length: 40 }, (_, i) => passage(`- [ ] supplier errand ${i}`, `note:${i}`, '2026-12-01'));
+    expect(lines(copyLines(living(), 'page-1', many, ctx()))).toHaveLength(MAX_COPIED);
+  });
+});
+
+describe('what is not new', () => {
+  const next = (state: LivingState, passages: Passage[]) => {
+    const after = attachRepeats(state, 'page-1', passages);
+    const built = buildRequest(after.pages[0]!, after.lines, once(unread(after.pages[0]!, passages)), '2026-12-27', () => false);
+    return { after, built };
+  };
+
+  it('is the same words with other spaces or line breaks', () => {
+    expect(passage('Curing is 7 days.\n  Keep it wet.').id).toBe(passage('Curing is 7 days. Keep it wet.').id);
+  });
+
+  it('is an exact copy, which becomes one more source and is not sent', () => {
+    const copy = passage('Cruz Trading is our supplier.  Payment of 12,500 is due Jan 14.', 'note:copy', '2026-12-09');
+    const { after, built } = next(started(), [supplier, copy]);
+    expect(built).toBeNull();
+    expect(lines(after)[0]!.quotes.map((q) => q.source)).toEqual(['note:a', 'note:copy']);
+    // So the line outlives the first note.
+    expect(lines(sweep(after, (q) => q.source === 'note:a', ctx()))).toHaveLength(1);
+  });
+
+  it('never is a text that only looks alike', () => {
+    const first = passage('Curing is 7 days.', 'note:a');
+    const state = round(living(), [first], ({ p }) => ({ steps: [{ do: 'add', section: 'now', text: 'Curing is 7 days.', passages: [p('Curing')] }] })).state;
+    for (const text of ['Curing is not 7 days.', 'Curing is 8 days.', 'Curing is 7 day.']) {
+      expect(next(state, [first, passage(text, 'note:b', '2026-12-09')]).built?.request.passages.filter((p) => p.new).map((p) => p.text)).toEqual([text]);
+    }
+  });
+
+  it('sends one of two copies that are both new', () => {
+    const two = [passage('same words', 'note:a'), passage('same words', 'note:b')];
+    expect(once(two)).toEqual([two[0]]);
+  });
+});
+
 describe('200 updates in a row', () => {
   it('never leave a line without a passage that holds its facts, nor touch one of Earl\u2019s', () => {
     let seedNo = 7;
@@ -312,7 +413,10 @@ describe('200 updates in a row', () => {
     const hidden: string[] = [];
     for (let turn = 0; turn < 200; turn += 1) {
       const item = items[random(items.length)]!;
-      passages.push(passage(`Supplier sends ${random(900) + 100} units of ${item} on Jan ${random(28) + 1}.`, `note:${turn}`, `2026-12-${String(random(27) + 1).padStart(2, '0')}`));
+      const marks = random(5) === 0 ? `\n- [${random(2) ? 'x' : ' '}] check ${item}` : '';
+      // Sometimes an exact copy of an earlier note.
+      const written = random(8) === 0 && passages.length ? passages[random(passages.length)]!.text : `Supplier sends ${random(900) + 100} units of ${item} on Jan ${random(28) + 1}.${marks}`;
+      passages.push(passage(written, `note:${turn}`, `2026-12-${String(random(27) + 1).padStart(2, '0')}`));
       if (random(9) === 0) passages = passages.filter((_, i) => i !== random(passages.length));
       if (random(25) === 0 && passages.length) hidden.push(passages[random(passages.length)]!.source);
       const c = ctx(hidden);
@@ -329,8 +433,10 @@ describe('200 updates in a row', () => {
           mine.delete(line.id);
         }
       }
+      const open = passages.filter((p) => !hidden.includes(p.source)).sort((a, b) => a.date.localeCompare(b.date));
+      state = attachRepeats(copyLines(state, 'page-1', open, c), 'page-1', open);
       const current = state.pages[0]!;
-      const built = buildRequest(current, state.lines, unread(current, passages), '2026-12-27', c.isPrivate);
+      const built = buildRequest(current, state.lines, once(unread(current, open)), '2026-12-27', c.isPrivate);
       if (!built) continue;
       expect(built.request.passages.every((p) => !hidden.includes(built.passages.get(p.id)!.source))).toBe(true);
       const anyP = () => (random(8) === 0 ? 'p99' : `p${random(built.request.passages.length) + 1}`);
@@ -347,6 +453,7 @@ describe('200 updates in a row', () => {
 
       for (const line of lines(state)) {
         if (line.by === 'me') continue;
+        if (line.by === 'rule') expect(line.quotes.some((q) => q.text.includes(line.text))).toBe(true);
         expect(line.quotes.length).toBeGreaterThan(0);
         expect(line.quotes.every((q) => here.has(q.id) && !hidden.includes(q.source))).toBe(true);
         expect(unsupported(line.text, line.quotes, ['Supplier'])).toBeNull();

@@ -26,16 +26,19 @@ So decision 12 holds: no command changes a `me` block, and living notes read not
 - **Earl's word is final.** Earl can correct a line; it becomes Earl's (`me`), is marked so, and Memoria never rewrites it. If a newer passage disagrees with it, the page says so beside it and Earl chooses. Earl can also remove a line ("Not this") and it does not come back from the same passages.
 - Every earlier version of the page is kept: at least the last 50 changes, each can be put back.
 
-## Two kinds of lines
+## Three kinds of lines
 
 1. **Counted** by plain rules, offline and without AI: open tasks and the next due day of the project, how many notes and since when, the last time it was mentioned.
-2. **Written** by a model through Workers AI, from the passages: what is known, what was decided, what is still open, what changed.
+2. **Copied** by plain rules, offline and without AI, in Earl's exact words with their passage: list items under a heading such as Decisions, Open or Now, task boxes (`- [ ]` under Open, `- [x]` under Now and marked done), and lines that begin with `Decision:`, `Decided:`, `Desisyon:` (Decided) or `Open:`, `Blocked:`, `Bukas pa:` (Open). Only from Earl's own words, at most 20 on a page. They never create or tick a task in Focus. The model sees them as lines already there, so it does not say them twice; it never rewrites one, and where a newer passage disagrees the page says so.
+3. **Written** by a model through Workers AI, from the passages: what is known, what was decided, what is still open, what changed.
 
-Offline or over the day's limit, counted lines keep working, written lines stay as they are, and the page says "3 new notes not read yet".
+Offline or over the day's limit, counted and copied lines keep working, written lines stay as they are, and the page says "3 new notes not read yet".
 
 ## How it updates
 
 - The device notices what is new: a note saved, a thought added, words made from a recording, a file changed in a connected folder, a source removed. It works out which living notes are touched (by link, topic, other names, tag, project, person, or a question's words), marks them, and waits until things are quiet (about 20 seconds idle, at least a minute between two updates of one page).
+- A passage that says exactly what one already read said, apart from spaces and line breaks, is not new. An exact copy of what a line rests on is not sent: it is added to that line as one more source. Only exact copies are skipped, never text that merely looks alike, since "Curing is 7 days" and "Curing is not 7 days" are what the page is for.
+- Many quick changes to one page make one request.
 - Only the page's current lines, the new or changed passages and, for a revised line, its present passages are sent. Never the whole record.
 - The model answers with steps: keep, revise, retire, add. Each revised or added line names its passages.
 - **Checked by plain code before anything is saved.** A step is refused when it names a passage that was not sent or a line that is not there, changes a line of Earl's, or holds a number, date, amount, link or name that is in none of its passages (a year worked out from a passage's own date is allowed). Two steps for one line: a revision wins over a keep. Text is cut at 240 characters, 40 lines a page. Refused steps are dropped, the rest is taken; an answer that is not valid leaves the page as it was.
@@ -55,7 +58,7 @@ Offline or over the day's limit, counted lines keep working, written lines stay 
 
 `@cf/aisingapore/gemma-sea-lion-v4-27b-it`, tried on 2026-12-27 on Earl's account with made-up Taglish notes against `@cf/google/gemma-4-26b-a4b-it`: it used the later fact and dated it, kept what still held, added the one new fact, cited each line and did not follow an instruction hidden in a note. 22 neurons for a small update, 2 seconds. gemma-4 gave two steps for one line and is the fallback.
 
-A limit of our own, kept on the server: 3,000 neurons a day for living notes, beside the 60 minutes for voice, so that both stay well under the account's free 10,000. Nothing is stored or logged on the server.
+A limit of our own, kept on the server: 1,500 neurons a day for living notes (about 65 small updates), beside the 60 minutes for voice, so that both stay well under the account's free 10,000. Nothing is stored or logged on the server.
 
 ## On screen
 

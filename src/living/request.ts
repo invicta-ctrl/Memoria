@@ -108,7 +108,8 @@ export function buildRequest(page: LivingPage, lines: Line[], fresh: Passage[], 
   const sentLines = mine.map((line, i): SentLine => {
     const id = `L${i + 1}`;
     lineIds.set(id, line.id);
-    return { id, section: line.section, text: line.text, by: line.by, passages: under.get(line.id) ?? [] };
+    // A copied line is in Earl's words too.
+    return { id, section: line.section, text: line.text, by: line.by === 'ai' ? 'ai' : 'me', passages: under.get(line.id) ?? [] };
   });
 
   return { request: { title: page.title, kind: page.kind, today, lines: sentLines, passages: list }, lines: lineIds, passages, read: sent.map((p) => p.id) };

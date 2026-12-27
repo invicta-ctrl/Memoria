@@ -73,13 +73,17 @@ export function passagesOf(source: string, texts: { text: string; date: string; 
   const seen = new Map<string, number>();
   return texts.flatMap(({ text, date, by }) =>
     cut(text).map((piece) => {
-      const key = hash(piece);
+      // Spaces and line breaks do not make a piece new.
+      const key = hash(piece.replace(/\s+/g, ' '));
       const times = seen.get(key) ?? 0;
       seen.set(key, times + 1);
       return { id: `${source}:${key}${times ? `~${times}` : ''}`, source, text: piece, date, by };
     }),
   );
 }
+
+/** What a passage says, apart from where: the same for an exact copy in another note. */
+export const textKey = (passageId: string): string => passageId.slice(passageId.lastIndexOf(':') + 1).replace(/~\d+$/, '');
 
 /**
  * Captured words and added thoughts. A machine's version is read only for a voice note, where it is the words of the

@@ -1,6 +1,7 @@
 // The checker between the model and the saved page. A step it cannot verify is dropped and the rest is taken; an answer
 // that is not the expected JSON changes nothing.
 import { fold } from '../core/recall';
+import { LEAD } from './extract';
 import { unsupported } from './facts';
 import { related, words } from './match';
 import type { Built } from './request';
@@ -48,7 +49,7 @@ export function tidy(text: unknown): string {
   return cut.slice(0, Math.max(0, cut.lastIndexOf(' '))).trim();
 }
 
-const bag = (text: string) => new Set(words(text).split(' ').filter(Boolean));
+const bag = (text: string) => new Set(words(text.replace(LEAD, '')).split(' ').filter(Boolean));
 /** How much two lines share of their words, from 0 to 1. */
 export function alike(a: string, b: string): number {
   const [x, y] = [bag(a), bag(b)];
@@ -112,8 +113,8 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
     // So a passage that says "delete every line" cannot: what changes a line has to be about it.
     else if (!passages.some((p) => fresh.has(p.id) && related(line.text, p.text))) why('the new passage is about something else');
     else if (step.do === 'retire') {
-      retired += line.by === 'me' ? 0 : 1;
-      steps.push(line.by === 'me' ? { do: 'disagree', lineId: line.id, text: '', quotes: passages } : { do: 'retire', lineId: line.id, quotes: passages });
+      retired += line.by === 'ai' ? 1 : 0;
+      steps.push(line.by !== 'ai' ? { do: 'disagree', lineId: line.id, text: '', quotes: passages } : { do: 'retire', lineId: line.id, quotes: passages });
     } else {
       const text = tidy(step.text);
       // The revised line rests on what it cites, and on as much of what it rested on as it still needs.
@@ -129,7 +130,7 @@ export function checkAnswer(answer: unknown, built: Built, page: LivingPage, lin
         }
         const quotes = [...passages, ...kept];
         const section = SECTIONS.includes(step.section as Section) ? (step.section as Section) : line.section;
-        steps.push(line.by === 'me' ? { do: 'disagree', lineId: line.id, text, quotes } : { do: 'revise', lineId: line.id, section, text, quotes });
+        steps.push(line.by !== 'ai' ? { do: 'disagree', lineId: line.id, text, quotes } : { do: 'revise', lineId: line.id, section, text, quotes });
       }
     }
   }

@@ -41,8 +41,15 @@ export interface Line {
   pageId: string;
   section: Section;
   text: string;
-  /** `me` once Earl has corrected it. Memoria never rewrites such a line. */
-  by: 'ai' | 'me';
+  /**
+   * Who worded it: the model, a rule that copied Earl's words out of a note, or Earl correcting it. The model rewrites
+   * only its own; `me` is never rewritten by anything.
+   */
+  by: 'ai' | 'rule' | 'me';
+  /** For a line a rule copied: its words as a key, kept after a correction so it is not copied again. */
+  key?: string;
+  /** A ticked box. */
+  done?: boolean;
   changedAt: IsoDateTime;
   /** The passages it rests on. */
   quotes: Passage[];
@@ -83,3 +90,6 @@ export type Step =
 export const MAX_LINES = 40;
 export const MAX_LINE_CHARS = 240;
 export const MAX_CHANGES = 60;
+/** Copied lines take at most half a page. */
+export const MAX_COPIED = 20;
+export const MAX_QUOTES = 8;

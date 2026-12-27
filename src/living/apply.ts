@@ -1,7 +1,9 @@
 // Changing a page's saved lines, with history. Pure: the commands call these, and every rule that protects a line is
 // held here again, because a page may have changed while the model was writing.
+import { extract, type Extracted } from './extract';
 import { unsupported } from './facts';
-import { MAX_CHANGES, MAX_LINES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
+import { textKey } from './sources';
+import { MAX_CHANGES, MAX_COPIED, MAX_LINES, MAX_QUOTES, type Change, type Line, type LivingPage, type LivingState, type Passage, type Step } from './types';
 
 export interface Ctx {
   at: string;
@@ -49,11 +51,11 @@ export function applySteps(living: LivingState, pageId: string, steps: Step[], r
     const line = step.do === 'add' ? undefined : own.get(step.lineId);
     if (step.do !== 'add' && (!line || touched.some((t) => t.id === line.id))) continue;
     if (step.do === 'disagree') {
-      if (line!.by === 'me') marked = { ...marked, lines: marked.lines.map((l) => (l.id === line!.id ? { ...l, disagrees: { text: step.text, quotes } } : l)) };
+      if (line!.by !== 'ai') marked = { ...marked, lines: marked.lines.map((l) => (l.id === line!.id ? { ...l, disagrees: { text: step.text, quotes } } : l)) };
       continue;
     }
-    // The line may have become the person's own since it was sent.
-    if (line?.by === 'me') continue;
+    // Only the model's own lines are rewritten, and the line may have become Earl's since it was sent.
+    if (line && line.by !== 'ai') continue;
     if (step.do === 'add') {
       if (count >= MAX_LINES) continue;
       count += 1;
@@ -97,6 +99,9 @@ export function sweep(living: LivingState, gone: (passage: Passage) => boolean, 
       if (line.removed) {
         // Its ids are still what keeps it away; a private note's words are not kept with it.
         if (secret) quiet.set(line.id, { ...now, quotes: line.quotes.map((q) => (ctx.isPrivate(q.source) ? { ...q, text: '' } : q)).filter((q) => ctx.isPrivate(q.source) || !gone(q)) });
+      } else if (line.by === 'rule' && quotes.length) {
+        // Copied words still stand in the passages that are left.
+        quiet.set(line.id, { ...now, quotes });
       } else if (line.by === 'me') {
         quiet.set(line.id, { ...now, quotes, ...(secret ? { held: true } : {}) });
       } else if (secret || !quotes.length || unsupported(line.text, quotes, names(page))) {
@@ -111,6 +116,79 @@ export function sweep(living: LivingState, gone: (passage: Passage) => boolean, 
     if (read.length !== page.read.length) next = { ...next, pages: next.pages.map((p) => (p.id === page.id ? { ...p, read } : p)) };
   }
   return next;
+}
+
+/**
+ * Brings a page's copied lines in step with what its passages mark. `passages` are all the page is about, oldest first.
+ * A later mark wins, so a box ticked in a newer note moves its line. Earl's corrections and "Not this" hold.
+ */
+export function copyLines(living: LivingState, pageId: string, passages: Passage[], ctx: Ctx): LivingState {
+  const marked = new Map<string, Extracted & { quotes: Passage[] }>();
+  for (const found of extract(passages.filter((p) => !ctx.isPrivate(p.source)))) {
+    const quotes = [...(marked.get(found.key)?.quotes ?? []).filter((q) => q.id !== found.quote.id), found.quote].slice(-MAX_QUOTES);
+    // Kept in the order last said, so the newest are the ones that fit.
+    marked.delete(found.key);
+    marked.set(found.key, { ...found, quotes });
+  }
+  const own = living.lines.filter((l) => l.pageId === pageId);
+  const held = own.filter((l) => l.by !== 'rule' || l.removed);
+  const free = [...marked.values()].filter(
+    ({ key, quote }) => !held.some((l) => l.key === key && (l.removed ? l.quotes.some((q) => q.id === quote.id) : true)),
+  );
+  const room = Math.max(0, Math.min(MAX_COPIED, MAX_LINES - own.filter((l) => !l.removed && l.by !== 'rule').length));
+  const wanted = new Map((room ? free.slice(-room) : []).map((found) => [found.key, found]));
+  const touched: Touched = [];
+  const why = new Map<string, Passage>();
+  for (const line of own.filter((l) => l.by === 'rule' && !l.removed)) {
+    const found = wanted.get(line.key!);
+    wanted.delete(line.key!);
+    if (!found) touched.push({ id: line.id, before: line, after: null });
+    else if (found.text !== line.text || found.section !== line.section || found.done !== Boolean(line.done)) {
+      const { done: _, ...rest } = line;
+      touched.push({ id: line.id, before: line, after: { ...rest, section: found.section, text: found.text, ...(found.done ? { done: true } : {}), quotes: found.quotes, changedAt: ctx.at } });
+      why.set(found.quote.id, found.quote);
+    }
+  }
+  for (const { section, text, done, key, quote, quotes } of wanted.values()) {
+    const made: Line = { id: ctx.newId('line'), pageId, section, text, by: 'rule', key, ...(done ? { done } : {}), changedAt: ctx.at, quotes };
+    touched.push({ id: made.id, before: null, after: made });
+    why.set(quote.id, quote);
+  }
+  return commit(living, pageId, touched, ctx, 'source', [...why.values()]);
+}
+
+/**
+ * An exact copy of something already read is not sent again. A copy of what a line rests on is one more source for it.
+ * `passages` are all the page is about.
+ */
+export function attachRepeats(living: LivingState, pageId: string, passages: Passage[]): LivingState {
+  const page = living.pages.find((p) => p.id === pageId);
+  if (!page) return living;
+  const read = new Set(page.read);
+  const known = new Set(page.read.map(textKey));
+  const fresh = passages.filter((p) => !read.has(p.id));
+  const more = new Map<string, Line>();
+  const done: string[] = [];
+  for (const passage of fresh) {
+    const key = textKey(passage.id);
+    let cited = false;
+    for (const line of living.lines) {
+      if (line.pageId !== pageId || line.removed) continue;
+      const current = more.get(line.id) ?? line;
+      if (!current.quotes.some((q) => textKey(q.id) === key)) continue;
+      cited = true;
+      if (current.quotes.length < MAX_QUOTES && !current.quotes.some((q) => q.id === passage.id)) more.set(line.id, { ...current, quotes: [...current.quotes, passage] });
+    }
+    if (cited || known.has(key)) done.push(passage.id);
+  }
+  if (!done.length) return living;
+  return withRead(more.size ? { ...living, lines: living.lines.map((l) => more.get(l.id) ?? l) } : living, pageId, done);
+}
+
+/** Of passages that say exactly the same, the first. The others attach once it is read. */
+export function once(passages: Passage[]): Passage[] {
+  const seen = new Set<string>();
+  return passages.filter((p) => !seen.has(textKey(p.id)) && seen.add(textKey(p.id)));
 }
 
 const lineOf = (living: LivingState, lineId: string) => living.lines.find((l) => l.id === lineId && !l.removed);
