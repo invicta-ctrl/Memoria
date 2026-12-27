@@ -3,10 +3,11 @@
 // test starts from what the ones before it left on the server.
 import { readFileSync } from 'node:fs';
 import { expect, request as api, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { createSeed } from '../../src/core/seed-data';
+import { SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { isLocal, type SyncRequest } from '../../src/core/shared';
+import { createSeed } from '../fixtures/sample';
 import { cookiesOf } from './owner.setup';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, readSaved } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, loadSample, readSaved } from './support';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
@@ -57,6 +58,8 @@ async function device(browser: Browser, { off = false, wide = false } = {}): Pro
     storageState: { cookies: [], origins: off ? [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'off' }] }] : [] },
   });
   await context.addCookies(await signIn());
+  // The app starts empty, so the sample that these tests change is put there first.
+  await loadSample(context);
   context.on('request', (sent) => {
     if (new URL(sent.url()).pathname === '/api/sync' && sent.method() === 'POST') bodies.push(sent.postData() ?? '');
   });
@@ -293,23 +296,25 @@ test('5: a change still waiting is sent after a reload, and after closing the ap
   expected(a, OFFLINE);
 });
 
-test('6: a reset leaves the other device as it was, and turning sync on brings everything back', async () => {
+test('6: a restore leaves the other device as it was, and turning sync on brings everything back', async () => {
   const others = await notes(b.page);
   const theirTasks = await tasks(b.page);
   await openCore(a.page);
-  await core(a.page).getByRole('button', { name: 'Reset sample data' }).click();
+  // A copy from before anything was written here: restoring it is the one way left to replace what a device holds.
+  const copy = JSON.stringify({ version: SCHEMA_VERSION, data: createSeed(new Date()) });
+  await core(a.page).getByLabel('Copy to restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(copy) });
   await expect(core(a.page).getByText('Sync turns off on this device, and your other devices keep what they have.', { exact: false })).toBeVisible();
-  await core(a.page).getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(core(a.page).getByText('Sample data restored. Sync is off on this device.')).toBeVisible();
+  await core(a.page).getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(core(a.page).getByText('Copy restored. Sync is off on this device.')).toBeVisible();
   await expect(row(a.page)).toContainText('Off on this device');
   await expect(toggle(a.page)).not.toBeChecked();
   expect(await readSync(a.page)).toBeNull();
   expect(await notes(a.page)).not.toContain('Made up on the first');
 
-  // A change on the other side still goes to the shared copy, and nothing of the reset reaches it.
-  await writeNote(b.page, 'Made up after the reset');
+  // A change on the other side still goes to the shared copy, and nothing of the restore reaches it.
+  await writeNote(b.page, 'Made up after the restore');
   await sent(b.page);
-  expect((await notes(b.page)).sort()).toEqual([...others, 'Made up after the reset'].sort());
+  expect((await notes(b.page)).sort()).toEqual([...others, 'Made up after the restore'].sort());
   expect(await tasks(b.page)).toEqual(theirTasks);
 
   await toggle(a.page).click();

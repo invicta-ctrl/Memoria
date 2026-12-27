@@ -95,7 +95,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
     <div className="mind-field">
       <SegmentedControl
         label="Shape"
-        options={[{ value: 'cortex', label: 'Cortex' }, { value: 'clusters', label: 'Pillar clusters' }]}
+        options={[{ value: 'cortex', label: 'Brain' }, { value: 'clusters', label: 'By area' }]}
         value={layout}
         onChange={(next) => {
           kept.layout = next;
@@ -107,7 +107,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
           ref={host}
           className="mind-canvas"
           role="img"
-          aria-label={`Brainfield, ${layout === 'cortex' ? 'cortex' : 'pillar cluster'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
+          aria-label={`Brainfield, ${layout === 'cortex' ? 'brain' : 'by area'} shape: ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`}
           data-tier={tier}
           onPointerDown={(e) => {
             press.current = { x: e.clientX, last: e.clientX, moved: false };
@@ -128,7 +128,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
           onPointerCancel={() => (press.current = null)}
         />
         {layout === 'clusters' && (
-          <ul className="mind-legend" aria-label="Pillar clusters">
+          <ul className="mind-legend" aria-label="Areas">
             {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => (
               <li key={pillar}>
                 <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
@@ -165,7 +165,7 @@ export function Brainfield({ mind, lit, onTag }: { mind: MindState; lit: Set<str
         }}
       />
       <p className="group-footer" role="status">
-        {!webgl && quality !== 'flat' ? '3D is not available here, so this is the 2D map.' : `Showing: ${SHOWING[tier]}${quality === 'auto' ? ', chosen for this device' : ''}.`}
+        {!webgl && quality !== 'flat' ? '3D is not available here, so this is the 2D map.' : `Showing: ${SHOWING[tier]}.`}
       </p>
     </div>
   );

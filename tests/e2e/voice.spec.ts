@@ -97,7 +97,7 @@ test.beforeEach(async ({ page }) => {
 test('record and stop: it is saved, the words appear by themselves, and the recording plays', async ({ page }) => {
   const sent = await transcribes(page, words('Bili ng semento bukas #site'));
   await openApp(page, '/#/notes/voice');
-  await expect(sheet(page)).toContainText('The sound goes to Cloudflare for that and is kept only on this device.');
+  await expect(sheet(page)).toContainText('The sound goes to Cloudflare to be written down and is not kept there.');
   expect(await micAsks(page)).toBe(0);
   await record(page);
   expect(await released(page)).toBe(true);
@@ -390,7 +390,7 @@ test('a device that will not keep the note’s copy of a recording keeps the uns
   expect(await count(page)).toBe(1);
 });
 
-test('Undo takes the note and its recording away, and a reset takes every recording', async ({ page }) => {
+test('Undo takes the note and its recording away', async ({ page }) => {
   await transcribes(page, words('gone in a moment'));
   await openApp(page, '/#/notes/voice');
   await record(page);
@@ -401,15 +401,6 @@ test('Undo takes the note and its recording away, and a reset takes every record
   await expect(page.locator('.notes-hero')).toContainText('10 notes');
   await expect.poll(() => count(page)).toBe(0);
 
-  await page.getByRole('button', { name: 'Record', exact: true }).click();
-  await record(page);
-  await expect.poll(() => count(page)).toBe(1);
-  await page.goto('/#/?core');
-  const core = page.getByRole('dialog');
-  await core.getByRole('button', { name: 'Reset sample data' }).click();
-  await core.getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(core.getByText('Sample data restored.')).toBeVisible();
-  await expect.poll(() => count(page)).toBe(0);
 });
 
 test('pictures of every state, light and dark', async ({ page, context, errors }, info) => {

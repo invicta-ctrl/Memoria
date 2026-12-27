@@ -130,6 +130,29 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await targets.getByRole('button', { name: 'Save targets' }).click();
   await expect(page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number')).toContainText('1,620');
 
+  await page.goto('/#/pulse');
+  await page.getByRole('button', { name: 'Log sleep' }).first().click();
+  await page.getByLabel('Hours slept last night').fill('7');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Sleep' })).toContainText('Last night');
+
+  // A task, in the project made above.
+  await page.goto('/#/focus');
+  await page.getByRole('button', { name: 'New task', exact: true }).first().click();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  await task.getByLabel('Task', { exact: true }).fill('Water the beds');
+  await task.getByRole('button', { name: /^Add/ }).click();
+  await expect(page.getByText('Water the beds').first()).toBeVisible();
+
+  await page.goto('/#/');
+  await page.getByRole('link', { name: 'New workout' }).click();
+  await page.getByRole('textbox', { name: 'Workout name' }).fill('First lift');
+  await page.getByRole('button', { name: 'Add exercise' }).click();
+  await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Back squat' }).click();
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await page.goto('/#/body/train');
+  await expect(page.getByText('First lift').first()).toBeVisible();
+
   // What was made stays.
   await page.reload();
   await page.goto('/#/focus');

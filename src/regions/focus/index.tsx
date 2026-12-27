@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Button, buttonVariants, EmptyState, Sheet } from '../../components';
 import { CrosshairIcon, PlusIcon } from '../../components/icons';
-import { useAppData, useSaved } from '../../core/data-context';
-import { sampleThesis } from '../../core/focus';
+import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href } from '../../core/router';
 import { useToday } from '../../core/use-today';
@@ -18,11 +17,9 @@ import './focus.css';
 export default function FocusRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
-  // The sample thesis, read only: nothing else in the app shows it, and nothing here can change it.
-  const thesis = useSaved(sampleThesis);
   // #/focus/new, from the Add sheet, asks for the form at once.
   const [adding, setAdding] = useState(path[0] === 'new');
-  const empty = data && !data.focus.projects.length && !thesis;
+  const empty = data && !data.focus.projects.length;
   if (empty || adding) {
     return (
       <div className="screen focus" data-area="focus">
@@ -37,6 +34,6 @@ export default function FocusRegion({ path }: RegionProps) {
     );
   }
   return path[0] === 'statistics'
-    ? <Statistics data={data} thesis={thesis} today={today} projectId={path[1]} />
-    : <Today data={data} thesis={thesis} today={today} path={path} />;
+    ? <Statistics data={data} today={today} projectId={path[1]} />
+    : <Today data={data} today={today} path={path} />;
 }

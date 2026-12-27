@@ -1,11 +1,11 @@
 // What the statistics screen and the wide Today share: the four numbers and the week as a grid.
 import { addDays } from '../../core/dates';
-import { finishedBetween, finishedOn, finishingStreak, onTime, overdue, type sampleThesis } from '../../core/focus';
+import { finishedBetween, finishedOn, finishingStreak, onTime, overdue } from '../../core/focus';
 import type { AppData, DayKey, Task } from '../../core/types';
 import { Tiles } from '../rhythm/parts/Tiles';
 import { WeekGrid } from '../rhythm/parts/WeekGrid';
 import { FinishedIcon, OnTimeIcon, OverdueIcon, projectIcon, StreakIcon } from './icons';
-import { withThesis } from './rows';
+import { tasksIn } from './rows';
 
 export type Period = 30 | 90 | null;
 
@@ -29,9 +29,9 @@ export function FocusTiles({ tasks, today, period }: { tasks: Task[]; today: Day
 }
 
 /** Tasks finished for each project and day of the week. A project with no tasks has no row. */
-export function FocusGrid({ data, thesis, today, days, projectId }: { data: AppData; thesis: ReturnType<typeof sampleThesis>; today: DayKey; days: DayKey[]; projectId?: string }) {
-  const { projects, tasksOf } = withThesis(data, thesis);
-  const rows = projects
+export function FocusGrid({ data, today, days, projectId }: { data: AppData; today: DayKey; days: DayKey[]; projectId?: string }) {
+  const tasksOf = tasksIn(data);
+  const rows = data.focus.projects
     .filter((p) => (projectId ? p.id === projectId : tasksOf(p.id).length > 0))
     .map((p) => {
       const finished = tasksOf(p.id).map(finishedOn);

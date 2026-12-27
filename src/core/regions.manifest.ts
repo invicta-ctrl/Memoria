@@ -29,5 +29,5 @@ export const REGIONS: RegionDefinition[] = [
   { id: 'body', name: 'Body', icon: BarbellIcon, load: () => import('../regions/body'), badge: (d, now) => { const count = splitFor(d, dayKey(now)).length; return count ? `${count} today` : d.body.split.length ? 'Rest day' : null; } },
   { id: 'rhythm', name: 'Rhythm', icon: RepeatIcon, load: () => import('../regions/rhythm'), badge: (d, now) => { const planned = plannedOn(d, dayKey(now)).length; return planned ? `${habitsDoneOn(d, dayKey(now))}/${planned} today` : null; } },
   { id: 'focus', name: 'Focus', icon: CrosshairIcon, load: () => import('../regions/focus'), badge: (d) => (d.focus.projects.some((p) => p.track === 'kawing') ? `Kawing ${kawingActiveCount(d)}/${KAWING_ACTIVE_LIMIT}` : null) },
-  { id: 'network', name: 'Network', icon: NetworkIcon, load: () => import('../regions/network'), badge: (d) => (d.people.length > 1 ? `${d.people.length} people` : null) },
+  { id: 'network', name: 'Network', icon: NetworkIcon, load: () => import('../regions/network'), badge: (d) => (d.people.length > 1 ? `${d.people.length - 1} ${d.people.length > 2 ? 'people' : 'person'}` : null) },
 ];

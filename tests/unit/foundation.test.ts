@@ -19,10 +19,14 @@ const bare = (): AppData => {
   return { ...data, events: [], body: { ...data.body, sessions: [], fuelDays: [], weekly: [], meals: [] }, rhythm: { ...data.rhythm, habits: data.rhythm.habits.map((h) => ({ ...h, history: [] })) } };
 };
 
-/** The sample as version 1 saved it: none of what version 2 added. */
+/**
+ * The sample as version 1 saved it: none of what version 2 added. Without the devices and storage that only the sample
+ * had, so that version 9 takes nothing out; sample-leaves.test.ts has that.
+ */
 function versionOne(change: (data: AppData) => void = () => {}): string {
   const data = seed();
   change(data);
+  data.core = { ...data.core, devices: [], vault: [], telemetry: [] };
   return JSON.stringify({
     version: 1,
     data: {
@@ -67,6 +71,7 @@ describe('upgrading version 1 data', () => {
   it('upgrades what is in the database in one step, with a copy of what it was', async () => {
     const store = new MemoryStore();
     await open(store).load();
+    for (const [key, row] of store.rows) if (['core.devices', 'core.vault', 'core.telemetry'].includes(row.c)) store.rows.delete(key);
     const old = JSON.parse(versionOne()).data as AppData;
     for (const [list, rows] of [['body.sessions', old.body.sessions], ['notes', old.notes]] as const) {
       [...store.rows].filter(([, r]) => r.c === list).forEach(([key, r], i) => (rows[i] ? store.rows.set(key, { ...r, v: rows[i] }) : store.rows.delete(key)));

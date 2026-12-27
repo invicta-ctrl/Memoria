@@ -70,7 +70,6 @@ export function NoteDetail({ note }: { note: Note }) {
         <section key={block.id} className={`${block.by === 'me' ? 'hero' : 'card'} notes-entry notes-words`} aria-label={derived ? (spoken ? 'Words from your voice' : 'Derived version') : mixed ? authorLabel(block) : 'Captured words'}>
           {meta(derived ? (spoken ? authorLabel(block) : 'Derived version · not your words') : mixed ? authorLabel(block) : recorded ? 'You' : 'Captured', block.at)}
           <p className="notes-text"><Highlighted text={block.text} /></p>
-          {derived && !spoken && <p className="notes-muted">Sample example of a derived version. This app did not transcribe or generate it.</p>}
         </section>
       ))}
       {!words.length && !machine && (

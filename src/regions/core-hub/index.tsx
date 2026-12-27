@@ -1,5 +1,4 @@
-// The Brainstem sheet, opened by the Core pill. Everything about devices, storage and agents is sample data
-// until Phase 1 adds a server.
+// The Core sheet, opened by the Core pill. No agent can connect and no device is listed until Phase 1 adds a server.
 import { useState } from 'react';
 import { GroupedList, SegmentedControl, Sheet, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -32,7 +31,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
   const access = data?.core.access;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Core" description="Brainstem">
+    <Sheet open={open} onOpenChange={onOpenChange} title="Core" description="Your settings and your data">
       <p className="core-hub-error" role="alert">{error || (status.state === 'volatile' ? 'Changes are not being saved on this device and will be lost when the app closes.' : '')}</p>
       {access ? (
         <>
@@ -41,12 +40,12 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
             <p className="hero-number">{access.read && access.write ? 'Read and write' : access.read ? 'Read only' : access.write ? 'Write only' : 'Nothing'}</p>
             <p className="hero-note">No agent can connect today.</p>
           </section>
-          <GroupedList header="Agent access" footer="Takes effect only once a server exists. Your choice is kept for then.">
+          <GroupedList header="Agent access" footer="Nothing can connect yet. Your choice is kept for when it can.">
             <li className="row-item core-hub-switch">
-              <Switch label="Agent Read" description={access.read ? 'On: agents may read your records' : 'Off: agents may not read your records'} checked={access.read} onCheckedChange={(read) => void send({ type: 'agents.setAccess', read })} />
+              <Switch label="Agents may read" description={access.read ? 'On: agents may read your records' : 'Off: agents may not read your records'} checked={access.read} onCheckedChange={(read) => void send({ type: 'agents.setAccess', read })} />
             </li>
             <li className="row-item core-hub-switch">
-              <Switch label="Agent Write" description={access.write ? 'On: agents may add and change records' : 'Off: agents may not add or change records'} checked={access.write} onCheckedChange={(write) => void send({ type: 'agents.setAccess', write })} />
+              <Switch label="Agents may change" description={access.write ? 'On: agents may add and change records' : 'Off: agents may not add or change records'} checked={access.write} onCheckedChange={(write) => void send({ type: 'agents.setAccess', write })} />
             </li>
           </GroupedList>
         </>
@@ -59,7 +58,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       <Sync />
       <Copies />
       <AppControls />
-      {/* What can be acted on comes first; these lists are sample data to read. */}
+      {/* What can be acted on comes first; these lists are only to read. */}
       {data && <Status data={data} />}
     </Sheet>
   );

@@ -581,7 +581,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };
       const entries = (['read', 'write'] as const)
         .filter((key) => access[key] !== data.core.access[key])
-        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agent ${key} turned ${access[key] ? 'on' : 'off'}`, allowed: true }));
+        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agents may ${key === 'read' ? 'read' : 'change'}: ${access[key] ? 'on' : 'off'}`, allowed: true }));
       return done({ ...data, core: { ...data.core, access, audit: [...data.core.audit, ...entries].slice(-AUDIT_CAP) } });
     }
   }

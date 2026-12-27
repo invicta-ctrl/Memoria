@@ -46,10 +46,12 @@ export default function NetworkRegion({ path }: RegionProps) {
   };
 
   // Nobody but you: one line and the way to add someone, not a map of one.
-  const alone = data?.people.every((p) => p.is_self);
+  const known = data ? data.people.length - 1 : 0;
+  const alone = data && !known;
+  const me = data?.people.find((p) => p.is_self)?.id;
   const found = data ? data.people.filter((p) => ids.has(p.id) && matches(p, query)) : [];
   const flat = !can3d || view === 'flat';
-  const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.length ?? 0} people in rings around you. Every person is also in the list.`;
+  const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.filter((n) => n.ring !== 'self').length ?? 0} people in rings around you. Every person is also in the list.`;
 
   return (
     <div className="screen" data-area="network">
@@ -57,7 +59,7 @@ export default function NetworkRegion({ path }: RegionProps) {
       {alone && <EmptyState icon={NetworkIcon} title="The people in your life show here." action={<Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>Add person</Button>} />}
       {data && !alone && (
         <section className="hero network-hero" aria-label="Your people">
-          <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
+          <p className="hero-number">{known}<small>{known === 1 ? ' person' : ' people'}</small></p>
           <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
           <div className="hero-actions"><Button onClick={showMap}>Show map</Button><Button icon={PlusIcon} onClick={() => setAdding(true)}>Add person</Button></div>
         </section>
@@ -68,7 +70,7 @@ export default function NetworkRegion({ path }: RegionProps) {
           <div className="network-column">
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
             <SegmentedControl label="Show" options={[{ value: 'all', label: 'Everyone' }, { value: 'blood', label: 'Bloodlines' }]} value={filter} onChange={setFilter} />
-            <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
+            <p className="network-note num" role="status">{found.filter((p) => !p.is_self).length} of {[...ids].filter((id) => id !== me).length} people</p>
             {found.length === 0 && <EmptyState icon={SearchIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
               <GroupedList key={ring} header={RING_LABELS[ring]}>

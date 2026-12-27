@@ -110,8 +110,8 @@ test('the brain says the node count, draws the field and lists every node', asyn
 
 test('a pillar shows one count in the clusters legend and in All nodes', async ({ page }) => {
   await openApp(page, '/#/mind/brain');
-  await pick(page, 'Shape', 'Pillar clusters');
-  const legend = await page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem').locator('.num').allInnerTexts();
+  await pick(page, 'Shape', 'By area');
+  const legend = await page.getByRole('list', { name: 'Areas' }).getByRole('listitem').locator('.num').allInnerTexts();
   const all = await page.locator('.mind-all summary .mind-count').allInnerTexts();
   expect(all.map((text) => /^\d+/.exec(text)![0])).toEqual(legend);
 });
@@ -124,8 +124,8 @@ test('every quality and both shapes draw one canvas', async ({ page }) => {
     await expect(brain(page).locator('canvas')).toHaveCount(1);
   }
   await pick(page, 'Quality', 'Full');
-  await pick(page, 'Shape', 'Pillar clusters');
-  await expect(page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem')).toHaveCount(7);
+  await pick(page, 'Shape', 'By area');
+  await expect(page.getByRole('list', { name: 'Areas' }).getByRole('listitem')).toHaveCount(7);
   await checkScreen(page);
 });
 
@@ -419,7 +419,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.goto('/#/mind/brain');
     await pick(page, 'Quality', 'Full');
-    await pick(page, 'Shape', 'Pillar clusters');
+    await pick(page, 'Shape', 'By area');
     await checkScreen(page);
     await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-mind-clusters.png`, fullPage: true });
   });

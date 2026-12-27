@@ -7,7 +7,7 @@ export { expect };
 /**
  * The one place a test gets the made-up sample. The app ships none, so it is put where a release from before the
  * database saved, and the app moves it into its own database. It is built when the app first asks, so that a test's
- * own clock dates it. The offer to start clean is turned down; fresh.spec.ts tests it.
+ * own clock dates it.
  */
 export async function loadSample(context: BrowserContext): Promise<void> {
   await context.addInitScript({ path: SAMPLE_SCRIPT });
@@ -20,10 +20,6 @@ export async function loadSample(context: BrowserContext): Promise<void> {
       this.setItem(key, sample);
       return sample;
     };
-    // A blank page has no storage.
-    try {
-      localStorage.setItem('memoria:keep-sample', '1');
-    } catch { /* Nothing to keep it in. */ }
   });
 }
 

@@ -2,6 +2,7 @@
 // BASE (the shared copy as it last saw it) and the OUTBOX (the commands run since). Current is the base, then the
 // outbox, then the rows that stay here. When the server is further on, the outbox runs again on its newer copy.
 // Pure but for `round`, which goes through the adapter's `sync` and an exchange function. Loaded only with import().
+import { blankData } from './blank';
 import { applyCommand, AUDIT_CAP, type Command, type CommandResult } from './commands';
 import { isAppData, LISTS, SCHEMA_VERSION, type Ran, type Stored } from './data-adapter';
 import { dayKey, weekStart } from './dates';
@@ -11,7 +12,6 @@ import { withMap } from './mind-map';
 import { EVENT_CAP, fuelDay } from './neural-bus';
 import { assemble, difference, identity, SINGLES, type Change, type Layout, type StoredRow } from './rows';
 import { emptyMuscleSets, hardest, KAWING_ACTIVE_LIMIT, kawingActiveCount } from './rules';
-import { createSeed } from './seed-data';
 import { isLocal, MAX_DAY, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from './shared';
 import { foldTopic } from './topic-commands';
 import { foldName, linkId, topicNames } from './topics';
@@ -506,16 +506,14 @@ export function caughtUp(mine: AppData, base: Layout, since: Ran[] | Waiting[], 
 
 /* Joining: a device with no base meets a shared copy that has data */
 
-/** The sample a device started from, rebuilt from the time its Mind was made. null when that is not known. */
-export function sampleOf(data: AppData): AppData | null {
-  const at = new Date(data.mind.nodes.find((n) => n.id === 'hub:pulse')?.createdAt ?? Number.NaN);
-  return Number.isNaN(at.getTime()) ? null : createSeed(at);
+/**
+ * A blank start made at the same time as this device's. Joining compares with it, so that every record counts as the
+ * person's.
+ */
+function blankOf(data: AppData): AppData {
+  const at = new Date(data.mind.nodes.find((n) => n.id === 'hub:pulse')?.createdAt ?? 0);
+  return blankData(Number.isNaN(at.getTime()) ? new Date(0) : at);
 }
-
-/** An id the app gave: a prefix, the time in base 36, and more. */
-const APP_ID = /^[a-z]+-[0-9a-z]{8,}-/;
-/** Without a sample to compare with, these are taken to be the person's. Single values have no id. */
-const made = (row: Row) => typeof row.id !== 'string' || 'habitId' in row || APP_ID.test(row.id);
 
 type Merge = (s: Row, m: Row, a: Row | undefined, b: Row | undefined) => Row;
 
@@ -548,19 +546,18 @@ function addSets(weekly: AppData['body']['weekly'], session: WorkoutSession, sig
 }
 
 /**
- * The shared data with what is this device's own added: what the person made, and what they changed in the sample
- * it started from. Nothing shared is removed, and joining again with the result changes nothing.
+ * The shared data with what is this device's own added: what the person made and changed here. Nothing shared is
+ * removed, and joining again with the result changes nothing.
  */
-export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: AppData; mine: AppData; sampleOf?: typeof sampleOf }): AppData {
-  const [a, b] = [sample(mine), sample(shared)];
-  /** Whether the person made or changed this row, or one field of it, and not the sample. */
-  const touched = (of: AppData | null, row: Row, was: Row | undefined, field?: string) =>
-    of ? !same(field ? row[field] : row, field ? was?.[field] : was) : made(row);
-  /** Field by field: mine where it was changed here and the shared one is as the sample had it. */
+export function join({ shared, mine }: { shared: AppData; mine: AppData }): AppData {
+  const [a, b] = [blankOf(mine), blankOf(shared)];
+  /** Whether the person made or changed this row, or one field of it: whether a blank start lacks it. */
+  const touched = (row: Row, was: Row | undefined, field?: string) => !same(field ? row[field] : row, field ? was?.[field] : was);
+  /** Field by field: mine where it was changed here and the shared one is as a blank start has it. */
   const fields = (s: Row, m: Row, was: Row | undefined, theirWas: Row | undefined, skip: string[] = []) => {
     let out = s;
     for (const field of Object.keys({ ...s, ...m })) {
-      if (skip.includes(field) || same(s[field], m[field]) || !touched(a, m, was, field) || touched(b, s, theirWas, field)) continue;
+      if (skip.includes(field) || same(s[field], m[field]) || !touched(m, was, field) || touched(s, theirWas, field)) continue;
       out = { ...out, [field]: m[field] };
       if (m[field] === undefined) delete out[field];
     }
@@ -591,8 +588,8 @@ export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: Ap
       return (also === (s as unknown as Topic).also ? out : { ...out, also }) as unknown as Row;
     },
     'body.fuelDays': (s, m, was, theirWas) => {
-      if (!touched(a, m, was)) return s;
-      if (!touched(b, s, theirWas)) return m;
+      if (!touched(m, was)) return s;
+      if (!touched(s, theirWas)) return m;
       const [theirs, ours] = [s as unknown as FuelDay, m as unknown as FuelDay];
       const next = fuelDay(theirs.date, hardest(theirs.intensity, ours.intensity)!, theirs.hand ?? ours.hand) as unknown as Row;
       return same(next, s) ? s : next;
@@ -602,7 +599,7 @@ export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: Ap
   let out = shared;
   const fromMine = new Set<unknown>();
   for (const path of LISTS.filter((p) => !NOT_JOINED.includes(p))) {
-    const byId = (data: AppData | null) => new Map(data ? (listAt(data, path) as Row[]).map((r) => [identity(r), r]) : []);
+    const byId = (data: AppData) => new Map((listAt(data, path) as Row[]).map((r) => [identity(r), r]));
     const [wasMine, wasTheirs] = [byId(a), byId(b)];
     const theirs = listAt(shared, path) as Row[];
     const place = new Map(theirs.map((r, i) => [identity(r), i]));
@@ -613,7 +610,7 @@ export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: Ap
       const id = identity(row);
       const i = place.get(id);
       if (i === undefined) {
-        if (touched(a, row, wasMine.get(id))) added.push(row);
+        if (touched(row, wasMine.get(id))) added.push(row);
         continue;
       }
       const next = (merges[path] ?? fields)(theirs[i]!, row, wasMine.get(id), wasTheirs.get(id));
@@ -646,15 +643,9 @@ export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: Ap
   }
   if (weekly !== out.body.weekly) out = put(out, 'body.weekly', weekly);
 
-  const madeUp = (p: Priority, of: AppData | null) => p.title === of?.priority?.title && p.date === of.priority.date;
-  const priority = (s: Priority | null, m: Priority | null): Priority | null => {
-    if (!m || !s) return s ?? m;
-    const [mineMade, theirsMade] = [madeUp(m, a), madeUp(s, b)];
-    if (mineMade !== theirsMade) return mineMade ? s : m;
-    if (!mineMade) return m.date > s.date ? m : s;
-    return m.date === s.date ? (fields(s as unknown as Row, m as unknown as Row, a!.priority as unknown as Row, b!.priority as unknown as Row) as unknown as Priority) : s;
-  };
-  const single = (path: string) => fields(listAt(shared, path) as Row, listAt(mine, path) as Row, a ? (listAt(a, path) as Row) : undefined, b ? (listAt(b, path) as Row) : undefined);
+  // The later day's priority; on one day, the shared one.
+  const priority = (s: Priority | null, m: Priority | null): Priority | null => (m && s ? (m.date > s.date ? m : s) : s ?? m);
+  const single = (path: string) => fields(listAt(shared, path) as Row, listAt(mine, path) as Row, listAt(a, path) as Row, listAt(b, path) as Row);
   for (const path of ['settings', 'core.access']) out = put(out, path, single(path));
   out = { ...out, priority: priority(shared.priority, mine.priority) };
 

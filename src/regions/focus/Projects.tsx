@@ -42,10 +42,8 @@ export const Rows = ({ label, rows }: { label: string; rows: RowProps[] }) => (
 interface Props {
   data: AppData;
   today: DayKey;
-  /** With the sample thesis among them when it shows. */
   projects: Project[];
   tasksOf: (projectId: string) => Task[];
-  /** The thesis is read, never opened for changes. */
   openProject: (project: Project) => void;
   openTask: (task: Task) => void;
   run: Run;
@@ -92,7 +90,10 @@ export function ProjectView({ data, today, project, tasksOf, openTask, run, onAd
   const tasks = tasksOf(project.id);
   const row = (task: Task) => taskRow(task, project, today, () => openTask(task), run);
   const active = byDue(tasks.filter((t) => t.status === 'active'));
-  const aside = [...tasks.filter((t) => t.status === 'parked'), ...byFinish(tasks.filter((t) => t.status === 'done')).slice(0, 3)];
+  // The newest few finished, and the rest on request.
+  const [limit, setLimit] = useState(3);
+  const finished = byFinish(tasks.filter((t) => t.status === 'done'));
+  const aside = [...tasks.filter((t) => t.status === 'parked'), ...finished.slice(0, limit)];
   return (
     <section className="focus-block" aria-labelledby="focus-project">
       <a className="focus-back" href={href('focus', 'projects')} onClick={(e) => { e.preventDefault(); navigate(href('focus', 'projects'), { replace: true }); }}>
@@ -109,6 +110,7 @@ export function ProjectView({ data, today, project, tasksOf, openTask, run, onAd
         <>
           <Head title="Parked and finished" />
           <Rows label="Parked and finished" rows={aside.map(row)} />
+          {finished.length > limit && <Button block onClick={() => setLimit(limit + 20)}>Show more</Button>}
         </>
       )}
     </section>

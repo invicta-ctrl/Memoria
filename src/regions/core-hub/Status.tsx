@@ -46,7 +46,7 @@ function StorageLists({ items }: { items: VaultItem[] }) {
           };
         })}
       />
-      <p className="group-footer">Sample data. Names and sizes only. No vault, inbox or drive is connected.</p>
+      <p className="group-footer">Names and sizes only. No vault, inbox or drive is connected.</p>
     </section>
   );
 }
@@ -54,13 +54,12 @@ function StorageLists({ items }: { items: VaultItem[] }) {
 export function Status({ data }: { data: AppData }) {
   const { devices, vault, telemetry, audit } = data.core;
   const now = new Date();
-  // A new app has no device, storage or numbers, and shows no made-up ones. Saves from before the empty start keep theirs.
-  const sample = audit.some((entry) => entry.actor !== 'You');
+  // A new app has no device, storage or numbers, and shows no made-up ones.
   return (
     <div className="core-hub-status">
       {!devices.length && !vault.length && !telemetry.length && <p className="group-footer">Devices and storage show here once a server is connected.</p>}
       {devices.length > 0 && (
-        <GroupedList header="Devices" footer="Sample data. No device is connected.">
+        <GroupedList header="Devices" footer="No device is connected.">
           {devices.map((device) => {
             const { icon: Icon, label } = DEVICES[device.kind];
             return (
@@ -79,14 +78,14 @@ export function Status({ data }: { data: AppData }) {
       )}
       {vault.length > 0 && <StorageLists items={vault} />}
       {telemetry.length > 0 && (
-        <GroupedList header="Telemetry" footer="Sample data. Nothing is measured yet.">
+        <GroupedList header="Telemetry" footer="Nothing is measured yet.">
           {telemetry.map((metric) => (
             <GroupedRow key={metric.id} title={metric.label} trailing={<span className="num core-hub-value">{metric.value}{metric.unit && ` ${metric.unit}`}</span>} />
           ))}
         </GroupedList>
       )}
       {audit.length > 0 && (
-        <GroupedList header="Given to Agents" footer={`MCP audit log${audit.length > AUDIT_SHOWN ? `, newest ${AUDIT_SHOWN} of ${audit.length}` : ''}. ${sample ? 'Sample entries and your own switch changes' : 'Your own switch changes'}. No agent is connected.`}>
+        <GroupedList header="Given to Agents" footer={`Audit log${audit.length > AUDIT_SHOWN ? `, newest ${AUDIT_SHOWN} of ${audit.length}` : ''}. Your own switch changes. No agent is connected.`}>
           {newestFirst(audit, AUDIT_SHOWN).map((entry) => (
             <GroupedRow
               key={entry.id}
