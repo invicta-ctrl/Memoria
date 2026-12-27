@@ -33,9 +33,10 @@ export function neurons(model: string, output: unknown, sent: unknown): number {
 }
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-const reply = (body: ReviseAnswer, status = 200) => Response.json(body, { status, headers });
-const STATUS = { full: 429, busy: 503, off: 503, failed: 502 } as const;
-type Trouble = keyof typeof STATUS;
+// Full, busy, off and failed are answers too, sent as 200: a browser writes an error to its console for any other
+// status, and the app keeps the console clean. Only a body that cannot be read is refused.
+const reply = (body: ReviseAnswer) => Response.json(body, { headers });
+type Trouble = 'full' | 'busy' | 'off' | 'failed';
 class Stop extends Error {
   constructor(readonly state: Trouble) {
     super(state);
@@ -56,8 +57,8 @@ async function body(request: Request): Promise<ReviseRequest | null> {
 export async function revise(request: Request, ai: Model | undefined, allowance: Allowance): Promise<Response> {
   const sent = await body(request);
   if (!sent) return Response.json({ message: 'That could not be read.' }, { status: 400, headers });
-  if (!ai) return reply({ state: 'off' }, STATUS.off);
-  if (!allowance.take('living', RESERVE)) return reply({ state: 'full' }, STATUS.full);
+  if (!ai) return reply({ state: 'off' });
+  if (!allowance.take('living', RESERVE)) return reply({ state: 'full' });
   let spent = 0;
 
   /** One call, counted. An error's own text is not kept, since it may quote what was sent. */
@@ -121,7 +122,7 @@ export async function revise(request: Request, ai: Model | undefined, allowance:
     return reply({ state: 'done', steps: kept, careful });
   } catch (error) {
     const state = error instanceof Stop ? error.state : 'failed';
-    return reply({ state }, STATUS[state]);
+    return reply({ state });
   } finally {
     // Also gives the reserve back when nothing was run.
     allowance.add('living', Math.ceil(spent) - RESERVE);

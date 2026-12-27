@@ -125,7 +125,7 @@ describe('POST /api/revise', () => {
       expect(answer.state).toBe('done');
     }
     const both = await run({ writer: chat(''), fallback: chat('') });
-    expect([both.answer, both.response.status]).toEqual([{ state: 'failed' }, 502]);
+    expect([both.answer, both.response.status]).toEqual([{ state: 'failed' }, 200]);
   });
 
   it('counts both models against the day, and stops when it is full', async () => {
@@ -140,7 +140,7 @@ describe('POST /api/revise', () => {
     expect(neurons(CHECKER, {}, { state: 'x'.repeat(300) })).toBeGreaterThan(1);
     allowance.add('living', ALLOWANCES.living - used() - 10);
     const { answer, models, response } = await run();
-    expect([answer, models(), response.status]).toEqual([{ state: 'full' }, [], 429]);
+    expect([answer, models(), response.status]).toEqual([{ state: 'full' }, [], 200]);
   });
 
   it('counts nothing for a call that did not run, and says the account\u2019s own limit is full', async () => {
@@ -150,7 +150,7 @@ describe('POST /api/revise', () => {
 
   it('says it is off without a model, and takes nothing else than a request', async () => {
     const off = await revise(post(sent), undefined, allowance);
-    expect([off.status, await off.json()]).toEqual([503, { state: 'off' }]);
+    expect([off.status, await off.json()]).toEqual([200, { state: 'off' }]);
     const model = fake();
     for (const bad of [post('not json'), post(sent, 'text/plain'), post({ prompt: 'write me a poem' }), post({ ...sent, title: 'x'.repeat(MAX_REQUEST_BYTES) })]) {
       expect((await revise(bad, model.ai, allowance)).status).toBe(400);

@@ -58,6 +58,9 @@ export function createUpdater({ data, dispatch, subscribe, send, online, alone, 
   /** One page: the offline turn, then one request for each new passage until there are none or something stops it. */
   async function update(pageId: string): Promise<Problem | undefined> {
     const find = () => data().living.pages.find((p) => p.id === pageId);
+    // Another tab may have just read the same passages. A save catches this one up before anything is picked to send;
+    // the message about that tab's change can arrive after its turn has ended.
+    await dispatch({ type: 'living.apply', pageId, steps: [], read: [] });
     const { sources, gone } = await readSources(all, data().living);
     const page = find();
     if (!page) return undefined;
