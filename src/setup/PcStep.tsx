@@ -84,7 +84,7 @@ export function PcStep({ account, look, device, onReady, onBack, onSignIn }: Pro
       asides={[{ label: 'I Already Have an Account', onClick: onSignIn }]}
     >
       <ol className="setup-how">
-        <li><span>On your PC, open Memoria at <span className="setup-host">{window.location.host}</span> , {account.setUp ? 'sign in' : 'make your account'} and turn on sync.</span></li>
+        <li><span>On your PC, open Memoria at <span className="setup-host">{window.location.host}</span>, {account.setUp ? 'sign in' : 'make your account'} and turn on sync.</span></li>
         <li><span>That links your PC to your own private cloud.</span></li>
         <li><span>Then turn on sync here too, and your {thing} stays in step with it.</span></li>
       </ol>
