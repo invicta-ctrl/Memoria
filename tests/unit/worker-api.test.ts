@@ -382,7 +382,11 @@ describe('the desktop app', () => {
   it('is given a token and no cookie, and no website is', async () => {
     const app = memoria();
     await app.own();
-    for (const origin of [null, 'tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']) expect(await token(app, origin)).toMatch(/^[\w-]{43}$/);
+    for (const origin of [null, 'http://tauri.localhost']) expect(await token(app, origin)).toMatch(/^[\w-]{43}$/);
+    // Only the origin the Windows app really has: not the other schemes, and not the same name on another port.
+    for (const origin of ['tauri://localhost', 'https://tauri.localhost', 'http://tauri.localhost:8080', 'http://localhost:5173']) {
+      expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin, headers: desktop })).status, origin).toBe(403);
+    }
     const browser = await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, headers: desktop });
     expect([browser.body.token, browser.cookie.startsWith('__Host-memoria=')]).toEqual([undefined, true]);
     expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin: 'https://elsewhere.example.com', headers: desktop })).status).toBe(403);
@@ -395,7 +399,8 @@ describe('the desktop app', () => {
     const sent = await token(app);
     const auth = { Authorization: `Bearer ${sent}` };
     expect((await app.ask('/api/session', { origin: null, headers: auth })).status).toBe(200);
-    expect((await app.ask('/api/session', { origin: 'tauri://localhost', headers: auth })).status).toBe(200);
+    expect((await app.ask('/api/session', { origin: 'http://tauri.localhost', headers: auth })).status).toBe(200);
+    expect((await app.ask('/api/session', { origin: 'tauri://localhost', headers: auth })).status).toBe(403);
     const sync = { device: 'device-one', epoch: null, since: 0, version: 8 };
     expect((await app.ask('/api/sync', { body: sync, origin: null, headers: auth })).status).toBe(200);
     const live = await app.ask('/api/sync/live?device=device-one', { origin: 'https://elsewhere.example.com', headers: { ...auth, Upgrade: 'websocket' } });
@@ -614,11 +619,11 @@ describe('a flood from many addresses', () => {
     }
     expect(used.written).toBeLessThan(1_500);
     expect(used.listed).toBeLessThan(1_000);
-    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:')).length).toBeLessThanOrEqual(301);
-    // A request that is refused writes nothing.
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked'))).toHaveLength(302);
+    // Past the day's rows, a new connection leaves nothing behind, and a refused request writes nothing.
     const before = used.written;
     for (let i = 0; i < 100; i += 1) {
-      expect((await app.code(OTHER, 'signin', at(20_000 + i))).status).toBe(429);
+      expect((await app.code(OTHER, 'signin', at(20_000 + i))).status).toBe(200);
       expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(20_000 + i) })).status).toBe(429);
     }
     expect(used.written).toBe(before);
@@ -628,6 +633,29 @@ describe('a flood from many addresses', () => {
     later(3600);
     expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(30_001) })).status).toBe(200);
   }, 60_000);
+
+  it('leaves the owner, on a connection never seen before, a sign-in code at the first try', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    const used = counting(app);
+    mails = [];
+    for (let i = 0; i < 10_000; i += 1) expect((await app.code(`someone${i}@example.com`, 'signin', at(i))).status).toBe(200);
+    expect((await app.code(EMAIL, 'signin', at(50_000))).status).toBe(200);
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL]]);
+    expect(used.written).toBeLessThan(1_000);
+  }, 60_000);
+
+  it('counts a new IPv6 connection by its /48', async () => {
+    const app = memoria();
+    const v6 = (i: number) => ({ headers: { 'CF-Connecting-IP': `2001:db8:1:${i.toString(16)}::1` } });
+    for (let i = 0; i < LIMITS.codesADayEach; i += 1) {
+      expect((await app.code(EMAIL, 'create', v6(i))).status).toBe(200);
+      later(60);
+    }
+    expect((await app.code(EMAIL, 'create', v6(100))).status).toBe(429);
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:'))).toEqual(['asked:2001:db8:1']);
+    expect((await app.code(EMAIL, 'create', { headers: { 'CF-Connecting-IP': '2001:db8:2::1' } })).status).toBe(200);
+  });
 
   it('cleans old rows once a day, not on every request', async () => {
     const app = memoria();
