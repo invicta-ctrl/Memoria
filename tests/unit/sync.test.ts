@@ -8,6 +8,7 @@ import { withMap } from '../../src/core/mind-map';
 import { lead } from '../../src/core/notes';
 import { assemble, identity } from '../../src/core/rows';
 import { kawingActiveCount } from '../../src/core/rules';
+import { readBackup } from '../../src/core/backup';
 import { blankData } from '../../src/core/blank';
 import { createSeed } from '../fixtures/sample';
 import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
@@ -872,6 +873,54 @@ describe('the sample and the shared copy (version 10)', () => {
     expect(shared.focus.tasks.map((t) => t.title)).toEqual(['my task, shared by the version before']);
     expect([shared.sleep, shared.body.sessions, shared.core.devices, shared.priority]).toEqual([[], [], [], null]);
     expect((await one.data()).people.map((p) => p.id)).toEqual(['me']);
+  });
+});
+
+describe('the older shared copy, kept as it was', () => {
+  /** A server that the version before filled from the sample, with one of its tasks renamed there. */
+  async function filled() {
+    const hub = server();
+    const old = device(hub);
+    await old.run(retitle('task-mste', 'renamed on a phone that is now lost'));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
+    return hub;
+  }
+  const blank = () => blankData(new Date(NOW.getTime() + 3 * DAY));
+  const copies = (d: Device) => d.store.asides.filter((a) => a.reason === 'upgraded');
+
+  it('is set aside, once, before anything is taken out of it', async () => {
+    const hub = await filled();
+    const one = device(hub, { seed: blank });
+    // The first push does not get through, so the next round meets the old copy again.
+    hub.lose = null;
+    await expect(one.sync((request) => (request.push ? Promise.reject(new Error('offline')) : hub.exchange(request)))).rejects.toThrow('offline');
+    expect(copies(one)).toHaveLength(1);
+    await level(hub, one);
+    expect(JSON.stringify(hub.rows())).not.toContain('renamed on a phone');
+    expect(copies(one)).toHaveLength(1);
+    const read = readBackup(copies(one)[0]!.text);
+    expect(read.ok && JSON.parse(copies(one)[0]!.text).version).toBe(SCHEMA_VERSION - 1);
+    expect(copies(one)[0]!.text).toContain('renamed on a phone that is now lost');
+  });
+
+  it('is not upgraded when the copy cannot be kept', async () => {
+    const hub = await filled();
+    const one = device(hub, { seed: blank });
+    const head = hub.head();
+    one.store.setAside = async () => { throw new Error('full'); };
+    expect(await one.sync()).toEqual({ ok: false, reason: 'volatile' });
+    expect(hub.head()).toBe(head);
+    expect(JSON.stringify(hub.rows())).toContain('renamed on a phone');
+  });
+
+  it('is not kept when the upgrade takes nothing out', async () => {
+    const hub = server();
+    const old = device(hub, { seed: () => blankData(NOW) });
+    await old.run(note('nothing of any sample'));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
+    const one = device(hub, { seed: blank });
+    await level(hub, one);
+    expect(copies(one)).toEqual([]);
   });
 });
 

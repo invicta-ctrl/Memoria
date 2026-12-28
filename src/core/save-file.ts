@@ -1,7 +1,11 @@
 // Hands a file to the person: the share sheet on a phone or tablet, where it can go to Files, and a download elsewhere.
+import { dayKey } from './dates';
 
 /** The kept copy of data that could not be read, as it was, so that someone can look into it. */
 export const saveDamaged = (text: string) => saveFile('memoria-unreadable-copy.json', text, 'application/json');
+
+/** A kept whole copy, as it was, dated by when it was kept. */
+export const saveKept = (text: string, at: string) => saveFile(`memoria-kept-copy-${dayKey(new Date(at))}.json`, text, 'application/json');
 
 /** False when the person closed the share sheet. */
 export async function saveFile(name: string, content: BlobPart, type: string): Promise<boolean> {

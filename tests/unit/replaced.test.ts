@@ -1,5 +1,6 @@
 // The kept copies behind "Replaced copies": listed, read, put back as new changes, and dismissed with a way back.
 import { describe as group, expect, it, vi } from 'vitest';
+import { readBackup } from '../../src/core/backup';
 import type { Command } from '../../src/core/commands';
 import { DeviceAdapter } from '../../src/core/data-adapter';
 import type { KeptAside } from '../../src/core/device-store';
@@ -74,5 +75,17 @@ group('the kept copies', () => {
     const broken = describe(kept('unreadable', 'not json at all'), null, none);
     expect(broken).toMatchObject({ title: 'Saved data that could not be read', unreadable: 'not json at all', text: 'not json at all' });
     expect(broken.restore).toBeUndefined();
+  });
+
+  it('say when restoring one would leave something of it out', () => {
+    const sample = seed();
+    const before = describe(kept('upgraded', { version: 9, data: sample }), seed(), none);
+    expect(before.loses).toBe(true);
+    // Made since the sample left, or holding none of it: a restore brings everything back.
+    expect(describe(kept('replaced', { version: 10, data: sample }), seed(), none).loses).toBe(false);
+    const own = { ...sample, core: { ...sample.core, devices: [], vault: [], telemetry: [] } };
+    expect(describe(kept('upgraded', { version: 9, data: own }), seed(), none).loses).toBe(false);
+    expect(readBackup(JSON.stringify({ version: 9, data: sample }))).toMatchObject({ ok: true, loses: true });
+    expect(readBackup(JSON.stringify({ version: 10, data: sample }))).toMatchObject({ ok: true, loses: false });
   });
 });

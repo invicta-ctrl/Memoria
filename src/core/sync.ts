@@ -7,7 +7,7 @@ import { applyCommand, AUDIT_CAP, type Command, type CommandResult } from './com
 import { isAppData, LISTS, SCHEMA_VERSION, type Ran, type Stored } from './data-adapter';
 import { dayKey, weekStart } from './dates';
 import type { Aside, Paused, SyncRecord, Waiting } from './device-store';
-import { migrate } from './migrate';
+import { migrate, takesOut } from './migrate';
 import { withMap } from './mind-map';
 import { EVENT_CAP, fuelDay } from './neural-bus';
 import { assemble, difference, identity, SINGLES, type Change, type Layout, type StoredRow } from './rows';
@@ -895,6 +895,8 @@ export interface LocalSync {
   confirm(taken: { device: string; seq: number; epoch: string; since: number; base: Layout; paused?: Paused[] }): Promise<void>;
   /** Puts a rebased or joined result in place, unless something changed since `rev`. */
   take(taken: Taken): Promise<boolean>;
+  /** Keeps a copy of the shared data as it was before an upgrade, unless the same one is kept already. */
+  keep(text: string): Promise<void>;
 }
 
 /** `paused`: the names of what is too large to send, empty for one without a name. */
@@ -984,6 +986,22 @@ function readShared(layout: Layout, version: number): AppData | null {
   }
 }
 
+/**
+ * Keeps an older shared copy as it was, before this version takes anything out of it: what is in it may be nowhere
+ * else. False when it could not be kept, and then the copy is left alone.
+ */
+async function keepOld(local: LocalSync, layout: Layout, version: number): Promise<boolean> {
+  if (version >= SCHEMA_VERSION) return true;
+  const data = dataOf(layout);
+  if (!takesOut(version, data)) return true;
+  try {
+    await local.keep(JSON.stringify({ version, data }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A device's own data as a backup file, to copy aside before it joins. */
 const copy = (data: AppData) => JSON.stringify({ version: SCHEMA_VERSION, savedAt: new Date().toISOString(), data } satisfies Stored);
 
@@ -1042,6 +1060,7 @@ export async function round(local: LocalSync, exchange: Exchange): Promise<Round
       if (answer.head) {
         const shared = readShared(theirs, answer.version);
         if (!shared) return { ok: false, reason: 'damaged' };
+        if (!(await keepOld(local, theirs, answer.version))) return { ok: false, reason: 'volatile' };
         // A paused record is this device's own to the last field, whatever the join makes of it.
         const own = restore(join({ shared, mine: data }), { paused, was: null, theirs: shared, mine: data, times: timesOf(changes), lost: [] });
         joined = own.data;
@@ -1079,6 +1098,7 @@ export async function round(local: LocalSync, exchange: Exchange): Promise<Round
     const theirs = advance(base ?? empty, changes);
     const shared = readShared(theirs, answer.version);
     if (!shared) return { ok: false, reason: 'damaged' };
+    if (!(await keepOld(local, theirs, answer.version))) return { ok: false, reason: 'volatile' };
     // What the server took from here is no other device's change, so it counts as known before the rest.
     const was = base && rerun(dataOf(base), record.outbox.filter((w) => !outbox.includes(w)));
     const paused = together(record.paused ?? [], base ? offered.paused : oversized(layout, record.paused ?? []));
