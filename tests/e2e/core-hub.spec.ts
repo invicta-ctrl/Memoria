@@ -9,11 +9,12 @@ async function openCore(page: Page) {
   return dialog(page);
 }
 
-test('devices, storage and telemetry are labelled as sample data', async ({ page }) => {
+test('devices and storage are labelled as sample data, and no sample numbers pose as the PC’s', async ({ page }) => {
   const sheet = await openCore(page);
-  for (const name of ['Primus', 'Omnitrix', 'Requests today']) await expect(sheet.getByText(name, { exact: true })).toBeVisible();
+  for (const name of ['Primus', 'Omnitrix']) await expect(sheet.getByText(name, { exact: true })).toBeVisible();
   await expect(sheet.getByText('Sample data. No device is connected.')).toBeVisible();
-  await expect(sheet.getByText('Sample data. Nothing is measured yet.')).toBeVisible();
+  await expect(sheet.getByText('Your PC has not reported yet. Its status shows here once it does.')).toBeVisible();
+  await expect(sheet.getByText('Requests today')).toHaveCount(0);
 
   await expect(sheet.getByText('Sample vault')).toBeVisible();
   await sheet.getByRole('tab', { name: 'Inbox' }).click();

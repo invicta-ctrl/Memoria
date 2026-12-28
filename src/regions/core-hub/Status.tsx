@@ -1,9 +1,10 @@
-// What is connected, stored and shared: devices, storage, telemetry and the audit log.
+// What is connected, stored and shared: the PC as it reports, devices, storage and the audit log.
 import { useState } from 'react';
 import { GroupedList, GroupedRow, Pill, SegmentedTabs } from '../../components';
 import { DesktopIcon, PhoneIcon, WatchIcon, type IconType } from '../../components/icons';
 import type { AppData, Device, VaultItem } from '../../core/types';
 import { ago, batteryLow, formatSize, newestFirst } from './logic';
+import { PcStatus } from './Telemetry';
 
 const AREAS: { value: VaultItem['area']; label: string }[] = [
   { value: 'vault', label: 'Vault' },
@@ -52,10 +53,11 @@ function StorageLists({ items }: { items: VaultItem[] }) {
 }
 
 export function Status({ data }: { data: AppData }) {
-  const { devices, vault, telemetry, audit } = data.core;
+  const { devices, vault, audit } = data.core;
   const now = new Date();
   return (
     <div className="core-hub-status">
+      <PcStatus />
       <GroupedList header="Devices" footer="Sample data. No device is connected.">
         {devices.map((device) => {
           const { icon: Icon, label } = DEVICES[device.kind];
@@ -73,11 +75,6 @@ export function Status({ data }: { data: AppData }) {
         })}
       </GroupedList>
       <StorageLists items={vault} />
-      <GroupedList header="Telemetry" footer="Sample data. Nothing is measured yet.">
-        {telemetry.map((metric) => (
-          <GroupedRow key={metric.id} title={metric.label} trailing={<span className="num core-hub-value">{metric.value}{metric.unit && ` ${metric.unit}`}</span>} />
-        ))}
-      </GroupedList>
       <GroupedList header="Given to Agents" footer={`MCP audit log${audit.length > AUDIT_SHOWN ? `, newest ${AUDIT_SHOWN} of ${audit.length}` : ''}. Sample entries and your own switch changes. No agent is connected.`}>
         {newestFirst(audit, AUDIT_SHOWN).map((entry) => (
           <GroupedRow

@@ -11,6 +11,16 @@ export function ago(iso: string, now: Date): string {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
+/** How long something went on. */
+export function lasted(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return 'under a minute';
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  const days = Math.floor(minutes / 1440);
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 /** At or under 20 %, where phones warn too. */
 export const batteryLow = (pct: number) => pct <= 20;
 
