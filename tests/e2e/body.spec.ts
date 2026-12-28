@@ -1014,7 +1014,7 @@ test('the 3D body takes the place of the pictures, and the running one can be he
   });
   await openApp(page, '/#/body/train');
   await expect(page.locator('.bodies[data-motion="pair"][data-live] canvas')).toHaveCount(1, { timeout: 15_000 });
-  await page.getByText('Runs', { exact: true }).click();
+  await page.locator('.body-filters label').filter({ hasText: 'Runs' }).click();
   await expect(page.locator('.bodies[data-motion="run"][data-live] canvas')).toHaveCount(1, { timeout: 15_000 });
   const hold = page.getByRole('button', { name: 'Hold still' });
   await hold.click();
@@ -1023,7 +1023,7 @@ test('the 3D body takes the place of the pictures, and the running one can be he
 
 test('without a graphics chip the pictures of the body stay, and nothing offers to stop them', async ({ page }) => {
   await openApp(page, '/#/body/train');
-  await page.getByText('Runs', { exact: true }).click();
+  await page.locator('.body-filters label').filter({ hasText: 'Runs' }).click();
   await expect(page.getByRole('img', { name: 'Running figure.' })).toBeVisible();
   await expect(page.locator('.bodies canvas')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Hold still' })).toBeHidden();
