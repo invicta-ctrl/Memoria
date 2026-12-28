@@ -473,9 +473,22 @@ function aimsOf(command: Command, now: Date): Aim[] {
     case 'sleep.log':
       return [aim('sleep', day, ['hours', 'quality'])];
     case 'meal.edit':
-      return [aim('body.meals', command.mealId, ['name', 'kcal', 'proteinG', 'date'])];
+      return [aim('body.meals', command.mealId, ['name', 'kcal', 'proteinG', 'carbsG', 'fatG', 'slot', 'date'])];
     case 'meal.remove':
       return [deletion('body.meals', command.mealId)];
+    case 'food.save':
+      return command.food.id ? [aim('body.usuals', command.food.id, ['name', 'kcal', 'proteinG', 'carbsG', 'fatG'])] : [];
+    case 'food.remove':
+      return [deletion('body.usuals', command.foodId)];
+    case 'kitchen.set':
+      // Field by field, so that ticking a thing off on one device keeps the price typed on another.
+      return command.items.flatMap(({ id, ...patch }) => Object.keys(patch).map((field) => ({
+        ...aim('body.kitchen', id, [field]),
+        without: (c: Command) => {
+          const items = (c as typeof command).items.map((item) => (item.id === id ? (Object.fromEntries(Object.entries(item).filter(([key]) => key !== field)) as typeof item) : item)).filter((item) => Object.keys(item).length > 1);
+          return items.length ? { ...(c as typeof command), items } : null;
+        },
+      })));
     case 'workout.edit':
       return [aim('body.sessions', command.sessionId, ['title', 'sets', 'run', 'durationMin', 'effort', 'note', 'date'])];
     case 'workout.remove':
@@ -570,7 +583,7 @@ function apply(data: AppData, command: Command, now: Date, ids: string[]): Comma
   }
 }
 
-const REMOVALS: Command['type'][] = ['task.remove', 'meal.remove', 'workout.remove', 'exercise.remove', 'routine.delete', 'note.undoCapture', 'link.undo', 'topic.scatter'];
+const REMOVALS: Command['type'][] = ['task.remove', 'meal.remove', 'food.remove', 'workout.remove', 'exercise.remove', 'routine.delete', 'note.undoCapture', 'link.undo', 'topic.scatter'];
 /** `data` with these commands run on it again. */
 const rerun = (data: AppData, commands: Waiting[]): AppData =>
   commands.reduce((held, { command, now, ids }) => {
@@ -702,7 +715,7 @@ export function sampleOf(data: AppData): AppData | null {
 /** An id the app gave: a prefix, the time in base 36, and more. */
 const APP_ID = /^[a-z]+-[0-9a-z]{8,}-/;
 /** Without a sample to compare with, these are taken to be the person's. Single values have no id. */
-const made = (row: Row) => typeof row.id !== 'string' || 'habitId' in row || APP_ID.test(row.id);
+const made = (row: Row) => typeof row.id !== 'string' || 'habitId' in row || ['have', 'buy', 'pricePerKg', 'no'].some((field) => field in row) || APP_ID.test(row.id);
 
 type Merge = (s: Row, m: Row, a: Row | undefined, b: Row | undefined) => Row;
 

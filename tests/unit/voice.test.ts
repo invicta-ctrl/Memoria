@@ -98,7 +98,7 @@ describe('saved data version 8', () => {
   const seven = () => apply(seed(), { type: 'note.capture', text: 'typed under the recording', source: 'voice', durationSec: 9 });
 
   it('reads version 7 and changes nothing in it', () => {
-    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([8, 8]);
+    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([9, 9]);
     const before = seven();
     expect(migrate(7, before)).toEqual(before);
     expect(readBackup(JSON.stringify({ version: 7, data: before }))).toMatchObject({ ok: true, data: before });
@@ -113,13 +113,13 @@ describe('saved data version 8', () => {
     const { data, status } = await open().load();
     expect(status).toEqual({ state: 'ok' });
     expect(data.notes).toEqual(notes);
-    expect(store.now).toMatchObject({ version: 8 });
+    expect(store.now).toMatchObject({ version: 9 });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
   });
 
   it('carries a recording without words through a copy, under the new number', () => {
     const { data } = recorded();
     expect(readBackup(JSON.stringify({ version: 8, data }))).toMatchObject({ ok: true, data });
-    expect(readBackup(JSON.stringify({ version: 9, data }))).toMatchObject({ ok: false, message: expect.stringContaining('newer version') });
+    expect(readBackup(JSON.stringify({ version: 10, data }))).toMatchObject({ ok: false, message: expect.stringContaining('newer version') });
   });
 });

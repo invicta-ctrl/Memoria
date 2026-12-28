@@ -388,6 +388,7 @@ export function createSeed(now: Date): AppData {
       plan: [],
       sessions,
       usuals: USUALS,
+      kitchen: [],
       ...buildFuel(today, sessions, now),
       weekly: buildWeekly(today, sessions),
       monthly: [-3, -2, -1].map((offset, i) => ({ month: monthKey(today, offset), heightCm: 170, weightKg: 70 - i * 0.6, morph: { bodyFat: 0.46 - i * 0.04, shoulders: 0.48 + i * 0.04, waist: 0.5 - i * 0.03, muscle: 0.44 + i * 0.05 } })),

@@ -219,7 +219,7 @@ describe('saved data', () => {
   it('gives the sample habits their icons, amounts and days, and changes no history', () => {
     const before = old();
     const next = migrate(5, before)!;
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     expect(isAppData(next)).toBe(true);
     expect(next.rhythm.logs).toEqual([]);
     expect(next.rhythm.habits.map((h) => h.history)).toEqual(before.rhythm.habits.map((h) => h.history));

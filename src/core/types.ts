@@ -29,7 +29,14 @@ export interface Settings {
   heatAdjust: boolean;
   heatIndexC: number;
   restSeconds: number;
+  /** 0 while no food targets are set, as in a new app. */
   proteinTargetG: number;
+  /** The person's own calories for each kind of day. Without them, 1500, 1750 and 2000. */
+  kcalTargets?: Record<DayIntensity, number>;
+  /** The most to spend on one serving, in pesos. */
+  servingBudget?: number;
+  /** Kinds of food that are never suggested. */
+  avoid?: FoodKind[];
   /** When a copy was last saved outside the app. */
   copiedAt?: IsoDateTime;
 }
@@ -153,11 +160,21 @@ export interface WorkoutSession {
   intensity: DayIntensity;
 }
 
+/** Kinds of food a person may have to stay away from. */
+export const FOOD_KINDS = ['pork', 'beef', 'chicken', 'fish', 'shellfish', 'egg', 'milk', 'soy', 'wheat', 'peanut'] as const;
+export type FoodKind = (typeof FOOD_KINDS)[number];
+
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export type MealSlot = (typeof MEAL_SLOTS)[number];
+
+/** A food of the person's own, by the serving. One tap logs it. */
 export interface MealUsual {
   id: string;
   name: string;
   kcal: number;
   proteinG: number;
+  carbsG?: number;
+  fatG?: number;
 }
 
 export interface MealEntry {
@@ -167,7 +184,27 @@ export interface MealEntry {
   name: string;
   kcal: number;
   proteinG: number;
+  carbsG?: number;
+  fatG?: number;
+  /** Missing on meals from before it was asked. */
+  slot?: MealSlot;
   usualId?: string;
+  /** The recipe it was cooked from. */
+  recipeId?: string;
+}
+
+/** What the person said about one ingredient, one recipe (`recipe:<id>`) or one learned pattern (`usual:<slot>`). */
+export interface KitchenItem {
+  id: string;
+  /** At home since that day. */
+  have?: DayKey;
+  /** On the shopping list. */
+  buy?: boolean;
+  /** What the person last paid, in pesos for a kilogram, and when. */
+  pricePerKg?: number;
+  pricedOn?: DayKey;
+  /** The last day it was turned down. */
+  no?: DayKey;
 }
 
 export type FuelTarget = 1500 | 1750 | 2000;
@@ -238,6 +275,7 @@ export interface BodyState {
   plan: PlanMark[];
   sessions: WorkoutSession[];
   usuals: MealUsual[];
+  kitchen: KitchenItem[];
   meals: MealEntry[];
   fuelDays: FuelDay[];
   weekly: WeeklyBodySnapshot[];
