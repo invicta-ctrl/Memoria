@@ -16,6 +16,8 @@ test.describe('an old save', () => {
   test('what was saved before the database moves in, and the old copy stays', async ({ page }) => {
     const data = createSeed(new Date());
     data.notes[0]!.blocks[0]!.text = 'Written before the move';
+    // Without what only the sample had, so that nothing is taken out on the way; sample-leaves.test.ts has that.
+    data.core = { ...data.core, devices: [], vault: [], telemetry: [] };
     const old = JSON.stringify({ version: 3, data });
     await page.addInitScript((raw) => { if (!localStorage.getItem('memoria:data')) localStorage.setItem('memoria:data', raw); }, old);
     await openApp(page, '/#/notes');

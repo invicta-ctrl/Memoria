@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, buttonVariants, EmptyState, Sheet } from '../../components';
 import { CrosshairIcon, PlusIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
-import { href } from '../../core/router';
+import { href, navigate } from '../../core/router';
 import { useToday } from '../../core/use-today';
 import { ProjectForm } from './ProjectForm';
 import { Statistics } from './Statistics';
@@ -17,10 +17,17 @@ import './focus.css';
 export default function FocusRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
-  // #/focus/new, from the Add sheet, asks for the form at once.
-  const [adding, setAdding] = useState(path[0] === 'new');
-  const empty = data && !data.focus.projects.length;
-  if (empty || adding) {
+  // With no project, a first one is asked for here, and by #/focus/new too: a task needs a project to hold it.
+  // The form stays until it is done, though the project is there before its first task is.
+  const [adding, setAdding] = useState(false);
+  const none = !!data && !data.focus.projects.length;
+  const asked = path[0] === 'new';
+  useEffect(() => { if (none && asked) setAdding(true); }, [none, asked]);
+  const close = () => {
+    setAdding(false);
+    if (asked) navigate(href('focus'), { replace: true });
+  };
+  if (none || adding) {
     return (
       <div className="screen focus" data-area="focus">
         <h1>Focus</h1>
@@ -29,7 +36,7 @@ export default function FocusRegion({ path }: RegionProps) {
             ? <a className={buttonVariants({ variant: 'primary' })} href={href('focus')}>Back to Focus</a>
             : <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>New project</Button>
         } />
-        <Sheet open={adding} onOpenChange={setAdding} title="New project"><ProjectForm onAdded={() => setAdding(false)} /></Sheet>
+        <Sheet open={adding} onOpenChange={(next) => { if (!next) close(); }} title="New project"><ProjectForm onAdded={close} /></Sheet>
       </div>
     );
   }

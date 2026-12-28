@@ -133,7 +133,7 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await page.goto('/#/pulse');
   await page.getByRole('button', { name: 'Log sleep' }).first().click();
   await page.getByLabel('Hours slept last night').fill('7');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Log sleep', exact: true }).last().click();
   await expect(page.getByRole('region', { name: 'Sleep' })).toContainText('Last night');
 
   // A task, in the project made above.

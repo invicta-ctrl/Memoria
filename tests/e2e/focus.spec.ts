@@ -215,7 +215,7 @@ test('finishing by keyboard keeps the focus with the row, the last one too', asy
   await expect(button(page, 'Surveying mock exam: done, open')).toBeFocused();
 });
 
-test('with no project to add to, the form says so instead of failing', async ({ page }) => {
+test('with no project, Focus says so and a new task starts with the project', async ({ page }) => {
   await open(page);
   // As a restored copy without projects would be.
   await page.evaluate(() => new Promise<void>((resolve) => {
@@ -236,10 +236,9 @@ test('with no project to add to, the form says so instead of failing', async ({ 
     };
   }));
   await page.reload();
-  await button(page, 'New task').first().click();
-  const form = page.getByRole('dialog', { name: 'New task' });
-  await expect(form).toContainText('There are no projects to add to. Restoring a copy from Core brings them back.');
-  await expect(form.getByRole('button', { name: 'Add task' })).toHaveCount(0);
+  await expect(page.getByText('Your projects and their next steps show here.')).toBeVisible();
+  await page.goto('/#/focus/new');
+  await expect(page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: 'Add project' })).toBeVisible();
   await checkScreen(page);
 });
 

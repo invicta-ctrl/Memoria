@@ -125,7 +125,8 @@ test('every quality and both shapes draw one canvas', async ({ page }) => {
   }
   await pick(page, 'Quality', 'Full');
   await pick(page, 'Shape', 'By area');
-  await expect(page.getByRole('list', { name: 'Areas' }).getByRole('listitem')).toHaveCount(7);
+  // One per area that holds something, as the list below has.
+  await expect(page.getByRole('list', { name: 'Areas' }).getByRole('listitem')).toHaveCount(await page.locator('.mind-all summary').count());
   await checkScreen(page);
 });
 
