@@ -113,7 +113,7 @@ function memoria(env: Record<string, string> = MOCK_ENV, base = HERE) {
     later(LIMITS.codeAgain);
     return { cookie: made.cookie, recovery: made.body.recovery as string };
   };
-  return { ask, code, last, own, kv: ctx.storage.kv, env: all, object };
+  return { ask, code, last, own, kv: ctx.storage.kv, env: all, object, waiting };
 }
 
 describe('the mock code', () => {
@@ -713,9 +713,10 @@ describe('guessing codes', () => {
     const app = memoria(LIVE_ENV, LIVE);
     const { recovery } = await app.own();
     for (let i = 0; i < times; i += 1) {
-      // A code dies after five wrong tries, so a new one is asked for now and then.
+      // A code dies after five wrong tries, so new ones are asked for now and then: the two kinds share the day's limit.
       if (i % 4 === 0) {
         await app.code(EMAIL, 'signin', from(100 + i));
+        await app.code(EMAIL, 'recover', from(150 + i));
         later(61);
       }
       expect((await guess(app, email, i, i % 2 ? '/api/recover' : '/api/session')).status).toBe(401);
@@ -749,16 +750,100 @@ describe('guessing codes', () => {
     expect(await signsIn(app, app.last())).toBe(200);
   });
 
-  it('counts each address by itself, the same for one that is not the owner’s', async () => {
+  it('counts only a try that a waiting code was compared with', async () => {
     const app = memoria(LIVE_ENV, LIVE);
     await app.own();
-    for (let i = 0; i < 12; i += 1) await guess(app, OTHER, i);
+    // No code is waiting, for the owner's address or another: nothing is used up and nothing is written.
+    for (let i = 0; i < 12; i += 1) await guess(app, i % 2 ? OTHER : EMAIL, i);
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('bad:'))).toEqual([]);
     mails = [];
     await app.code(EMAIL, 'signin', from(201));
     expect(await signsIn(app, app.last())).toBe(200);
+  });
+
+  it('keeps one row, without the address, for the one that had a code', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    await app.code(EMAIL, 'signin', from(100));
+    await guess(app, EMAIL, 1);
+    await guess(app, OTHER, 2);
     const rows = [...app.kv.map.keys()].filter((k) => k.startsWith('bad:'));
     expect(rows).toHaveLength(1);
     expect(rows.join()).not.toContain('@');
+  });
+
+  it('answers the owner’s address and another alike, before the limit and after it', async () => {
+    const { app } = await guessed(10);
+    const seen = async (email: string, i: number) => {
+      later(61);
+      const tried = await guess(app, email, i);
+      const asked = await app.code(email, 'signin', from(i + 50));
+      return [tried, asked].map((r) => ({ status: r.status, body: r.body, headers: [...r.response.headers] }));
+    };
+    expect(await seen(EMAIL, 60)).toEqual(await seen(OTHER, 61));
+  });
+
+  it('tells the owner once a day that codes are off', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    mails = [];
+    for (let i = 0; i < 14; i += 1) {
+      if (i % 4 === 0) {
+        await app.code(EMAIL, 'signin', from(100 + i));
+        later(61);
+      }
+      await guess(app, EMAIL, i);
+    }
+    const told = mails.filter((m) => !m.text.includes('Your code is'));
+    expect(told).toHaveLength(1);
+    expect(told[0]!.to).toEqual([EMAIL]);
+    expect(told[0]!.text).toContain('Too many wrong codes were tried');
+    expect(told[0]!.text).toContain('off until tomorrow');
+    expect(told[0]!.text).toContain('passphrase');
+  });
+
+  it('does not tell past the day’s emails', async () => {
+    const { app } = await guessed(9);
+    app.kv.put('mail:day', { period: new Date().toISOString().slice(0, 10), count: LIMITS.emailsADay });
+    mails = [];
+    await guess(app, EMAIL, 70);
+    expect(mails).toEqual([]);
+  });
+});
+
+describe('a client that goes away', () => {
+  /** How much is keeping the Worker running at the moment the object is asked to make the change. */
+  const heldAt = (app: ReturnType<typeof memoria>, method: 'setEmail' | 'recover' | 'signIn') => {
+    const object = app.object as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const real = object[method]!.bind(object);
+    const seen = { held: -1 };
+    object[method] = (...args) => ((seen.held = app.waiting.length), real(...args));
+    return seen;
+  };
+
+  it('cannot stop the old address being told: the change and the notice are kept running together', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { cookie } = await app.own();
+    await app.code(NEW, 'add', { cookie });
+    const code = app.last();
+    const seen = heldAt(app, 'setEmail');
+    mails = [];
+    await app.ask('/api/email', { method: 'PUT', body: { email: NEW, code, key: KEY }, cookie });
+    expect(seen.held).toBeGreaterThan(0);
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL]]);
+  });
+
+  it('cannot stop the notice after a recovery or a sign-in either', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { recovery } = await app.own();
+    const signing = heldAt(app, 'signIn');
+    await app.ask('/api/session', { body: { username: EMAIL, key: KEY } });
+    expect(signing.held).toBeGreaterThan(0);
+    const recovering = heldAt(app, 'recover');
+    mails = [];
+    await app.ask('/api/recover', { body: { code: recovery, key: KEY, salt: SALT } });
+    expect(recovering.held).toBeGreaterThan(0);
+    expect(mails).toHaveLength(1);
   });
 });
 
