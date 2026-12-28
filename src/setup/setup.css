@@ -36,8 +36,8 @@
   .setup[data-split] .setup-foot { grid-column: 2; }
 }
 
-/* Stays in reach on a long step. The page's own color, so nothing shows through behind the button. */
-.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-1)); padding: var(--space-3) var(--space-1) calc(var(--safe-bottom) + var(--space-1)); background: var(--bg); }
+/* Stays in reach on a long step. A soft pane behind the button, so that words scrolling under it do not show through. */
+.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-5)); padding: var(--space-5) var(--space-5) calc(var(--safe-bottom) + var(--space-1)); background: linear-gradient(transparent, var(--glass-sheet) 40px); }
 .setup-error { color: var(--danger); text-align: center; }
 .setup-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
@@ -57,10 +57,10 @@
 .setup-code-input input { height: 4rem; padding-left: 0.4em; font-family: var(--font-num); font-size: var(--text-2xl); font-weight: 600; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
 
 .setup-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.setup-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); overflow-wrap: anywhere; }
+.setup-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); overflow-wrap: anywhere; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .setup-center { justify-content: center; }
-.setup-code { padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; text-align: center; user-select: all; }
+.setup-code { padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; text-align: center; user-select: all; }
 .setup-face-row { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .setup-picture { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); align-self: center; color: var(--tint); font-weight: 600; }
 .setup-face { display: grid; place-items: center; width: 112px; height: 112px; overflow: hidden; border: 4px solid var(--surface-1); border-radius: 50%; background: var(--fill); box-shadow: var(--shadow-2); color: var(--text-3); }
@@ -70,3 +70,12 @@
 
 /* Adding an email address, in the Core sheet. */
 .setup-email { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+
+/* With room around it the column is one glass card in the middle, and what stands in it is a tint. */
+@media (min-width: 768px) and (min-height: 600px) {
+  body:has(.setup) { display: grid; align-items: center; }
+  .setup { width: 100%; min-height: 0; margin-block: var(--space-8); padding: var(--space-6); border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+  .setup :is(.setup-card, .setup-code, .setup-status) { background: var(--well); box-shadow: inset 0 0 0 1px var(--card-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .setup-top:not(:has(*)) { display: none; }
+  .setup-foot { position: static; margin: 0; padding: var(--space-3) 0 0; background: none; }
+}

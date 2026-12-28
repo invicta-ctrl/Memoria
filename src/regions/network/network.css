@@ -1,7 +1,3 @@
-/* The count and its words share a line where there is room, which keeps search near the top. */
-.network-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-1) var(--space-4); padding-block: var(--space-4); }
-.network-hero .hero-note { flex: 1 1 10rem; margin: 0; text-wrap: balance; }
-.network-hero .hero-actions { flex-basis: 100%; margin-top: var(--space-2); }
 /* "Show map" lands clear of the top bar. */
 .network-map h2 { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-3)); }
 
@@ -11,7 +7,10 @@
 .network-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .network-private { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
 
-.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+/* Many short lists: the thicker row colour, and no blur to draw for each one. */
+.network-column { --box-bg: var(--row); --box-blur: none; }
+
+.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--box-radius); background: var(--row); box-shadow: var(--box-shadow); }
 /* Short enough on a phone to leave page to scroll by, since dragging the 3D view turns it. */
 .network-canvas,
 .network-flat { display: block; width: 100%; max-width: 36rem; height: min(100cqw, 60svh, 36rem); margin: 0 auto; }
@@ -53,7 +52,7 @@ p.network-canvas { display: grid; place-items: center; }
 @media (min-width: 1100px) {
   .network-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   /* The map is beside the list here, so there is nothing to jump to. */
-  .network-hero .hero-actions { display: none; }
+  .network-jump { display: none; }
   /* The map stays beside the list while the list scrolls. */
   .network-map { position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top)); }
 }

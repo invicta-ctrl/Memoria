@@ -31,7 +31,8 @@ export default function MindRegion({ path }: RegionProps) {
     if (box && box.getBoundingClientRect().top < parseFloat(getComputedStyle(box).scrollMarginTop)) box.scrollIntoView();
   };
   useLayoutEffect(reveal, [query]);
-  const header = <ScreenHeader title="Mind" />;
+  const count = data && memoryNodes(data.mind).length;
+  const header = <ScreenHeader title="Mind" say={data && !mindIsEmpty(data) && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
   // Nothing saved and nothing open: no empty map, lists or zeros.
   if (mindIsEmpty(data) && !openLoops(data, today).length) return <div className="screen" data-area="mind">{header}<EmptyMind /></div>;
@@ -53,10 +54,6 @@ export default function MindRegion({ path }: RegionProps) {
   return (
     <div className="screen mind-screen" data-area="mind">
       {header}
-      <section className="hero mind-total num" aria-label="Mind size">
-        <p className="hero-number">{memoryNodes(mind).length}<small> nodes</small></p>
-        <p className="hero-note">{mind.edges.length} links between them</p>
-      </section>
       <div className="mind-search" role="search">
         <TextField id="mind-search" label="Search Mind" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>

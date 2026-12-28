@@ -1008,3 +1008,27 @@ test('Start and Stop of a timed set hand the keyboard to each other', async ({ p
   await stop!.press('Enter');
   await expect(start!).toBeFocused();
 });
+
+test('the 3D body takes the place of the pictures, and the running one can be held still', async ({ page }) => {
+  // The test browser has no graphics chip, where the pictures stay; this one lets the 3D in.
+  await page.addInitScript(() => {
+    const ask = WebGL2RenderingContext.prototype.getParameter as (this: WebGL2RenderingContext, name: number) => unknown;
+    const UNMASKED_RENDERER = 0x9246;
+    WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, name: number) { return name === UNMASKED_RENDERER ? 'A graphics chip' : ask.call(this, name); };
+  });
+  await openApp(page, '/#/body/train');
+  await expect(page.locator('.bodies[data-motion="pair"][data-live] canvas')).toHaveCount(1, { timeout: 15_000 });
+  await page.locator('.body-filters label').filter({ hasText: 'Runs' }).click();
+  await expect(page.locator('.bodies[data-motion="run"][data-live] canvas')).toHaveCount(1, { timeout: 15_000 });
+  const hold = page.getByRole('button', { name: 'Hold still' });
+  await hold.click();
+  await expect(hold).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('without a graphics chip the pictures of the body stay, and nothing offers to stop them', async ({ page }) => {
+  await openApp(page, '/#/body/train');
+  await page.locator('.body-filters label').filter({ hasText: 'Runs' }).click();
+  await expect(page.getByRole('img', { name: 'Running figure.' })).toBeVisible();
+  await expect(page.locator('.bodies canvas')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hold still' })).toBeHidden();
+});

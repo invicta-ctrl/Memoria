@@ -1,4 +1,4 @@
-// The Progress tab: a week's muscles on the figure, the neglected ones, and the monthly shape sliders with the 3D figure.
+// The Progress tab: the year so far, a week's muscles on the figure, the neglected ones, and the monthly shape sliders with the 3D figure.
 import { useState } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, SegmentedControl, TextField } from '../../components';
 import { PlusIcon } from '../../components/icons';
@@ -10,6 +10,9 @@ import { MUSCLE_GROUPS, type AppData, type BodyMorph, type DayKey } from '../../
 import { Figure } from '../../figure/Figure';
 import type { View } from '../../figure/layers';
 import { BodyView } from './BodyView';
+import { Top, YearGrid } from './charts';
+import { yearSoFar } from './progress';
+import { Ring } from '../rhythm/parts/Ring';
 import { MUSCLE_LABELS, REFERENCE_HEIGHT_CM, shapeDraft, shortDate, typed, weekOptions, type ShapeDraft } from './logic';
 
 const SLIDERS: [keyof BodyMorph, string][] = [['bodyFat', 'Body fat'], ['shoulders', 'Shoulders'], ['waist', 'Waist'], ['muscle', 'Muscle']];
@@ -68,6 +71,7 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
     setEdited(null);
   };
 
+  const year = yearSoFar(data, today);
   const lit = Object.fromEntries(MUSCLE_GROUPS.map((m) => [m, OPACITY[heatLevel(sets[m])]!]));
   const worked = MUSCLE_GROUPS.length - neglected.length;
   const height = typed(draft.heightCm);
@@ -85,6 +89,19 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   }
 
   return (
+    <div className="body-column">
+      <section className="body-panel body-yearcard" aria-labelledby="body-year">
+        <Top id="body-year" title={today.slice(0, 4)} aside={`${year.passed} days so far`} />
+        <Ring size={168} width={13} share={year.trained / year.passed} className="is-mark">
+          <span className="body-ring"><b className="num">{year.trained}</b><span>{year.trained === 1 ? 'day' : 'days'} trained</span></span>
+        </Ring>
+        <div className="body-yearwrap" tabIndex={0} role="group" aria-label="The year, day by day"><YearGrid today={today} days={year.days} label={`${year.trained} days trained of ${year.passed} in ${today.slice(0, 4)} so far.`} /></div>
+        <dl className="body-tiles num">
+          <div><dt>Sessions</dt><dd>{year.sessions}</dd></div>
+          <div><dt>Run</dt><dd>{year.km}<small>km</small></dd></div>
+          <div><dt>Lifted</dt><dd>{year.tonnes}<small>t</small></dd></div>
+        </dl>
+      </section>
     <div className="body-grid">
       <div className="body-column">
         <section className="body-panel" aria-label="Muscles this week">
@@ -138,6 +155,7 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
           ))}
         </GroupedList>
       </div>
+    </div>
     </div>
   );
 }

@@ -61,9 +61,9 @@ export default function Home({ onSearch }: { onSearch: () => void }) {
           <button type="button" className="round" aria-label="Core" aria-haspopup="dialog" onClick={openCore}><CoreIcon size={22} /></button>
         </span>
       </header>
-      <div className="home-heading">
+      <div className="headline home-heading">
         <h1>{greeting(new Date().getHours())}</h1>
-        {planned && <p>{next ? DAY_KINDS[next.type][1] : trained ? 'Nicely done' : 'Time to recover'}</p>}
+        {planned && <p className="headline-say">{next ? DAY_KINDS[next.type][1] : trained ? 'Nicely done' : 'Time to recover'}</p>}
       </div>
       {data ? (
         <>

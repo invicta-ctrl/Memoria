@@ -1,19 +1,16 @@
 /* The pieces Rhythm and Focus share: rows that fill, rings, the week, the month, four numbers, the week grid and the year. */
 :root {
   /* Grey is done. */
-  --done-day: color-mix(in oklab, var(--text) 74%, var(--bg));
+  --done-day: var(--mark);
   --on-done-day: var(--surface-1);
-  --ring-track: color-mix(in oklab, var(--text) 11%, var(--surface-1));
-  --off-fill: color-mix(in oklab, var(--text) 7%, var(--bg));
+  --ring-track: var(--fill-strong);
+  --off-fill: var(--fill);
 }
 :root[data-theme="dark"] {
-  --done-day: color-mix(in oklab, var(--text) 80%, var(--bg));
   --on-done-day: var(--bg);
-  --ring-track: color-mix(in oklab, var(--text) 17%, var(--surface-1));
-  --off-fill: color-mix(in oklab, var(--text) 9%, var(--surface-1));
 }
 
-.ui-card { min-width: 0; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: 0 0 0 1px var(--card-line); }
+.ui-card { min-width: 0; padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 
 /* Ring */
 .ui-ring { position: relative; display: grid; flex: none; place-items: center; width: var(--size); aspect-ratio: 1; }
@@ -39,7 +36,7 @@
 .ui-week li[data-joined]::after { content: ""; position: absolute; top: 49px; left: calc(50% + 18px); width: calc(100% - 36px); height: 4px; background: var(--done-day); pointer-events: none; }
 .ui-week li[data-joined="pill"]::after { width: calc(50% - 17px); }
 .ui-week li[data-today] .ui-day { outline: 1.5px solid var(--text-3); outline-offset: 2px; }
-.ui-week li[data-on] > * { background: var(--accent); color: var(--on-accent); }
+.ui-week li[data-on] > * { background: var(--accent-fill); color: var(--on-accent); }
 .ui-week li[data-on] .ui-week-label { color: var(--on-accent); font-weight: 700; }
 .ui-week li[data-on] .ui-day { color: var(--on-accent); }
 .ui-week li[data-on] .ui-day-full { background: var(--on-accent); color: var(--accent-2); }
@@ -49,8 +46,8 @@
 @media (max-width: 359.98px) { .ui-week { margin-inline: calc(-1 * var(--space-4)); } }
 
 /* The row that fills */
-.ui-row { position: relative; container-type: inline-size; overflow: hidden; border-radius: 20px; background: var(--surface-1); }
-.ui-row[data-done] { background: var(--surface-3); }
+.ui-row { position: relative; container-type: inline-size; overflow: hidden; border-radius: 20px; background: var(--row); box-shadow: inset 0 0 0 1px var(--card-line); }
+.ui-row[data-done] { background: color-mix(in oklab, var(--row), var(--text) 12%); }
 .ui-row-face { display: grid; grid-template: "icon title side end" auto "icon sub side end" auto / 26px minmax(0, 1fr) auto 44px; align-content: center; align-items: center; column-gap: 14px; row-gap: 2px; min-height: 72px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); }
 /* The same words again, on orange, cut at the edge of the share. */
 .ui-row-fill { position: absolute; inset: 0; color: var(--on-accent); background: linear-gradient(90deg, var(--accent-2), var(--accent) var(--share)); clip-path: inset(0 calc(100% - var(--share)) 0 0); pointer-events: none; transition: clip-path var(--dur-slow) var(--ease-spring); }
@@ -102,7 +99,7 @@
 .ui-tiles li:nth-child(even) { border-left: 1px solid var(--hairline); padding-left: var(--space-4); }
 .ui-tiles li:nth-child(n + 3) { border-top: 1px solid var(--hairline); }
 .ui-tiles li p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding-right: 24px; }
-.ui-tiles b { font-size: var(--text-2xl); line-height: 1.3; letter-spacing: -0.03em; }
+.ui-tiles b { font-size: var(--text-3xl); font-weight: var(--weight-num); line-height: 1.2; letter-spacing: -0.04em; }
 .ui-tiles li p:first-child span { color: var(--text-2); font-size: var(--text-md); font-weight: 500; }
 .ui-tiles li p + p { color: var(--text-2); font-size: 0.875rem; line-height: 1.3; }
 .ui-tiles svg { position: absolute; top: 14px; right: 14px; color: var(--text-3); }
