@@ -94,7 +94,7 @@ export interface PossibleTopic {
 }
 
 /** Notes read for topics, newest first. Enough to find a subject, and little enough to be instant. */
-const READ_FOR_TOPICS = 400;
+const READ_FOR_TOPICS = 250;
 
 /** Up to three topics the notes seem to have, from those in no topic or project yet. Often none. */
 export function possibleTopics(data: AppData, limit = 3): PossibleTopic[] {

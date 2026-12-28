@@ -172,8 +172,8 @@ it('stays quick with 10,000 notes', () => {
   const more = [note('new', text()), ...notes];
   const one = time(() => vocabularyOf(more));
   const alike = time(() => { for (let i = 0; i < 20; i += 1) alikeNotes(more, more[i]!); }) / 20;
-  const groups = time(() => findGroups(more.slice(0, 400).map((n) => textWords(n.blocks[0]!.text).flat().filter(isTelling))));
-  console.log(`10,000 notes: first count ${first.toFixed(0)} ms, one more ${one.toFixed(1)} ms, alike ${alike.toFixed(1)} ms, topics from 400 ${groups.toFixed(0)} ms`);
+  const groups = time(() => findGroups(more.slice(0, 250).map((n) => textWords(n.blocks[0]!.text).flat().filter(isTelling))));
+  console.log(`10,000 notes: first count ${first.toFixed(0)} ms, one more ${one.toFixed(1)} ms, alike ${alike.toFixed(1)} ms, topics from 250 ${groups.toFixed(0)} ms`);
   expect(first).toBeLessThan(4000);
   expect(one).toBeLessThan(200);
   expect(alike).toBeLessThan(200);
