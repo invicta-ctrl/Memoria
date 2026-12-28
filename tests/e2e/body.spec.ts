@@ -820,6 +820,8 @@ test('asks for three and the model only when the monthly shape comes on screen',
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
   await tab(page, 'Progress').click();
+  // Today can show one figure too, so the new tab has to be there first.
+  await expect(page.getByRole('region', { name: 'Muscles this week' })).toBeVisible();
   await checkFigures(page, 1);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.waitForLoadState('networkidle');

@@ -335,18 +335,23 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
   await openApp(page, '/#/?core');
   const sheet = page.getByRole('dialog', { name: 'Core' });
   await sheet.getByText('Light', { exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  // The device is light too, so the choice is what says that it was saved.
+  await expect(sheet.getByRole('radio', { name: 'Light' })).toBeChecked();
+  // The app opened following the device, and must have stopped.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await page.locator('html').getAttribute('data-theme')).toBe('light');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   await page.getByRole('dialog').getByText('System', { exact: true }).click();
-  await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   // The choice holds on every screen.
   await page.getByRole('dialog').getByText('Light', { exact: true }).click();
+  await expect(sheet.getByRole('radio', { name: 'Light' })).toBeChecked();
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const [hash, theme] of [['#/notes', 'light'], ['#/', 'light'], ['#/me', 'light']] as const) {
     await page.goto(`/${hash}`);
