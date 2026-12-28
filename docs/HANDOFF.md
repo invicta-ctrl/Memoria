@@ -101,7 +101,7 @@ This section is newer than everything below it, and wins over it.
 
 Earl, 2026-12-26, about the figure on those screens: "they dont look like the reference photo? i asked a 3d model that is interactive and adapts. i was expecting exactly like this, a model that moves and is modeled, find premade things like this". Earlier the same day: "smooth faceless head and smooth hands. copy the references exactly", and "Yes, use Z-Anatomy".
 
-So the standing still pictures are not what Earl wants. Wanted: a live 3D body that can be turned, moves through the exercise being done, and lights that exercise's muscles, with the smooth grey faceless look of refs 1, 3, 4, 5 and 6 in `docs/looks/studio/refs/`.
+So the standing still pictures are not what Earl wants. Wanted: a live 3D body that can be turned, moves through the exercise being done, and lights that exercise's muscles, with the smooth grey faceless look of pictures 1, 3, 4, 5 and 6 in [PICTURES.md](looks/PICTURES.md)`docs/looks/studio/refs/`.
 
 Ready-made models found by search. Only search results were read; no page, file or licence was opened. **Ask Earl before anything is bought.**
 

@@ -14,9 +14,9 @@ They are other designers' work, kept here for direction only. Do not copy their 
 
 | Picture | Take from it |
 |---|---|
-| [1. Profile card](refs/1-profile-card.jpg) | One tall card: a large photo that melts into the card, the name, one short line, two small numbers, one button |
-| [2. Profile and edit profile](refs/2-profile-screens.jpg) (found through Dribbble) | Dark, softly lit screens. A plain edit screen: photo on top, then a few fields |
-| [3. Dashboard](refs/3-dashboard.jpg) | The one to aim for: a full-body 3D avatar on the left with a few numbers under it, clean floating cards beside it, a dark background with a glow |
+| 1. Profile card | One tall card: a large photo that melts into the card, the name, one short line, two small numbers, one button |
+| 2. Profile and edit profile (found through Dribbble) | Dark, softly lit screens. A plain edit screen: photo on top, then a few fields |
+| 3. Dashboard | The one to aim for: a full-body 3D avatar on the left with a few numbers under it, clean floating cards beside it, a dark background with a glow |
 
 ## Rules
 
