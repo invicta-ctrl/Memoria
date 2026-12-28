@@ -172,6 +172,11 @@ describe('data that cannot be used as it is', () => {
     expect((await open(store).load()).status).toEqual({ state: 'recovered' });
     expect(store.asides[0]).toMatchObject({ reason: 'unreadable' });
     expect(store.asides[0]!.text).toContain('mine');
+    // It can still be had after the app was opened again, when nothing on screen says so any more.
+    const again = open(store);
+    expect((await again.load()).status).toEqual({ state: 'ok' });
+    expect(await again.damaged()).toContain('mine');
+    expect(await open(new MemoryStore()).damaged()).toBeNull();
   });
 
   it('never writes over data from a newer version', async () => {

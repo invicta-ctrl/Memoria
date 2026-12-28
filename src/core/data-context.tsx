@@ -18,7 +18,11 @@ interface DataValue {
   backup: DataAdapter['backup'];
   restore: DataAdapter['restore'];
   space: DataAdapter['space'];
+  damaged: DataAdapter['damaged'];
 }
+
+/** The notes are other notes now, so what was learned from the old ones goes. */
+const forget = () => import('./learned').then(({ forgetLearned }) => forgetLearned(), () => undefined);
 
 const DataContext = createContext<DataValue | null>(null);
 const SavedContext = createContext<AppData | null>(null);
@@ -56,10 +60,10 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   // A reset and a restore are for this device alone, so sync goes off before the data is replaced.
   const reset = useCallback(() => {
     setSync(false);
-    return adapter.reset().then(clearDrafts);
+    return adapter.reset().then(clearDrafts).then(forget);
   }, [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text)), space: () => adapter.space() }), [adapter]);
+  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text).then((result) => (result.ok ? forget().then(() => result) : result))), space: () => adapter.space(), damaged: () => adapter.damaged() }), [adapter]);
   const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
   return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;

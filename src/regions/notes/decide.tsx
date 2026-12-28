@@ -1,5 +1,6 @@
-// Suggested links, each with Link and Not related, and the Undo that follows either. Only a press saves anything.
-import { useEffect, useId, useRef, useState } from 'react';
+// Suggestions the person answers: suggested links, each with Link and Not related, and any other list that asks the same way.
+// The Undo that follows either answer. Only a press saves anything.
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components';
 import { useAppData } from '../../core/data-context';
 
@@ -13,9 +14,20 @@ export interface Candidate {
   href: string;
 }
 
-export function Decide({ heading, items }: { heading: string; items: Candidate[] }) {
-  const { dispatch } = useAppData();
-  const [last, setLast] = useState<{ id: string; said: string } | null>(null);
+/** What an answer did, with the way back; or a string that says why it could not. */
+export type Answered = { said: string; undo: () => Promise<string | undefined> } | string;
+
+export interface Question {
+  key: string;
+  title: string;
+  subtitle: ReactNode;
+  href?: string;
+  yes: { label: string; answer: () => Promise<Answered> };
+  no: { label: string; answer: () => Promise<Answered> };
+}
+
+export function Questions({ heading, items }: { heading: string; items: Question[] }) {
+  const [last, setLast] = useState<Exclude<Answered, string> | null>(null);
   const [error, setError] = useState('');
   const headingId = useId();
   const undo = useRef<HTMLButtonElement>(null);
@@ -27,16 +39,16 @@ export function Decide({ heading, items }: { heading: string; items: Candidate[]
 
   if (!items.length && !last) return null;
 
-  const decide = async ({ noteId, to, why }: Candidate, type: 'link.accept' | 'link.dismiss') => {
-    const result = await dispatch({ type, noteId, to, why });
-    if (!result.ok) return setError(result.error.message);
+  const take = async (answer: () => Promise<Answered>) => {
+    const result = await answer();
+    if (typeof result === 'string') return setError(result);
     setError('');
-    setLast({ id: result.id!, said: type === 'link.accept' ? 'Linked.' : 'Hidden.' });
+    setLast(result);
   };
   const takeBack = async () => {
-    const result = await dispatch({ type: 'link.undo', linkId: last!.id });
-    if (!result.ok) return setError(result.error.message);
-    setError('');
+    const problem = await last!.undo();
+    setError(problem ?? '');
+    if (problem) return;
     setLast(null);
     section.current?.focus();
   };
@@ -50,21 +62,52 @@ export function Decide({ heading, items }: { heading: string; items: Candidate[]
       </div>
       <p className="notes-problem" role="alert">{error}</p>
       <ul className="group-list">
-        {items.map((item) => (
-          <li key={`${item.noteId} ${item.to}`} className="row-item">
-            <a className="row row-press" href={item.href}>
-              <span className="row-text">
-                <span className="row-title notes-clamp">{item.title}</span>
-                <span className="row-subtitle">{item.subtitle}</span>
-              </span>
-            </a>
-            <div className="notes-answer">
-              <Button aria-label={`Link: ${item.title}`} onClick={() => void decide(item, 'link.accept')}>Link</Button>
-              <Button variant="plain" aria-label={`Not related: ${item.title}`} onClick={() => void decide(item, 'link.dismiss')}>Not related</Button>
-            </div>
-          </li>
-        ))}
+        {items.map(({ key, title, subtitle, href, yes, no }) => {
+          const text = (
+            <span className="row-text">
+              <span className="row-title notes-clamp">{title}</span>
+              <span className="row-subtitle">{subtitle}</span>
+            </span>
+          );
+          return (
+            <li key={key} className="row-item">
+              {href ? <a className="row row-press" href={href}>{text}</a> : <div className="row">{text}</div>}
+              <div className="notes-answer">
+                <Button aria-label={`${yes.label}: ${title}`} onClick={() => void take(yes.answer)}>{yes.label}</Button>
+                <Button variant="plain" aria-label={`${no.label}: ${title}`} onClick={() => void take(no.answer)}>{no.label}</Button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
+  );
+}
+
+export function Decide({ heading, items }: { heading: string; items: Candidate[] }) {
+  const { dispatch } = useAppData();
+  const decide = async ({ noteId, to, why }: Candidate, type: 'link.accept' | 'link.dismiss'): Promise<Answered> => {
+    const result = await dispatch({ type, noteId, to, why });
+    if (!result.ok) return result.error.message;
+    return {
+      said: type === 'link.accept' ? 'Linked.' : 'Hidden.',
+      undo: async () => {
+        const back = await dispatch({ type: 'link.undo', linkId: result.id! });
+        return back.ok ? undefined : back.error.message;
+      },
+    };
+  };
+  return (
+    <Questions
+      heading={heading}
+      items={items.map((item) => ({
+        key: `${item.noteId} ${item.to}`,
+        title: item.title,
+        subtitle: item.subtitle,
+        href: item.href,
+        yes: { label: 'Link', answer: () => decide(item, 'link.accept') },
+        no: { label: 'Not related', answer: () => decide(item, 'link.dismiss') },
+      }))}
+    />
   );
 }

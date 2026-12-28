@@ -303,6 +303,15 @@
   }
 }
 
+/* The same, when it is asked for in Core. */
+:root[data-solid] {
+  --card: var(--surface-1);
+  --glass: var(--surface-1);
+  --glass-sheet: var(--surface-1);
+  --blur: none;
+}
+:root[data-solid]:not([data-theme="dark"]) .body-frost { background: var(--ink); }
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root,
   :root[data-theme] {

@@ -11,6 +11,14 @@ export const foldName = (name: string): string => fold(name).replace(/\s+/g, ' '
 /** A topic's name, then its other names. */
 export const topicNames = (topic: Topic): string[] => [topic.name, ...topic.also];
 
+/** A topic's id, made from its name so that the same topic made on two devices is one. */
+export function topicIdFor(name: string, taken: ReadonlySet<string>): string {
+  const base = `topic-${foldName(name).replace(/ /g, '-')}`;
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
 /** What a [[link]] can name, by folded name. A person comes before a project, and both before a topic. */
 export function linkNames(data: Pick<AppData, 'people' | 'focus' | 'topics'>): Map<string, string> {
   const out = new Map<string, string>();

@@ -20,7 +20,7 @@ interface Chosen {
 }
 
 export function Copies() {
-  const { data, backup, restore, space } = useAppData();
+  const { data, backup, restore, space, damaged } = useAppData();
   const { save, saving, said } = useSaveCopy();
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,13 +28,16 @@ export function Copies() {
   /** What a restore replaced, to put back. Kept until the sheet is closed for good. */
   const [before, setBefore] = useState<string | null>(null);
   const [room, setRoom] = useState<Space | null>(null);
+  /** Saved data that could not be read, as it was kept. */
+  const [kept, setKept] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
     space().then((s) => live && setRoom(s), () => undefined);
+    damaged().then((text) => live && setKept(text), () => undefined);
     return () => { live = false; };
-  }, [space, data]);
+  }, [space, damaged, data]);
 
   const choose = async (picked: File | undefined) => {
     if (!picked) return;
@@ -71,6 +74,15 @@ export function Copies() {
     }
   };
 
+  const saveUnread = async (text: string) => {
+    setMessage({ text: '' });
+    try {
+      if (await (await import('../../core/save-file')).saveDamaged(text)) setMessage({ text: 'Copy saved.' });
+    } catch {
+      setMessage({ text: 'The copy could not be saved. Try again.', bad: true });
+    }
+  };
+
   const copiedAt = data?.settings.copiedAt;
   const status = message.text ? message : said;
 
@@ -97,6 +109,7 @@ export function Copies() {
             <Button variant="primary" onClick={() => { setMessage({ text: '' }); void save(); }} disabled={saving || !data}>Save a copy</Button>
             <Button onClick={() => file.current?.click()} disabled={!data}>Restore a copy</Button>
             <Button onClick={() => void exportNotes()} disabled={!data}>Save notes as files</Button>
+            {kept !== null && <Button onClick={() => void saveUnread(kept)}>Save the unreadable copy</Button>}
           </div>
         )}
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Copy to restore" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />

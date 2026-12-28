@@ -2,7 +2,7 @@
 // after every change to a note, a topic or a link, so what the commands build and what an upgrade builds are the
 // same thing. Run twice it gives the same nodes and edges. Workouts, tasks, people and hubs are left as they are.
 import { lead, thoughts } from './notes';
-import { foldName, linkNames, noteKeys } from './topics';
+import { foldName, linkNames, noteKeys, topicIdFor } from './topics';
 import type { AppData, MindEdge, MindNode, MindState, Person, Pillar, RegionId, Topic } from './types';
 
 export const hubId = (region: RegionId) => `hub:${region}`;
@@ -20,10 +20,7 @@ export function withTopics(data: AppData): AppData {
     for (const link of note.links) {
       const folded = foldName(link);
       if (!folded || names.has(folded)) continue;
-      // Made from the name, so that the same first link on two devices makes the same topic.
-      const base = `topic-${folded.replace(/ /g, '-')}`;
-      let id = base;
-      for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`;
+      const id = topicIdFor(link, ids);
       ids.add(id);
       names.set(folded, `topic:${id}`);
       added.push({ id, name: link.replace(/\s+/g, ' ').trim(), also: [], createdAt: note.createdAt });
