@@ -461,7 +461,7 @@ test('Eat shows the calories left', async ({ page }) => {
   await page.goto('/#/body/fuel');
   const fuel = page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number');
   const before = await fuel.innerText();
-  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
+  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /^Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
   await expect(fuel).not.toHaveText(before);
 });
 
@@ -773,7 +773,7 @@ test('a usual logs in one tap and can be removed', async ({ page }) => {
   await page.getByText('Heavy', { exact: true }).click();
   await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuemax', '2000');
   const before = await now(page, 'Calories');
-  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
+  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /^Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
   await expect(page.getByText('Three boiled eggs logged.')).toBeVisible();
   await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 230));
   await checkAll(page);

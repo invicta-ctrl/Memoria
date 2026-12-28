@@ -50,7 +50,7 @@ function Limits({ data, onDone }: { data: AppData; onDone: () => void }) {
 }
 
 export function Cook({ data, today }: { data: AppData; today: DayKey }) {
-  const { send, status, error } = useSend();
+  const { send, status, error, undo } = useSend();
   const [limits, setLimits] = useState(false);
   const all = ideas(data, today);
   const [best, ...rest] = all;
@@ -70,11 +70,11 @@ export function Cook({ data, today }: { data: AppData; today: DayKey }) {
           {best.why && <p>{best.why}</p>}
           <div className="body-detail-actions">
             <a className={buttonVariants({ variant: 'primary' })} href={href('body', 'cook', best.recipe.id)}>Cook this</a>
-            <Button onClick={() => void send({ type: 'kitchen.set', items: [{ id: `recipe:${best.recipe.id}`, no: today }] }, `${best.recipe.name} is off for today.`)}>Not today</Button>
+            <Button onClick={() => void send({ type: 'kitchen.set', items: [{ id: `recipe:${best.recipe.id}`, no: today }] }, `${best.recipe.name} is off for today.`, { type: 'kitchen.set', items: [{ id: `recipe:${best.recipe.id}`, no: data.body.kitchen.find((k) => k.id === `recipe:${best.recipe.id}`)?.no ?? null }] })}>Not today</Button>
           </div>
         </section>
       ) : <p className="card body-rest-day">Nothing fits what you avoid. Change it below, or come back tomorrow.</p>}
-      <Outcome status={status} error={error} />
+      <Outcome status={status} error={error} undo={undo} />
       {rest.length > 0 && (
         <GroupedList header="Also good">
           {rest.slice(0, 2).map(({ recipe, cost, missing }) => (

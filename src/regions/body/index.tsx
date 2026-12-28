@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScreenHeader, SegmentedTabs } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { MEAL_SLOTS, type AppData, type DayKey, type MealSlot } from '../../core/types';
+import type { Command } from '../../core/commands';
 import { useDraft } from '../../core/drafts';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
@@ -20,6 +21,7 @@ import { timeline } from './logic';
 import { parseLift, SESSION_DRAFT, written } from './session';
 import { ModelPanel } from './ModelPanel';
 import { Logger } from './Logger';
+import { Outcome } from './send';
 import { SessionSheet } from './SessionSheet';
 import { Today } from './Today';
 import { Train } from './Train';
@@ -42,7 +44,7 @@ function headline(data: AppData, today: DayKey, tab: 'today' | 'train'): string 
 }
 
 export default function BodyRegion({ path }: RegionProps) {
-  const { data } = useAppData();
+  const { data, dispatch } = useAppData();
   const today = useToday();
   const tab: Tab = path[0] === 'fuel' || path[0] === '3d' ? path[0] : path[0] === 'meal' ? 'fuel' : TRAIN.includes(path[0] ?? '') ? 'train' : 'today';
   const startId = path[0] === 'train' ? path[1] : undefined;
@@ -59,7 +61,12 @@ export default function BodyRegion({ path }: RegionProps) {
 
   // The sheet that the address asks for. It stays mounted while it slides away.
   const [sheet, setSheet] = useState<{ id?: string; key: number } | null>(null);
-  const [saved, setSaved] = useState('');
+  const [{ text: saved, back }, say] = useState<{ text: string; back?: Command | undefined }>({ text: '' });
+  const setSaved = (text: string, takeBack?: Command) => say({ text, back: takeBack });
+  const undo = back && (() => {
+    document.getElementById('main')?.focus({ preventScroll: true });
+    void dispatch(back).then((result) => setSaved(result.ok ? 'Undone.' : result.error.message));
+  });
   const asked = path[0] === 'run' ? '' : path[0] === 'session' && data?.body.sessions.some((s) => s.id === path[1]) ? path[1] : undefined;
   useEffect(() => {
     if (asked === undefined) return;
@@ -92,7 +99,7 @@ export default function BodyRegion({ path }: RegionProps) {
         : <ScreenHeader title="Body" subtitle={new Date(`${today}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} />)}
       {!data && <p className="loading">Opening your saved plan.</p>}
       {/* Outside what changes below, so that a message set on the way out of a screen is announced. */}
-      <p className="body-note" role="status">{saved}</p>
+      <Outcome status={saved} error="" undo={undo} />
       {data && reading && <Detail key={path[1]} data={data} today={today} id={path[1]!} />}
       {data && building && <Builder key={path[1]} data={data} id={path[1] === 'new' ? undefined : path[1]} onDone={setSaved} />}
       {data && liftId && <LiftScreen key={liftId} data={data} today={today} startId={liftId} onDone={setSaved} />}
@@ -114,7 +121,7 @@ export default function BodyRegion({ path }: RegionProps) {
             ]}
           />
           {sheet && <SessionSheet key={sheet.key} data={data} today={today} session={logged} open={asked !== undefined} onClose={leave} onSaved={(message) => { setSaved(message); leave(); }} />}
-          {mealSheet && (!mealSheet.id || eaten || askedMeal === undefined) && <MealSheet key={`meal-${mealSheet.key}`} data={data} today={today} meal={eaten} slot={mealSheet.slot} open={askedMeal !== undefined} onClose={leaveMeal} onSaved={(message) => { setSaved(message); leaveMeal(); }} />}
+          {mealSheet && (!mealSheet.id || eaten || askedMeal === undefined) && <MealSheet key={`meal-${mealSheet.key}`} data={data} today={today} meal={eaten} slot={mealSheet.slot} open={askedMeal !== undefined} onClose={leaveMeal} onSaved={(message, takeBack) => { setSaved(message, takeBack); leaveMeal(); }} />}
         </>
       )}
     </div>

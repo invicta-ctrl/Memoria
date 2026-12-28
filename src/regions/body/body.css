@@ -15,6 +15,10 @@
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */
 .body-note:empty, .body-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
+/* A message, with its Undo beside it when it has one. */
+.body-said { display: contents; }
+.body-said[data-undo] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
 .body-logger { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 40rem; }
 .body-logger :is(input, button, a) { scroll-margin-block: calc(var(--header-height) + var(--space-4)) calc(var(--dock-height) + var(--space-6)); }
 .body-back { align-self: flex-start; padding: 0 var(--space-2); text-decoration: none; }

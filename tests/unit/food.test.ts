@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isAppData } from '../../src/core/data-adapter';
+import { DeviceAdapter, isAppData } from '../../src/core/data-adapter';
+import { readBackup } from '../../src/core/backup';
 import { migrate } from '../../src/core/migrate';
 import { addDays } from '../../src/core/dates';
 import type { AppData } from '../../src/core/types';
@@ -7,7 +8,7 @@ import { costOf, findFoods, ideas, kitchenOf, portionOf, readFoods, slotAt } fro
 import { foodById, FOODS, isPinch } from '../../src/regions/body/foods';
 import { learned, usualMeals } from '../../src/regions/body/learn';
 import { INGREDIENTS, nutritionOf, recipeById, recipeKinds, RECIPES } from '../../src/regions/body/recipes';
-import { apply, run, seed, TODAY } from './helpers';
+import { apply, MemoryStorage, MemoryStore, NOW, run, seed, TODAY } from './helpers';
 
 const bare = (): AppData => { const d = seed(); return { ...d, body: { ...d.body, meals: [], sessions: [], kitchen: [] } }; };
 const have = (data: AppData, ids: string[], since = TODAY) => apply(data, { type: 'kitchen.set', items: ids.map((id) => ({ id, have: since })) });
@@ -30,6 +31,12 @@ describe('the food list', () => {
     expect(findFoods('rice')[0]!.id).toBe('rice-cooked');
     expect(findFoods('itlog')[0]!.id).toBe('egg-boiled');
     expect(findFoods('mung beans')[0]!.id).toBe('monggo-cooked');
+    // Whole words come before beginnings, and a food before what is packed in it.
+    expect(findFoods('egg').map((f) => f.id).slice(0, 3)).toEqual(['egg-boiled', 'egg-fried', 'egg']);
+    expect(findFoods('oil')[0]!.id).toBe('oil');
+    expect(findFoods('sweet potato')[0]!.id).toBe('sweet-potato-cooked');
+    expect(findFoods('gata')[0]!.id).toBe('coconut-milk');
+    expect(findFoods('egg').some((f) => f.id === 'eggplant')).toBe(true);
     expect(findFoods('  ')).toEqual([]);
     expect(findFoods('zzz')).toEqual([]);
   });
@@ -40,6 +47,20 @@ describe('the food list', () => {
     expect(read('150g chicken breast, half cup rice')).toEqual([['chicken-breast-cooked', 150], ['rice-cooked', 79]]);
     expect(read('dalawang itlog\n0.5 kg tilapia')).toEqual([['egg-boiled', 100], ['tilapia-cooked', 500]]);
     expect(read('banana')).toEqual([['banana', 118]]);
+    expect(read('1 egg and an apple')).toEqual([['egg-boiled', 50], ['apple', 182]]);
+    expect(read('two eggs, ampalaya')).toEqual([['egg-boiled', 100], ['ampalaya', 124]]);
+    expect(read('1/2 cup rice')).toEqual([['rice-cooked', 79]]);
+    expect(read('1 1/2 cups of rice')).toEqual([['rice-cooked', 237]]);
+    expect(read('1½ cups rice, 1,5 cups rice, half a cup of rice')).toEqual([['rice-cooked', 237], ['rice-cooked', 237], ['rice-cooked', 79]]);
+    // A spoon or a cup is turned into the measure the food has.
+    expect(read('1 tbsp milk')[0]![1]).toBeCloseTo(15.25);
+    expect(read('1 tbsp sugar')[0]![1]).toBeCloseTo(12.6);
+    // What is only the start of a word is offered while typing, but never logged by itself.
+    expect(read('2 eggs and wat')[1]).toEqual([undefined, 0]);
+    expect(read('2 eggs and water')[1]).toEqual([undefined, 0]);
+    expect(read('sardines in oil')).toEqual([['sardines-oil', 92]]);
+    expect(readFoods('two eggs')[0]).toMatchObject({ name: 'eggs', counted: true });
+    expect(readFoods('eggs')[0]!.counted).toBe(false);
     expect(read('2 spaceships')).toEqual([[undefined, 0]]);
     expect(portionOf(foodById('egg-boiled')!, 100)).toMatchObject({ kcal: 155, proteinG: 13 });
   });
@@ -180,6 +201,27 @@ describe('saving food', () => {
     const next = migrate(8, { ...old, body } as AppData)!;
     expect(isAppData(next)).toBe(true);
     expect(next).toEqual(old);
+  });
+
+  it('upgrades a version 8 database in place: every row stays, a full copy is set aside, and it happens once', async () => {
+    const store = new MemoryStore();
+    const open = () => new DeviceAdapter({ store, seed, small: new MemoryStorage(), now: () => NOW });
+    const eight = open();
+    await eight.dispatch({ type: 'meal.log', name: 'From before', kcal: 612.5, proteinG: 33.3 });
+    await eight.dispatch({ type: 'note.capture', text: 'typed before', source: 'text' });
+    const before = structuredClone((await eight.load()).data);
+    store.now = { version: 8, rev: store.now!.rev };
+    const rows = (await store.read()).rows;
+
+    const { data, status } = await open().load();
+    expect(status).toEqual({ state: 'ok' });
+    expect(data).toEqual(before);
+    expect((await store.read()).rows).toEqual(rows);
+    expect(store.now).toMatchObject({ version: 9 });
+    expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
+    expect(readBackup(store.asides[0]!.text)).toMatchObject({ ok: true, data: before });
+    await open().load();
+    expect(store.asides).toHaveLength(1);
   });
 
   it('checks targets, the budget and what to avoid', () => {

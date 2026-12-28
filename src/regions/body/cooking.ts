@@ -115,30 +115,71 @@ export function portionOf(food: Food, grams: number): Portion {
 
 const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** Every word typed must start a word of the food. Foods whose name starts with what was typed come first. */
-export function findFoods(query: string, foods: Food[] = FOODS): Food[] {
-  const words = fold(query).split(' ').filter(Boolean);
-  if (!words.length) return [];
+/** A typed word and a word of a food: 0 the same, 1 but for a plural, 2 only the start of it, null not at all. */
+function likeness(typed: string, word: string): 0 | 1 | 2 | null {
+  if (typed === word) return 0;
+  if ([`${word}s`, `${word}es`].includes(typed) || [`${typed}s`, `${typed}es`].includes(word)) return 1;
+  return word.startsWith(typed) ? 2 : null;
+}
+
+/**
+ * The foods that have every word typed, the likeliest first: whole words before beginnings ("egg" is not an
+ * eggplant), then a food called just that, a name that starts with it, a name that has it, and last the other words
+ * for it and what it comes in ("sardines in oil"). What still has to be cooked goes behind what is eaten as it is.
+ */
+export function findFoods(query: string, { whole = false, foods = FOODS }: { whole?: boolean; foods?: Food[] } = {}): Food[] {
+  const typed = fold(query).split(' ').filter(Boolean);
+  if (!typed.length) return [];
   const hits = foods.flatMap((food, i) => {
-    const [name, all] = [fold(food.name), `${fold(food.name)} ${fold(food.also)}`.split(' ')];
-    if (!words.every((w) => all.some((x) => x.startsWith(w)))) return [];
-    // What is eaten as it is comes before what still has to be cooked.
-    return [{ food, rank: (name.startsWith(words.join(' ')) ? 0 : 2) + (/raw|dry|uncooked/i.test(food.name) ? 1 : 0), i }];
+    const [said = ''] = food.name.split(',');
+    const called = fold(said.replace(/ in .*/, '')).split(' ');
+    const best = (words: string[]) => typed.map((t) => words.map((w) => likeness(t, w)).reduce((a, b) => (a === null ? b : b === null ? a : a < b ? a : b), null));
+    const [own, any] = [best(called), best(`${whole && !typed.includes('in') ? fold(food.name.replace(/ in .*/, '')) : fold(food.name)} ${fold(food.also)}`.split(' '))];
+    if (any.some((like) => like === null || (whole && like === 2))) return [];
+    const has = own.every((like) => like !== null && like < 2);
+    const starts = has && typed.every((t, at) => called[at] !== undefined && (likeness(t, called[at]) ?? 2) < 2);
+    const place = starts ? (called.length === typed.length ? 0 : 2) : has ? 3 : 4;
+    const toCook = /raw|dry|uncooked/i.test(food.name) && food.id !== 'peanuts' ? 5 : 0;
+    return [{ food, rank: (any.includes(2) ? 20 : any.includes(1) && !has ? 0.5 : 0) + place + toCook, i }];
   });
   return hits.sort((a, b) => a.rank - b.rank || a.i - b.i).map(({ food }) => food);
 }
 
-const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, isa: 1, dalawa: 2, dalawang: 2, tatlo: 3, tatlong: 3 };
-const UNITS = 'g|gram|grams|kg|cups?|pcs?|pieces?|slices?|tbsp|tablespoons?|tsp|teaspoons?|cans?|servings?|medium|cloves?';
-const PART = new RegExp(`^(?:(\\d+(?:[.,]\\d+)?|1/2|½|${Object.keys(NUMBERS).join('|')})\\s*)?(?:(${UNITS})\\b\\s*)?(?:of |ng |na )?(.+)$`, 'i');
+const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, isa: 1, isang: 1, dalawa: 2, dalawang: 2, tatlo: 3, tatlong: 3, apat: 4, lima: 5, limang: 5, kalahating: 0.5 };
+const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '1/2': 0.5, '1/4': 0.25, '3/4': 0.75, '1/3': 1 / 3, '2/3': 2 / 3 };
+const UNITS = 'g|grams?|kg|kilos?|ml|cups?|glass(?:es)?|pcs?|pieces?|slices?|tbsp|tablespoons?|tsp|teaspoons?|cans?|servings?|medium|cloves?';
+const FRACTION = Object.keys(FRACTIONS).join('|');
+// A number in words needs a space behind it, or "apple" would be read as "a pple".
+const PART = new RegExp(`^(?:(?:(${FRACTION})|(\\d+(?:[.,]\\d+)?)(?:\\s*(${FRACTION}))?(?![/\\d]))\\s*|(${Object.keys(NUMBERS).join('|')})\\s+(?:an?\\s+)?)?(?:(${UNITS})\\b\\s*)?(?:(?:of|ng|na)\\s+)?(.+)$`, 'i');
+/** Spoons and cups in teaspoons, so that "1 tbsp sugar" is right for a food measured by the teaspoon. */
+const spoons = (unit: string) => (/^(tsp|teaspoon)/i.test(unit) ? 1 : /^(tbsp|tablespoon)/i.test(unit) ? 3 : /^(cup|glass)/i.test(unit) ? 48 : 0);
+
+export interface Said {
+  text: string;
+  /** The words that name the food, without the amount. */
+  name: string;
+  /** Whether an amount was given. */
+  counted: boolean;
+  food?: Food;
+  grams: number;
+  /** The amount in grams of any food it may have meant. */
+  gramsOf: (food: Food) => number;
+}
 
 /** "2 eggs, 1 cup rice and 150 g chicken" as foods and grams. A part that names no food has none. */
-export function readFoods(text: string): { text: string; food?: Food; grams: number }[] {
-  return text.split(/,|\n|\+|\band\b|\bat\b/i).map((part) => part.trim()).filter(Boolean).map((part) => {
-    const [, count, unit = '', rest = ''] = PART.exec(part) ?? [];
-    const n = !count ? 1 : count === '½' || count === '1/2' ? 0.5 : NUMBERS[count.toLowerCase()] ?? Number(count.replace(',', '.'));
-    const food = findFoods(rest)[0];
-    const grams = !food ? 0 : /^kg/i.test(unit) ? n * 1000 : /^g/i.test(unit) ? n : n * food.grams;
-    return { text: part, ...(food ? { food } : {}), grams };
+export function readFoods(text: string): Said[] {
+  return text.split(/,(?!\d)|\n|\+|\band\b|\bat\b/i).map((part) => part.trim()).filter(Boolean).map((part) => {
+    const [, alone, digits, beside, word, unit = '', name = ''] = PART.exec(part) ?? [];
+    const fraction = alone ?? beside;
+    const counted = Boolean(digits || fraction || word || unit);
+    const n = word ? NUMBERS[word.toLowerCase()]! : digits || fraction ? Number((digits ?? '0').replace(',', '.')) + (fraction ? FRACTIONS[fraction]! : 0) : 1;
+    const gramsOf = (food: Food) => {
+      if (/^(kg|kilo)/i.test(unit)) return n * 1000;
+      if (/^(g|grams?|ml)$/i.test(unit)) return n;
+      const [asked, measured] = [spoons(unit), spoons(food.measure)];
+      return n * food.grams * (asked && measured ? asked / measured : 1);
+    };
+    const food = findFoods(name, { whole: true })[0];
+    return { text: part, name, counted, ...(food ? { food } : {}), grams: food ? gramsOf(food) : 0, gramsOf };
   });
 }

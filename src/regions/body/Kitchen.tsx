@@ -72,7 +72,7 @@ export function Kitchen({ data, today }: { data: AppData; today: DayKey }) {
       <GroupedList header="To buy">
         {!buy.length && <GroupedRow title="Nothing to buy" subtitle="Recipes add what is missing." />}
         {buy.map((id) => (
-          <GroupedRow key={id} title={ingredientName(id)} subtitle={<span className="num">{priceLine(kitchen.get(id))}</span>} onClick={() => setPricing({ id, open: true })} action={<Button aria-label={`Got ${ingredientName(id)}`} onClick={() => void send({ type: 'kitchen.set', items: [atHome(id, today)] }, `${ingredientName(id)} is at home.`)}><CheckIcon size={18} />Got it</Button>} />
+          <GroupedRow key={id} title={ingredientName(id)} subtitle={<span className="num">{priceLine(kitchen.get(id))}</span>} onClick={() => setPricing({ id, open: true })} action={<Button aria-label={`Got it: ${ingredientName(id)}`} onClick={() => void send({ type: 'kitchen.set', items: [atHome(id, today)] }, `${ingredientName(id)} is at home.`)}><CheckIcon size={18} />Got it</Button>} />
         ))}
       </GroupedList>
       <Outcome status={status} error={error} />

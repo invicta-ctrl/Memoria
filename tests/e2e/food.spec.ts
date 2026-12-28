@@ -55,7 +55,7 @@ test('food is logged from the list, several at once, and by its numbers, and a m
   await sheet(page, 'Log food').getByRole('button', { name: 'Log it' }).click();
   await expect(page.getByText('Sample halo-halo logged.')).toBeVisible();
   await page.goto('/#/body/fuel/log/snack');
-  await expect(sheet(page, 'Log food').getByRole('button', { name: /Sample halo-halo/ })).toBeVisible();
+  await expect(sheet(page, 'Log food').getByRole('button', { name: /^Sample halo-halo/ })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Changed, then taken away.
@@ -116,7 +116,7 @@ test('what is missing goes on the shopping list and comes home', async ({ page }
   await page.goto('/#/body/kitchen');
   const buy = page.getByRole('region', { name: 'To buy' });
   await expect(buy.getByRole('listitem')).toHaveCount(7);
-  await buy.getByRole('button', { name: 'Got Monggo' }).click();
+  await buy.getByRole('button', { name: 'Got it: Monggo' }).click();
   await expect(buy.getByRole('listitem')).toHaveCount(6);
   await expect(page.getByRole('checkbox', { name: 'Monggo' })).toBeChecked();
 });
@@ -126,7 +126,7 @@ test('a meal logged three times is offered, and can be said to be wrong', async 
   await openApp(page, '/#/body/fuel');
   for (let i = 0; i < 3; i += 1) {
     await page.goto('/#/body/fuel/log/dinner');
-    await sheet(page, 'Log food').getByRole('button', { name: /Chicken adobo and rice/ }).click();
+    await sheet(page, 'Log food').getByRole('button', { name: /^Chicken adobo and rice/ }).click();
     await expect(page).toHaveURL(/#\/body\/fuel$/);
   }
   await page.getByRole('link', { name: /What I’ve learned/ }).click();
@@ -134,6 +134,45 @@ test('a meal logged three times is offered, and can be said to be wrong', async 
   await checkAll(page);
   await page.getByRole('button', { name: /That’s wrong: Dinner/ }).click();
   await expect(page.getByText('Dinner is often Chicken adobo and rice')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Dinner is often Chicken adobo and rice')).toBeVisible();
+});
+
+test('one egg is an egg, what is not known is kept to look for, and a slip can be undone', async ({ page }) => {
+  await evening(page);
+  await openApp(page, '/#/body/fuel');
+  const before = await now(page, 'Calories');
+  await page.getByRole('link', { name: 'Log dinner' }).click();
+  const log = sheet(page, 'Log food');
+  await log.getByLabel('What did you eat?').fill('1 egg, an apple and sample stew');
+  await expect(log.getByText('Boiled egg')).toBeVisible();
+  await expect(log.getByText('Not on the list')).toBeVisible();
+  await log.getByRole('button', { name: 'Log 2 of 3' }).click();
+  // The words that name no food stay, so that nothing typed is lost.
+  await expect(log.getByLabel('What did you eat?')).toHaveValue('sample stew');
+  await expect(log.getByText('2 foods logged. Now find the rest.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 78 + 95));
+
+  await page.getByRole('link', { name: /^Apple/ }).click();
+  await sheet(page, 'Change meal').getByRole('button', { name: 'Remove this meal' }).click();
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 78));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 78 + 95));
+  await expect(page.getByRole('link', { name: /^Apple/ })).toBeVisible();
+
+  // A food of one's own can be put right, and taken off the list.
+  await page.goto('/#/body/fuel/log/snack');
+  const mine = page.getByRole('dialog');
+  await mine.getByRole('button', { name: 'Edit Chicken adobo and rice' }).click();
+  await mine.getByLabel('Calories').fill('701');
+  await mine.getByRole('button', { name: 'Save changes' }).click();
+  await expect(mine.getByRole('button', { name: /^Chicken adobo and rice.*701 kcal/ })).toBeVisible();
+  await mine.getByRole('button', { name: 'Edit Chicken adobo and rice' }).click();
+  await mine.getByRole('button', { name: 'Remove from my foods' }).click();
+  await expect(mine.getByRole('button', { name: /^Chicken adobo and rice/ })).toHaveCount(0);
+  await mine.getByRole('button', { name: 'Undo' }).click();
+  await expect(mine.getByRole('button', { name: /^Chicken adobo and rice.*701 kcal/ })).toBeVisible();
 });
 
 for (const scheme of ['dark', 'light'] as const) {
@@ -156,3 +195,59 @@ for (const scheme of ['dark', 'light'] as const) {
     }
   });
 }
+
+/** Every other state of these screens: open forms, sheets, empty lists, a choice that leaves nothing. */
+test('the other states of the food screens fit and pass WCAG 2.2 AA', async ({ page }) => {
+  await evening(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, '/#/body/cook');
+  const shot = async (name: string) => {
+    await page.waitForTimeout(400);
+    await checkAll(page);
+    await page.screenshot({ path: `test-results/screens/${test.info().project.name}-state-${name}.png` });
+  };
+  await shot('cook-empty');
+  await page.getByRole('button', { name: /Budget and foods to avoid/ }).click();
+  await shot('limits');
+  for (const kind of ['Fish', 'Shellfish', 'Chicken', 'Pork', 'Eggs', 'Soy']) await page.getByRole('checkbox', { name: kind, exact: true }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await shot('few');
+  await page.goto('/#/body/kitchen');
+  await shot('kitchen-empty');
+  await page.goto('/#/body/cook/monggo');
+  await page.getByRole('button', { name: 'Add what’s missing to the list' }).click();
+  await page.goto('/#/body/kitchen');
+  await shot('to-buy');
+  await page.getByRole('button', { name: /^Garlic/ }).click();
+  await shot('price');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save price' }).click();
+  await shot('price-error');
+  await page.keyboard.press('Escape');
+  await page.goto('/#/body/fuel');
+  await page.getByRole('button', { name: 'Change targets' }).click();
+  await shot('targets');
+  await page.goto('/#/body/fuel/log/dinner');
+  const log = page.getByRole('dialog');
+  await shot('log-empty');
+  await log.getByLabel('What did you eat?').fill('2 eggs, 1 cup rice and stew');
+  await shot('log-several');
+  await log.getByLabel('What did you eat?').fill('chicken');
+  await log.getByRole('button', { name: /^Roast chicken with skin/ }).click();
+  await shot('portion');
+  await log.getByRole('button', { name: 'Back to search' }).click();
+  await log.getByRole('button', { name: 'Add my own food' }).click();
+  await shot('own-food');
+});
+
+test('the food screens fit and can be pressed at 320 px', async ({ page }) => {
+  await evening(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page, '/#/body/fuel');
+  for (const path of ['/#/body/fuel', '/#/body/cook', '/#/body/cook/ginataang-sitaw', '/#/body/kitchen', '/#/body/learned', '/#/body/fuel/log/dinner']) {
+    await page.goto(path);
+    await page.waitForTimeout(300);
+    await checkNoOverflow(page);
+    await checkTapTargets(page);
+    await page.screenshot({ path: `test-results/screens/${test.info().project.name}-320-${path.split('/').slice(3).join('-')}.png` });
+  }
+});
