@@ -58,7 +58,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
         <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
         <GroupedList>
           <li className="row-item core-hub-switch">
-            <Switch label="Less see-through" description="Solid bars and sheets on this device" checked={solid} onCheckedChange={(on) => { setSolid(on); setSolidShown(on); }} />
+            <Switch label="Reduce transparency" description="Solid bars and sheets on this device" checked={solid} onCheckedChange={(on) => { setSolid(on); setSolidShown(on); }} />
           </li>
         </GroupedList>
       </section>
