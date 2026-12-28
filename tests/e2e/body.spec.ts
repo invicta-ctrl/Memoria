@@ -829,6 +829,8 @@ test('asks for three and the model only when the monthly shape comes on screen',
 });
 
 test('the week is lit on the still figure, from either side and in the theme on screen', async ({ page }) => {
+  // On a Monday morning the sample week has no workout yet, and nothing is lit.
+  await wednesday(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await openApp(page, '/#/body/3d');
   const week = page.getByRole('region', { name: 'Muscles this week' });
