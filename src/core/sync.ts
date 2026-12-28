@@ -242,12 +242,19 @@ export function holdBack(rows: WireRow[], base: Layout, before: Paused[] = [], r
       const name = rowKey(c, JSON.parse(v));
       const id = name.slice(c.length + 1);
       const old = before.find((w) => w.c === c && w.id === id);
-      waits.set(name, { c, id, size: v.length, at: old?.size === v.length ? old.at : (at ?? Date.now()) });
+      // Its own time stays until it changes: a row with no time was not changed here.
+      waits.set(name, { c, id, size: v.length, at: old && (old.size === v.length || at === undefined) ? old.at : (at ?? Date.now()) });
       kept.push(row);
     } else send.push(row);
   }
-  if (removals.length) {
+  if (removals.length || kept.length) {
     const old = sharedRows(base);
+    // A row that waits may stand where the base has another record, since removed or moved. Its place is emptied, or
+    // the server would keep that one for ever.
+    for (const { c, p, at } of kept) {
+      const was = old.get(key(c, p));
+      if (was && !waits.has(rowKey(c, was.v))) send.push({ c, p, v: null, ...(at === undefined ? {} : { at }) });
+    }
     for (const row of removals) {
       const was = old.get(key(row.c, row.p));
       // Gone from this place only because it moved. Removing it would take it from the other devices.
@@ -257,13 +264,14 @@ export function holdBack(rows: WireRow[], base: Layout, before: Paused[] = [], r
   return { send, kept, paused: [...waits.values()] };
 }
 
-/** `next` with the base's version of each row that was not sent. */
-function keeping(next: Layout, base: Layout, kept: WireRow[]): Layout {
+/** `next` with the base's version of each row that was not sent, except where its place was sent as empty. */
+function keeping(next: Layout, base: Layout, { kept, send }: { kept: WireRow[]; send: WireRow[] }): Layout {
   if (!kept.length) return next;
   const rows = sharedRows(next);
   const old = sharedRows(base);
+  const emptied = new Set(send.filter((row) => row.v === null).map((row) => key(row.c, row.p)));
   for (const { c, p } of kept) {
-    const row = old.get(key(c, p));
+    const row = emptied.has(key(c, p)) ? undefined : old.get(key(c, p));
     if (row) rows.set(key(c, p), row);
     else rows.delete(key(c, p));
   }
@@ -318,6 +326,16 @@ function replace(data: AppData, c: string, id: string, row: Row | null): AppData
   return put(data, c, list);
 }
 
+/** Kawing never has a fifth: only tasks that came from this device (`mine`) are parked, the newest first. */
+function noFifth(data: AppData, mine: Set<unknown>): AppData {
+  const kawing = new Set(data.focus.projects.filter((p) => p.track === 'kawing').map((p) => p.id));
+  const extra = data.focus.tasks
+    .filter((t) => t.status === 'active' && kawing.has(t.projectId) && mine.has(t.id))
+    .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+    .slice(0, Math.max(0, kawingActiveCount(data) - KAWING_ACTIVE_LIMIT));
+  return extra.length ? put(data, 'focus.tasks', data.focus.tasks.map((t) => (extra.includes(t) ? { ...t, status: 'parked' } : t))) : data;
+}
+
 /**
  * The paused records put back over `data`. Each is taken from what this device holds now: its changes are not in what
  * the server has, so running the outbox again cannot be relied on for them. Where another device touched one too, the
@@ -348,9 +366,10 @@ function restore(data: AppData, { paused, was, theirs, mine, times, lost }: { pa
       if (merged.lost) lost.push({ at: new Date(at).toISOString(), reason: later ? 'Replaced by a later change from this device.' : 'A later change from another device stands.', list: c, met: later ? other : own });
     }
     next = replace(next, c, id, row);
-    if (row) still.push(wait);
+    // Where the other side's version stands, nothing of it is left to send.
+    if (row && !(other && same(row, other))) still.push(wait);
   }
-  return { data: next, paused: still };
+  return { data: noFifth(next, new Set(still.filter((w) => w.c === 'focus.tasks').map((w) => w.id))), paused: still };
 }
 
 /** Every record of a layout that is too large to be sent. */
@@ -597,6 +616,12 @@ function timesOf(changes: (WireRow & { at: number })[]): Map<string, number> {
 export function rebase({ was, base, changes, mine, outbox, paused = [], before = null }: { was: AppData | null; base: AppData; changes: (WireRow & { at: number })[]; mine: AppData; outbox: Waiting[]; paused?: Paused[]; before?: AppData | null }) {
   const times = timesOf(changes);
   let data = unfolded(base, mine);
+  // A paused record that the shared copy never had is put there first, or a command on it would find nothing and act
+  // as if it had been deleted. Not one that a waiting command makes again. What it holds in the end is set below.
+  for (const { c, id } of paused) {
+    const own = find(mine, c, id);
+    if (own && !find(base, c, id) && !(before && find(before, c, id)) && !outbox.some((w) => w.ids.includes(id))) data = replace(data, c, id, own);
+  }
   const kept: Waiting[] = [];
   const lost: Lost[] = [];
   const noted = new Set<string>();
@@ -820,13 +845,7 @@ export function join({ shared, mine, sampleOf: sample = sampleOf }: { shared: Ap
   for (const path of ['settings', 'core.access']) out = put(out, path, single(path));
   out = { ...out, priority: priority(shared.priority, mine.priority) };
 
-  // Kawing never has a fifth: only tasks that came from this device are parked, the newest first.
-  const kawing = new Set(out.focus.projects.filter((p) => p.track === 'kawing').map((p) => p.id));
-  const extra = out.focus.tasks
-    .filter((t) => t.status === 'active' && kawing.has(t.projectId) && fromMine.has(t.id))
-    .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
-    .slice(0, Math.max(0, kawingActiveCount(out) - KAWING_ACTIVE_LIMIT));
-  if (extra.length) out = put(out, 'focus.tasks', out.focus.tasks.map((t) => (extra.includes(t) ? { ...t, status: 'parked' } : t)));
+  out = noFifth(out, fromMine);
 
   const used = [...out.body.sessions.flatMap((s) => s.sets), ...out.body.split.flatMap((s) => s.exercises), ...out.body.workouts.flatMap((w) => w.items)];
   return withLocal(putBack(out, used.map((u) => u.exerciseId), mine), mine);
@@ -917,20 +936,23 @@ async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], s
 /** The server could not read what was sent. */
 const unreadable = (error: unknown) => !!(error as { unreadable?: boolean } | null)?.unreadable;
 
-/**
- * The rows the server cannot read, found by halving. Each try names a copy the server does not have, so it reads the
- * rows and takes none of them.
- */
-async function culprits(exchange: Exchange, { device, version }: SyncRequest, rows: WireRow[]): Promise<WireRow[]> {
+/** Whether the server can read these rows. The try names a copy the server does not have, so it takes none of them. */
+async function readable(exchange: Exchange, { device, version }: SyncRequest, rows: WireRow[]): Promise<boolean> {
   try {
     await exchange({ device, epoch: 'no-copy-at-all', since: 0, version, push: { seq: 0, rows } });
-    return [];
+    return true;
   } catch (error) {
     if (!unreadable(error)) throw error;
-    if (rows.length <= 1) return rows;
-    const half = Math.ceil(rows.length / 2);
-    return [...(await culprits(exchange, { device, version } as SyncRequest, rows.slice(0, half))), ...(await culprits(exchange, { device, version } as SyncRequest, rows.slice(half)))];
+    return false;
   }
+}
+
+/** The rows the server cannot read, found by halving. */
+async function culprits(exchange: Exchange, request: SyncRequest, rows: WireRow[]): Promise<WireRow[]> {
+  if (await readable(exchange, request, rows)) return [];
+  if (rows.length <= 1) return rows;
+  const half = Math.ceil(rows.length / 2);
+  return [...(await culprits(exchange, request, rows.slice(0, half))), ...(await culprits(exchange, request, rows.slice(half)))];
 }
 
 /** Sends what can go of `rows`, and says what waits. A row the server cannot read waits too, and the rest still go. */
@@ -939,9 +961,9 @@ async function offer(exchange: Exchange, request: SyncRequest, rows: WireRow[], 
   try {
     return { ...parts, answer: await send(exchange, request, parts.send, seq) };
   } catch (error) {
-    if (!unreadable(error) || !parts.send.length) throw error;
+    // Refused without any row too: it is not one of them.
+    if (!unreadable(error) || !parts.send.length || !(await readable(exchange, request, []))) throw error;
     const bad = await culprits(exchange, request, parts.send);
-    // Refused without any row: it is not one of them.
     if (!bad.length) throw error;
     parts = holdBack(rows, base, before, new Set(bad.map((row) => key(row.c, row.p))));
     return { ...parts, answer: await send(exchange, request, parts.send, seq) };
@@ -990,7 +1012,7 @@ export async function round(local: LocalSync, exchange: Exchange): Promise<Round
     names = offered.paused.map(({ c, id }) => nameOf(find(data, c, id)));
     if (answer.state !== 'ok') return { ok: false, reason: answer.state };
     if (answer.applied) {
-      await local.confirm({ device, seq: record!.seq, epoch: answer.epoch, since: answer.head, base: keeping(sent(base!, layout), base!, offered.kept), paused: offered.paused });
+      await local.confirm({ device, seq: record!.seq, epoch: answer.epoch, since: answer.head, base: keeping(sent(base!, layout), base!, offered), paused: offered.paused });
       caught = true;
       continue;
     }
@@ -1035,7 +1057,7 @@ export async function round(local: LocalSync, exchange: Exchange): Promise<Round
       }
       names = waits.paused.map(({ c, id }) => nameOf(find(joined, c, id)));
       // The device keeps the result only now that the server has it.
-      caught = await local.take({ rev, device, data: joined, base: keeping(sent(theirs, at), theirs, waits.kept), epoch, since, seq: record?.seq ?? 0, outbox: [], paused: waits.paused, aside: { reason: 'joined', text: copy(data) } });
+      caught = await local.take({ rev, device, data: joined, base: keeping(sent(theirs, at), theirs, waits), epoch, since, seq: record?.seq ?? 0, outbox: [], paused: waits.paused, aside: { reason: 'joined', text: copy(data) } });
       continue;
     }
 
@@ -1046,7 +1068,7 @@ export async function round(local: LocalSync, exchange: Exchange): Promise<Round
       if (offered.send.length) continue;
       if (!record.outbox.length) return done();
       // Commands that left nothing to send, or only what is paused.
-      await local.confirm({ device, seq: record.seq, epoch, since: answer.cursor, base: keeping(sent(base, layout), base, offered.kept), paused: offered.paused });
+      await local.confirm({ device, seq: record.seq, epoch, since: answer.cursor, base: keeping(sent(base, layout), base, offered), paused: offered.paused });
       caught = true;
       continue;
     }

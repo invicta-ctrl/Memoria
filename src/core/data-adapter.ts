@@ -1,7 +1,7 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
 // keeps everything in the browser's database.
 import type { applyCommand, Command, CommandContext, CommandError } from './commands';
-import type { Aside, DeviceStore, Meta, Space, SyncRecord } from './device-store';
+import type { Aside, DeviceStore, KeptAside, Meta, Space, SyncRecord } from './device-store';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
 import type { LocalSync } from './sync';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
@@ -36,6 +36,10 @@ export interface DataAdapter {
   restore(text: string): Promise<DispatchResult>;
   /** The kept copy of saved data that could not be read, as it was, or null. */
   damaged(): Promise<string | null>;
+  /** Every kept copy, to read, to dismiss, and to keep again when a dismissal is undone. */
+  copies(): Promise<KeptAside[]>;
+  dropCopy(key: number): Promise<void>;
+  keepCopy(aside: Aside): Promise<void>;
   /** How much room the saved data takes, and whether the browser promised to keep it. */
   space(): Promise<Space>;
   /** For the connection to the shared copy. */
@@ -307,8 +311,12 @@ export class DeviceAdapter implements DataAdapter {
     });
   }
 
+  copies = () => this.store.copies();
+  dropCopy = (key: number) => this.store.dropCopy(key);
+  keepCopy = ({ at, reason, text }: Aside) => this.store.setAside({ at, reason, text });
+
   damaged(): Promise<string | null> {
-    return this.store.damaged().then((aside) => aside?.text ?? null);
+    return this.store.copies().then((all) => all.filter((a) => a.reason === 'unreadable').at(-1)?.text ?? null);
   }
 
   space(): Promise<Space> {
@@ -343,7 +351,8 @@ export class DeviceAdapter implements DataAdapter {
       const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
       // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
       const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
-      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, paused, undo: this.merge!.undoOf(base, layout!) }) };
+      // What waits for its size is kept even so: a round that had nothing else to send ends where it began.
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(paused ? { paused } : {}), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
       if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
     }),
     take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, aside }) => this.run(async () => {
