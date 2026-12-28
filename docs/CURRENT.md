@@ -44,6 +44,15 @@ As of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-2
 
 ## Open branches
 
+### `feat/glass-look`: the glass look, for the whole app
+
+Claimed 2026-12-28 at 20:20 (Asia/Manila) from `main` at `c5c669a`. Earl liked a drawing of Body in this look and asked for it "embedded to the theme token css" and "applied to the entire memoria", with real pictures, "like a real mountain in the backgrond".
+
+- **Order:** the theme and the shared pieces first, then Body to match the drawing, then every other area. Screens take the look from the tokens and shared classes and hold no values of their own. What each screen does and holds does not change.
+- **Touches:** `src/styles/`, `src/components/components.css`, each area's CSS, and Body's and Home's screens. It reads the figure and does not change it: `feat/figure-poses` and `feat/live-figure` own `src/figure/`.
+- **Saved data:** no change.
+- **Not merged** until Earl has seen the built screens and says yes.
+
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 
 - **Built:** the values in [direction.md](looks/studio/direction.md), the shared components, the shell, and each area's styles on the new tokens. Home's composition and Body's screens keep their structure. The set-by-set session from `main` was merged in afterwards and has not been looked at in the new colors.
