@@ -1,9 +1,10 @@
 // One note: the person's own words first, what it is joined to, what was added, and the box that appends more.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
+import { noteOpened, openedWith } from '../../core/learned';
 import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } from '../../core/notes';
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
@@ -28,8 +29,11 @@ export function NoteDetail({ note }: { note: Note }) {
   // A note already linked or suggested above is not listed a second time.
   const related = useMemo(() => {
     const shown = new Set([...noteKeys(all).get(note.id)!, ...suggested.map((s) => s.to)]);
-    return relatedNotes(all.notes, note).filter((r) => !shown.has(`note:${r.note.id}`));
+    const often = openedWith(note.id).flatMap((id) => all.notes.find((n) => n.id === id) ?? []).slice(0, 3).map((other) => ({ note: other, why: 'Often opened together' }));
+    const alike = relatedNotes(all.notes, note).map((r) => ({ note: r.note, why: `Shares ${r.shares.join(', ')}` }));
+    return [...often, ...alike].filter((r) => !shown.has(`note:${r.note.id}`) && shown.add(`note:${r.note.id}`)).slice(0, 4);
   }, [all, note, suggested]);
+  useEffect(() => noteOpened(note.id), [note.id]);
   const thoughts = thoughtsOf(note);
   const machine = derivedVersion(note);
   // A recording starts with no words of the person's, and may have only the machine's.
@@ -122,8 +126,8 @@ export function NoteDetail({ note }: { note: Note }) {
       {/* Nothing in common, nothing shown. */}
       {related.length > 0 && (
         <GroupedList header="Related notes">
-          {related.map(({ note: other, shares }) => (
-            <GroupedRow key={other.id} href={href('notes', other.id)} title={<span className="notes-clamp">{lead(other).text}</span>} subtitle={<span className="num">{`Shares ${shares.join(', ')} · ${formatWhen(other.createdAt)}`}</span>} />
+          {related.map(({ note: other, why }) => (
+            <GroupedRow key={other.id} href={href('notes', other.id)} title={<span className="notes-clamp">{lead(other).text}</span>} subtitle={<span className="num">{`${why} · ${formatWhen(other.createdAt)}`}</span>} />
           ))}
         </GroupedList>
       )}

@@ -5,6 +5,7 @@ import { fromDayKey } from '../../core/dates';
 import { href } from '../../core/router';
 import { byDate } from '../../core/topics';
 import type { Note } from '../../core/types';
+import { PossibleTopics } from './possible';
 import { PAGE, subjectHref, type Browsed, type BrowseView } from './logic';
 import { NoteRow } from './parts';
 
@@ -37,6 +38,7 @@ function Things({ header, list }: { header: string; list: Browsed[] }) {
 export function Topics({ topics, projects, tags }: { topics: Browsed[]; projects: Browsed[]; tags: Browsed[] }) {
   return (
     <>
+      <PossibleTopics />
       {topics.length ? <Things header="Topics" list={topics} /> : <EmptyState title="No topics yet" description="Write [[a name]] in a note to make one." action={write} />}
       <Things header="Projects" list={projects} />
       <Things header="Tags" list={tags} />

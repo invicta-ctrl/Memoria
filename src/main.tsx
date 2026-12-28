@@ -5,7 +5,7 @@ import { DeviceAdapter, peekTheme } from './core/data-adapter';
 import { DataProvider } from './core/data-context';
 import { deviceStore } from './core/device-store';
 import { goToSignIn, isSignedOut } from './core/signed-out';
-import { applyTheme } from './core/theme';
+import { applySolid, applyTheme } from './core/theme';
 import { startPwa } from './pwa';
 import { startSession } from './session';
 import './styles/theme.css';
@@ -16,6 +16,7 @@ import './styles/shell.css';
 const adapter = new DeviceAdapter({ store: deviceStore(), seed: async (now) => (await import('./core/blank')).blankData(now) });
 
 applyTheme(peekTheme());
+applySolid();
 startPwa();
 startSession();
 

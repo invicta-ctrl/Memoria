@@ -12,8 +12,13 @@ export const useThemeName = (): 'dark' | 'light' => useSyncExternalStore(watchTh
 
 const light = () => window.matchMedia('(prefers-color-scheme: light)');
 
+/** Stops following the device. One at a time: the start of the app and App both set a theme, and the last one counts. */
+let stop = () => {};
+
 /** Sets data-theme on the page. Returns a cleanup for the "system" listener. */
 export function applyTheme(preference: ThemePreference): () => void {
+  stop();
+  stop = () => {};
   const media = light();
   const apply = () => {
     const theme = preference === 'system' ? (media.matches ? 'light' : 'dark') : preference;
@@ -23,7 +28,32 @@ export function applyTheme(preference: ThemePreference): () => void {
   apply();
   if (preference !== 'system') return () => undefined;
   media.addEventListener('change', apply);
-  return () => media.removeEventListener('change', apply);
+  return (stop = () => media.removeEventListener('change', apply));
+}
+
+const SOLID_KEY = 'memoria:solid';
+
+/** Solid surfaces instead of glass. Kept on this device, because it is about this screen: Safari has no such setting to follow. */
+export function solidChosen(): boolean {
+  try {
+    return localStorage.getItem(SOLID_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function applySolid(on = solidChosen()): void {
+  document.documentElement.toggleAttribute('data-solid', on);
+}
+
+export function setSolid(on: boolean): void {
+  applySolid(on);
+  try {
+    if (on) localStorage.setItem(SOLID_KEY, 'on');
+    else localStorage.removeItem(SOLID_KEY);
+  } catch {
+    // Holds until the app closes.
+  }
 }
 
 /** A token's current value, such as "--heat-2". Usable directly as a 2D canvas fillStyle. */
