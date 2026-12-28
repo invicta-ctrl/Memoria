@@ -1,6 +1,8 @@
-// The PC's status in Core, with the route faked in every state. All names and numbers are made up.
+// The PC's status in Core, with the route faked in every state, and one push to the real Worker. All made up.
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { Incident, TelemetryView } from '../../src/core/telemetry-types';
+import { cookiesOf } from './owner.setup';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, openApp, test } from './support';
 
 // A service worker would fetch past the fake route. The notification test stands in its own registration.
@@ -225,3 +227,47 @@ for (const theme of ['dark', 'light'] as const) {
     }
   });
 }
+
+// Nothing faked: the real Worker, its Durable Object and the R2 that Wrangler emulates. On the server of the sync
+// tests, which never look at the PC, so that no other test meets one that has reported.
+test('a push reaches the real Worker, and the signed-in owner reads it back', async ({ playwright }, info) => {
+  test.skip(info.project.name !== 'iphone', 'The server is one, so once is enough.');
+  const { syncUrl, syncOwner } = info.config.metadata as { syncUrl: string; syncOwner: string };
+  const anyone = await playwright.request.newContext({ baseURL: syncUrl, storageState: { cookies: [], origins: [] } });
+  const Origin = syncUrl;
+  const signed = await anyone.post('/api/session', { headers: { Origin }, data: { ...(JSON.parse(readFileSync(syncOwner, 'utf8')) as object), device: { kind: 'pc', name: 'Test' } } });
+  expect(signed.status(), await signed.text()).toBe(200);
+  const Cookie = cookiesOf(signed).map((c) => `${c.name}=${c.value}`).join('; ');
+  await anyone.dispose();
+  const pc = await playwright.request.newContext({ baseURL: syncUrl, storageState: { cookies: [], origins: [] } });
+  const owner = await playwright.request.newContext({ baseURL: syncUrl, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { Cookie, Origin } });
+
+  // Whatever an earlier run left, this push differs from it.
+  const before = (await (await owner.get('/api/telemetry')).json()) as TelemetryView;
+  const data = live().snapshot!;
+  data.services.router.status = before.snapshot?.services.router.status === 'up' ? 'degraded' : 'up';
+
+  // As serve.mjs gives it to the server.
+  const headers = { 'X-Telemetry-Token': 'made-up-telemetry-token-for-tests-only' };
+  const push = (given: Record<string, string>, body: unknown = data) => pc.post('/api/desktop/telemetry', { headers: given, data: body as object });
+  expect((await push({})).status()).toBe(401);
+  expect((await push({ 'X-Telemetry-Token': 'another-made-up-value-that-is-not-the-one' })).status()).toBe(401);
+  expect((await push(headers, { schema_version: '1.0.0' })).status()).toBe(400);
+  const first = await push(headers);
+  expect(first.status(), await first.text()).toBe(200);
+  expect(await first.json()).toMatchObject({ ok: true, state_changed: true });
+  // Written over the first, on the condition that it is unchanged.
+  expect(await (await push(headers)).json()).toMatchObject({ ok: true, state_changed: false });
+
+  const read = await owner.get('/api/telemetry');
+  expect(read.status()).toBe(200);
+  expect(read.headers()['cache-control']).toBe('no-store, private');
+  expect(await read.json()).toMatchObject({ reported: true, pc_online: true, snapshot: { node: 'pc-1', services: { router: { status: data.services.router.status } } } });
+  expect((await pc.get('/api/telemetry')).status()).toBe(401);
+
+  const timer = await pc.get('/cdn-cgi/local/scheduled');
+  expect([timer.status(), await timer.text()]).toEqual([200, 'ok']);
+
+  await owner.delete('/api/session');
+  await Promise.all([pc.dispose(), owner.dispose()]);
+});
