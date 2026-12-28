@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Take other designers' reference pictures out of this public repository. What each one governs stays written down. No app change.
 - CI runs each screen size's browser tests in two halves, because one job came within 20 seconds of its limit, and one Body test no longer fails every Monday.
 - Notes learn from their words and from use, by counting, without AI and without a server. A note suggests others about the same thing by their rarer words and says which words. Topics can suggest up to three subjects your loose notes share, each made or turned down with one press and an Undo. Two notes you keep opening together are listed on each other, and that fades when you stop. No note changes, saved data keeps its version, and nothing is read or written when a note is saved.
 - Choosing Light or Dark holds when the phone changes. If the app had opened on System, it still followed the phone until the next reload.
