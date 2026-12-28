@@ -115,7 +115,8 @@ type Device = ReturnType<typeof device>;
 
 /** Everyone syncs until they are level, then holds the same shared rows as the server. Gives the shared data. */
 async function level(hub: Hub, ...devices: Device[]): Promise<AppData> {
-  for (let i = 0; i < 2; i += 1) for (const d of devices) expect(await d.sync()).toMatchObject({ ok: true });
+  // The third time brings the first device what the last one could send only in the second.
+  for (let i = 0; i < 3; i += 1) for (const d of devices) expect(await d.sync()).toMatchObject({ ok: true });
   const layout = hub.layout();
   for (const d of devices) {
     const held = await d.held();
@@ -1253,7 +1254,14 @@ async function play(seed: number, steps: number) {
   const joins = async (d: Device) => {
     if (d.store.sync) return;
     const data = await d.data();
-    for (const r of [...data.focus.tasks, ...data.body.meals, ...data.body.sessions]) removed.delete(r.id);
+    // One that another device took away and has not sent yet still goes when it is sent.
+    const going = new Set<string>();
+    for (const other of devices) for (const { command } of other.store.sync?.outbox ?? []) {
+      if (command.type === 'task.remove') going.add(command.taskId);
+      if (command.type === 'meal.remove') going.add(command.mealId);
+      if (command.type === 'workout.remove') going.add(command.sessionId);
+    }
+    for (const r of [...data.focus.tasks, ...data.body.meals, ...data.body.sessions]) if (!going.has(r.id)) removed.delete(r.id);
   };
 
   for (let step = 0; step < steps; step += 1) {
