@@ -1,52 +1,57 @@
-// One question or idea at a time, with the way on always at the bottom. The sign-in page and the first-time setup share it.
+// One focused screen at a time, with a progress bar on top and the way on at the bottom. The sign-in page and the
+// first-time setup are one journey, so both use it.
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { BackIcon } from '../components/icons';
 import './setup.css';
 
-/** Welcome, username, password and recovery code happen before the app opens; the rest inside it. */
-export const ACCOUNT_STEPS = 4;
-export const SETUP_STEPS = ACCOUNT_STEPS + 6;
+/** How far along each screen is, in percent. One scale for both pages, so the bar never steps back on the way on. */
+export const PROGRESS = { welcome: 6, pc: 14, identify: 28, code: 42, passphrase: 56, recovery: 68, profile: 80, facts: 90, linked: 100 };
 
 interface StepProps {
-  title: string;
+  /** Which screen this is. Its heading takes the focus when it changes. */
+  id: string;
+  title: ReactNode;
   lead?: ReactNode;
-  /** Which step this is, from 1. Left out where there is no journey, such as signing in. */
+  /** One of PROGRESS. Left out where there is no journey, such as editing the profile. */
   at?: number;
   next: string;
   onNext: () => void;
   busy?: boolean;
   onBack?: () => void;
-  /** A quieter way on, such as Skip. */
-  aside?: { label: string; onClick: () => void };
+  /** Quieter ways on. An outlined one is a choice of its own; the others are links. */
+  asides?: { label: string; onClick: () => void; outlined?: boolean }[];
   error?: string;
-  mark?: boolean;
+  /** The moving object. It sits above the words on a phone, and beside them from 768 px where `split` is set. */
+  art?: ReactNode;
+  center?: boolean;
+  split?: boolean;
   children?: ReactNode;
 }
 
-export function Step({ title, lead, at, next, onNext, busy = false, onBack, aside, error, mark, children }: StepProps) {
+export function Step({ id, title, lead, at, next, onNext, busy = false, onBack, asides = [], error, art, center, split, children }: StepProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
-    // A field that asked for the focus keeps it.
-    if (!document.activeElement?.closest('.setup-body')) heading.current?.focus({ preventScroll: true });
-  }, [title]);
+    heading.current?.focus({ preventScroll: true });
+  }, [id]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!busy) onNext();
   };
   return (
-    <form className="setup" onSubmit={submit} noValidate>
+    <form className="setup" data-center={center ? '' : undefined} data-split={split ? '' : undefined} onSubmit={submit} noValidate>
       <header className="setup-top">
-        {onBack && <button type="button" className="round" aria-label="Back" onClick={onBack} disabled={busy}><BackIcon size={20} /></button>}
+        {onBack ? <button type="button" className="round" aria-label="Back" onClick={onBack} disabled={busy}><BackIcon size={20} /></button> : <span aria-hidden />}
         {at !== undefined && (
-          <div className="setup-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={SETUP_STEPS} aria-valuenow={at} aria-valuetext={`Step ${at} of ${SETUP_STEPS}`}>
-            <span style={{ width: `${(at / SETUP_STEPS) * 100}%` }} />
+          <div className="setup-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={100} aria-valuenow={at}>
+            <span style={{ transform: `scaleX(${at / 100})` }} />
           </div>
         )}
+        <span aria-hidden />
       </header>
-      <main className="setup-body" key={title}>
-        {mark && <img className="setup-mark" src="/icons/mark.svg" alt="" width={72} height={72} />}
+      {art && <div className="setup-art">{art}</div>}
+      <main className="setup-body" key={id}>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {lead && <p className="setup-lead">{lead}</p>}
         {children}
@@ -54,7 +59,7 @@ export function Step({ title, lead, at, next, onNext, busy = false, onBack, asid
       <footer className="setup-foot">
         <p className="setup-error" role="alert">{error}</p>
         <Button type="submit" variant="primary" block disabled={busy}>{busy ? 'One moment' : next}</Button>
-        {aside && <Button variant="plain" block onClick={aside.onClick} disabled={busy}>{aside.label}</Button>}
+        {asides.map((aside) => <Button key={aside.label} variant={aside.outlined ? 'secondary' : 'plain'} block onClick={aside.onClick} disabled={busy}>{aside.label}</Button>)}
       </footer>
     </form>
   );

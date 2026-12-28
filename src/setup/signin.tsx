@@ -1,140 +1,337 @@
-// The page at /signin, the only one served without a sign-in. It creates the one account, signs in, and replaces a
-// forgotten password with the recovery code.
+// The page at /signin, the only one served without a sign-in: the start of the one journey that ends in the app. It
+// makes the one account, signs a device in, and replaces a forgotten passphrase. What is typed lives only here, so a
+// reload starts over and nothing is left on the device.
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
-import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, signIn, usernameProblem, type AccountState } from '../core/account';
-import { applyTheme } from '../core/theme';
-import { Step } from './Step';
+import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
+import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
+import { deviceKind } from '../core/device-kind';
+import { syncChosen } from '../core/sync-choice';
+import { applySolid, applyTheme } from '../core/theme';
+import { CodeField } from './CodeField';
+import { Constellation } from './Constellation';
+import { PcStep } from './PcStep';
+import { PROGRESS, Step } from './Step';
 import '../styles/theme.css';
 import '../components/components.css';
 import '../styles/shell.css';
 
-function PasswordField({ value, onChange, isNew, hint, error, autoFocus }: { value: string; onChange: (value: string) => void; isNew?: boolean; hint?: string; error?: string; autoFocus?: boolean }) {
+type Screen = 'welcome' | 'none' | 'pc' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+/** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
+type Flow = Exclude<CodeUse, 'add'>;
+interface Sent { email: string; use: Flow; at: number; againAt: number }
+
+const kind = deviceKind();
+const device: DeviceInfo = { kind, name: { pc: 'Computer', phone: 'Phone', tablet: 'Tablet' }[kind] };
+
+function Passphrase({ value, onChange, isNew }: { value: string; onChange: (value: string) => void; isNew?: boolean }) {
   const [shown, setShown] = useState(false);
   return (
     <>
-      <TextField label={isNew ? 'New password' : 'Password'} type={shown ? 'text' : 'password'} name="password" autoComplete={isNew ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={value} hint={hint} error={error} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
-      <div><Button aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide password' : 'Show password'}</Button></div>
+      <TextField label={isNew ? 'New passphrase' : 'Passphrase'} type={shown ? 'text' : 'password'} name="password" autoComplete={isNew ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={value} hint={isNew ? `At least ${PASSWORD_MIN} characters. A few words together work well.` : undefined} onChange={(e) => onChange(e.target.value)} />
+      <div><Button aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide passphrase' : 'Show passphrase'}</Button></div>
     </>
   );
 }
 
-const usernameProps = { name: 'username', autoComplete: 'username', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, maxLength: 32 } as const;
+const plain = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
+const emailProps = { ...plain, type: 'email', name: 'email', inputMode: 'email', autoComplete: 'email', maxLength: 254 } as const;
 
-/** Lets a password manager save the username with the password when they are asked one after the other. */
-const SavedUsername = ({ username }: { username: string }) => <input hidden type="text" name="username" autoComplete="username" value={username} readOnly />;
+/** Lets a password manager save the name with the passphrase when they are asked one after the other. */
+const SavedName = ({ name }: { name: string }) => <input hidden type="text" name="username" autoComplete="username" value={name} readOnly />;
 
-function RecoveryCode({ code, at, onNext }: { code: string; at?: number; onNext: () => void }) {
+function Journey({ first, look }: { first: AccountState; look: () => Promise<Answer<AccountState>> }) {
+  const [account, setAccount] = useState(first);
+  const [screen, setScreen] = useState<Screen>('welcome');
+  const [flow, setFlow] = useState<Flow>('signin');
+  const [name, setName] = useState('');
+  const [passphrase, setPassphrase] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [ticket, setTicket] = useState('');
+  const [recovery, setRecovery] = useState('');
   const [copied, setCopied] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const go = (to: Screen, message = '') => {
+    setError(message);
+    setScreen(to);
+  };
+  /** Runs a call with the button held, and says what went wrong. */
+  const hold = async <T,>(work: () => Promise<Answer<T>>): Promise<Answer<T>> => {
+    setError('');
+    setBusy(true);
+    const answer = await work();
+    setBusy(false);
+    if (!answer.ok) setError(answer.message);
+    return answer;
+  };
+  const refresh = async () => {
+    const answer = await look();
+    if (answer.ok) {
+      if (answer.value.signedIn) enterApp();
+      setAccount(answer.value);
+    }
+    return answer;
+  };
+
+  /** A device that syncs already goes back to the screen it asked for. Any other is told that it is linked, and asked
+   * about sync, on the way there. */
+  const finish = () => {
+    const to = ['', '#', '#/'].includes(window.location.hash) ? null : window.location.hash;
+    if (to && syncChosen()) return enterApp(to);
+    enterApp(to ? `#/setup/linked?to=${encodeURIComponent(to)}` : '#/setup/linked');
+  };
+  /** Someone else, such as a second tab, made the account first. */
+  const taken = async () => {
+    await refresh();
+    setFlow('signin');
+    setPassphrase('');
+    go('identify', 'This Memoria already has an account. Sign in to it.');
+  };
+
+  const start = (kind: Flow, state = account) => {
+    setFlow(kind);
+    setPassphrase('');
+    go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
+  };
+  const getStarted = (state = account) => start(state.setUp ? 'signin' : 'create', state);
+  const welcome = async (choice: 'start' | 'signin') => {
+    setBusy(true);
+    const answer = await refresh();
+    setBusy(false);
+    const state = answer.ok ? answer.value : account;
+    if (choice === 'signin') return start('signin', state);
+    if (device.kind !== 'pc' && state.pcReady === false) return go('pc');
+    getStarted(state);
+  };
+
+  /** Sends a code and shows where to type it. One sent a moment ago is still good, so it is not sent twice. */
+  const ask = async (email: string, use: Flow, again = false) => {
+    if (!again && sent?.email === email && sent.use === use && Date.now() < sent.againAt) return go('code');
+    const answer = await hold(() => sendCode(email, use));
+    if (answer.ok) {
+      setCode('');
+      setSent({ email, use, at: Date.now(), againAt: Date.now() + answer.value.again * 1000 });
+      return go('code');
+    }
+    if (answer.status === 409) return void taken();
+    if (answer.status === 429 && answer.wait && sent?.email === email) setSent({ ...sent, againAt: Date.now() + answer.wait * 1000 });
+    if (answer.status === 501) {
+      setAccount({ ...account, emailOn: false });
+      setName('');
+      go(use === 'recover' ? 'forgot-code' : 'identify', answer.message);
+    }
+  };
+
+  const create = async () => {
+    const problem = passwordProblem(passphrase, name.trim());
+    if (problem) return setError(problem);
+    const who = account.emailOn ? { email: tidyEmail(name), ticket } : { username: name.trim() };
+    const answer = await hold(() => createAccount(who, passphrase, device));
+    if (!answer.ok) {
+      if (answer.status === 409) return void taken();
+      // The proof of the address lasts a quarter of an hour.
+      if (answer.status === 401 && account.emailOn) {
+        setSent(null);
+        go('identify', answer.message);
+      }
+      return;
+    }
+    if (account.emailOn) return enterApp('#/setup');
+    setRecovery(answer.value.recovery);
+    go('recovery');
+  };
+
+  const isAddress = EMAIL.test(tidyEmail(name));
+
+  if (screen === 'welcome') {
+    return (
+      <Step
+        id="welcome"
+        center
+        at={PROGRESS.welcome}
+        art={<Constellation show="brain" />}
+        title={<><span className="setup-title-soft">Welcome to </span>Memoria</>}
+        lead="Your second brain, in one place."
+        next="Get Started"
+        busy={busy}
+        error={error}
+        onNext={() => void welcome('start')}
+        asides={[{ label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') }]}
+      />
+    );
+  }
+
+  if (screen === 'none') {
+    return <Step id="none" at={PROGRESS.welcome} title="No account here yet" lead="This Memoria is new. Make your account first." next="Get Started" busy={busy} error={error} onNext={() => void welcome('start')} onBack={() => go('welcome')} />;
+  }
+
+  if (screen === 'pc') {
+    return <PcStep account={account} look={refresh} device={device.kind} onReady={() => getStarted()} onBack={() => go('welcome')} onSignIn={() => start('signin')} />;
+  }
+
+  if (screen === 'identify') {
+    const creating = flow === 'create';
+    const next = () => {
+      const email = tidyEmail(name);
+      if (creating && account.emailOn) return EMAIL.test(email) ? void ask(email, 'create') : setError('Check the email address.');
+      if (creating) {
+        const problem = usernameProblem(name);
+        return problem ? setError(problem) : go('passphrase');
+      }
+      const problem = name.includes('@') ? (EMAIL.test(email) ? null : 'Check the email address.') : usernameProblem(name) && 'Type your email or your username.';
+      return problem ? setError(problem) : go('passphrase');
+    };
+    const byEmail = creating && account.emailOn;
+    return (
+      <Step
+        id={`identify-${flow}`}
+        at={PROGRESS.identify}
+        title={byEmail ? 'What is your email?' : creating ? 'Pick a username' : 'Welcome back'}
+        lead={byEmail ? 'We send a code there to check that it is yours.' : undefined}
+        next="Continue"
+        busy={busy}
+        error={error}
+        onNext={next}
+        onBack={() => go('welcome')}
+      >
+        {byEmail
+          ? <TextField key="email" label="Email" {...emailProps} value={name} onChange={(e) => setName(e.target.value)} />
+          : <TextField key="name" label={creating ? 'Username' : 'Email or username'} name="username" autoComplete="username" {...plain} inputMode={creating ? 'text' : 'email'} maxLength={creating ? 32 : 254} value={name} onChange={(e) => setName(e.target.value)} />}
+      </Step>
+    );
+  }
+
+  if (screen === 'code' && sent) {
+    const next = async () => {
+      if (!CODE.test(code)) return setError('Type the 6 digits from the email.');
+      if (Date.now() - sent.at > LIMITS.codeMinutes * 60_000) return setError('That code is too old. Send a new one.');
+      // A new passphrase is sent with the code, so it is checked there.
+      if (sent.use === 'recover') return go('forgot-new');
+      if (sent.use === 'signin') {
+        const answer = await hold(() => signInWithCode(sent.email, code, device));
+        if (answer.ok) finish();
+        return;
+      }
+      const answer = await hold(() => verifyCode(sent.email, code));
+      if (answer.ok) {
+        setTicket(answer.value.ticket);
+        go('passphrase');
+      }
+    };
+    return (
+      <Step
+        id="code"
+        at={PROGRESS.code}
+        title="Check your email"
+        // The same words whoever the address belongs to.
+        lead={<>Type the code sent to <span className="setup-host">{sent.email}</span>. It works for {LIMITS.codeMinutes} minutes.</>}
+        next="Continue"
+        busy={busy}
+        error={error}
+        onNext={() => void next()}
+        onBack={() => go(sent.use === 'create' ? 'identify' : sent.use === 'recover' ? 'forgot-email' : 'passphrase')}
+      >
+        <CodeField value={code} onChange={setCode} againAt={sent.againAt} busy={busy} onAgain={() => void ask(sent.email, sent.use, true)} />
+      </Step>
+    );
+  }
+
+  if (screen === 'passphrase') {
+    if (flow === 'create') {
+      return (
+        <Step id="passphrase-new" at={PROGRESS.passphrase} title="Make a passphrase" lead="It never leaves this device." next="Create my account" busy={busy} error={error} onNext={() => void create()} onBack={() => go('identify')}>
+          <SavedName name={name.trim()} />
+          <Passphrase isNew value={passphrase} onChange={setPassphrase} />
+        </Step>
+      );
+    }
+    const next = async () => {
+      if (!passphrase) return setError('Type your passphrase.');
+      const { salt } = account;
+      if (!salt) return go('none');
+      const answer = await hold(() => signIn(name, passphrase, salt, device));
+      if (answer.ok) finish();
+    };
+    const byCode = account.emailOn && isAddress;
+    return (
+      <Step
+        id="passphrase"
+        at={PROGRESS.passphrase}
+        title="Your passphrase"
+        lead="The one you made for Memoria. An older password works here too."
+        next="Sign in"
+        busy={busy}
+        error={error}
+        onNext={() => void next()}
+        onBack={() => go('identify')}
+        asides={[
+          ...(byCode ? [{ label: 'Email me a code', outlined: true, onClick: () => void ask(tidyEmail(name), 'signin') }] : []),
+          { label: 'I forgot my passphrase', onClick: () => { setPassphrase(''); setCode(''); go(byCode ? 'forgot-email' : 'forgot-code'); } },
+        ]}
+      >
+        <SavedName name={name.trim()} />
+        <Passphrase value={passphrase} onChange={setPassphrase} />
+      </Step>
+    );
+  }
+
+  if (screen === 'forgot-email') {
+    const next = () => (isAddress ? void ask(tidyEmail(name), 'recover') : setError('Check the email address.'));
+    return (
+      <Step id="forgot-email" at={PROGRESS.identify} title="Get a code by email" lead="Use the address saved with your account." next="Email me a code" busy={busy} error={error} onNext={next} onBack={() => go('passphrase')} asides={[{ label: 'Use my recovery code instead', onClick: () => { setCode(''); go('forgot-code'); } }]}>
+        <TextField label="Email" {...emailProps} value={name} onChange={(e) => setName(e.target.value)} />
+      </Step>
+    );
+  }
+
+  if (screen === 'forgot-code' || screen === 'forgot-new') {
+    const emailed = screen === 'forgot-new';
+    const next = async () => {
+      const problem = passwordProblem(passphrase);
+      if (problem) return setError(problem);
+      const answer = await hold(() => recoverAccount(emailed ? { email: sent!.email, code } : { code }, passphrase));
+      if (!answer.ok) {
+        if (emailed && answer.status === 401) go('code', answer.message);
+        return;
+      }
+      if (emailed) return finish();
+      // With an address on the account, the new recovery code is not needed.
+      const now = await look();
+      if (now.ok && now.value.email) return finish();
+      setRecovery(answer.value.recovery);
+      go('recovery');
+    };
+    return (
+      <Step
+        id={screen}
+        at={PROGRESS.passphrase}
+        title="Set a new passphrase"
+        lead="Your other devices will be signed out."
+        next="Save and sign in"
+        busy={busy}
+        error={error}
+        onNext={() => void next()}
+        onBack={() => go(emailed ? 'code' : 'passphrase')}
+        asides={!emailed && account.emailOn ? [{ label: 'Email me a code instead', onClick: () => go('forgot-email') }] : []}
+      >
+        {!emailed && <TextField label="Recovery code" name="recovery" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />}
+        <Passphrase isNew value={passphrase} onChange={setPassphrase} />
+      </Step>
+    );
+  }
+
   return (
-    <Step at={at} title="Save your recovery code" lead="You need it if you forget your password. It shows only once." next="I saved it" onNext={onNext}>
-      <p className="setup-code num">{code}</p>
-      <div className="setup-actions">
-        <Button onClick={() => navigator.clipboard.writeText(code).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
+    <Step id="recovery" at={flow === 'create' ? PROGRESS.recovery : undefined} title="Save your recovery code" lead="You need it if you forget your passphrase. It shows only once." next="I saved it" onNext={() => (flow === 'create' ? enterApp('#/setup') : finish())}>
+      <p className="setup-code num">{recovery}</p>
+      <div className="setup-actions setup-center">
+        <Button onClick={() => navigator.clipboard.writeText(recovery).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
       </div>
       <p role="status">{copied}</p>
-    </Step>
-  );
-}
-
-function SetUp() {
-  const [step, setStep] = useState<'welcome' | 'username' | 'password' | 'code'>('welcome');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [code, setCode] = useState('');
-  const go = (to: typeof step) => {
-    setError('');
-    setStep(to);
-  };
-
-  if (step === 'welcome') {
-    return (
-      <Step mark at={1} title="Welcome to Memoria" lead="Your second brain, in one place." next="Get started" onNext={() => go('username')} />
-    );
-  }
-  if (step === 'username') {
-    const next = () => {
-      const problem = usernameProblem(username);
-      if (problem) setError(problem);
-      else go('password');
-    };
-    return (
-      <Step at={2} title="Pick a username" next="Continue" onNext={next} onBack={() => go('welcome')}>
-        <TextField label="Username" {...usernameProps} autoFocus value={username} error={error} onChange={(e) => setUsername(e.target.value)} />
-      </Step>
-    );
-  }
-  if (step === 'password') {
-    const next = async () => {
-      const problem = passwordProblem(password, username);
-      if (problem) return setError(problem);
-      setError('');
-      setBusy(true);
-      const answer = await createAccount(username, password);
-      setBusy(false);
-      if (!answer.ok) return setError(answer.message);
-      setCode(answer.value.recovery);
-      go('code');
-    };
-    return (
-      <Step at={3} title="Make a strong password" lead="It never leaves this device." next="Create my account" onNext={() => void next()} busy={busy} onBack={() => go('username')}>
-        <SavedUsername username={username} />
-        <PasswordField isNew autoFocus value={password} onChange={setPassword} hint={`At least ${PASSWORD_MIN} characters. A few words together work well.`} error={error} />
-      </Step>
-    );
-  }
-  return <RecoveryCode at={4} code={code} onNext={() => enterApp('#/setup')} />;
-}
-
-function Recover({ onBack }: { onBack: () => void }) {
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [fresh, setFresh] = useState('');
-  if (fresh) return <RecoveryCode code={fresh} onNext={() => enterApp()} />;
-  const next = async () => {
-    const problem = passwordProblem(password);
-    if (problem) return setError(problem);
-    setError('');
-    setBusy(true);
-    const answer = await recoverAccount(code, password);
-    setBusy(false);
-    if (answer.ok) setFresh(answer.value.recovery);
-    else setError(answer.message);
-  };
-  return (
-    <Step title="Set a new password" lead="Your other devices will be signed out." next="Save and sign in" onNext={() => void next()} busy={busy} onBack={onBack} error={error}>
-      <TextField label="Recovery code" name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
-      <PasswordField isNew value={password} onChange={setPassword} hint={`At least ${PASSWORD_MIN} characters.`} />
-    </Step>
-  );
-}
-
-function SignIn({ salt }: { salt: string }) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState(false);
-  if (forgot) return <Recover onBack={() => setForgot(false)} />;
-  const next = async () => {
-    if (!username.trim() || !password) return setError('Type your username and password.');
-    setError('');
-    setBusy(true);
-    const answer = await signIn(username, password, salt);
-    if (answer.ok) return enterApp();
-    setBusy(false);
-    setError(answer.message);
-  };
-  return (
-    <Step mark title="Welcome back" next="Sign in" onNext={() => void next()} busy={busy} error={error} aside={{ label: 'I forgot my password', onClick: () => setForgot(true) }}>
-      <TextField label="Username" {...usernameProps} value={username} onChange={(e) => setUsername(e.target.value)} />
-      <PasswordField value={password} onChange={setPassword} />
     </Step>
   );
 }
@@ -142,16 +339,17 @@ function SignIn({ salt }: { salt: string }) {
 function Page() {
   const [account, setAccount] = useState<AccountState | null>(null);
   const [error, setError] = useState('');
-  const load = async () => {
-    const answer = await getAccount();
-    if (!answer.ok) return setError(answer.message);
-    if (answer.value.signedIn) return enterApp();
-    setAccount(answer.value);
-  };
-  useEffect(() => void load(), []);
-  if (!account) return error ? <Step mark title="Memoria is out of reach" lead={error} next="Try again" onNext={() => window.location.reload()} /> : <p className="loading" role="status">Loading</p>;
-  return account.setUp && account.salt ? <SignIn salt={account.salt} /> : <SetUp />;
+  useEffect(() => {
+    void getAccount().then((answer) => {
+      if (!answer.ok) return setError(answer.message);
+      if (answer.value.signedIn) return enterApp();
+      setAccount(answer.value);
+    });
+  }, []);
+  if (account) return <Journey first={account} look={getAccount} />;
+  return error ? <Step id="unreachable" title="Memoria is out of reach" lead={error} next="Try again" onNext={() => window.location.reload()} /> : <p className="loading" role="status">Loading</p>;
 }
 
 applyTheme('system');
+applySolid();
 createRoot(document.getElementById('root') as HTMLElement).render(<StrictMode><Page /></StrictMode>);

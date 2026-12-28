@@ -1,19 +1,13 @@
 // The owner's sign-in. Like unsent words (drafts.ts) it is not app data, so it does not go through DataAdapter; screens
 // call these functions and never the network. The password itself never leaves the device: only a slow hash of it does.
+import type { AccountState, CodeSent, CodeUse, DeviceInfo, Ticket } from './account-api';
 import type { Profile } from './profile';
 import { mark } from './signed-out';
 
-export interface AccountState {
-  /** Someone owns this Memoria already. */
-  setUp: boolean;
-  signedIn: boolean;
-  /** For hashPassword. null until there is an account. */
-  salt: string | null;
-  username: string | null;
-}
+export type { AccountState };
 
 /** `gate` means that a lock in front of Memoria, such as Cloudflare Access, wants a sign-in of its own first. */
-export type Answer<T> = { ok: true; value: T } | { ok: false; reason: 'refused' | 'gate' | 'offline'; message: string };
+export type Answer<T> = { ok: true; value: T } | { ok: false; reason: 'refused' | 'gate' | 'offline'; message: string; status?: number; wait?: number };
 
 const offline = { ok: false, reason: 'offline', message: 'Memoria could not be reached. Check your connection and try again.' } as const;
 
@@ -30,7 +24,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<An
     if (response.type === 'opaqueredirect') return { ok: false, reason: 'gate', message: 'Reload to sign in.' };
     const value = (await response.json()) as T & { message?: string };
     if (response.ok) return { ok: true, value };
-    return response.status < 500 && value.message ? { ok: false, reason: 'refused', message: value.message } : offline;
+    // 501 and 503 are the server's own words too: email is off, or a code could not be sent.
+    if (!value.message || (response.status >= 500 && response.status !== 501 && response.status !== 503)) return offline;
+    return { ok: false, reason: 'refused', message: value.message, status: response.status, wait: Number(response.headers.get('Retry-After')) || undefined };
   } catch {
     // No connection, or an answer that is not from Memoria's server.
     return offline;
@@ -59,7 +55,7 @@ export function usernameProblem(username: string): string | null {
 
 export function passwordProblem(password: string, username = ''): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters. A few words together work well.`;
-  if (username && password.toLowerCase().includes(username.trim().toLowerCase())) return 'Leave your username out of your password.';
+  if (username && password.toLowerCase().includes(username.trim().toLowerCase())) return 'Leave your username out of your passphrase.';
   if (new Set(password).size < 5) return 'That one is easy to guess. Mix in some other characters.';
   return null;
 }
@@ -74,14 +70,26 @@ const entered = <T>(answer: Answer<T>): Answer<T> => {
   return answer;
 };
 
-export const createAccount = async (username: string, password: string) =>
-  entered(await call<{ recovery: string }>('POST', '/api/account', { username: username.trim(), ...(await newKey(password)) }));
+export const sendCode = (email: string, use: CodeUse) => call<CodeSent>('POST', '/api/email/code', { email, use });
+export const verifyCode = (email: string, code: string) => call<Ticket>('POST', '/api/email/verify', { email, code, use: 'create' });
+/** Adds or changes the verified address of the owner who is signed in. The passphrase proves that it is the owner. */
+export const setEmail = async (email: string, code: string, password: string, salt: string) =>
+  call<object>('PUT', '/api/email', { email, code, key: await hashPassword(password, salt) });
 
-export const signIn = async (username: string, password: string, salt: string) =>
-  entered(await call<object>('POST', '/api/session', { username: username.trim(), key: await hashPassword(password, salt) }));
+/** With a verified address, or with a username while email is off. */
+export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo) =>
+  entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device }));
 
-export const recoverAccount = async (code: string, password: string) =>
-  entered(await call<{ recovery: string }>('POST', '/api/recover', { code, ...(await newKey(password)) }));
+/** `username` is the verified address or the older username. */
+export const signIn = async (username: string, password: string, salt: string, device: DeviceInfo) =>
+  entered(await call<object>('POST', '/api/session', { username: username.trim(), key: await hashPassword(password, salt), device }));
+
+export const signInWithCode = async (email: string, code: string, device: DeviceInfo) =>
+  entered(await call<object>('POST', '/api/session', { email, code, device }));
+
+/** A new passphrase, proved by the recovery code, or by a code sent to the verified address. */
+export const recoverAccount = async (proof: { code: string } | { email: string; code: string }, password: string) =>
+  entered(await call<{ recovery: string }>('POST', '/api/recover', { ...proof, ...(await newKey(password)) }));
 
 export async function signOut(): Promise<Answer<object>> {
   const answer = await call<object>('DELETE', '/api/session');
