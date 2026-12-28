@@ -83,14 +83,21 @@ export function splitFor(data: AppData, day: DayKey): SplitSession[] {
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
-export const fuelTarget = (data: AppData, day: DayKey): FuelTarget => data.body.fuelDays.find((f) => f.date === day)?.targetKcal ?? FUEL_TARGETS.rest;
+/** A new app has no food targets until the person sets them, which a protein target of 0 says. */
+export const hasTargets = ({ proteinTargetG }: Settings): boolean => proteinTargetG > 0;
+export const kcalFor = ({ kcalTargets }: Settings, intensity: DayIntensity): number => kcalTargets?.[intensity] ?? FUEL_TARGETS[intensity];
+
+export function fuelTarget(data: AppData, day: DayKey): number {
+  const saved = data.body.fuelDays.find((f) => f.date === day);
+  return data.settings.kcalTargets ? kcalFor(data.settings, saved?.intensity ?? 'rest') : saved?.targetKcal ?? FUEL_TARGETS.rest;
+}
 
 export function fuelTotals(data: AppData, day: DayKey): { kcal: number; proteinG: number } {
   return data.body.meals.filter((m) => m.date === day).reduce((t, m) => ({ kcal: t.kcal + m.kcal, proteinG: t.proteinG + m.proteinG }), { kcal: 0, proteinG: 0 });
 }
 
 /** The day's target is met once the meals logged for it add up to it. */
-export const fuelMet = (data: AppData, day: DayKey): boolean => fuelTotals(data, day).kcal >= fuelTarget(data, day);
+export const fuelMet = (data: AppData, day: DayKey): boolean => hasTargets(data.settings) && fuelTotals(data, day).kcal >= fuelTarget(data, day);
 
 export const latestSleep = (data: AppData): SleepLog | undefined => [...data.sleep].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
 

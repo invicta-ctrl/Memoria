@@ -115,7 +115,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
         </GroupedList>
       )}
       <div className="body-buttons body-add">
-        <a className={buttonVariants()} href={href('body', 'fuel')}><PlusIcon size={18} />Log food</a>
+        <a className={buttonVariants()} href={href('body', 'fuel', 'log')}><PlusIcon size={18} />Log food</a>
         <a className={buttonVariants()} href={href('body', 'run')}><PlusIcon size={18} />Add a run</a>
       </div>
       {changing && <ChangeSheet key={slotKey(changing.session)} data={data} today={today} session={changing.session} open={changing.open} onClose={() => setChanging({ ...changing, open: false })} />}
