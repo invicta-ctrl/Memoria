@@ -1,5 +1,5 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# "app" typechecks, tests and builds the launcher; "browser" drives it, one job per screen size, one each for the sign-in, sync and updates;
+# "app" typechecks, tests and builds the launcher; "browser" drives it, two jobs per screen size, one each for the sign-in, sync and updates;
 # "checks" covers the repository and requires both.
 # scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
@@ -44,7 +44,13 @@ jobs:
       fail-fast: false
       matrix:
         # Every project in playwright.config.ts. "update" rewrites dist/, so it gets a build of its own here.
-        project: [iphone, ipad, desktop, account, sync, update]
+        # Each screen size runs in two halves, because one job came within 20 seconds of its limit.
+        project: [iphone, ipad, desktop]
+        part: [1/2, 2/2]
+        include:
+          - { project: account, part: 1/1 }
+          - { project: sync, part: 1/1 }
+          - { project: update, part: 1/1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,11 +71,11 @@ jobs:
       - name: Install Playwright Chromium (cache miss)
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-      - run: npm run test:e2e -- --project=${{ matrix.project }} --no-deps
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.part }} --no-deps
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: pictures-${{ matrix.project }}
+          name: pictures-${{ matrix.project }}-${{ strategy.job-index }}
           path: test-results/screens/
           retention-days: 1
 

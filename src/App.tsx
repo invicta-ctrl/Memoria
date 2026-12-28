@@ -47,7 +47,7 @@ function Banners() {
         : null;
   return (
     <>
-      {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}{!failed && status.state === 'recovered' && <Button onClick={() => void saveKept().catch(() => undefined)}>Save that copy</Button>}</div>}
+      {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}{status.state === 'recovered' && <Button onClick={() => void saveKept().catch(() => undefined)}>Save that copy</Button>}</div>}
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
       {signedOut && (
         <div className="banner" role="status">
