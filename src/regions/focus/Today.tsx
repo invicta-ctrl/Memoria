@@ -109,13 +109,13 @@ export function Today({ data, today, path }: Props) {
       </div>
 
       <div className="rhythm-main">
-        <div className="rhythm-title">
+        <div className="headline">
           <h1>
             <span className={allDone ? 'visually-hidden' : undefined}>Focus</span>
             {allDone && <span aria-hidden>All done</span>}
           </h1>
-          {big && <p className="rhythm-big">{big}</p>}
-          {sub && <p className="rhythm-sub">{sub}</p>}
+          {big && <p className="headline-say">{big}</p>}
+          {sub && <p className="headline-sub">{sub}</p>}
           <p className="visually-hidden" role="status">{allDone ? `All done ${big}` : ''}</p>
         </div>
 

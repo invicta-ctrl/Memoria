@@ -9,6 +9,10 @@ import { SLOT_NAMES, slotAt, slotOf } from './cooking';
 import { BasketIcon, DropIcon, LearnedIcon, PotIcon, SLOT_ICONS } from './icons';
 import { learned, usualMeals } from './learn';
 import { Outcome, useSend } from './send';
+import { Bars, letter, Top } from './charts';
+import { dayName } from './plan';
+import { proteinWeek } from './progress';
+import { Ring } from '../rhythm/parts/Ring';
 import { Targets } from './Targets';
 
 const DAYS: DayIntensity[] = ['rest', 'moderate', 'heavy'];
@@ -29,9 +33,13 @@ export function Eat({ data, today }: { data: AppData; today: DayKey }) {
   const home = data.body.kitchen.filter((k) => k.have).length;
   const buy = data.body.kitchen.filter((k) => k.buy).length;
   const noticed = learned(data, today).length;
+  const target = fuelTarget(data, today);
+  const left = target - total.kcal;
+  const goal = data.settings.proteinTargetG;
+  const protein = proteinWeek(data, today);
 
   return (
-    <div className="body-grid">
+    <div className="body-grid body-eat">
       <div className="body-column">
         <a className={buttonVariants({ variant: 'primary', block: true, className: 'body-main' })} href={href('body', 'fuel', 'log', next)}><PlusIcon size={20} />Log {next === 'snack' ? 'food' : next}</a>
         {usual && (
@@ -40,17 +48,26 @@ export function Eat({ data, today }: { data: AppData; today: DayKey }) {
           </Button>
         )}
         {setting ? <Targets settings={data.settings} onDone={() => setSetting(false)} /> : targets ? (
-          <section className="body-panel" aria-labelledby="body-target">
-            <h2 className="body-heading" id="body-target">Today</h2>
+          <section className="body-panel body-fuel" aria-label="Fuel left today">
+            <Top title="Fuel today" aside={`Target ${target.toLocaleString('en-US')} kcal`} />
+            <Ring size={216} width={16} share={target > 0 ? total.kcal / target : 0} className="is-mark">
+              <span className="body-ring"><span className="hero-number">{Math.abs(left).toLocaleString('en-US')}<small> kcal {left < 0 ? 'over' : 'left'}</small></span></span>
+            </Ring>
             <SegmentedControl label="Kind of day" options={DAYS.map((d) => ({ value: d, label: DAY_LABELS[d] }))} value={intensity} onChange={(d) => void send({ type: 'fuel.setIntensity', intensity: d, date: today }, `${DAY_LABELS[d]} day, ${kcalFor(data.settings, d)} kcal.`)} />
-            <Meter label="Calories" value={total.kcal} max={fuelTarget(data, today)} unit="kcal" />
-            <Meter label="Protein" value={total.proteinG} max={data.settings.proteinTargetG} unit="g" />
+            <Meter label="Calories" value={total.kcal} max={target} unit="kcal" />
+            <Meter label="Protein" value={total.proteinG} max={goal} unit="g" />
             <Button variant="plain" onClick={() => setSetting(true)}>Change targets</Button>
           </section>
         ) : <Button block onClick={() => setSetting(true)}>Set food targets</Button>}
         <Outcome status={status} error={error} />
       </div>
       <div className="body-column">
+        {protein.some((p) => p.value !== null) && (
+          <section className="body-panel" aria-labelledby="body-protein">
+            <Top id="body-protein" title="Protein, last 7 days" aside={goal ? `Goal ${goal} g` : undefined} />
+            <Bars label="Protein, last seven days" goal={goal || undefined} max={Math.max(goal * 1.15, ...protein.map((p) => p.value ?? 0))} bars={protein.map(({ day, value }) => ({ key: day, label: letter(day), value, said: `${dayName(day)}, ${value === null ? 'nothing logged' : `${value} g`}` }))} />
+          </section>
+        )}
         <GroupedList header="Meals">
           {MEAL_SLOTS.flatMap((slot) => {
             const Icon = SLOT_ICONS[slot];

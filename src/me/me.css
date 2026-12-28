@@ -24,17 +24,17 @@
 .me-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
 /* The life bar */
-.me-life { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text-2); }
+.me-life { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); color: var(--text-2); }
 .me-life h2 { color: var(--text); }
 .me-life .btn { align-self: flex-start; margin-top: var(--space-1); }
 .me-life-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.me-life-top p { color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.me-life-top p { color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: var(--weight-num); line-height: 1; letter-spacing: -0.035em; }
 .me-bar { position: relative; height: 6px; margin-block: var(--space-2); border-radius: var(--radius-pill); background: var(--fill-strong); }
 .me-bar i { position: relative; display: block; width: calc(var(--share) * 100%); min-width: 14px; height: 100%; border-radius: inherit; background: var(--accent-fill); }
 .me-bar i::after { content: ""; position: absolute; top: 50%; right: -7px; width: 14px; height: 14px; border: 3px solid var(--accent); border-radius: 50%; background: var(--switch-thumb); transform: translateY(-50%); }
 .me-life-ends { display: flex; justify-content: space-between; color: var(--text); font-size: var(--text-sm); font-weight: 650; }
 
-.me-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4) var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-spring); }
+.me-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4) var(--space-5); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); color: var(--text); text-decoration: none; transition: transform var(--dur-slow) var(--ease-spring); }
 .me-more > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .me-more span span, .me-more svg { color: var(--text-3); font-size: var(--text-sm); }
 .me-more:active { background: var(--box-press); transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }

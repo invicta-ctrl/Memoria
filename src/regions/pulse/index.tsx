@@ -31,13 +31,18 @@ export default function PulseRegion() {
 
   return (
     <div className="screen pulse" data-area="pulse">
-      <ScreenHeader title="Pulse" subtitle={longDate.format(fromDayKey(today))} />
+      <ScreenHeader title="Pulse" say={data && sleptWords(data, today)} subtitle={longDate.format(fromDayKey(today))} />
       {data && <Cockpit data={data} today={today} view={view} onView={setView} />}
     </div>
   );
 }
 
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+/** The day in a few words, from last night's sleep. */
+function sleptWords(data: AppData, today: DayKey): string {
+  const hours = data.sleep.find((s) => s.date === today)?.hours;
+  return hours === undefined ? 'How did you sleep?' : isLowSleep(data, today) ? `${hours} h slept, go easy` : `${hours} h slept, a full day`;
+}
 const STRIP_AREAS = ['rhythm', 'pulse', 'body'];
 
 function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; view: View; onView: (view: View) => void }) {

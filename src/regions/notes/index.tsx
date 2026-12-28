@@ -2,6 +2,7 @@ import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/ico
 import { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, GroupedList, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { dayKey, daysBetween, fromDayKey } from '../../core/dates';
 import { returnToDraft, useDraft } from '../../core/drafts';
 import { searchNotes } from '../../core/recall';
 import { deleteRecording } from '../../core/recordings';
@@ -16,6 +17,14 @@ import { allTags, browse, formatWhen, PAGE, type BrowseView } from './logic';
 import { BackToNotes, NoteRow } from './parts';
 import { SubjectPage } from './topic';
 import './notes.css';
+
+/** When the last note was written, in a few words. */
+function newestWords(newest: string): string {
+  if (!newest) return 'Write the first one';
+  const day = dayKey(new Date(newest));
+  const ago = daysBetween(day, dayKey(new Date()));
+  return `Last one ${ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : fromDayKey(day).toLocaleDateString(undefined, ago < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}`;
+}
 
 export default function NotesRegion({ path }: RegionProps) {
   const { data, dispatch } = useAppData();
@@ -103,7 +112,7 @@ export default function NotesRegion({ path }: RegionProps) {
   return (
     <div className="screen notes-screen" data-area="notes">
       {/* On the list, capture is the hero; anywhere else it shrinks to the header. */}
-      <ScreenHeader title="Notes" actions={home || blank ? undefined : capture} />
+      <ScreenHeader title="Notes" say={newest === undefined || id || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
       {blank && <EmptyState icon={NotePencilIcon} title="The thoughts you write or say show here." action={<div className="hero-actions">{capture}</div>} />}
       {home && !blank && (
         <section className="hero notes-hero" aria-label="Capture">
