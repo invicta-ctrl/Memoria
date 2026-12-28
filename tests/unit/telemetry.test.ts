@@ -161,6 +161,18 @@ describe('POST /api/desktop/telemetry', () => {
     expect(good.r2.files.size).toBe(0);
   });
 
+  it('refuses a bearer token that a website brings, and takes it from the Windows app’s own page', async () => {
+    const it_ = memoria();
+    const bearer = { Authorization: `Bearer ${(await it_.signIn()).split('=')[1]!}` };
+    for (const Origin of ['https://elsewhere.example', HERE, 'null']) {
+      expect((await it_.push(snapshot(), { ...bearer, Origin })).status, Origin).toBe(403);
+      expect((await it_.call('/api/desktop/status', { headers: { ...bearer, Origin } })).status, Origin).toBe(403);
+    }
+    expect(it_.r2.files.size).toBe(0);
+    expect((await it_.push(snapshot(), { ...bearer, Origin: 'http://tauri.localhost' })).status).toBe(200);
+    expect((await it_.call('/api/desktop/status', { headers: bearer })).status).toBe(200);
+  });
+
   it('answers 503 without storage and 400 for what is not a snapshot', async () => {
     expect((await memoria({ MEMORIA_R2: undefined }).push()).status).toBe(503);
     const it_ = memoria();
@@ -308,18 +320,134 @@ describe('the timer', () => {
     expect(new Codes(it_.kv).spendEmail()).toBe(true);
   });
 
-  it('never sends twice when a send is cut off, and no recovery for an outage email that did not go', async () => {
+  it('tries a failed outage email again on later runs, three times in all, counting each before it goes', async () => {
+    const it_ = await withMail();
+    const counted: unknown[] = [];
+    resend = () => {
+      counted.push(JSON.parse(it_.r2.files.get('desktop-state/alert-state.json')!.text).sent);
+      return new Response('', { status: 500 });
+    };
+    await it_.push(snapshot('down'));
+    for (let i = 0; i < 6; i += 1) {
+      await it_.tick();
+      later(5 * MINUTE);
+    }
+    expect(counted).toEqual([1, 2, 3]);
+    expect(it_.kv.get('mail:day')).toEqual({ period: '2026-12-28', count: 3 });
+    // None went, so there is nothing to call off.
+    await it_.push();
+    await it_.tick();
+    expect(mails).toHaveLength(3);
+  });
+
+  it('gives the all-clear after an outage email that went at the second try', async () => {
     const it_ = await withMail();
     resend = () => { throw new Error('cut off'); };
     await it_.push(snapshot('down'));
     await it_.tick();
     resend = () => new Response('{}');
-    later(40 * MINUTE);
+    later(5 * MINUTE);
     await it_.tick();
-    expect(mails).toHaveLength(1);
+    later(5 * MINUTE);
+    await it_.tick();
     await it_.push();
     await it_.tick();
-    expect(mails).toHaveLength(1);
+    expect([outages().length, recoveries().length]).toEqual([2, 1]);
+  });
+
+  it('keeps the last alert of the day for the all-clear', async () => {
+    for (const [already, expected] of [[4, [1, 1]], [5, [0, 0]]] as const) {
+      mails = [];
+      const it_ = await withMail();
+      it_.r2.files.set('desktop-state/alert-state.json', { text: JSON.stringify({ outage: null, lastOutageMail: 0, day: '2026-12-28', sent: already }), etag: 'before' });
+      await it_.push(snapshot('down'));
+      await it_.tick();
+      await it_.push();
+      await it_.tick();
+      expect([outages().length, recoveries().length], `after ${already}`).toEqual(expected);
+    }
+  });
+
+  it('keeps a place for the all-clear in the share of the day’s emails too', async () => {
+    const half = LIMITS.emailsADay / 2;
+    const full = await withMail();
+    full.kv.put('mail:day', { period: '2026-12-28', count: half - 1 });
+    await full.push(snapshot('down'));
+    await full.tick();
+    expect(mails).toHaveLength(0);
+
+    const it_ = await withMail();
+    it_.kv.put('mail:day', { period: '2026-12-28', count: half - 2 });
+    await it_.push(snapshot('down'));
+    await it_.tick();
+    // Codes go on being sent while the PC is down.
+    it_.kv.put('mail:day', { period: '2026-12-28', count: half + 20 });
+    await it_.push();
+    await it_.tick();
+    expect([outages().length, recoveries().length]).toEqual([1, 1]);
+  });
+
+  it('holds an all-clear that the full day has no room for, and sends it the next day', async () => {
+    const it_ = await withMail();
+    await it_.push(snapshot('down'));
+    await it_.tick();
+    it_.kv.put('mail:day', { period: '2026-12-28', count: LIMITS.emailsADay });
+    await it_.push();
+    await it_.tick();
+    expect(recoveries()).toHaveLength(0);
+    later(24 * 60 * MINUTE);
+    await it_.push();
+    await it_.tick();
+    await it_.tick();
+    expect(recoveries()).toHaveLength(1);
+  });
+
+  it('tries a failed all-clear again, three times in all, inside the shared cap', async () => {
+    for (const [failures, attempts] of [[2, 3], [9, 3]] as const) {
+      mails = [];
+      resend = () => new Response('{}');
+      vi.setSystemTime(START);
+      const it_ = await withMail();
+      await it_.push(snapshot('down'));
+      await it_.tick();
+      let failed = 0;
+      resend = () => new Response('', { status: (failed += 1) <= failures ? 500 : 200 });
+      for (let i = 0; i < 6; i += 1) {
+        later(5 * MINUTE);
+        await it_.push();
+        await it_.tick();
+      }
+      expect(recoveries(), `${failures} failures`).toHaveLength(attempts);
+      expect(it_.kv.get('mail:day')).toEqual({ period: '2026-12-28', count: 1 + attempts });
+      // Done with, so the next outage is told of.
+      later(40 * MINUTE);
+      await it_.push(snapshot('down'));
+      await it_.tick();
+      expect(outages()).toHaveLength(2);
+    }
+  });
+
+  it('never sends an all-clear again after a run cut off while sending it', async () => {
+    const it_ = await withMail();
+    await it_.push(snapshot('down'));
+    await it_.tick();
+    let written = '';
+    resend = () => {
+      written = it_.r2.files.get('desktop-state/alert-state.json')!.text;
+      return new Response('{}');
+    };
+    await it_.push();
+    await it_.tick();
+    // As after a crash just there.
+    it_.r2.files.set('desktop-state/alert-state.json', { text: written, etag: 'crashed' });
+    later(5 * MINUTE);
+    await it_.push();
+    await it_.tick();
+    expect(recoveries()).toHaveLength(1);
+    later(40 * MINUTE);
+    await it_.push(snapshot('down'));
+    await it_.tick();
+    expect(outages()).toHaveLength(2);
   });
 
   it('writes the email down before it sends it', async () => {

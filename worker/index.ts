@@ -119,8 +119,8 @@ export class OwnerObject extends DurableObject<Env> {
     };
   }
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
-  /** False when alerts have had their share of the day's and month's emails. */
-  spendAlertEmail() { return this.codes.spendAlert(); }
+  /** False when there is no room for this alert email in the day or the month. */
+  spendAlertEmail(allClear: boolean) { return this.codes.spendAlert(allClear); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
   recover(...args: Parameters<Owner['recover']>) { return this.ended(this.owner.recover(...args)); }
@@ -464,8 +464,6 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
-    // Desktop updater and CI publish routes run before the browser Origin guard.
-    if (path.startsWith('/api/desktop/')) return handleDesktopRequest(request, env, owner);
     const token = cookie(request, SESSION);
     const session = token && (await sha256(token));
     if (path === '/api' || path.startsWith('/api/')) {
@@ -474,6 +472,8 @@ export default {
       const app = origin === null || origin === DESKTOP_ORIGIN;
       // A browser sends its Origin with every request of this kind, so a website cannot bring a token along.
       if (bearer && !app) return refuse(403, 'That request did not come from Memoria.');
+      // Desktop updater, CI publish and telemetry routes run before the general Origin rule: no browser sends one there.
+      if (path.startsWith('/api/desktop/')) return handleDesktopRequest(request, env, owner);
       const plain = app && !request.headers.has('Cookie');
       const desktop = plain && request.headers.get('X-Memoria-Client') === 'desktop';
       return api(request, env, ctx, path, owner, {
@@ -508,7 +508,7 @@ export default {
   async scheduled(_event, env) {
     try {
       const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
-      await watch(env, async () => owner.spendAlertEmail());
+      await watch(env, async (allClear) => owner.spendAlertEmail(allClear));
     } catch {
       // The next run tries again. Nothing is logged.
     }

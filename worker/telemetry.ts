@@ -12,6 +12,7 @@ const KEPT = 50;
 const SHOWN = 20;
 export const BETWEEN_OUTAGE_MAILS = 30 * 60_000;
 export const ALERTS_A_DAY = 6;
+const TRIES = 3;
 
 const NAMES: Record<ServiceName, string> = { pc: 'PC', bridge: 'PC Bridge', router: 'Skill Router', cortex: 'Memory Ledger', ingest: 'Session Sync' };
 const WATCHED = ['bridge', 'router', 'cortex', 'ingest'] as const;
@@ -131,8 +132,12 @@ export interface AlertEnv extends EmailEnv {
 }
 
 interface AlertState {
-  /** The outage going on now. `trying` also stands for a send that was cut off: it is never tried twice. */
-  outage: { mail: 'none' | 'trying' | 'sent' | 'failed' } | null;
+  /**
+   * The outage going on now. `failed` is tried again, three times in all. `trying` also stands for a run that was cut
+   * off while sending, which nobody knows the end of: that one is never tried again. `clear` and `clears` say the same
+   * of the all-clear, which is owed once the outage email went.
+   */
+  outage: { mail: 'none' | 'trying' | 'sent' | 'failed'; tries: number; clear?: 'trying' | 'failed'; clears?: number } | null;
   lastOutageMail: number;
   day: string;
   sent: number;
@@ -140,9 +145,10 @@ interface AlertState {
 
 /**
  * The dead man's switch, run by the timer. `spend` counts one email against the cap the codes share, and says no
- * when alerts have had their part. Each email is written down before it is sent.
+ * when there is no room for it. Each email is written down before it is sent. One of the day's alerts is always kept
+ * for the all-clear.
  */
-export async function watch(env: AlertEnv, spend: () => Promise<boolean>, now: number = Date.now()): Promise<void> {
+export async function watch(env: AlertEnv, spend: (allClear: boolean) => Promise<boolean>, now: number = Date.now()): Promise<void> {
   const bucket = env.MEMORIA_R2;
   if (!bucket) return;
   await reconcile(bucket, now);
@@ -154,21 +160,33 @@ export async function watch(env: AlertEnv, spend: () => Promise<boolean>, now: n
   const held = await read<AlertState>(bucket, ALERTS);
   const day = new Date(now).toISOString().slice(0, 10);
   const state: AlertState = { outage: null, lastOutageMail: 0, ...held.value, day, sent: held.value?.day === day ? held.value.sent : 0 };
+  // A run was cut off while sending the all-clear: that outage is over, and the email is not sent again.
+  if (state.outage?.clear === 'trying') state.outage = null;
   const { MEMORIA_ALERT_EMAIL: to } = env;
-  const may = async () => !!env.RESEND_API_KEY && !!env.MEMORIA_EMAIL_FROM && !!to && env.MEMORIA_EMAIL_MODE !== 'mock' && state.sent < ALERTS_A_DAY && (await spend());
+  const mailOn = !!env.RESEND_API_KEY && !!env.MEMORIA_EMAIL_FROM && !!to && env.MEMORIA_EMAIL_MODE !== 'mock';
 
   if (down) {
-    const outage = state.outage ?? { mail: 'none' };
-    if (outage.mail === 'none' && now - state.lastOutageMail >= BETWEEN_OUTAGE_MAILS && (await may())) {
-      const trying: AlertState = { ...state, outage: { mail: 'trying' }, lastOutageMail: now, sent: state.sent + 1 };
+    const outage = state.outage ?? { mail: 'none' as const, tries: 0 };
+    // The 30 minutes are between outages; another try for the same one comes with the next run.
+    const due = outage.mail === 'none' ? now - state.lastOutageMail >= BETWEEN_OUTAGE_MAILS : outage.mail === 'failed' && outage.tries < TRIES;
+    if (due && mailOn && state.sent < ALERTS_A_DAY - 1 && (await spend(false))) {
+      const trying: AlertState = { ...state, outage: { mail: 'trying', tries: outage.tries + 1 }, lastOutageMail: now, sent: state.sent + 1 };
       // Someone else has written it down, so the email is theirs.
       if (!(await write(bucket, ALERTS, trying, held.etag))) return;
       const sent = await sendMail(env, to!, outageMail(silent, new Date(now)));
-      await update<AlertState>(bucket, ALERTS, (old) => (old?.outage ? { ...old, outage: { mail: sent ? 'sent' : 'failed' } } : null));
+      await update<AlertState>(bucket, ALERTS, (old) => (old?.outage ? { ...old, outage: { ...old.outage, mail: sent ? 'sent' : 'failed' } } : null));
     } else if (!state.outage) await write(bucket, ALERTS, { ...state, outage }, held.etag);
   } else if (state.outage) {
-    const send = state.outage.mail === 'sent' && (await may());
-    if ((await write(bucket, ALERTS, { ...state, outage: null, sent: state.sent + (send ? 1 : 0) }, held.etag)) && send) await sendMail(env, to!, recoveryMail(new Date(now)));
+    if (state.outage.mail !== 'sent' || !mailOn) {
+      await write(bucket, ALERTS, { ...state, outage: null }, held.etag);
+      return;
+    }
+    // With no room for it, the outage stays on file and a later run sends the all-clear.
+    if (state.sent >= ALERTS_A_DAY || !(await spend(true))) return;
+    const clears = (state.outage.clears ?? 0) + 1;
+    if (!(await write(bucket, ALERTS, { ...state, outage: { ...state.outage, clear: 'trying', clears }, sent: state.sent + 1 }, held.etag))) return;
+    const sent = await sendMail(env, to!, recoveryMail(new Date(now)));
+    await update<AlertState>(bucket, ALERTS, (old) => (old?.outage ? { ...old, outage: sent || clears >= TRIES ? null : { ...old.outage, clear: 'failed' } } : null));
   }
 }
 

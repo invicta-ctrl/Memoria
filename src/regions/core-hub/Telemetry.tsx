@@ -7,10 +7,12 @@ import { ago, lasted } from './logic';
 import { setAlert, useTelemetry, type Telemetry } from './use-telemetry';
 
 const NAMES = { pc: 'PC', bridge: 'PC Bridge', router: 'Skill Router', cortex: 'Memory Ledger', ingest: 'Session Sync' } as const;
-const STATUS = { up: { tone: 'success', word: 'Up' }, degraded: { tone: 'warning', word: 'Degraded' }, down: { tone: 'danger', word: 'Down' } } as const;
+const STATUS = { up: { tone: 'success', word: 'Up' }, degraded: { tone: 'warning', word: 'Partly working' }, down: { tone: 'danger', word: 'Down' } } as const;
 const SHOWN = 10;
 
 const many = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+/** In place of numbers that were true before the PC went quiet. */
+const SILENT = 'Not known while your PC is silent';
 
 /** When the server last heard the PC, on this device's clock, so that a wrong clock on either side does not show. */
 const heard = (age: number, { at, now }: Telemetry) => ago(new Date(at - age).toISOString(), new Date(now));
@@ -47,22 +49,26 @@ function Rows({ view, seen }: { view: TelemetryView; seen: string }) {
         <GroupedRow
           key={name}
           title={NAMES[name]}
-          subtitle={<span className="num">{[online && part.latency_ms !== null && `${Math.round(part.latency_ms)} ms`, online && part.tunnel_ok === false && 'tunnel not reachable', part.restarts_24h > 0 && `${many(part.restarts_24h, 'restart')} in 24 h`, online && part.detail].filter(Boolean).join(', ') || (online ? 'No delay measured' : 'As the server sees it')}</span>}
+          subtitle={<span className="num">{!online ? SILENT : [part.latency_ms !== null && `answers in ${Math.round(part.latency_ms)} ms`, part.tunnel_ok === false && 'cannot be reached from away', part.restarts_24h > 0 && `restarted ${many(part.restarts_24h, 'time')} in the last day`, part.detail].filter(Boolean).join(', ') || 'No delay measured'}</span>}
           trailing={status(part.status)}
         />
       ))}
       <GroupedRow
         title={NAMES.cortex}
-        subtitle={<span className="num">{cortex.engrams_kept.toLocaleString()} of {cortex.engrams_total.toLocaleString()} memories kept{!cortex.chains_valid && ', the chain does not check out'}{cortex.reading_off && ', reading is off'}{cortex.writing_off && ', writing is off'}</span>}
+        subtitle={<span className="num">{!online ? SILENT : [`${cortex.engrams_kept.toLocaleString()} of ${cortex.engrams_total.toLocaleString()} memories kept`, !cortex.chains_valid && 'some may be damaged or changed', cortex.reading_off && 'they are not being read', cortex.writing_off && 'new ones are not being saved'].filter(Boolean).join(', ')}</span>}
         trailing={known(cortex.status)}
       />
       <GroupedRow
         title={NAMES.ingest}
         subtitle={(
           <span className="num">
-            {many(ingest.files_tracked, 'session')} and {many(ingest.subagents_tracked, 'subagent')} saved
-            {ingest.parse_errors_24h > 0 && `, ${many(ingest.parse_errors_24h, 'read error')} in 24 h`}
-            {online && <span className="core-hub-pc-check"><Pill tone={ingest.accuracy_ok ? 'success' : 'warning'}>{ingest.accuracy_ok ? 'Checks out' : 'Counts do not match'}</Pill></span>}
+            {!online ? SILENT : (
+              <>
+                {many(ingest.files_tracked, 'session')} and {many(ingest.subagents_tracked, 'helper session')} saved
+                {ingest.parse_errors_24h > 0 && `, ${many(ingest.parse_errors_24h, 'record')} could not be read in the last day`}
+                <span className="core-hub-pc-check"><Pill tone={ingest.accuracy_ok ? 'success' : 'warning'}>{ingest.accuracy_ok ? 'Checks out' : 'Some may be missing'}</Pill></span>
+              </>
+            )}
           </span>
         )}
         trailing={known(ingest.status)}

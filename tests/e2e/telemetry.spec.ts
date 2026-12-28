@@ -72,10 +72,10 @@ test('live rows, then an outage with its incidents, then this device offline', a
   const sheet = await openCore(page);
   for (const name of ['PC Bridge', 'Skill Router', 'Memory Ledger', 'Session Sync']) await expect(sheet.getByText(name, { exact: true })).toBeVisible();
   await expect(sheet.getByText('pc-1, last seen 2 min ago')).toBeVisible();
-  await expect(sheet.getByText('42 ms, 1 restart in 24 h').first()).toBeVisible();
-  await expect(sheet.getByText('2,345 sessions and 67 subagents saved')).toBeVisible();
+  await expect(sheet.getByText('answers in 42 ms, restarted 1 time in the last day').first()).toBeVisible();
+  await expect(sheet.getByText('2,345 sessions and 67 helper sessions saved')).toBeVisible();
   await expect(sheet.getByText('Checks out')).toBeVisible();
-  await expect(sheet.getByText('Degraded')).toBeVisible();
+  await expect(sheet.getByText('Partly working')).toBeVisible();
   await expect(sheet.getByText('No incidents recorded')).toBeVisible();
   await expect(sheet.getByText('Outage', { exact: true })).toHaveCount(0);
 
@@ -87,7 +87,10 @@ test('live rows, then an outage with its incidents, then this device offline', a
   await comeBack(page);
   await expect(sheet.getByText('Your PC has stopped reporting.')).toBeVisible();
   await expect(sheet.getByText('Not reporting')).toBeVisible();
-  await expect(sheet.getByText('Not known')).toHaveCount(2);
+  await expect(sheet.getByText('Not known', { exact: true })).toHaveCount(2);
+  // What was true before the silence is not shown as if it were true now.
+  await expect(sheet.getByText('Not known while your PC is silent')).toHaveCount(4);
+  await expect(sheet.getByText(/answers in|restarted|memories kept|sessions saved|Checks out/)).toHaveCount(0);
   await expect(sheet.getByText('PC, 10 min ago, open for 10 min')).toBeVisible();
   await expect(sheet.getByText('lasted 5 min', { exact: false })).toHaveCount(9);
 
@@ -104,6 +107,37 @@ test('live rows, then an outage with its incidents, then this device offline', a
   await expect(sheet.getByText('Outage', { exact: true })).toHaveCount(0);
   await context.setOffline(false);
   await expect(sheet.getByText('This device is offline', { exact: false })).toHaveCount(0);
+});
+
+test('what is wrong is said in everyday words', async ({ page }) => {
+  const view = live();
+  const { bridge, cortex, ingest } = view.snapshot!.services;
+  bridge.tunnel_ok = false;
+  cortex.chains_valid = false;
+  cortex.writing_off = true;
+  ingest.parse_errors_24h = 2;
+  ingest.accuracy_ok = false;
+  await fake(page, { view });
+  const sheet = await openCore(page);
+  await expect(sheet.getByText('cannot be reached from away', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('1,100 of 1,200 memories kept, some may be damaged or changed, new ones are not being saved')).toBeVisible();
+  await expect(sheet.getByText('2 records could not be read in the last day', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('Some may be missing')).toBeVisible();
+  await expect(sheet.getByText(/tunnel|chain|read error|subagent|Degraded/i)).toHaveCount(0);
+});
+
+test('with the alert off it stops asking as Core closes', async ({ page }) => {
+  const asked = await fake(page, { view: live() });
+  const sheet = await openCore(page);
+  await expect(sheet.getByText('PC Bridge', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  const before = asked.count;
+  await comeBack(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  // Past the next turn, had there been one.
+  await page.waitForTimeout(16_000);
+  expect(asked.count).toBe(before);
 });
 
 test('it rests while hidden, stops on a sign-out, and is quiet where the route is not there', async ({ page, errors }) => {

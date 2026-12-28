@@ -103,9 +103,12 @@ export class Codes {
     return true;
   }
 
-  /** Counts an outage email. Alerts stop at half the day's cap, so codes keep their share. */
-  spendAlert(): boolean {
-    return this.counted('mail:day', this.day()) < LIMITS.emailsADay / 2 && this.spendEmail();
+  /**
+   * Counts an alert email. Outage emails stop one short of half the day's cap, so codes keep their share. The all-clear
+   * that one of them is owed may go as long as the day and the month have room at all.
+   */
+  spendAlert(allClear: boolean): boolean {
+    return (allClear || this.counted('mail:day', this.day()) < LIMITS.emailsADay / 2 - 1) && this.spendEmail();
   }
 
   /** Counts a new-device email, of which there are only a few a day. */
