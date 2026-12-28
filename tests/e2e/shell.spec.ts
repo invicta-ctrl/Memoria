@@ -362,8 +362,9 @@ test('glass can be turned off on this device, and stays off', async ({ page }) =
   await page.getByRole('switch', { name: 'Reduce transparency' }).click();
   expect(await blur()).toBe('none');
   await checkAccessibility(page);
+  // Core has an address, so a reload opens it again.
   await page.reload();
-  await expect(homeHeading(page)).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Reduce transparency' })).toBeChecked();
   expect(await blur()).toBe('none');
 });
 
