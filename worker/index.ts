@@ -5,7 +5,7 @@ import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type Code
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
-import { changedMail, codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { changedMail, codeMail, codesOffMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
 import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
@@ -143,7 +143,7 @@ export class OwnerObject extends DurableObject<Env> {
     const check = () => this.codes.check(use, email, hash, session);
     if (use !== 'signin' && use !== 'recover') return check;
     const who = await nameless(email);
-    return () => this.codes.guess(who, check);
+    return () => this.codes.guess(who, use, email, check);
   }
 
   /** A code for an account not made yet, changed for a ticket. */
@@ -185,6 +185,14 @@ export class OwnerObject extends DurableObject<Env> {
   newDevice(): string | null {
     const email = this.owner.account?.email;
     return email && this.codes.spendNotice() ? email : null;
+  }
+
+  /** Where to say that codes are off for the day, once, with that email counted. null: they are not, or it was said. */
+  async codesOff(): Promise<string | null> {
+    const email = this.owner.account?.email;
+    if (!email) return null;
+    const who = await nameless(email);
+    return this.codes.blocked(who) && this.codes.spendBlockedNotice() ? email : null;
   }
 
   /** A recovery ends every session, and every code and ticket still waiting. */
@@ -375,7 +383,16 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
         outcome = await owner.recover(await sha256(plainCode(String(sent.code ?? ''))), key, id, address);
       }
     }
-    if (!outcome.ok) return problem(outcome, wrong);
+    if (!outcome.ok) {
+      // Asked whoever's address was tried: only the owner's can have used up the day. Not waited for.
+      if (byEmail) {
+        ctx.waitUntil((async () => {
+          const to = await owner.codesOff();
+          if (to && mode === 'live') await sendMail(env, to, codesOffMail());
+        })().catch(() => undefined));
+      }
+      return problem(outcome, wrong);
+    }
     // Never for the device that makes the account. Not waited for, and nothing is said when it fails.
     if (path !== '/api/account') {
       const kind = readKind(sent.device);
@@ -461,11 +478,14 @@ export default {
       if (bearer && !app) return refuse(403, 'That request did not come from Memoria.');
       const plain = app && !request.headers.has('Cookie');
       const desktop = plain && request.headers.get('X-Memoria-Client') === 'desktop';
-      return api(request, env, ctx, path, owner, {
+      const answer = api(request, env, ctx, path, owner, {
         session: bearer ? (matches(bearer[1], KEY) ? await sha256(bearer[1]) : null) : session,
         trusted: origin === url.origin || desktop || (plain && !!bearer),
         desktop,
       });
+      // A write is kept running to its end though the client has gone, so that the notice it owes still goes out.
+      if (request.method !== 'GET' && request.method !== 'HEAD') ctx.waitUntil(answer.catch(() => undefined));
+      return answer;
     }
     if (path === '/mcp' || path.startsWith('/mcp/')) return refuse(404, 'There is nothing here.');
     if (request.method !== 'GET' && request.method !== 'HEAD') return refuse(405, 'That is not allowed.');

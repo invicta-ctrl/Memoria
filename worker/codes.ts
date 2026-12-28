@@ -147,11 +147,12 @@ export class Codes {
 
   /**
    * The day's limit on guessing, for signing in and recovering. `who` is the hash of the address typed, the owner's or
-   * not, so that both are answered alike. A row is made only for a wrong try that the sign-in's own wait let through,
-   * which holds how many there can be, and they go the next day.
+   * not, so that both are answered alike. A row is made only for a wrong try against a code that was waiting, so only
+   * for the owner's address, and it goes the next day.
    */
-  guess(who: string, right: () => boolean): boolean {
-    if (this.blocked(who)) return false;
+  guess(who: string, use: CodeUse, email: string, right: () => boolean): boolean {
+    // With no code waiting nothing is compared, so the try could never succeed and uses up nothing.
+    if (this.blocked(who) || !this.live(use, email)) return false;
     if (right()) return true;
     const day = this.day();
     if (this.store.get<string>('bad-cleaned') !== day) {
@@ -164,6 +165,13 @@ export class Codes {
 
   blocked(who: string): boolean {
     return this.counted(`bad:${who}`, this.day()) >= WRONG_CODES_A_DAY;
+  }
+
+  /** Counts the one email a day that says codes are off. False: it has gone, or the emails are spent. */
+  spendBlockedNotice(): boolean {
+    if (this.counted('blocked-told', this.day()) || !this.spendEmail()) return false;
+    this.count('blocked-told', this.day());
+    return true;
   }
 
   /** `id` is the hash of the ticket, not the ticket. */
