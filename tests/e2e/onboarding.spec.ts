@@ -374,6 +374,14 @@ test('the object gives under a drag and comes back, and stands still with reduce
   await look(page, '16-welcome-reduced-motion');
 });
 
+test('with solid surfaces chosen in Core, the journey has no see-through card either', async ({ page }) => {
+  await serve(page);
+  await page.addInitScript(() => localStorage.setItem('memoria:solid', 'on'));
+  await page.goto('/signin');
+  await expect(page.locator('html')).toHaveAttribute('data-solid', '');
+  await look(page, '20-welcome-solid');
+});
+
 for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) {
   test.describe(`Set up your PC first, on a ${kind}`, () => {
     test.use({ userAgent });
@@ -390,6 +398,9 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
       await expect(title(page, 'Set up your PC first')).toBeFocused();
       await expect(page.getByRole('status').filter({ hasText: 'Waiting for your PC.' })).toBeVisible();
       await look(page, '17-pc');
+      // The switch in Core for solid surfaces reaches this page too: its one card stands on a solid surface.
+      await page.evaluate(() => document.documentElement.toggleAttribute('data-solid', true));
+      await look(page, '21-pc-solid');
       await press(page, 'Check Connection');
       await expect(page.getByRole('status').filter({ hasText: 'Not yet.' })).toBeVisible();
 

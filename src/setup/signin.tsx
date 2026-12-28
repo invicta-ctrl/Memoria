@@ -9,7 +9,7 @@ import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, rec
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
 import { syncChosen } from '../core/sync-choice';
-import { applyTheme } from '../core/theme';
+import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
 import { PcStep } from './PcStep';
@@ -351,4 +351,5 @@ function Page() {
 }
 
 applyTheme('system');
+applySolid();
 createRoot(document.getElementById('root') as HTMLElement).render(<StrictMode><Page /></StrictMode>);
