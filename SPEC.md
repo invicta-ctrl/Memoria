@@ -15,7 +15,7 @@ Not in Phase 0: more than one account, any AI beyond what [AI](#ai) says, and re
 | S0.1 | Shell, design tokens, contracts, data layer, Neural Bus, PWA, checks | Built |
 | S0.2 | Pulse, Notes, Rhythm, Focus | Built |
 | S0.3 | Body: Train, Fuel, 3D Body | Built. The 3D figure is a placeholder; no model files yet |
-| S0.4 | Network, Mind, the full Core sheet | Built. Sample data only; devices, storage, telemetry and the audit log are made up |
+| S0.4 | Network, Mind, the full Core sheet | Built. Devices, storage and telemetry in Core are empty until something real fills them |
 
 Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is merged, what is verified and what is not. The look follows the approved [redesign decisions](docs/looks/home-pulse/decisions.md).
 
@@ -45,7 +45,7 @@ Every slice of Phase 0 is built; [docs/CURRENT.md](docs/CURRENT.md) says what is
 
 Home (`#/`) is a dashboard, and every box on it goes straight to its place. In order: your portrait and name (the way into the profile) with Search and Core; a two-line greeting; today's workout with the figure, its time and Start (the next one not done, otherwise "Done for today" or "Rest day"); day streak, tasks due soon and this week's workouts; the current mission, with Mark done and Undo; what comes next, with Log and Mark done beside each row; and one small card for each area with its name and one line. From 1100 px the workout card stands tall on the left with the whole figure and its set counts. A task row opens that task, and a task finished here can be taken back with Undo until Home is left; the habit tick and Mind memory it made stay. There are no levels or scores. Known limit: undoing the current mission leaves its linked Focus task finished. The profile (`#/me`) shows the picture, name and line; the figure lit by the last seven days, front or back; day streak, all workouts and notes; the life bar; Edit profile and More about you.
 
-The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do and the agent read and write switches, then appearance with a switch for solid surfaces instead of glass, the Update button when a new version is waiting and the sample-data reset in its own danger zone. After them come device heartbeats, vault, inbox and drive metadata, telemetry and the agent audit log. Its devices, storage, telemetry and log are sample data, and the switches take effect only once a server exists.
+The Core sheet (an icon button at the top right on phones, a row under More and in the sidebar) leads with what agents may do and the agent read and write switches, then appearance with a switch for solid surfaces instead of glass, and the Update button when a new version is waiting. There is no button that wipes everything. After them come device heartbeats, vault, inbox and drive metadata, telemetry and the agent audit log. Devices, storage and telemetry stay empty until something real fills them, and the agent switches take effect only once agents can connect. "Your data" also opens "Replaced copies": what this device set aside when it was replaced, to read, copy, put back or dismiss, with an Undo. A copy from before an update shows what it held then, the old sample included.
 
 ## Sign-in and setup
 
@@ -53,20 +53,24 @@ One person owns a Memoria. `worker/index.ts` sees every request first (`run_work
 
 | Route | What it does |
 |---|---|
-| `GET /api/account` | Whether there is an owner, whether this device is signed in, and the salt |
-| `POST /api/account` | Creates the owner, once. Answers with the recovery code |
+| `GET /api/account` | Whether there is an owner, whether this device is signed in, the salt, whether email works here, and whether a PC has turned sync on |
+| `POST /api/email/code` | Sends a six-digit code to create, sign in, recover or add an address. For signing in and recovering, the answer is the same whosever address it is |
+| `POST /api/email/verify` | Changes a code for a new account into a ticket |
+| `POST /api/account` | Creates the owner, once, with that ticket, or with a username where email is off. Answers with the recovery code |
 | `HEAD /api/session` | 200 while this device is signed in, else 401 |
-| `POST /api/session`, `DELETE /api/session` | Signs in and out |
-| `POST /api/recover` | A new password with the recovery code. Signs every device out and replaces the code |
+| `POST /api/session`, `DELETE /api/session` | Signs in, with the passphrase or an emailed code, and out |
+| `POST /api/recover` | A new passphrase with the recovery code or an emailed code. Signs every device out and replaces the recovery code |
+| `PUT /api/email` | Adds or changes the address: needs a code sent to the new one and the passphrase, and tells the old one |
 | `GET /api/profile`, `PUT /api/profile` | The owner's profile and whether it has been checked |
 | `POST /api/transcribe` | A recording in, its words out. See [AI](#ai) |
 
 - **Storage:** one SQLite Durable Object (`OwnerObject`, free plan) holds the account, sessions, wrong tries and the profile. The rules are in `worker/owner.ts`, without a clock or a network, so they are unit tested.
-- **Password:** the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The password never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
-- **Session:** a random token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Lax), stored as a hash, for 30 days on each device.
-- **Wrong tries:** 5 in 15 minutes from one address, 60 an hour from everywhere; then even the right password waits. Writes from another site are refused by their `Origin`.
+- **Passphrase** (the password of older accounts): the browser runs PBKDF2-SHA256 with 600,000 rounds and sends the result; the server stores only a SHA-256 of that. The passphrase never leaves the device. The slow part is in the browser because the free plan gives a Worker 10 ms.
+- **Session:** a random token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Lax), stored as a hash, for 30 days on each device. The Windows app gets the token in the answer instead, when it says `X-Memoria-Client: desktop` and comes from no origin or from `http://tauri.localhost`; it sends it back as a Bearer token, which no other origin may use.
+- **Wrong tries:** 5 in 15 minutes from one address, 60 an hour from everywhere; then every new sign-in waits, the right passphrase included, so 60 wrong tries in an hour from anywhere hold the owner up too. Devices that are signed in are not affected. Wrong codes count as wrong tries. Writes from another site are refused by their `Origin`.
+- **Codes** (`worker/codes.ts`, `worker/email.ts`; limits in `src/core/account-api.ts`): Resend over HTTP, with the secrets `RESEND_API_KEY` and `MEMORIA_EMAIL_FROM`. Kept only as a hash, for 10 minutes, one use, five tries. A new one after 60 seconds, at most 20 a day and 6 a day from one network. At most 90 emails a day and 2,800 a month in all, under the free plan. A stranger who knows the address can use up a day's codes; the passphrase still works. Mock mode, with the fixed code of the tests, needs `MEMORIA_EMAIL_MODE=mock`, no key and a local address, so it can never be on where Memoria is live.
 - **First-time setup:** whoever opens it first becomes the owner, so a Memoria without an owner must stay behind another lock (Cloudflare Access). It closes for good once an owner exists.
-- **Setup steps** (`src/setup`): welcome, username, password, recovery code on `/signin`; then in the app at `#/setup` the picture, nickname and birth date, the facts, today's one thing, a first thought, the areas, done. Each can be skipped. `#/setup/profile` opens the profile alone, from the Core sheet.
+- **One journey** (`src/setup`), one progress bar. Welcome has "Get Started" and "I Already Have an Account". Get Started: on a phone or tablet, "Set up your PC first" until a PC has turned sync on; then email, code, passphrase, name with an optional birth date and photo, and "This device is linked" with "Turn on sync" or "Not now". Nothing syncs without that press. Signing in never waits for the PC, and takes the address or the older username. Where email is off, a username stands for the address, there is no emailed code, and the recovery code is shown once. With email on it is not shown, because an emailed code does its work. A prepared profile adds the check of its facts. `#/setup/profile` opens the profile alone, from the Core sheet. An older account adds an address in Core, under Account.
 - **Profile** (`src/core/profile.ts`): nickname, picture (a square JPEG of 384 px as a `data:` address), birth date, groups and facts `{ "text": "...", "guess": true }`. A fact is a guess unless it says `false`. A prepared one comes from the Worker secret `PROFILE_DRAFT` until the owner has saved a profile; it never enters Git or the build. Once checked, it becomes the `is_self` person on each device, with `picture` and `birthDate`; what is still a guess is stored as a derived fact.
 - **Offline:** the saved app opens without a connection, also when the session has ended meanwhile. After signing out it does not. Signing out leaves the data on the device.
 - **Older releases:** a browser that has never signed in gets a `/sw.js` that removes the old service worker and its caches, since that one would never show the sign-in.
@@ -84,12 +88,12 @@ Earl's word of 2026-12-26: "I want them to all sync and share data right now". E
   - A deletion wins over a change made elsewhere, and does not come back. A thought added to a note that was taken back becomes a note of its own.
   - A fifth active Kawing task is kept as parked. An exercise that a waiting workout needs is put back.
   - A change that loses is copied aside on its device, never dropped without a trace.
-- **First time on a device:** its data is copied aside first. An empty server takes everything. Otherwise the device takes the shared copy and adds what is its own: entries made by a person, and what was changed in the sample data, found by comparing with the sample that device started from. So nothing is lost or doubled, sample rows appear once, and joining never deletes anything from the shared copy.
-- **Reset and restore** change this device only and turn its sync off, which the screen says. Turning it on again joins as for the first time. No device can empty the shared copy.
+- **First time on a device:** its data is copied aside first. An empty server takes everything. Otherwise the device takes the shared copy and adds what is its own: entries made by a person, found by comparing with a blank start. So nothing is lost or doubled, and joining never deletes anything from the shared copy.
+- **A restore** changes this device only and turns its sync off, which the screen says. Turning it on again joins as for the first time. No device can empty the shared copy.
 - **Versions:** the shared copy has the version of the saved data. An older app neither reads nor writes a newer one: it keeps saving on the device and asks for the update. The first updated device upgrades the shared copy.
 - **Stays on the device:** people, links to them, and the part of Mind's map that is made from notes, which each device makes again for itself (`isLocal` in `src/core/shared.ts`, checked by the server too); the sound of recordings; unsent words and a workout still open; and the choice to sync. The owner's own profile already follows through its own route. There are no body photos in the app.
 - **When:** just after a change, on opening, on return, on reconnecting, and when the server says that another device saved. Without that connection, every 30 seconds while the app is open.
-- **Limits:** the object stops taking changes for the day before the free limit is reached, because past it the sign-in would stop too. One record may be up to 1.5 MB; a larger one stops this device's changes until it is smaller. A push of more than 12,000 records can never fit one day, so it is not sent and Core says "Too much here to sync".
+- **Limits:** the object stops taking changes for the day before the free limit is reached, because past it the sign-in would stop too. One record may be up to 1.5 MB; a larger one is held back on its own device, by name in Core, while everything else goes on, and goes by itself once it is smaller. It is never taken for deleted. A push of more than 12,000 records can never fit one day, so it is not sent and Core says "Too much here to sync".
 - **On and off:** Earl's word of 2026-12-28: "i want a button to turn on automatic syncing on and off. Just like how apple photos do it". Automatic sync is off until it is turned on in Core, on each device, signed in or not, and until then nothing is sent or asked for. Off stops both ways and keeps everything on the device; on again sends what was made meanwhile. The choice is kept on the device (`memoria:sync` is `on`, anything else is off). The connection and its rules load after the first data, never in the first load.
 
 | Route | What it does |
@@ -103,16 +107,16 @@ Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "m
 
 **A voice note.** Record, stop, and it is saved: the note at once, with its sound kept on the device. Then the sound goes to `POST /api/transcribe` and the words come back.
 
-**A sheet closed while recording** (X, swipe, Back, Escape, a tap outside) keeps what was said as the one unsaved recording, also over a reload. Opening voice again shows it with Save and Discard, and nothing else can be recorded until one of the two is pressed. Only Discard, or a reset, throws it away. A reload or a closed app **while the recorder is still running** loses that recording: nothing is written until it stops.
+**A sheet closed while recording** (X, swipe, Back, Escape, a tap outside) keeps what was said as the one unsaved recording, also over a reload. Opening voice again shows it with Save and Discard, and nothing else can be recorded until one of the two is pressed. Only Discard throws it away. A reload or a closed app **while the recorder is still running** loses that recording: nothing is written until it stops.
 
-**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, on "Delete and reset" in Core, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words and is not stored there. After words, silence or "could not be read" it is sent again only when "Try again" is pressed. One that got no answer, or was told full, busy, off or signed out, goes again the next time the app asks, and not a second time for the same press.
+**Where the audio is kept, and how long.** On the device that recorded it and nowhere else, in that browser's IndexedDB database `memoria-recordings`: not in the saved rows, not in a copy or an export, not on a server. There is no time limit. It goes when the note is taken back with Undo, when the unsaved one is discarded, or when the browser or the person clears this site's data. There is no other way yet to delete it, and restoring a copy leaves it where it is. A device that refuses to store it holds it until the app closes. It is sent to Cloudflare to be turned into words and is not stored there. After words, silence or "could not be read" it is sent again only when "Try again" is pressed. One that got no answer, or was told full, busy, off or signed out, goes again the next time the app asks, and not a second time for the same press.
 
 - The words are a `derived` block by `ai`, "from your voice", labelled "Made by AI from your voice". A correction is a new block by `me`; neither replaces the other, and no command changes a `me` block. A correction starts from the machine's words and cannot be saved unchanged.
 - Tags, links and `@handles` in the words are read by the same plain rules as in typed text. No model reads a note for filing.
 - A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, off, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
 - Silence gets no words: an answer with under one second of speech, or fewer than two letters or numbers, adds nothing.
 - Suggested links read only the person’s own words ([Topics and suggested links](#topics-and-suggested-links)), so a machine’s words suggest none.
-- Saved data is version 9. Version 8 let a voice note have no words yet, and version 9 added the kitchen (what is at home, to buy and paid). Neither upgrade changes anything saved before, and a build from before them sets such data aside instead of writing over it.
+- Saved data is version 10, which takes the old sample out ([Sample data](#sample-data)). Version 8 let a voice note have no words yet, and version 9 added the kitchen (what is at home, to buy and paid). Neither upgrade changes anything saved before, and a build from before them sets such data aside instead of writing over it.
 
 **The server** (`worker/transcribe.ts`). The same sign-in and `Origin` checks as other writes, then the request goes unread to the Durable Object, which may use 30 s of CPU where a free Worker has 10 ms. It takes `audio/webm` or `audio/mp4` whose first bytes agree, at most 10 minutes and 10 MiB, and asks `@cf/openai/whisper-large-v3-turbo` to transcribe, never translate, with no language named (one sentence may mix English and Tagalog), the voice-activity filter on. Nothing is stored or logged, neither sound nor words; Cloudflare lists the model as keeping no data. The app shows the words as text only.
 
@@ -243,7 +247,6 @@ overdue(tasks, today), finishedBetween(tasks, from?, to?): Task[]
 onTime(finished): percent | null                     // of those that had a due date
 finishingStreak(tasks, today): number                // today does not break it while it is open
 finishedByMonth(tasks, year, today): (number | null)[]  // null before the first finish and after this month
-sampleThesis(data): { project, tasks } | null        // read through useSaved; see "Sample data"
 tasksInTrack(data, track): Task[]
 kawingActiveCount(data): number                      // limit KAWING_ACTIVE_LIMIT
 calendarItems(data, from, to, today): { id, date, kind: 'deadline' | 'workout' | 'planned' | 'note', title }[]
@@ -399,11 +402,13 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 The app holds none, since 2026-12-27: "make sure to reset and strip the app clean so that it will be started from scratch and set up like how a new app is downloaded and everything". This ends the decision to keep the sample for now.
 
-An empty database is filled by `src/core/blank.ts`: no record of anyone, only the tools (the exercise catalogue and usual foods in `src/core/catalogue.ts`), the settings and the card that is you. There are no food targets until the person sets them on Body's Eat tab (`settings.proteinTargetG` 0 says so); saved data keeps 1,500, 1,750 and 2,000 kcal unless changed there.
+An empty database is filled by `src/core/blank.ts`: no record of anyone, only the tools (the exercise catalogue in `src/core/catalogue.ts`; Eat's food list and recipes), the settings and the card that is you. There are no food targets until the person sets them on Body's Eat tab (`settings.proteinTargetG` 0 says so); saved data keeps 1,500, 1,750 and 2,000 kcal unless changed there.
 
 The made-up sample is a test fixture, `tests/fixtures/sample.ts`. Browser tests load it in one place, `loadSample` in `tests/e2e/support.ts`, as a save from before the database that the app moves in itself.
 
-**The thesis is set aside** (`src/core/visible.ts`): saved, and shown nowhere, with one exception. Focus shows the RCA Thesis as a row, and its read-only numbers, from the sample records alone (`sampleThesis` in `src/core/focus.ts`): while `task-rca-1` and `task-rca-2` are there, and every task in the project still has the sample's title, status and days from creation to due, no one it was handed to and no amount. Anything added, renamed, moved, handed over or finished by the person leaves the whole row out. The counts of all projects together never include it. Data sampled before `task-rca-3` existed shows none of its two tasks finished.
+**The thesis is set aside** (`src/core/visible.ts`): saved, and shown nowhere.
+
+**A device that still holds the sample** (`toVersion10` in `src/core/migrate.ts`): everything is copied aside first, then the sample leaves. A record stays when the app gave it its id, when it is dated after the day the app was first opened, or when something of the person's uses it; when in doubt it stays. Settings and the person's own card stay. An edit to a sample record that left no trace, such as a retitled task, leaves with it and can be read in Core under "Replaced copies". The rule runs only where devices, storage or telemetry were filled, which only the sample ever did.
 
 A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `derived`, `by` of `me`, `ai` or `other`). Read it with `src/core/notes.ts`: `originals(note)`, `thoughts(note)`, `derivedVersion(note)`, `lead(note)`, `noteTitle(note)` and `authorLabel(by)`.
 
