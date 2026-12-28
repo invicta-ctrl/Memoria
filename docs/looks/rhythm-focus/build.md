@@ -7,7 +7,7 @@ For the session that builds task 13. The rules are in [spec-change.md](spec-chan
 | Time | Words | About |
 |---|---|---|
 | 14:36 | "More formal and modern", "I want palantir/anduril design langiage mixed with Apple HIG" | The whole app |
-| 15:35 | "Use this as reference for the focus and rhythm region" | Five pictures of the habit app Grit, in [refs](refs/) |
+| 15:35 | "Use this as reference for the focus and rhythm region" | Five pictures of the habit app Grit, in refs |
 | 15:42 | "Build it exactly like that" | The seven drawings in [shots](shots/), with the RCA Thesis row counting finished tasks instead of cylinders |
 | 15:46 | "As sample data or real? If sample yes for real no" | Whether the thesis comes back into Focus |
 | 15:50 | "I aant you to build exactly waht you showed me on the regions based on my requirements. Especially the screenshot i sent now" | The handoff |
@@ -17,9 +17,9 @@ The refs are another app's screens, cut to the app so that no person shows. They
 
 ## What each reference shows
 
-- [Today, filling](refs/grit-today-filling.jpg) and [one habit](refs/grit-habit-sheet.jpg): a row fills as progress grows, with a ring and a plus; the sheet has the big ring, minus and plus, skip, undo and one button that finishes the rest.
-- [Today, all done](refs/grit-today-all-done.jpg): finished days are solid circles joined by a line; each finished row is full, with a check.
-- [Statistics, month](refs/grit-statistics-month.jpg) and [week](refs/grit-statistics-week.jpg): a ring for each day, joined streaks, four numbers for the last 30 days, a grid of habits by day, and the year below.
+- Today, filling and one habit: a row fills as progress grows, with a ring and a plus; the sheet has the big ring, minus and plus, skip, undo and one button that finishes the rest.
+- Today, all done: finished days are solid circles joined by a line; each finished row is full, with a check.
+- Statistics, month and week: a ring for each day, joined streaks, four numbers for the last 30 days, a grid of habits by day, and the year below.
 
 ## Measurements
 
