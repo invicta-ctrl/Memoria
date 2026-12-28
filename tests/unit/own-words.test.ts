@@ -56,6 +56,8 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'link.accept': { type: 'link.accept', noteId: 'note-1', to: 'topic:topic-price-sheet', why: 'x' },
   'link.dismiss': { type: 'link.dismiss', noteId: 'note-1', to: 'note:note-2', why: 'x' },
   'link.undo': { type: 'link.undo', linkId: 'link:note-1>topic:topic-price-sheet' },
+  'topic.gather': { type: 'topic.gather', name: 'Gathered', noteIds: ['note-1', 'note-2'], why: 'x' },
+  'topic.scatter': { type: 'topic.scatter', topicId: 'topic-gathered', noteIds: ['note-1', 'note-2'] },
 };
 
 const mine = (data: AppData) => data.notes.flatMap((n) => n.blocks.filter((b) => b.by === 'me').map((b) => JSON.stringify([n.id, b])));
@@ -64,7 +66,7 @@ describe('topics and suggested links', () => {
   it('change no note at all', () => {
     const before = seed();
     let data = before;
-    for (const type of ['link.accept', 'link.dismiss', 'link.undo', 'topic.addName', 'topic.rename', 'topic.merge'] as const) data = apply(data, EVERY[type]);
+    for (const type of ['link.accept', 'link.dismiss', 'link.undo', 'topic.addName', 'topic.rename', 'topic.merge', 'topic.gather', 'topic.scatter'] as const) data = apply(data, EVERY[type]);
     expect(data.notes).toEqual(before.notes);
   });
 });

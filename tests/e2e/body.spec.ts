@@ -822,6 +822,8 @@ test('asks for three and the model only when the monthly shape comes on screen',
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
   await tab(page, 'Progress').click();
+  // Today can show one figure too, so the new tab has to be there first.
+  await expect(page.getByRole('region', { name: 'Muscles this week' })).toBeVisible();
   await checkFigures(page, 1);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.waitForLoadState('networkidle');
@@ -831,6 +833,8 @@ test('asks for three and the model only when the monthly shape comes on screen',
 });
 
 test('the week is lit on the still figure, from either side and in the theme on screen', async ({ page }) => {
+  // On a Monday morning the sample week has no workout yet, and nothing is lit.
+  await wednesday(page);
   await page.emulateMedia({ colorScheme: 'light' });
   // On a Monday the week has nothing in it yet.
   await wednesday(page);

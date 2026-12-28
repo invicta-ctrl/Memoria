@@ -59,6 +59,8 @@ export interface DeviceStore {
   /** All or nothing. False when another tab saved first; then nothing was written. */
   save(save: Save): Promise<boolean>;
   setAside(aside: Aside): Promise<void>;
+  /** The newest copy of something that could not be read, or null. */
+  damaged(): Promise<Aside | null>;
   /** Called when another tab may have saved. */
   watch(listener: () => void): void;
   /** Asks the browser not to clear the data when space runs low. */
@@ -160,6 +162,7 @@ export function deviceStore(name = 'memoria'): DeviceStore {
       return saved;
     },
     setAside: (aside) => step('readwrite', async (t) => void t.objectStore('asides').add(aside)),
+    damaged: () => step('readonly', async (t) => ((await answer(t.objectStore('asides').getAll())) as Aside[]).filter((a) => a.reason === 'unreadable').at(-1) ?? null),
     protect: async () => void (await navigator.storage?.persist?.()),
     space: async () => ({
       usedBytes: (await navigator.storage?.estimate?.())?.usage ?? null,

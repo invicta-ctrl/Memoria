@@ -741,6 +741,7 @@ describe('reset, restore and older releases', () => {
     meta: () => store.meta(),
     save: ({ sync: _, ...save }) => store.save(save),
     setAside: (a) => store.setAside(a),
+    damaged: () => store.damaged(),
     watch: () => undefined,
     protect: () => store.protect(),
     space: () => store.space(),

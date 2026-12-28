@@ -1,5 +1,5 @@
 // The changes to topics and to suggested links. None of them touches a note: its text, tags and links stay as written.
-import { foldName, linkId, linkNames, subject, topicNames } from './topics';
+import { foldName, linkId, linkNames, notesIn, subject, topicIdFor, topicNames } from './topics';
 import type { AppData, NoteLink, Person, Topic } from './types';
 
 export type TopicCommand =
@@ -13,16 +13,23 @@ export type TopicCommand =
   /** `to` is a key as in topics.ts, or 'note:<id>'. */
   | { type: 'link.accept'; noteId: string; to: string; why: string }
   | { type: 'link.dismiss'; noteId: string; to: string; why: string }
-  | { type: 'link.undo'; linkId: string };
+  | { type: 'link.undo'; linkId: string }
+  /** Makes a topic of notes that belong together, by linking each to it. A topic with that name takes them in. */
+  | { type: 'topic.gather'; name: string; noteIds: string[]; why: string }
+  /** Takes a gathering back: its links, and the topic when nothing else is in it. */
+  | { type: 'topic.scatter'; topicId: string; noteIds: string[] };
 
 export const NAME_LIMIT = 80;
 
 type Refused = { code: 'invalid' | 'not_found'; message: string };
 const refuse = (message: string, code: Refused['code'] = 'invalid'): Refused => ({ code, message });
 
+const badName = (name: string): string | null => (!name || name.length > NAME_LIMIT || /[[\]|\n]/.test(name) ? `A name is 1 to ${NAME_LIMIT} characters, without [ ] or |.` : null);
+
 /** Why `name` cannot be a name of this topic, or null when it can. */
 function nameProblem(data: AppData, topic: Topic, name: string): string | null {
-  if (!name || name.length > NAME_LIMIT || /[[\]|\n]/.test(name)) return `A name is 1 to ${NAME_LIMIT} characters, without [ ] or |.`;
+  const bad = badName(name);
+  if (bad) return bad;
   const holder = linkNames(data).get(foldName(name));
   if (holder === undefined || holder === `topic:${topic.id}`) return null;
   return holder.startsWith('topic:') ? 'Another topic has that name. Merge the two instead.' : `That name belongs to a ${holder.slice(0, holder.indexOf(':'))}.`;
@@ -66,6 +73,32 @@ export function changeTopics(data: AppData, command: TopicCommand, at: string): 
     const id = linkId(noteId, to);
     const link: NoteLink = { id, noteId, to, state: command.type === 'link.accept' ? 'linked' : 'dismissed', by: 'rule', why: command.why.trim().slice(0, 120), at };
     return { data: { ...data, noteLinks: [...data.noteLinks.filter((l) => l.id !== id), link] }, id };
+  }
+
+  if (command.type === 'topic.gather') {
+    const name = command.name.replace(/\s+/g, ' ').trim();
+    const bad = badName(name);
+    if (bad) return refuse(bad);
+    const holder = linkNames(data).get(foldName(name));
+    if (holder && !holder.startsWith('topic:')) return refuse(`That name belongs to a ${holder.slice(0, holder.indexOf(':'))}.`);
+    const id = holder?.slice(6) ?? topicIdFor(name, new Set(data.topics.map((t) => t.id)));
+    const to = `topic:${id}`;
+    const have = new Set(data.notes.map((n) => n.id));
+    // A pair already decided stays as the person left it.
+    const decided = new Set(data.noteLinks.map((l) => l.id));
+    const links = [...new Set(command.noteIds)].filter((n) => have.has(n) && !decided.has(linkId(n, to)))
+      .map((noteId): NoteLink => ({ id: linkId(noteId, to), noteId, to, state: 'linked', by: 'rule', why: command.why.trim().slice(0, 120), at }));
+    if (!links.length) return refuse('There is nothing left to gather.', 'not_found');
+    const topics = holder ? data.topics : [...data.topics, { id, name, also: [], createdAt: at }];
+    return { data: { ...data, topics, noteLinks: [...data.noteLinks, ...links] }, id };
+  }
+  if (command.type === 'topic.scatter') {
+    const to = `topic:${command.topicId}`;
+    const gone = new Set(command.noteIds.map((n) => linkId(n, to)));
+    const next = { ...data, noteLinks: data.noteLinks.filter((l) => !gone.has(l.id)) };
+    if (next.noteLinks.length === data.noteLinks.length) return refuse('There is nothing to undo.', 'not_found');
+    const empty = !notesIn(next, to).length && !next.noteLinks.some((l) => l.to === to);
+    return { data: empty ? { ...next, topics: next.topics.filter((t) => t.id !== command.topicId) } : next, id: command.topicId };
   }
 
   const topic = data.topics.find((t) => t.id === command.topicId);

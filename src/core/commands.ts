@@ -467,7 +467,9 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     case 'topic.merge':
     case 'link.accept':
     case 'link.dismiss':
-    case 'link.undo': {
+    case 'link.undo':
+    case 'topic.gather':
+    case 'topic.scatter': {
       const result = changeTopics(data, command, at);
       return 'message' in result ? fail(result.code, result.message) : done(withMap(result.data), [], result.id);
     }
