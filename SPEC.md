@@ -101,6 +101,16 @@ Earl's word of 2026-12-26: "I want them to all sync and share data right now". E
 | `POST /api/sync` | Takes a device's changes if it has seen everything, and answers with what it missed, in pages |
 | `GET /api/sync/live` | A WebSocket that only says that something changed. Checks the session and the `Origin` |
 
+## The PC's live status
+
+The owner's PC says how it is, and Core shows only that. The contract is `src/core/telemetry-types.ts`, version 1.0.0.
+
+- **The PC sends** `POST /api/desktop/telemetry` every minute and when a status changes, with the secret `ASTRAL_TELEMETRY_TOKEN` (32 characters or more) in `X-Telemetry-Token`, or a signed-in owner's Bearer token. At most 16 KB. Unknown fields are dropped, and text that looks like a path, an address or a key is refused.
+- **The owner reads** `GET /api/telemetry` with the session. Core asks every 15 seconds while it is open.
+- **Off** means silent for over 3 minutes, by the server's clock.
+- **Kept** in the private R2 bucket as three small files under `desktop-state/`: the last report, the last 50 outages, and which emails went out. A write that another one overtook is done again on the newer state.
+- **Emails:** a timer looks every 5 minutes. One email for an outage of the PC or its Bridge and one when it is over, each tried up to three times when sending fails; at least 30 minutes between outages, at most 6 a day with one place kept for the all-clear, and outage emails stay under half of the day's emails, so that sign-in codes keep theirs. They go to the secret `MEMORIA_ALERT_EMAIL`; without it nothing is sent.
+
 ## AI
 
 Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "make sure that the notes, brain, is all working". AI turns speech into words. It never files, tags, links, summarises or changes a note, and the app works without it.

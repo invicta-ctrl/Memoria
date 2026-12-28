@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Core shows how your PC is doing: whether it is on, its Bridge, Router, Memory Ledger and Session Sync, and the last outages. The PC reports by itself; one that is silent for over 3 minutes counts as off. The server looks every 5 minutes and can email once when the PC or its Bridge goes down and once when it is back, at most 6 a day. A switch on each device adds an alert while Memoria is open. Nothing shows until a PC has reported, and the made-up list of numbers is gone.
 - The notices to your email address about a changed address, a new sign-in or a recovery go out even when the other side drops the connection. Only a wrong try against a code that is really waiting counts toward the ten a day, and when they are used up, Memoria tells you by email once.
 - The first updated device keeps a copy of what your devices shared before it takes the old sample out, so nothing in it is lost for good. Restoring a copy from before that update says that the sample and edits to it do not come back, and every whole copy in "Replaced copies" can be saved as a file.
 - After making an account or setting a new passphrase, the recovery code is always shown, also with email on, so that losing the mailbox does not lock you out. Changing the email address says whether the old one could be told. A sync request that never answers is given up after two minutes and the next one runs. After ten wrong sign-in codes for an address in a day, no more are looked at until the next day; the passphrase and the recovery code still work.
