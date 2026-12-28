@@ -1,7 +1,7 @@
 import bpy, math, numpy as np
 from mathutils import Vector
 def setup(rx,ry,samples=48,transparent=True):
-    sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=samples; sc.cycles.use_denoising=True
+    sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.render.threads_mode='FIXED'; sc.render.threads=6; sc.cycles.samples=samples; sc.cycles.use_denoising=True
     sc.render.resolution_x=rx; sc.render.resolution_y=ry; sc.render.film_transparent=transparent
     sc.view_settings.view_transform='Khronos PBR Neutral'; sc.cycles.max_bounces=5
     return sc
