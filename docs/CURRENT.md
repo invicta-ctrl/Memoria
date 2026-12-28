@@ -8,7 +8,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 
 **Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
 
-**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next they take the new look) and Rhythm and Focus (task 13) are built. Body's Eat and Cook wait for Earl's food targets, budget and foods to avoid. If Earl gives you nothing, ask what to do and stop there.
+**In code,** the studio look: its tokens (`feat/design-tokens`), then Home, the profile and the anatomy figure (`feat/player-look`), and the workout screens (task 11: next they take the new look) and Rhythm and Focus (task 13) are built. Body's Eat and Cook are built (`feat/body-eat`). If Earl gives you nothing, ask what to do and stop there.
 
 ## On `main`
 
@@ -25,7 +25,7 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
   - Mind node titles can be cut mid-word (a 60-character limit in `src/core`).
   - Sample data saved before the areas work still calls the sleep habit's eight hours a gate.
   - Mind forgets the chosen quality and shape on reload. Its graph forgets hidden pillars and zoom when you leave the view, keeps its nodes' places only while the app is open, and keeps the shape it settled to when the window turns. Small Treemap pillars are drawn larger than their share, as the screen says.
-  - A recorded cylinder strength can be changed but not cleared. Body has no screen for editing a logged meal or the exercise list, and no custom meal entry. Unsaved run fields are lost on a tab switch. Reading run screenshots waits for a server. Moving a workout to all new weekdays starts its weeks in a row again. The default rest has no control on a screen; each workout has its own. A workout's time is an estimate from fixed assumptions. When the device's storage is full, a finished session counts as saved while it is held only in memory, with the storage warning on screen. The end of a rest vibrates where the browser can, which an iPhone cannot, and makes no sound.
+  - A recorded cylinder strength can be changed but not cleared. Body has no screen for editing the exercise list. Unsaved run fields are lost on a tab switch. Reading run screenshots waits for a server. Moving a workout to all new weekdays starts its weeks in a row again. The default rest has no control on a screen; each workout has its own. A workout's time is an estimate from fixed assumptions. When the device's storage is full, a finished session counts as saved while it is held only in memory, with the storage warning on screen. The end of a rest vibrates where the browser can, which an iPhone cannot, and makes no sound.
   - An accepted link can be taken back only with the Undo shown right after; there is no unlink later. A merge of topics cannot be undone.
   - Suggestions read single names as written: a first name or a topic that is also an ordinary word outside the short list in `src/core/names.ts` can be suggested where it is not meant. Mind's dashed lines show name suggestions only, not notes that share marks.
   - Topics, projects and tags have no node colour of their own when their notes disagree; they show as Not sorted.
@@ -38,6 +38,13 @@ As of 2026-12-26, 14:10 (Asia/Manila). Branches move faster than this file, so c
 - **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
+
+### `feat/body-eat`: Eat, Cook, Kitchen and What I've learned (task 5)
+
+- **Built:** SPEC.md, "Food". Eat replaces `FuelPanel.tsx`; new files `Eat`, `MealSheet`, `Cook`, `Kitchen`, `LearnedScreen`, `cooking.ts`, `learn.ts`, `foods.ts`, `recipes.ts`. In `src/core`: `kitchen.set`, `food.save`, `food.remove`, more fields on a meal, four settings, sync rules, saved data version 9.
+- **Meets other branches:** `Targets.tsx`, `BodyHero.tsx`, `hasTargets` and `kcalTargets` are the same as on `feat/fresh-start`. That branch and `feat/living-notes` also use version 9: whichever merges later takes the next number.
+- **Not built:** barcodes, meal photos and receipts (they need a camera or a server), price estimates by town, more recipes, how fast things run out. A price is asked by the kilogram, gram or piece.
+- **Known:** the design audit skills were not run (not available in the cloud). Nothing was tried on a real iPhone. With one more command in its mix, `tests/unit/sync.test.ts` "three devices at random" fails for a few seeds on `main` too: a removed sample task comes back. The kitchen's command is therefore added there without moving the dice.
 
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 

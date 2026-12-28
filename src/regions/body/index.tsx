@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
 import { ScreenHeader, SegmentedTabs } from '../../components';
 import { useAppData } from '../../core/data-context';
-import type { AppData, DayKey } from '../../core/types';
+import { MEAL_SLOTS, type AppData, type DayKey, type MealSlot } from '../../core/types';
 import { useDraft } from '../../core/drafts';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { useToday } from '../../core/use-today';
 import { FuelHero } from './BodyHero';
 import { Builder } from './Builder';
+import { Cook, RecipeScreen } from './Cook';
+import { slotAt } from './cooking';
 import { Detail } from './Detail';
-import { FuelPanel } from './FuelPanel';
+import { Eat } from './Eat';
+import { Kitchen } from './Kitchen';
+import { LearnedScreen } from './LearnedScreen';
+import { MealSheet } from './MealSheet';
 import { LiftScreen } from './Lift';
 import { timeline } from './logic';
 import { parseLift, SESSION_DRAFT, written } from './session';
@@ -23,6 +28,8 @@ import './body.css';
 type Tab = 'today' | 'train' | 'fuel' | '3d';
 /** The addresses that belong to Train without naming it: a run to add and a workout to change. */
 const TRAIN = ['train', 'run', 'session'];
+/** The food screens that stand alone, with a way back to Eat. */
+const FOOD = ['cook', 'kitchen', 'learned'];
 
 const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -37,7 +44,7 @@ function headline(data: AppData, today: DayKey, tab: 'today' | 'train'): string 
 export default function BodyRegion({ path }: RegionProps) {
   const { data } = useAppData();
   const today = useToday();
-  const tab: Tab = path[0] === 'fuel' || path[0] === '3d' ? path[0] : TRAIN.includes(path[0] ?? '') ? 'train' : 'today';
+  const tab: Tab = path[0] === 'fuel' || path[0] === '3d' ? path[0] : path[0] === 'meal' ? 'fuel' : TRAIN.includes(path[0] ?? '') ? 'train' : 'today';
   const startId = path[0] === 'train' ? path[1] : undefined;
   // #/body/workout/<id>/details reads a workout; without the last part it is the builder.
   const reading = path[0] === 'workout' && path[2] === 'details';
@@ -47,7 +54,8 @@ export default function BodyRegion({ path }: RegionProps) {
   const liftId = data && startId && (written(data, startId) || parseLift(draft)?.startId === startId) ? startId : undefined;
   const row = data?.body.split.find((s) => s.id === startId);
   const logging = row && row.type !== 'lift' ? row : undefined;
-  const alone = data && (building || reading || liftId);
+  const food = data && FOOD.includes(path[0] ?? '');
+  const alone = data && (building || reading || liftId || food);
 
   // The sheet that the address asks for. It stays mounted while it slides away.
   const [sheet, setSheet] = useState<{ id?: string; key: number } | null>(null);
@@ -60,8 +68,20 @@ export default function BodyRegion({ path }: RegionProps) {
   }, [asked]);
   const logged = data?.body.sessions.find((s) => s.id === sheet?.id);
   useEffect(() => {
-    if (building || liftId) setSaved('');
-  }, [building, liftId]);
+    if (building || liftId || food) setSaved('');
+  }, [building, liftId, food]);
+
+  // The same for the sheet that logs or changes a meal.
+  const [mealSheet, setMealSheet] = useState<{ id?: string; slot: MealSlot; key: number } | null>(null);
+  const askedMeal = path[0] === 'fuel' && path[1] === 'log' ? `log/${path[2] ?? ''}` : path[0] === 'meal' && data?.body.meals.some((m) => m.id === path[1]) ? path[1]! : undefined;
+  useEffect(() => {
+    if (askedMeal === undefined) return;
+    setSaved('');
+    const slot = MEAL_SLOTS.find((s) => askedMeal === `log/${s}`) ?? slotAt(new Date().getHours());
+    setMealSheet((last) => ({ ...(askedMeal.startsWith('log/') ? {} : { id: askedMeal }), slot, key: (last?.key ?? 0) + 1 }));
+  }, [askedMeal]);
+  const eaten = data?.body.meals.find((m) => m.id === mealSheet?.id);
+  const leaveMeal = () => navigate(href('body', 'fuel'), { replace: true });
   // Replaced, so back does not reopen it.
   const leave = () => navigate(href('body', 'train'), { replace: true });
 
@@ -76,6 +96,9 @@ export default function BodyRegion({ path }: RegionProps) {
       {data && reading && <Detail key={path[1]} data={data} today={today} id={path[1]!} />}
       {data && building && <Builder key={path[1]} data={data} id={path[1] === 'new' ? undefined : path[1]} onDone={setSaved} />}
       {data && liftId && <LiftScreen key={liftId} data={data} today={today} startId={liftId} onDone={setSaved} />}
+      {food && path[0] === 'cook' && (path[1] ? <RecipeScreen key={path[1]} data={data} today={today} id={path[1]} onLogged={setSaved} /> : <Cook data={data} today={today} />)}
+      {food && path[0] === 'kitchen' && <Kitchen data={data} today={today} />}
+      {food && path[0] === 'learned' && <LearnedScreen data={data} today={today} />}
       {data && !alone && (
         <>
           {tab === 'fuel' && <FuelHero data={data} today={today} />}
@@ -86,11 +109,12 @@ export default function BodyRegion({ path }: RegionProps) {
             tabs={[
               { value: 'today', label: 'Today', content: <Today data={data} today={today} /> },
               { value: 'train', label: 'Train', content: logging ? <Logger key={`${logging.id}:${today}`} data={data} session={logging} today={today} /> : <Train data={data} today={today} /> },
-              { value: 'fuel', label: 'Eat', content: <FuelPanel data={data} today={today} /> },
+              { value: 'fuel', label: 'Eat', content: <Eat data={data} today={today} /> },
               { value: '3d', label: 'Progress', content: <ModelPanel data={data} today={today} /> },
             ]}
           />
           {sheet && <SessionSheet key={sheet.key} data={data} today={today} session={logged} open={asked !== undefined} onClose={leave} onSaved={(message) => { setSaved(message); leave(); }} />}
+          {mealSheet && (!mealSheet.id || eaten || askedMeal === undefined) && <MealSheet key={`meal-${mealSheet.key}`} data={data} today={today} meal={eaten} slot={mealSheet.slot} open={askedMeal !== undefined} onClose={leaveMeal} onSaved={(message) => { setSaved(message); leaveMeal(); }} />}
         </>
       )}
     </div>

@@ -45,7 +45,7 @@ export const LEGACY_KEY = 'memoria:data';
 /** Kept beside the database because the first paint cannot wait for it. */
 export const THEME_KEY = 'memoria:theme';
 /** The same as CURRENT_VERSION in migrate.ts, written here so that the upgrade steps stay out of the first load. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export interface Stored {
   version: number;
@@ -79,6 +79,7 @@ const ROWS: Record<string, string> = {
   'body.plan': 'id:string kind:string date:string',
   'body.sessions': 'id:string date:string type:string title:string sets:array muscles:object intensity:string',
   'body.usuals': 'id:string name:string kcal:number proteinG:number',
+  'body.kitchen': 'id:string',
   'body.meals': 'id:string date:string name:string kcal:number proteinG:number',
   'body.fuelDays': 'date:string targetKcal:number',
   'body.weekly': 'weekStart:string sets:object',

@@ -73,8 +73,11 @@ const toVersion7 = (data: AppData): AppData => withMap({ ...data, topics: [], no
  */
 const toVersion8 = (data: AppData): AppData => data;
 
+/** Version 9 keeps what is at home, what to buy and what it cost. */
+const addKitchen = (data: AppData): AppData => ({ ...data, body: { ...data.body, kitchen: data.body.kitchen ?? [] } });
+
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, toVersion8];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, toVersion8, addKitchen];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 
