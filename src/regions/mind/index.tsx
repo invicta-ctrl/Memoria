@@ -32,7 +32,7 @@ export default function MindRegion({ path }: RegionProps) {
   };
   useLayoutEffect(reveal, [query]);
   const count = data && memoryNodes(data.mind).length;
-  const header = <ScreenHeader title="Mind" say={data && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
+  const header = <ScreenHeader title="Mind" say={data && !mindIsEmpty(data) && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
   // Nothing saved and nothing open: no empty map, lists or zeros.
   if (mindIsEmpty(data) && !openLoops(data, today).length) return <div className="screen" data-area="mind">{header}<EmptyMind /></div>;
