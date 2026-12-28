@@ -280,8 +280,8 @@
 /* Cut to the muscle at work: its height on the figure (--spot) comes near the middle of what the panel leaves. */
 .body-lift > .body-stage .figure img { height: calc(112cqw * 1640 / 760); object-position: 50% min(0px, calc(14.5rem - var(--spot) * 112cqw * 1640 / 760)); }
 .body-lift > .body-stage[data-legs] .figure img { object-position: 50% calc(7rem - var(--spot) * 112cqw * 1640 / 760); }
-/* A pose is shown whole, above the sheet: nothing cut, faded or covered. */
-.body-lift > .body-stage.posed-place { height: clamp(15rem, 40svh, 26rem); margin-top: 0; }
+/* A pose is shown whole in what the sheet leaves of the stage, so that nothing is cut, faded or covered. */
+.body-lift > .body-stage.posed-place { height: max(9rem, calc(clamp(16rem, 44svh, 28rem) - 7rem)); }
 .body-stage.posed-place + .body-deck { margin-top: 0; }
 /* No head to cut at, so the top edge fades. */
 .body-lift > .body-stage[data-legs] { -webkit-mask-image: linear-gradient(transparent, var(--text) 18%); mask-image: linear-gradient(transparent, var(--text) 18%); }
