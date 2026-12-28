@@ -17,8 +17,8 @@ export default function Replaced({ copies, onChanged, onRestore }: { copies: Kep
   const [open, setOpen] = useState<number | null>(null);
   const [said, setSaid] = useState('');
   const [dismissed, setDismissed] = useState<KeptAside | null>(null);
-  // Newest first.
-  const list = useMemo(() => copies.map((aside) => describe(aside, data, dispatch)).reverse(), [copies, data, dispatch]);
+  // Newest first, by when each was made: one brought back goes to its old place.
+  const list = useMemo(() => copies.map((aside) => describe(aside, data, dispatch)).sort((a, b) => b.at.localeCompare(a.at) || b.key - a.key), [copies, data, dispatch]);
 
   useEffect(() => {
     if (!dismissed) return;

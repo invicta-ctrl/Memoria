@@ -453,7 +453,8 @@ test('9b: a kept copy is read, copied, dismissed and brought back', async () => 
   await expect(copies).toHaveCount(before - 1);
   await sheet.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(copies).toHaveCount(before);
-  await expect(sheet.getByRole('button', { name, exact: false }).first()).toBeVisible();
+  // It is back in its old place.
+  await expect(first).toHaveText(name);
   // A whole copy goes back through the restore that asks first.
   await sheet.getByRole('button', { name: /^This device before it first synced/ }).first().click();
   await sheet.getByRole('button', { name: 'Restore this copy…' }).click();
