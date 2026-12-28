@@ -211,12 +211,14 @@ describe('saving food', () => {
     await eight.dispatch({ type: 'note.capture', text: 'typed before', source: 'text' });
     const before = structuredClone((await eight.load()).data);
     store.now = { version: 8, rev: store.now!.rev };
-    const rows = (await store.read()).rows;
+    // In order. The upgrade writes them again and numbers them from the start.
+    const rows = async () => (await store.read()).rows.map(({ c, v }) => ({ c, v }));
+    const held = await rows();
 
     const { data, status } = await open().load();
     expect(status).toEqual({ state: 'ok' });
     expect(data).toEqual(before);
-    expect((await store.read()).rows).toEqual(rows);
+    expect(await rows()).toEqual(held);
     expect(store.now).toMatchObject({ version: 9 });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
     expect(readBackup(store.asides[0]!.text)).toMatchObject({ ok: true, data: before });
