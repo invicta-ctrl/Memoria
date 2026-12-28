@@ -25,6 +25,7 @@ const AddSheet = lazy(loadAdd);
 const SearchSheet = lazy(() => import('./shell/SearchSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
 const Setup = lazy(() => import('./setup/Setup'));
+const DesktopHost = lazy(() => import('./desktop/DesktopHost'));
 
 const loading = <p className="loading" role="status">Loading</p>;
 
@@ -47,6 +48,7 @@ function Banners() {
         : null;
   return (
     <>
+      {typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && <Suspense fallback={null}><DesktopHost /></Suspense>}
       {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}{status.state === 'recovered' && <Button onClick={() => void saveKept().catch(() => undefined)}>Save the copy</Button>}</div>}
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
       {signedOut && (
