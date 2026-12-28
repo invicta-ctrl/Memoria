@@ -126,6 +126,13 @@
   --heat-3: oklch(0.65 0.18 48);
   --heat-4: oklch(0.52 0.19 33);
 
+  /* The 3D body: its skin, its shorts, and the light on it, over it and from behind */
+  --figure-skin: oklch(0.55 0.007 265);
+  --figure-cloth: oklch(0.19 0.004 265);
+  --figure-light: oklch(1 0 0);
+  --figure-rim: oklch(1 0 0);
+  --figure-ground: oklch(0.5 0.008 265);
+
   /* Relationship rings (Network). Tension and enemy are also drawn dashed. */
   --ring-self: var(--text);
   --ring-family: oklch(0.56 0.12 70);
@@ -321,6 +328,12 @@
   --heat-2: oklch(0.68 0.13 68);
   --heat-3: oklch(0.73 0.17 50);
   --heat-4: oklch(0.63 0.21 33);
+
+  --figure-skin: oklch(0.57 0.008 58);
+  --figure-cloth: oklch(0.145 0.004 55);
+  --figure-light: oklch(0.97 0.002 60);
+  --figure-rim: oklch(0.83 0.12 60);
+  --figure-ground: oklch(0.25 0.007 50);
 
   --ring-family: oklch(0.8 0.13 75);
   --ring-best-friend: oklch(0.77 0.13 320);

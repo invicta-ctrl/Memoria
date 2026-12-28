@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ScreenHeader, SegmentedTabs } from '../../components';
+import { SegmentedTabs } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { MEAL_SLOTS, type AppData, type DayKey, type MealSlot } from '../../core/types';
 import type { Command } from '../../core/commands';
 import { useDraft } from '../../core/drafts';
+import { fuelTotals, hasTargets } from '../../core/rules';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { useToday } from '../../core/use-today';
@@ -20,6 +21,7 @@ import { LiftScreen } from './Lift';
 import { timeline } from './logic';
 import { parseLift, SESSION_DRAFT, written } from './session';
 import { ModelPanel } from './ModelPanel';
+import { yearSoFar } from './progress';
 import { Logger } from './Logger';
 import { Outcome } from './send';
 import { SessionSheet } from './SessionSheet';
@@ -35,8 +37,16 @@ const FOOD = ['cook', 'kitchen', 'learned'];
 
 const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The bold second line under the area's name on Today and Train: something true, in a few words. */
-function headline(data: AppData, today: DayKey, tab: 'today' | 'train'): string {
+/** The bold second line under the area's name: something true, in a few words. */
+function headline(data: AppData, today: DayKey, tab: Tab): string {
+  if (tab === 'fuel') {
+    const protein = data.settings.proteinTargetG - fuelTotals(data, today).proteinG;
+    return !hasTargets(data.settings) ? 'What you ate today' : protein > 0 ? `${protein} g protein to go` : 'Protein done today';
+  }
+  if (tab === '3d') {
+    const { trained } = yearSoFar(data, today);
+    return trained ? `${counted(trained, 'day')} trained this year` : 'Your year starts here';
+  }
   if (!data.body.workouts.length && (tab === 'train' || !data.body.split.length)) return 'No workouts yet';
   if (tab === 'train') return counted(data.body.workouts.length, 'workout');
   const sessions = timeline(data, today).filter((item) => item.kind !== 'meals').length;
@@ -94,9 +104,7 @@ export default function BodyRegion({ path }: RegionProps) {
 
   return (
     <div className="screen" data-area="body">
-      {!alone && (tab === 'today' || tab === 'train'
-        ? <header className="headline"><h1>Body</h1>{data && <p className="headline-say">{headline(data, today, tab)}</p>}</header>
-        : <ScreenHeader title="Body" subtitle={new Date(`${today}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} />)}
+      {!alone && <header className="headline"><h1>Body</h1>{data && <p className="headline-say">{headline(data, today, tab)}</p>}</header>}
       {!data && <p className="loading">Opening your saved plan.</p>}
       {/* Outside what changes below, so that a message set on the way out of a screen is announced. */}
       <Outcome status={saved} error="" undo={undo} />
@@ -109,7 +117,7 @@ export default function BodyRegion({ path }: RegionProps) {
       {data && !alone && (
         <>
           {tab === 'fuel' && <FuelHero data={data} today={today} />}
-          <SegmentedTabs
+          <div className="body-tabs"><SegmentedTabs
             label="Body views"
             value={tab}
             onChange={(next) => navigate(next === 'today' ? href('body') : href('body', next), { replace: true })}
@@ -119,7 +127,7 @@ export default function BodyRegion({ path }: RegionProps) {
               { value: 'fuel', label: 'Eat', content: <Eat data={data} today={today} /> },
               { value: '3d', label: 'Progress', content: <ModelPanel data={data} today={today} /> },
             ]}
-          />
+          /></div>
           {sheet && <SessionSheet key={sheet.key} data={data} today={today} session={logged} open={asked !== undefined} onClose={leave} onSaved={(message) => { setSaved(message); leave(); }} />}
           {mealSheet && (!mealSheet.id || eaten || askedMeal === undefined) && <MealSheet key={`meal-${mealSheet.key}`} data={data} today={today} meal={eaten} slot={mealSheet.slot} open={askedMeal !== undefined} onClose={leaveMeal} onSaved={(message, takeBack) => { setSaved(message, takeBack); leaveMeal(); }} />}
         </>

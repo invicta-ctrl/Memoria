@@ -198,7 +198,7 @@ button.row { white-space: normal; }
 .segment[data-state="active"] { background: var(--current); color: var(--on-current); font-weight: 700; }
 .segment[data-state="checked"] { background: var(--quiet); box-shadow: var(--quiet-shadow); color: var(--text); font-weight: 700; }
 /* Tabs that stand on the picture are glass; those in a card or a sheet are a groove in it. */
-.screen > .tabs > .segmented, .screen > .segmented { background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+:is(.screen, .screen > div) > .tabs > .segmented, :is(.screen, .mind-stack, .network-column, .me-week) > .segmented { background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 
 /* The pressable board: the link's ::after covers the box, and actions sit above it. */
 .board {

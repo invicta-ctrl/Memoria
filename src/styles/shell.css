@@ -255,7 +255,7 @@ main:focus { outline: none; }
   .sidebar .sidebar-core { margin-top: auto; flex: none; }
 
   .column { margin-left: var(--sidebar-width); }
-  main { padding: var(--space-6) var(--space-8) var(--space-10) var(--space-3); }
+  main { padding: var(--space-4) var(--space-8) var(--space-10) var(--space-3); }
   .toast { bottom: var(--space-6); }
 
   /* Search and Add stand at the top right, level with the headline, so that no card lies under them. The bar takes no
@@ -263,6 +263,7 @@ main:focus { outline: none; }
   .topbar { min-height: var(--topbar); margin-bottom: calc(-1 * var(--topbar)); padding-right: calc(var(--space-8) + var(--tap) + var(--space-2)); --topbar: calc(var(--tap) + 2 * var(--space-4)); }
   .topbar:not([data-scrolled]) { pointer-events: none; }
   .topbar .round { pointer-events: auto; }
+  .search-button { grid-column: 4; }
   .fab { top: var(--space-4); right: var(--space-8); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
   :is(.headline, .screen-header), .page-bar { padding-right: calc(2 * var(--tap) + var(--space-6)); }
 }

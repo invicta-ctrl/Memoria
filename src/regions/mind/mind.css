@@ -13,10 +13,6 @@
 /* Focus moved by the keyboard, and search results, stop below the pinned search box. */
 .mind-screen :is(a, button, summary, .mind-results) { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--mind-search-height) + var(--space-2)); }
 
-/* The count and its words share a line, which keeps search near the top. */
-.mind-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-4); }
-.mind-total .hero-note { margin: 0; }
-
 /* The glass is a little wider than the column, so no row shows beside it; the field lines up with the cards. */
 .mind-search {
   position: sticky;

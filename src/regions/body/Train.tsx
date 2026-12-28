@@ -1,4 +1,5 @@
-// The Train tab: the saved workouts and the weekly runs as cards, then what is still open, runs, earlier workouts and the rest of the week's plan.
+// The Train tab: what the last seven days worked on the 3D body, or how the runs are going, then the saved workouts and
+// the weekly runs as cards, what is still open, runs, earlier workouts and the rest of the week's plan.
 import { useState, type ReactNode } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow, Pill } from '../../components';
 import walk from '@phosphor-icons/core/assets/regular/person-simple-walk.svg?raw';
@@ -16,6 +17,7 @@ import { changeMark, DAY_NAMES, dayName, freeDay, weekPlan, type WeekSession } f
 import { Choices, Outcome, useSend } from './send';
 import { parseLift, SESSION_DRAFT } from './session';
 import { ICONS } from './Today';
+import { Running, Strength } from './Form';
 
 const EARLIER = 6;
 const GROUPS: (Group | 'Runs')[] = ['Upper body', 'Lower body', 'Full body', 'Core', 'Runs'];
@@ -95,6 +97,7 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
           <Choices label="Show" options={[{ value: 'All', label: 'All workouts' }, ...groups.map((g) => ({ value: g, label: <><span className="body-pill-icon">{PILL_ICONS[g]}</span>{g}</> }))]} picked={[picked]} onPick={([next]) => setFilter(next as typeof filter)} />
         </div>
       )}
+      {picked === 'Runs' ? <Running data={data} today={today} /> : <Strength data={data} today={today} />}
       <section className="body-column body-tight" aria-labelledby="body-workouts">
         <h2 className="visually-hidden" id="body-workouts">Workouts</h2>
         {cards.length > 0 && <ul className="wcards">{cards.filter((c) => picked === 'All' || c.group === picked).map((c) => <li key={c.key}>{c.card}</li>)}</ul>}

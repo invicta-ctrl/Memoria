@@ -2,6 +2,7 @@
 .screen.rhythm { gap: var(--space-4); width: 100%; max-width: var(--column-max); }
 .rhythm-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .rhythm-bar.page-bar { align-items: flex-end; min-height: 58px; }
+@media (min-width: 768px) { .rhythm-bar.page-bar { min-height: var(--tap); } }
 .rhythm-bar .round { text-decoration: none; color: var(--text); }
 .rhythm-bar .page-bar-title { align-self: flex-end; margin: 0; line-height: 44px; letter-spacing: -0.012em; }
 .rhythm-bar-space { width: var(--tap); }
