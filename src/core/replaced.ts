@@ -29,6 +29,8 @@ export interface Kept {
   /** A whole copy: what is in it, and the text that the restore takes. */
   data?: AppData;
   restore?: string;
+  /** A restore of it leaves some of it out: the upgrade runs again. */
+  loses?: boolean;
   /** Saved data that could not be read, as it was, to save as a file. */
   unreadable?: string;
 }
@@ -122,6 +124,7 @@ export function describe(aside: KeptAside, data: AppData | null, dispatch: Dispa
     text: lines.join('\n\n'),
     data: was,
     restore: text,
+    loses: read.loses,
     ...(reason === 'unreadable' ? { unreadable: text } : {}),
   };
 }

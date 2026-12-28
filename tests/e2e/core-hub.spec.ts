@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { createSeed } from '../fixtures/sample';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, openApp, test } from './support';
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Core' });
@@ -69,6 +70,25 @@ test('nothing in Core wipes what is saved', async ({ page }) => {
   await expect(sheet.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /reset|delete|erase|start (over|from scratch)/i })).toHaveCount(0);
   await expect(sheet.getByText('Danger zone')).toHaveCount(0);
+});
+
+test('a copy from before the update says what a restore leaves out, and can be saved as a file', async ({ page }) => {
+  const sheet = await openCore(page);
+  const text = JSON.stringify({ version: 9, data: createSeed(new Date()) });
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles({ name: 'before.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await expect(sheet.getByText('leaves out the old sample', { exact: false })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(sheet.getByText('Copy restored.')).toBeVisible();
+
+  // What the restore replaced is kept, is whole and new, and leaves as a file.
+  await sheet.getByRole('button', { name: /^Replaced copies/ }).click();
+  await sheet.getByRole('button', { name: /^Before a restore/ }).click();
+  await expect(sheet.getByText('leaves out the old sample', { exact: false })).toHaveCount(0);
+  const saving = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Save as a file' }).click();
+  expect((await saving).suggestedFilename()).toMatch(/^memoria-kept-copy-\d{4}-\d{2}-\d{2}\.json$/);
 });
 
 test('a saved copy brings everything back, and a restore can be undone', async ({ page }) => {
