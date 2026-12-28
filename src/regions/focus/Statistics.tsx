@@ -1,14 +1,14 @@
 import { useState, type CSSProperties } from 'react';
 import { CaretRightIcon, CloseIcon, CrosshairIcon } from '../../components/icons';
 import { addDays, monthKey } from '../../core/dates';
-import { dayShare, dueOn, finishedByMonth, type sampleThesis } from '../../core/focus';
+import { dayShare, dueOn, finishedByMonth } from '../../core/focus';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import { spanText } from '../rhythm/logic';
 import { Arrows, Head } from '../rhythm/parts/Head';
 import { Month, type MonthDay } from '../rhythm/parts/Month';
 import { weekOf } from './logic';
-import { withThesis } from './rows';
+import { tasksIn } from './rows';
 import { FocusGrid, FocusTiles, type Period } from './stats';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -35,17 +35,15 @@ function Bars({ counts, year, today }: { counts: (number | null)[]; year: number
   );
 }
 
-export function Statistics({ data, thesis, today, projectId }: { data: AppData | null; thesis: ReturnType<typeof sampleThesis>; today: DayKey; projectId?: string }) {
+export function Statistics({ data, today, projectId }: { data: AppData | null; today: DayKey; projectId?: string }) {
   /** Months and weeks back from this one, and years back from this year. */
   const [month, setMonth] = useState(0);
   const [week, setWeek] = useState(0);
   const [year, setYear] = useState(0);
   const [period, setPeriod] = useState<Period>(30);
 
-  const all = data && withThesis(data, thesis);
-  const project = all?.projects.find((p) => p.id === projectId);
-  // All projects counts what the app shows; the sample thesis is a row of its own.
-  const tasks = !data || !all ? [] : project ? all.tasksOf(project.id) : data.focus.tasks;
+  const project = data?.focus.projects.find((p) => p.id === projectId);
+  const tasks = !data ? [] : project ? tasksIn(data)(project.id) : data.focus.tasks;
   const shownYear = Number(today.slice(0, 4)) + year;
   const days = weekOf(addDays(today, week * 7));
 
@@ -66,17 +64,17 @@ export function Statistics({ data, thesis, today, projectId }: { data: AppData |
         <h1 className="page-bar-title"><span className="visually-hidden">Focus </span>Statistics</h1>
         <span className="rhythm-bar-space" />
       </div>
-      {data && all && (
+      {data && (
         <div className="rhythm-main">
           <h2 className="visually-hidden">Statistics</h2>
           <label className="ui-card rhythm-picker">
             <CrosshairIcon size={22} />
             <span className="rhythm-picker-label">Projects</span>
-            <span className="rhythm-picker-value" aria-hidden>{project ? project.name : `All ${all.projects.length}`}</span>
+            <span className="rhythm-picker-value" aria-hidden>{project ? project.name : `All ${data.focus.projects.length}`}</span>
             <CaretRightIcon size={16} />
             <select value={project?.id ?? ''} onChange={(e) => navigate(e.target.value ? href('focus', 'statistics', e.target.value) : href('focus', 'statistics'), { replace: true })}>
               <option value="">All projects</option>
-              {all.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {data.focus.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
 
@@ -99,7 +97,7 @@ export function Statistics({ data, thesis, today, projectId }: { data: AppData |
           <Head title={`Finished, ${spanText(days[0]!, days[6]!)}`}>
             <Arrows unit="week" onStep={(by) => setWeek(week + by)} noLater={week >= 0} />
           </Head>
-          <FocusGrid data={data} thesis={thesis} today={today} days={days} projectId={project?.id} />
+          <FocusGrid data={data} today={today} days={days} projectId={project?.id} />
 
           <Head title={String(shownYear)}>
             <Arrows unit="year" onStep={(by) => setYear(year + by)} noLater={year >= 0} />

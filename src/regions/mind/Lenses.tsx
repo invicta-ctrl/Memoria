@@ -1,12 +1,13 @@
 // The list lenses: every node by pillar, open loops, the pillar treemap and memories by day.
 import { useRef, useState, type CSSProperties } from 'react';
-import { EmptyState, GroupedList, GroupedRow } from '../../components';
+import { buttonVariants, EmptyState, GroupedList, GroupedRow } from '../../components';
 import { CaretRightIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { mindByDay, mindByPillar, openLoops, PILLAR_LABELS, pillarToken } from '../../core/rules';
 import { href } from '../../core/router';
 import { PILLARS, type AppData, type DayKey, type MindState, type Pillar } from '../../core/types';
 import { treemap } from './logic';
+import { writeNote } from './Empty';
 import { NodeRow } from './NodeRow';
 
 const dayName = (day: DayKey) => fromDayKey(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -20,7 +21,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
   return (
     <section className="mind-all" aria-labelledby="mind-all">
       <h2 className="group-header" id="mind-all">All nodes</h2>
-      {PILLARS.map((pillar) => {
+      {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => {
         const nodes = groups[pillar];
         const shown = open.includes(pillar);
         return (
@@ -34,9 +35,9 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
               <span className="mind-count num">{nodes.length}</span>
               <CaretRightIcon className="mind-all-caret" size={18} />
             </summary>
-            {shown && (nodes.length ? (
+            {shown && (
               <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}</GroupedList>
-            ) : <p className="group-footer">No nodes in this pillar yet.</p>)}
+            )}
           </details>
         );
       })}
@@ -46,7 +47,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
 
 export function OpenLoops({ data, today }: { data: AppData; today: DayKey }) {
   const loops = openLoops(data, today);
-  if (!loops.length) return <EmptyState title="No open loops" description="Unfinished tasks and today's priority show here." />;
+  if (!loops.length) return <EmptyState title="No open loops" description="Unfinished tasks and today's priority show here." action={<a className={buttonVariants()} href={href('focus', 'new')}>New task</a>} />;
   return (
     <GroupedList header={`${loops.length} open ${loops.length === 1 ? 'loop' : 'loops'}`}>
       {loops.map((loop) => (
@@ -67,7 +68,7 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
   const [picked, setPicked] = useState<Pillar | null>(null);
   const chosen = picked && groups[picked].length ? picked : tiles[0]?.key;
   const list = useRef<HTMLDivElement>(null);
-  if (!chosen) return <EmptyState title="Nothing to map yet" description="Notes, workouts and finished tasks fill the map." />;
+  if (!chosen) return <EmptyState title="Nothing to map yet" description="Notes, workouts and finished tasks fill the map." action={writeNote} />;
   return (
     <>
       <div className="mind-treemap" role="group" aria-label="Nodes by pillar">
@@ -102,7 +103,7 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
 
 export function Days({ mind, onTag }: { mind: MindState; onTag: TagHandler }) {
   const days = mindByDay(mind);
-  if (!days.length) return <EmptyState title="No days yet" description="Notes, workouts and finished tasks show here by day." />;
+  if (!days.length) return <EmptyState title="No days yet" description="Notes, workouts and finished tasks show here by day." action={writeNote} />;
   return (
     <>
       {days.map(({ day, nodes }) => (

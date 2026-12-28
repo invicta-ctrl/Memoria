@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
-import { clearDrafts } from './drafts';
 import { setSync } from './sync-choice';
 import type { AppData, MemoryEvent } from './types';
 import { visible } from './visible';
@@ -13,7 +12,6 @@ interface DataValue {
   /** True when loading failed outright. */
   failed: boolean;
   dispatch: (command: Command) => Promise<DispatchResult>;
-  reset: () => Promise<void>;
   subscribe: DataAdapter['subscribe'];
   backup: DataAdapter['backup'];
   restore: DataAdapter['restore'];
@@ -28,7 +26,6 @@ interface DataValue {
 const forget = () => import('./learned').then(({ forgetLearned }) => forgetLearned(), () => undefined);
 
 const DataContext = createContext<DataValue | null>(null);
-const SavedContext = createContext<AppData | null>(null);
 
 export function DataProvider({ adapter, children }: { adapter: DataAdapter; children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null);
@@ -60,25 +57,12 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
     [adapter],
   );
   // Stable across data changes, so effects that subscribe do not restart on every change.
-  // A reset and a restore are for this device alone, so sync goes off before the data is replaced.
-  const reset = useCallback(() => {
-    setSync(false);
-    return adapter.reset().then(clearDrafts).then(forget);
-  }, [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
+  // A restore is for this device alone, so sync goes off before the data is replaced.
   const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged' | 'copies' | 'dropCopy' | 'keepCopy'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text).then((result) => (result.ok ? forget().then(() => result) : result))), space: () => adapter.space(), damaged: () => adapter.damaged(), copies: () => adapter.copies(), dropCopy: (key) => adapter.dropCopy(key), keepCopy: (aside) => adapter.keepCopy(aside) }), [adapter]);
-  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
+  const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, subscribe, ...files }), [data, status, failed, dispatch, subscribe, files]);
 
-  return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;
-}
-
-/**
- * Reads something out of everything that is saved, the set-aside included: only for Focus's sample thesis row
- * (core/focus.ts). Screens take `data` from useAppData.
- */
-export function useSaved<T>(read: (data: AppData) => T): T | null {
-  const saved = useContext(SavedContext);
-  return useMemo(() => saved && read(saved), [saved, read]);
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 
 export function useAppData(): DataValue {

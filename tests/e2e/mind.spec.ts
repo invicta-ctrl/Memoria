@@ -47,6 +47,9 @@ async function checkScreen(page: Page) {
   await checkAccessibility(page);
 }
 
+/** The 3D library is large, and a busy test server takes seconds to hand it over. */
+const SCENE = { timeout: 15_000 };
+
 test('shows the node count, draws the graph and lists every node', async ({ page }) => {
   await openApp(page, '/#/mind');
   await expect(heading(page, 'Mind')).toBeVisible();
@@ -73,7 +76,7 @@ test('Graph is the default view, Brain has its own address and Back goes between
 
   await pick(page, 'View', 'Brain');
   await expect(page).toHaveURL(/#\/mind\/brain$/);
-  await expect(brain(page).locator('canvas')).toHaveCount(1);
+  await expect(brain(page).locator('canvas')).toHaveCount(1, SCENE);
   await expect(map(page)).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Map', exact: true })).toHaveAttribute('aria-selected', 'true');
   await checkScreen(page);
@@ -98,7 +101,7 @@ test('the brain says the node count, draws the field and lists every node', asyn
   const total = Number(/^(\d+) nodes/.exec(await page.locator('.mind-total').innerText())![1]);
   expect(total).toBeGreaterThan(7);
   await expect(brain(page)).toHaveAttribute('aria-label', new RegExp(`${total} nodes`));
-  await expect(brain(page).locator('canvas')).toHaveCount(1);
+  await expect(brain(page).locator('canvas')).toHaveCount(1, SCENE);
   // Dots answer to touch and mouse only, and the screen says where the keyboard goes instead.
   await expect(page.getByText('With a keyboard, use All nodes below.')).toBeVisible();
 
@@ -110,8 +113,8 @@ test('the brain says the node count, draws the field and lists every node', asyn
 
 test('a pillar shows one count in the clusters legend and in All nodes', async ({ page }) => {
   await openApp(page, '/#/mind/brain');
-  await pick(page, 'Shape', 'Pillar clusters');
-  const legend = await page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem').locator('.num').allInnerTexts();
+  await pick(page, 'Shape', 'By area');
+  const legend = await page.getByRole('list', { name: 'Areas' }).getByRole('listitem').locator('.num').allInnerTexts();
   const all = await page.locator('.mind-all summary .mind-count').allInnerTexts();
   expect(all.map((text) => /^\d+/.exec(text)![0])).toEqual(legend);
 });
@@ -121,11 +124,12 @@ test('every quality and both shapes draw one canvas', async ({ page }) => {
   for (const [name, tier] of [['2D', 'flat'], ['Full', 'full'], ['Light', 'light'], ['2D', 'flat']] as const) {
     await pick(page, 'Quality', name);
     await expect(brain(page)).toHaveAttribute('data-tier', tier);
-    await expect(brain(page).locator('canvas')).toHaveCount(1);
+    await expect(brain(page).locator('canvas')).toHaveCount(1, SCENE);
   }
   await pick(page, 'Quality', 'Full');
-  await pick(page, 'Shape', 'Pillar clusters');
-  await expect(page.getByRole('list', { name: 'Pillar clusters' }).getByRole('listitem')).toHaveCount(7);
+  await pick(page, 'Shape', 'By area');
+  // One per area that holds something, as the list below has.
+  await expect(page.getByRole('list', { name: 'Areas' }).getByRole('listitem')).toHaveCount(await page.locator('.mind-all summary').count());
   await checkScreen(page);
 });
 
@@ -419,7 +423,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.goto('/#/mind/brain');
     await pick(page, 'Quality', 'Full');
-    await pick(page, 'Shape', 'Pillar clusters');
+    await pick(page, 'Shape', 'By area');
     await checkScreen(page);
     await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-mind-clusters.png`, fullPage: true });
   });

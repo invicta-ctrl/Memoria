@@ -4,7 +4,7 @@ import type { Sql } from '../../worker/sync';
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
 import type { Aside, DeviceStore, Meta, Save, SyncRecord } from '../../src/core/device-store';
 import type { StoredRow } from '../../src/core/rows';
-import { createSeed } from '../../src/core/seed-data';
+import { createSeed } from '../fixtures/sample';
 import type { AppData } from '../../src/core/types';
 
 /** A Wednesday at noon, local time. */

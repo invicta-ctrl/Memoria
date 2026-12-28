@@ -1,10 +1,38 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { SAMPLE_SCRIPT } from './sample-script';
 
 export { expect };
 
-/** Every test fails on any console error or uncaught exception, CSP refusals included. */
-export const test = base.extend<{ errors: string[] }>({
+/**
+ * The one place a test gets the made-up sample. The app ships none, so it is put where a release from before the
+ * database saved, and the app moves it into its own database. It is built when the app first asks, so that a test's
+ * own clock dates it.
+ */
+export async function loadSample(context: BrowserContext): Promise<void> {
+  await context.addInitScript({ path: SAMPLE_SCRIPT });
+  await context.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      const saved = get.call(this, key);
+      if (saved !== null || key !== 'memoria:data') return saved;
+      const sample = (window as unknown as { memoriaSample: () => string }).memoriaSample();
+      this.setItem(key, sample);
+      return sample;
+    };
+  });
+}
+
+/**
+ * Every test fails on any console error or uncaught exception, CSP refusals included. `sample` says whether the app
+ * starts with the sample or as a new app does.
+ */
+export const test = base.extend<{ errors: string[]; sample: boolean }>({
+  sample: [true, { option: true }],
+  context: async ({ context, sample }, use) => {
+    if (sample) await loadSample(context);
+    await use(context);
+  },
   errors: [
     async ({ page }, use) => {
       const errors: string[] = [];

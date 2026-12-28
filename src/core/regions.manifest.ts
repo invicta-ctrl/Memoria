@@ -3,7 +3,7 @@ import { HeartbeatIcon, BrainIcon, CrosshairIcon, BarbellIcon, NotePencilIcon, R
 import type { ComponentType } from 'react';
 import { dayKey } from './dates';
 import { plannedOn } from './habits';
-import { habitsDoneOn, isLowSleep, KAWING_ACTIVE_LIMIT, kawingActiveCount, memoryNodes, splitFor } from './rules';
+import { habitsDoneOn, isLowSleep, KAWING_ACTIVE_LIMIT, kawingActiveCount, memoryNodes, mindIsEmpty, splitFor } from './rules';
 import type { AppData, RegionId } from './types';
 
 /** What every region component receives. */
@@ -24,10 +24,10 @@ export interface RegionDefinition {
 
 export const REGIONS: RegionDefinition[] = [
   { id: 'pulse', name: 'Pulse', icon: HeartbeatIcon, load: () => import('../regions/pulse'), badge: (d, now) => (isLowSleep(d, dayKey(now)) ? 'Low sleep' : null) },
-  { id: 'mind', name: 'Mind', icon: BrainIcon, load: () => import('../regions/mind'), badge: (d) => `${memoryNodes(d.mind).length} nodes` },
-  { id: 'notes', name: 'Notes', icon: NotePencilIcon, load: () => import('../regions/notes'), badge: (d) => `${d.notes.length} notes` },
-  { id: 'body', name: 'Body', icon: BarbellIcon, load: () => import('../regions/body'), badge: (d, now) => { const count = splitFor(d, dayKey(now)).length; return count ? `${count} today` : 'Rest day'; } },
-  { id: 'rhythm', name: 'Rhythm', icon: RepeatIcon, load: () => import('../regions/rhythm'), badge: (d, now) => `${habitsDoneOn(d, dayKey(now))}/${plannedOn(d, dayKey(now)).length} today` },
-  { id: 'focus', name: 'Focus', icon: CrosshairIcon, load: () => import('../regions/focus'), badge: (d) => `Kawing ${kawingActiveCount(d)}/${KAWING_ACTIVE_LIMIT}` },
-  { id: 'network', name: 'Network', icon: NetworkIcon, load: () => import('../regions/network'), badge: (d) => `${d.people.length} people` },
+  { id: 'mind', name: 'Mind', icon: BrainIcon, load: () => import('../regions/mind'), badge: (d) => (mindIsEmpty(d) ? null : `${memoryNodes(d.mind).length} nodes`) },
+  { id: 'notes', name: 'Notes', icon: NotePencilIcon, load: () => import('../regions/notes'), badge: (d) => (d.notes.length ? `${d.notes.length} notes` : null) },
+  { id: 'body', name: 'Body', icon: BarbellIcon, load: () => import('../regions/body'), badge: (d, now) => { const count = splitFor(d, dayKey(now)).length; return count ? `${count} today` : d.body.split.length ? 'Rest day' : null; } },
+  { id: 'rhythm', name: 'Rhythm', icon: RepeatIcon, load: () => import('../regions/rhythm'), badge: (d, now) => { const planned = plannedOn(d, dayKey(now)).length; return planned ? `${habitsDoneOn(d, dayKey(now))}/${planned} today` : null; } },
+  { id: 'focus', name: 'Focus', icon: CrosshairIcon, load: () => import('../regions/focus'), badge: (d) => (d.focus.projects.some((p) => p.track === 'kawing') ? `Kawing ${kawingActiveCount(d)}/${KAWING_ACTIVE_LIMIT}` : null) },
+  { id: 'network', name: 'Network', icon: NetworkIcon, load: () => import('../regions/network'), badge: (d) => (d.people.length > 1 ? `${d.people.length - 1} ${d.people.length > 2 ? 'people' : 'person'}` : null) },
 ];

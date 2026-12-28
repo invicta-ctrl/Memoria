@@ -8,7 +8,7 @@ import { addDays, daysBetween, fromDayKey, lastDays, weekStart } from '../core/d
 import { card } from '../core/me';
 import { REGIONS } from '../core/regions.manifest';
 import { href, ME, openCore } from '../core/router';
-import { bestStreak, CARDIO_MUSCLES, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, muscleSets, splitFor } from '../core/rules';
+import { bestStreak, CARDIO_MUSCLES, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, mindIsEmpty, muscleSets, splitFor } from '../core/rules';
 import { useThemeName } from '../core/theme';
 import { MUSCLE_GROUPS, type AppData, type MuscleSets, type RegionId, type SplitSession, type WorkoutSession } from '../core/types';
 import { useToday } from '../core/use-today';
@@ -50,6 +50,8 @@ export default function Home({ onSearch }: { onSearch: () => void }) {
   const logged = data?.body.sessions.filter((s) => s.date === today) ?? [];
   const [next, ...later] = sessions.filter((s) => !logged.some((w) => w.splitId === s.id));
   const trained = !next && (sessions.length > 0 || logged.length > 0);
+  // Before any workout is written or logged, the card says so and offers one.
+  const planned = !!data && data.body.split.length + data.body.workouts.length + data.body.sessions.length > 0;
   return (
     <div className="screen home">
       <header className="page-bar home-bar">
@@ -61,15 +63,15 @@ export default function Home({ onSearch }: { onSearch: () => void }) {
       </header>
       <div className="home-heading">
         <h1>{greeting(new Date().getHours())}</h1>
-        {data && <p>{next ? DAY_KINDS[next.type][1] : trained ? 'Nicely done' : 'Time to recover'}</p>}
+        {planned && <p>{next ? DAY_KINDS[next.type][1] : trained ? 'Nicely done' : 'Time to recover'}</p>}
       </div>
       {data ? (
         <>
-          <Hero data={data} next={next} done={trained ? logged : []} trained={trained} />
-          <Numbers data={data} today={today} />
+          <Hero data={data} next={next} done={trained ? logged : []} trained={trained} planned={planned} />
+          {data.rhythm.habits.length + data.focus.tasks.length + data.body.sessions.length > 0 && <Numbers data={data} today={today} />}
           <div className="home-col">
             <Mission data={data} hasStart={Boolean(next)} />
-            <Next data={data} today={today} later={later} hasHero={Boolean(next)} />
+            {(planned || data.focus.tasks.length > 0) && <Next data={data} today={today} later={later} hasHero={Boolean(next)} />}
           </div>
           <Areas data={data} today={today} />
         </>
@@ -101,7 +103,7 @@ const plannedSets = (data: AppData, { type, exercises }: SplitSession): Partial<
   : CARDIO_MUSCLES[type]);
 
 /** Today's workout with its muscles lit: the next one not done, or a quiet word when there is none. */
-function Hero({ data, next, done, trained }: { data: AppData; next?: SplitSession; done: WorkoutSession[]; trained: boolean }) {
+function Hero({ data, next, done, trained, planned }: { data: AppData; next?: SplitSession; done: WorkoutSession[]; trained: boolean; planned: boolean }) {
   const theme = useThemeName();
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches);
   const sets: Partial<MuscleSets> = next ? { ...plannedSets(data, next) } : {};
@@ -114,7 +116,7 @@ function Hero({ data, next, done, trained }: { data: AppData; next?: SplitSessio
   const legs = !wide && (['glutes', 'quads', 'hamstrings', 'calves'] as const).reduce((total, m) => total + (sets[m] ?? 0), 0) > worked.reduce((total, m) => total + sets[m]!, 0) / 2;
   const words = worked.length ? ` ${next ? 'Planned' : 'Worked'} today: ${worked.join(', ')}.` : '';
   const workout = data.body.workouts.find((w) => w.id === next?.workoutId);
-  const line = next
+  const line = !planned ? 'Your workouts show here.' : next
     ? (next.run ? `${next.run.distanceKm} km at ${next.time}` : (workout && timeLabel(workout)) || `At ${next.time}`)
     : done.map((s) => s.title).join(', ');
 
@@ -127,8 +129,9 @@ function Hero({ data, next, done, trained }: { data: AppData; next?: SplitSessio
       </div>
       <div className="home-hero-text">
         {next && <p className="home-tag">{DAY_KINDS[next.type][0]}</p>}
-        <h2 data-long={next && next.title.length > 24 ? '' : undefined}>{next ? next.title : trained ? 'Done for today' : 'Rest day'}</h2>
+        <h2 data-long={next && next.title.length > 24 ? '' : undefined}>{!planned ? 'No workouts yet' : next ? next.title : trained ? 'Done for today' : 'Rest day'}</h2>
         {line && <p className="home-time">{next && <TimerIcon size={18} />}<span>{line}</span></p>}
+        {!planned && <a className={buttonVariants({ variant: 'primary', className: 'home-start' })} href={href('body', 'workout', 'new')}>New workout</a>}
         {next && (
           <a className={buttonVariants({ variant: 'primary', className: 'home-start' })} href={href('body', 'train', next.id)} aria-label={`Start ${next.title}`}>
             <PlayIcon size={18} filled />Start
@@ -237,12 +240,12 @@ function Areas({ data, today }: { data: AppData; today: string }) {
   const days = due ? daysBetween(today, due) : 0;
   const lines: [RegionId, ReactNode][] = [
     ['pulse', !sleep ? 'No sleep logged' : `${sleep.hours} h sleep${sleep.hours < LOW_SLEEP_HOURS ? ', go easy' : ''}`],
-    ['body', `${fuelTotals(data, today).kcal.toLocaleString('en-US')} kcal eaten`],
-    ['rhythm', `${habitsDoneOn(data, today)} of ${count(plannedOn(data, today).length, 'habit')}`],
-    ['focus', !due ? 'Nothing due' : days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${count(days, 'day')}`],
-    ['network', count(data.people.filter((p) => !p.is_self).length, 'person', 'people')],
-    ['mind', <><span className="area-big num">{memoryNodes(data.mind).length}</span> ideas and memories</>],
-    ['notes', count(data.notes.length, 'note')],
+    ['body', fuelTotals(data, today).kcal ? `${fuelTotals(data, today).kcal.toLocaleString('en-US')} kcal eaten` : 'Nothing eaten yet'],
+    ['rhythm', data.rhythm.habits.length ? `${habitsDoneOn(data, today)} of ${count(plannedOn(data, today).length, 'habit')}` : 'No habits yet'],
+    ['focus', !data.focus.projects.length ? 'No projects yet' : !due ? 'Nothing due' : days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${count(days, 'day')}`],
+    ['network', data.people.length > 1 ? count(data.people.length - 1, 'person', 'people') : 'No one added yet'],
+    ['mind', mindIsEmpty(data) ? 'Nothing saved yet' : <><span className="area-big num">{memoryNodes(data.mind).length}</span> ideas and memories</>],
+    ['notes', data.notes.length ? count(data.notes.length, 'note') : 'No notes yet'],
   ];
   return (
     <section aria-labelledby="home-areas" className="home-areas">

@@ -50,11 +50,16 @@ async function send(recording: Recording, dispatch: Dispatch): Promise<WordsStat
     if ([400, 413, 415, 502].includes(response.status)) return 'failed';
     if (response.status === 501) return 'off';
     if (!response.ok) return 'busy';
-    ({ text } = (await response.json()) as { text?: unknown });
   } catch (error) {
     // With no answer in time the server may have it all, so that counts as sent too.
     if ((error as Error).name !== 'TimeoutError') return 'offline';
     answered.add(recording.noteId);
+    return 'busy';
+  }
+  try {
+    ({ text } = (await response.json()) as { text?: unknown });
+  } catch {
+    // It answered, so this is not the connection.
     return 'busy';
   }
   if (typeof text !== 'string') return 'busy';
