@@ -65,6 +65,12 @@ group('the kept copies', () => {
     const whole = describe(kept('replaced', { version: 8, savedAt: NOW.toISOString(), data: seed() }), null, none);
     expect(whole).toMatchObject({ title: 'Before a restore', restore: expect.any(String) });
     expect(whole.text).toContain(seed().focus.tasks[0]!.title);
+    // The upgrade takes the sample out of what a restore brings back, but not out of what is shown here.
+    const edited = seed();
+    edited.notes[0]!.blocks[0]!.text = 'My own words in a sample note';
+    const before = describe(kept('upgraded', { version: 9, data: edited }), null, none);
+    expect(before.text).toContain('My own words in a sample note');
+    expect(before.data!.notes).toHaveLength(edited.notes.length);
     const broken = describe(kept('unreadable', 'not json at all'), null, none);
     expect(broken).toMatchObject({ title: 'Saved data that could not be read', unreadable: 'not json at all', text: 'not json at all' });
     expect(broken.restore).toBeUndefined();

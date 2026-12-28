@@ -109,7 +109,10 @@ export function describe(aside: KeptAside, data: AppData | null, dispatch: Dispa
   }
   const read = readBackup(text);
   if (!read.ok) return { ...kept, name: 'As it was', text, ...(reason === 'unreadable' ? { unreadable: text } : {}) };
-  const { notes, focus } = read.data;
+  // As it was kept: the upgrade that a restore runs takes the old sample out, and the person's words in it too.
+  const raw = (held as { data: AppData }).data;
+  const was = raw.notes.every((n) => Array.isArray(n.blocks)) ? raw : read.data;
+  const { notes, focus } = was;
   const lines = [...notes.map((n) => n.blocks.map((b) => b.text).join('\n')), ...focus.tasks.map((t) => t.title)];
   return {
     ...kept,
@@ -117,7 +120,7 @@ export function describe(aside: KeptAside, data: AppData | null, dispatch: Dispa
     ...(reason === 'conflict' ? { title: 'Changes that no longer fitted' } : {}),
     name: 'Everything that was here',
     text: lines.join('\n\n'),
-    data: read.data,
+    data: was,
     restore: text,
     ...(reason === 'unreadable' ? { unreadable: text } : {}),
   };

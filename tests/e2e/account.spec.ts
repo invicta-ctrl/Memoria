@@ -6,6 +6,9 @@ import type { Page } from '@playwright/test';
 const PASSPHRASE = 'made up words for a test';
 const EMAIL = 'tester@example.com';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+// Nobody has anything here yet.
+test.use({ sample: false });
 const step = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const next = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeviceAdapter, isAppData } from '../../src/core/data-adapter';
+import { DeviceAdapter, isAppData, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { readBackup } from '../../src/core/backup';
 import { migrate } from '../../src/core/migrate';
 import { addDays } from '../../src/core/dates';
@@ -198,14 +198,17 @@ describe('saving food', () => {
   it('upgrades data from before the kitchen, and keeps everything in it', () => {
     const old = seed();
     const { kitchen: _, ...body } = old.body;
-    const next = migrate(8, { ...old, body } as AppData)!;
+    // To the kitchen's own version: sample-leaves.test.ts has the one after it, which takes the sample out.
+    const next = migrate(8, { ...old, body } as AppData, 9)!;
     expect(isAppData(next)).toBe(true);
     expect(next).toEqual(old);
   });
 
   it('upgrades a version 8 database in place: every row stays, a full copy is set aside, and it happens once', async () => {
     const store = new MemoryStore();
-    const open = () => new DeviceAdapter({ store, seed, small: new MemoryStorage(), now: () => NOW });
+    // Without what only the sample had, so that no later step takes anything out.
+    const own = () => ({ ...seed(), core: { ...seed().core, devices: [], vault: [], telemetry: [] } });
+    const open = () => new DeviceAdapter({ store, seed: own, small: new MemoryStorage(), now: () => NOW });
     const eight = open();
     await eight.dispatch({ type: 'meal.log', name: 'From before', kcal: 612.5, proteinG: 33.3 });
     await eight.dispatch({ type: 'note.capture', text: 'typed before', source: 'text' });
@@ -219,7 +222,7 @@ describe('saving food', () => {
     expect(status).toEqual({ state: 'ok' });
     expect(data).toEqual(before);
     expect(await rows()).toEqual(held);
-    expect(store.now).toMatchObject({ version: 9 });
+    expect(store.now).toMatchObject({ version: SCHEMA_VERSION });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
     expect(readBackup(store.asides[0]!.text)).toMatchObject({ ok: true, data: before });
     await open().load();

@@ -8,7 +8,8 @@ import { withMap } from '../../src/core/mind-map';
 import { lead } from '../../src/core/notes';
 import { assemble, identity } from '../../src/core/rows';
 import { kawingActiveCount } from '../../src/core/rules';
-import { createSeed } from '../../src/core/seed-data';
+import { blankData } from '../../src/core/blank';
+import { createSeed } from '../fixtures/sample';
 import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
 import { advance, dataOf, holdBack, join, outgoing, round, type Exchange } from '../../src/core/sync';
 import type { AppData, Note, Person } from '../../src/core/types';
@@ -172,38 +173,33 @@ async function pair(options: Options = {}) {
 }
 
 describe('joining', () => {
-  it('fills an empty server from the first device, and gives a second fresh one the sample once', async () => {
+  it('joins two blank devices into one blank copy', async () => {
     const hub = server();
-    const [one, two] = [device(hub), device(hub)];
+    const [one, two] = [device(hub, { seed: () => blankData(NOW) }), device(hub, { seed: () => blankData(new Date(NOW.getTime() - 3 * DAY)) })];
     await one.sync();
     const head = hub.head();
-    expect(head).toBeGreaterThan(100);
-    expect(aside(one, 'joined')).toContain('task-steel-1');
     await two.sync();
-    // Nothing of an untouched sample is added, so nothing is written.
+    // Nothing is added, so nothing is written.
     expect(hub.head()).toBe(head);
     const shared = await level(hub, one, two);
-    expect(shared.focus.tasks).toHaveLength(createSeed(NOW).focus.tasks.length);
-    expect(shared.notes).toHaveLength(createSeed(NOW).notes.length);
-    expect(shared.people).toEqual([]);
-    expect((await two.data()).people).toHaveLength(15);
+    expect([shared.notes, shared.focus.tasks, shared.focus.projects, shared.rhythm.habits, shared.body.sessions, shared.sleep, shared.events, shared.people]).toEqual([[], [], [], [], [], [], [], []]);
+    expect(shared.body.exercises).toEqual(blankData(NOW).body.exercises);
+    expect((await two.data()).people.map((p) => p.id)).toEqual(['me']);
   });
 
-  it('brings together what two devices made before joining, their samples made on different days', async () => {
+  it('brings together what two devices made before joining, started on different days', async () => {
     const hub = server();
-    const [one, two] = [device(hub), device(hub, { seedAt: new Date(NOW.getTime() - 3 * DAY) })];
-    await one.run(note('written on one'));
-    await one.run(addTask('task from one'));
+    const [one, two] = [device(hub, { seed: () => blankData(NOW) }), device(hub, { seed: () => blankData(new Date(NOW.getTime() - 3 * DAY)) })];
+    for (const [d, name] of [[one, 'one'], [two, 'two']] as const) {
+      await d.run(note(`written on ${name}`));
+      const projectId = await d.run({ type: 'project.add', name: `project of ${name}` });
+      await d.run(addTask(`task from ${name}`, projectId));
+      await d.run({ type: 'habit.save', habit: { label: `habit of ${name}` } });
+      await d.run({ type: 'workout.complete', sessionType: 'lift', title: `Lift on ${name}`, sets: [{ exerciseId: name === 'one' ? 'squat' : 'bench', reps: 5, loadKg: 60 }], durationMin: 30 });
+    }
     await one.run({ type: 'sleep.log', hours: 5, quality: 'foggy' });
-    await one.run({ type: 'workout.complete', sessionType: 'lift', title: 'Lift on one', sets: [{ exerciseId: 'squat', reps: 5, loadKg: 60 }], durationMin: 30 });
-    await one.run({ type: 'habit.toggle', habitId: 'habit-plan' });
-    await one.run({ type: 'settings.update', patch: { restSeconds: 120 } });
-    await two.run(note('written on two'));
-    await two.run(addTask('task from two'));
     await two.run({ type: 'sleep.log', hours: 9, quality: 'sharp', date: '2026-03-01' });
-    await two.run({ type: 'workout.complete', sessionType: 'lift', title: 'Lift on two', sets: [{ exerciseId: 'bench', reps: 5, loadKg: 40 }], durationMin: 20 });
-    await two.run({ type: 'habit.toggle', habitId: 'habit-read' });
-    await two.run({ type: 'task.complete', taskId: 'task-mste' });
+    await one.run({ type: 'settings.update', patch: { restSeconds: 120 } });
     await two.run({ type: 'settings.update', patch: { proteinTargetG: 150 } });
     const [ones, twos] = [await one.data(), await two.data()];
     await one.sync();
@@ -212,21 +208,11 @@ describe('joining', () => {
 
     for (const text of ['written on one', 'written on two']) expect(counted(shared, text)).toBe(1);
     for (const title of ['task from one', 'task from two']) expect(titled(shared, title)).toHaveLength(1);
-    // The sample is there once: nothing untouched of the second device's was added.
-    expect(shared.notes).toHaveLength(createSeed(NOW).notes.length + 2);
-    expect(shared.focus.tasks).toHaveLength(createSeed(NOW).focus.tasks.length + 2);
-    expect(shared.body.sessions.filter((s) => s.title.startsWith('Lift on'))).toHaveLength(2);
-    expect(shared.body.sessions).toHaveLength(ones.body.sessions.length + 1);
-    expect(task(shared, 'task-mste')!.status).toBe('done');
+    expect([shared.notes.length, shared.focus.projects.length, shared.focus.tasks.length, shared.rhythm.habits.length, shared.body.sessions.length, shared.sleep.length]).toEqual([2, 2, 2, 2, 2, 2]);
+    expect(shared.events).toHaveLength(ones.events.length + twos.events.length);
     expect(shared.settings).toMatchObject({ restSeconds: 120, proteinTargetG: 150 });
-    expect(shared.sleep.find((s) => s.date === '2026-03-11')!.hours).toBe(5);
-    expect(shared.sleep.find((s) => s.date === '2026-03-01')!.hours).toBe(9);
-    const habit = (id: string) => shared.rhythm.habits.find((h) => h.id === id)!.history;
-    expect([habit('habit-plan').includes('2026-03-11'), habit('habit-read').includes('2026-03-11')]).toEqual([true, true]);
-    // This week holds the first device's sum and the second's own session, and nothing of its sample.
     const week = (data: AppData) => data.body.weekly.find((w) => w.weekStart === '2026-03-09')!.sets;
-    const added = twos.body.sessions.find((s) => s.title === 'Lift on two')!.muscles;
-    expect(week(shared).chest).toBe(week(ones).chest + added.chest!);
+    expect(week(shared).chest).toBe(week(twos).chest);
     expect(week(shared).quads).toBe(week(ones).quads);
   });
 
@@ -852,6 +838,43 @@ describe('versions, limits and a server that lost everything', () => {
   }, 30_000);
 });
 
+describe('the sample and the shared copy (version 10)', () => {
+  /** What only the sample has: ids written by hand, and its own words. */
+  const SAMPLE = /"(note-\d|task-steel-1|habit-sleep|session-\d{4}|meal-\d|cyl-0|primus|pointer-bridge|evt-seed-|upper-b)|Sample vault|Mara Sample|Surveying mock exam/;
+  const sample = () => JSON.stringify(createSeed(NOW)).match(SAMPLE);
+
+  it('sends only what is the person’s from a device turned on after its upgrade', async () => {
+    const hub = server();
+    const one = device(hub);
+    await one.run(note('my own, before the update'));
+    // Saved by the version before, and never synced: automatic sync is off until it is turned on.
+    one.store.now = { ...one.store.now!, version: SCHEMA_VERSION - 1 };
+    one.reopen();
+    expect(sample()).not.toBeNull();
+    expect(await one.sync()).toMatchObject({ ok: true });
+    expect(JSON.stringify(hub.requests)).not.toMatch(SAMPLE);
+    expect(JSON.stringify(hub.rows())).toContain('my own, before the update');
+    expect(one.store.asides.map((a) => a.reason)).toContain('upgraded');
+  });
+
+  it('cleans a shared copy that the version before had filled, as the first updated device takes it', async () => {
+    const hub = server();
+    const old = device(hub);
+    await old.run(note('mine, shared by the version before'));
+    await old.run(addTask('my task, shared by the version before'));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
+    expect(JSON.stringify(hub.rows())).toMatch(SAMPLE);
+
+    const one = device(hub, { seed: () => blankData(new Date(NOW.getTime() + 3 * DAY)) });
+    const shared = await level(hub, one);
+    expect(JSON.stringify(hub.rows())).not.toMatch(SAMPLE);
+    expect(shared.notes.map((n) => lead(n).text)).toEqual(['mine, shared by the version before']);
+    expect(shared.focus.tasks.map((t) => t.title)).toEqual(['my task, shared by the version before']);
+    expect([shared.sleep, shared.body.sessions, shared.core.devices, shared.priority]).toEqual([[], [], [], null]);
+    expect((await one.data()).people.map((p) => p.id)).toEqual(['me']);
+  });
+});
+
 describe('people', () => {
   const zed: Omit<Person, 'id'> = { type: 'person', tags: ['person'], name: 'Zed Private', handle: 'zed', groups: [], private: true, ring: 'friend', facts: [{ id: 'f1', text: 'a fact nobody sends', origin: 'own' }] };
   const sentRows = (hub: Hub) => hub.requests.flatMap((r) => r.push?.rows ?? []);
@@ -1157,11 +1180,18 @@ function random(seed: number) {
   };
 }
 
+/** A blank start with a few projects and habits, so that there is something to change from the first step. */
+const started = (): AppData => {
+  const data = blankData(NOW);
+  const sample = createSeed(NOW);
+  return { ...data, focus: { ...data.focus, projects: sample.focus.projects }, rhythm: { ...data.rhythm, habits: sample.rhythm.habits.map((h) => ({ ...h, history: [] })) } };
+};
+
 async function play(seed: number, steps: number) {
   const roll = random(seed);
   const pick = <T,>(list: readonly T[]): T | undefined => list[roll(list.length)];
   const hub = server();
-  const devices = [-4, 0, 3].map((minutes) => device(hub, { skew: minutes * MINUTE }));
+  const devices = [-4, 0, 3].map((minutes) => device(hub, { skew: minutes * MINUTE, seed: started }));
   const online = [true, true, true];
   const captured: string[] = [];
   const undone = new Set<string>();
@@ -1222,7 +1252,8 @@ async function play(seed: number, steps: number) {
       () => run({ type: 'task.update', taskId, patch: { status: pick(['active', 'parked'])! } }),
       () => run({ type: 'task.complete', taskId }),
       () => run({ type: 'task.remove', taskId }),
-      () => run({ type: 'task.progress', taskId: 'task-steel-1', by: 1 }),
+      () => run({ type: 'task.progress', taskId: pick(data.focus.tasks.filter((t) => t.target !== undefined))?.id ?? 'none', by: 1 }),
+      () => run({ type: 'task.add', projectId: 'steeldes', title: text, target: 8, unit: 'problems', step: 1 }),
       () => run({ type: 'habit.toggle', habitId }),
       () => run({ type: 'habit.add', habitId, by: 1 }),
       () => run({ type: 'sleep.log', hours: 5 + roll(4), quality: 'ok' }),

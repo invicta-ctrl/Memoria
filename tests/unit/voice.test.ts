@@ -98,10 +98,10 @@ describe('saved data version 8', () => {
   const seven = () => apply(seed(), { type: 'note.capture', text: 'typed under the recording', source: 'voice', durationSec: 9 });
 
   it('reads version 7 and changes nothing in it', () => {
-    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([9, 9]);
+    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([10, 10]);
     const before = seven();
-    expect(migrate(7, before)).toEqual(before);
-    expect(readBackup(JSON.stringify({ version: 7, data: before }))).toMatchObject({ ok: true, data: before });
+    expect(migrate(7, before, 8)).toEqual(before);
+    expect(readBackup(JSON.stringify({ version: 7, data: before }))).toMatchObject({ ok: true });
   });
 
   it('upgrades a version 7 database in place, with a copy of what it was', async () => {
@@ -112,14 +112,15 @@ describe('saved data version 8', () => {
     store.now = { version: 7, rev: store.now!.rev };
     const { data, status } = await open().load();
     expect(status).toEqual({ state: 'ok' });
-    expect(data.notes).toEqual(notes);
-    expect(store.now).toMatchObject({ version: 9 });
+    // The person's recording stays; the sample's notes leave.
+    expect(data.notes).toEqual(notes.filter((n) => n.blocks[0]!.text === 'typed under the recording'));
+    expect(store.now).toMatchObject({ version: 10 });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
   });
 
   it('carries a recording without words through a copy, under the new number', () => {
     const { data } = recorded();
-    expect(readBackup(JSON.stringify({ version: 8, data }))).toMatchObject({ ok: true, data });
-    expect(readBackup(JSON.stringify({ version: 10, data }))).toMatchObject({ ok: false, message: expect.stringContaining('newer version') });
+    expect(readBackup(JSON.stringify({ version: SCHEMA_VERSION, data }))).toMatchObject({ ok: true, data });
+    expect(readBackup(JSON.stringify({ version: SCHEMA_VERSION + 1, data }))).toMatchObject({ ok: false, message: expect.stringContaining('newer version') });
   });
 });

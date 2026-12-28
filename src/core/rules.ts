@@ -3,7 +3,7 @@ import { addDays, dayKey, weekday, weekStart } from './dates';
 import { noteTitle } from './notes';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, SplitSession, Task, WorkoutSession } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, SplitSession, Task, Track, WorkoutSession } from './types';
 
 /** Kawing & Co. may hold at most this many active tasks. Delegated ones count. */
 export const KAWING_ACTIVE_LIMIT = 4;
@@ -107,7 +107,7 @@ export const isLowSleep = (data: AppData, today: DayKey): boolean => (data.sleep
 /** Pampanga Heat Adjust: a run is 1% slower for each degree of heat index above 27 C, to at most 15%. */
 export const heatPaceFactor = ({ heatAdjust, heatIndexC }: Settings): number => (heatAdjust ? 1 + Math.min(15, Math.max(0, heatIndexC - 27)) / 100 : 1);
 
-export function tasksInTrack(data: AppData, track: 'academic' | 'kawing' | 'astral'): Task[] {
+export function tasksInTrack(data: AppData, track: Track): Task[] {
   const ids = new Set(data.focus.projects.filter((p) => p.track === track).map((p) => p.id));
   return data.focus.tasks.filter((t) => ids.has(t.projectId));
 }
@@ -203,6 +203,12 @@ export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar
 /** Every node except the region hubs, grouped by pillar. For the cluster view and the Treemap lens. */
 /** What the Mind holds. The region hubs are structure, so no count includes them. */
 export const memoryNodes = (mind: MindState) => mind.nodes.filter((n) => n.kind !== 'hub');
+
+/** Nothing has been saved yet: the only thing Mind holds, if anything, is you. */
+export function mindIsEmpty({ mind, people }: AppData): boolean {
+  const me = people.find((p) => p.is_self);
+  return memoryNodes(mind).every((n) => n.kind === 'person' && n.refId === me?.id);
+}
 
 export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
   const groups = Object.fromEntries(PILLARS.map((p) => [p, []])) as unknown as Record<Pillar, MindNode[]>;

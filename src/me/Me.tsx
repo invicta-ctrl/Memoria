@@ -1,6 +1,6 @@
 // The owner's profile: who, the figure lit by the last seven days, three real numbers and the life bar.
 import { useState, type CSSProperties } from 'react';
-import { Button, SegmentedControl } from '../components';
+import { Button, buttonVariants, SegmentedControl } from '../components';
 import { CaretLeftIcon, CaretRightIcon, PencilIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { lastDays } from '../core/dates';
@@ -54,11 +54,14 @@ function Profile({ data }: { data: AppData }) {
       <Week data={data} today={today} />
 
       <div className="me-side">
-        <Stats label="Your numbers" stats={[
-          [href('rhythm'), bestStreak(data, today), 'Day streak'],
-          [href('body'), data.body.sessions.length, 'All workouts'],
-          [href('notes'), data.notes.length, data.notes.length === 1 ? 'Note' : 'Notes'],
-        ]} />
+        {/* Three zeros say nothing, so they wait for a first workout, note or habit. */}
+        {data.body.sessions.length + data.notes.length + data.rhythm.habits.length > 0 && (
+          <Stats label="Your numbers" stats={[
+            [href('rhythm'), bestStreak(data, today), 'Day streak'],
+            [href('body'), data.body.sessions.length, 'All workouts'],
+            [href('notes'), data.notes.length, data.notes.length === 1 ? 'Note' : 'Notes'],
+          ]} />
+        )}
         <Life me={me} onEdit={edit} />
         <Button variant="secondary" icon={PencilIcon} onClick={edit}>Edit profile</Button>
         {self && (
@@ -86,11 +89,13 @@ function Week({ data, today }: { data: AppData; today: string }) {
   const { lit, labels } = onFigure(sets, view);
   return (
     <section className="me-week" aria-labelledby="me-week">
-      <h2 id="me-week">{worked.length ? 'Last 7 days' : 'No training in the last 7 days'}</h2>
+      <h2 id="me-week">{!data.body.sessions.length ? 'Your training lights up here' : worked.length ? 'Last 7 days' : 'No training in the last 7 days'}</h2>
       <div className="me-figure">
         <Figure view={view} lit={lit} labels={labels} alt={`Body figure.${worked.length ? ` Worked in the last 7 days: ${worked.join(', ')}.` : ''}`} />
       </div>
-      <SegmentedControl label="Side" options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={view} onChange={setView} />
+      {data.body.sessions.length
+        ? <SegmentedControl label="Side" options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={view} onChange={setView} />
+        : <a className={buttonVariants({ variant: 'primary' })} href={href('body', 'workout', 'new')}>New workout</a>}
     </section>
   );
 }

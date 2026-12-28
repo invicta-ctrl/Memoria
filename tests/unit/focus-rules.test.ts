@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readBackup } from '../../src/core/backup';
+import { migrate } from '../../src/core/migrate';
 import type { Command } from '../../src/core/commands';
-import { dayShare, finishedByMonth, finishingStreak, onTime, overdue, projectShare, sampleThesis } from '../../src/core/focus';
+import { dayShare, finishedByMonth, finishingStreak, onTime, overdue, projectShare } from '../../src/core/focus';
 import type { AppData, Task } from '../../src/core/types';
 import { visible } from '../../src/core/visible';
 import { apply, run, seed, TODAY } from './helpers';
@@ -146,43 +146,13 @@ describe('Focus’s derived values', () => {
   });
 });
 
-describe('the sample thesis', () => {
-  const edit = (data: AppData, id: string, patch: Partial<Task>): AppData => ({ ...data, focus: { ...data.focus, tasks: data.focus.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) } });
-
-  it('counts the untouched sample records, finished out of all', () => {
-    const found = sampleThesis(seed())!;
-    expect(found.project.name).toBe('RCA Thesis');
-    expect(projectShare(found.tasks)).toMatchObject({ done: 1, total: 3 });
-    // A device that got the sample before the finished one was in it shows none finished.
-    const older = seed();
-    older.focus.tasks = older.focus.tasks.filter((t) => t.id !== 'task-rca-3');
-    expect(projectShare(sampleThesis(older)!.tasks)).toMatchObject({ done: 0, total: 2 });
-  });
-
-  it('is left out whole once anything in it was made or changed, and stays saved and hidden', () => {
+describe('the set-aside thesis', () => {
+  it('stays saved and shows nowhere', () => {
     const data = seed();
-    const changed: AppData[] = [
-      apply(data, { type: 'task.update', taskId: 'task-rca-1', patch: { title: 'My own cylinders' } }),
-      apply(data, { type: 'task.update', taskId: 'task-rca-2', patch: { delegateTo: 'Ana Example' } }),
-      apply(data, { type: 'task.update', taskId: 'task-rca-1', patch: { due: '2026-04-01' } }),
-      apply(data, { type: 'task.update', taskId: 'task-rca-2', patch: { due: null } }),
-      apply(data, { type: 'task.update', taskId: 'task-rca-2', patch: { status: 'parked' } }),
-      apply(data, { type: 'task.complete', taskId: 'task-rca-1' }),
-      apply(data, { type: 'task.update', taskId: 'task-rca-1', patch: { target: 12, unit: 'moulds', step: 1 } }),
-      apply(data, { type: 'task.add', projectId: 'rca-thesis', title: 'Mine' }),
-      apply(data, { type: 'task.remove', taskId: 'task-rca-2' }),
-      edit(data, 'task-rca-1', { projectId: 'steeldes' }),
-    ];
-    for (const next of changed) {
-      expect(sampleThesis(next)).toBeNull();
-      expect(next.focus.projects.some((p) => p.id === 'rca-thesis')).toBe(true);
-      expect(visible(next).focus.tasks.some((t) => t.projectId === 'rca-thesis')).toBe(false);
-    }
-  });
-
-  it('adds nothing to the screens or the Mind outside Focus', () => {
-    const data = seed();
-    expect(visible(data).focus.tasks.some((t) => t.id === 'task-rca-3')).toBe(false);
+    const shown = visible(data);
+    expect(data.focus.projects.some((p) => p.id === 'rca-thesis')).toBe(true);
+    expect(shown.focus.projects.some((p) => p.id === 'rca-thesis')).toBe(false);
+    expect(shown.focus.tasks.some((t) => t.projectId === 'rca-thesis')).toBe(false);
     expect(data.mind.nodes.some((n) => n.refId?.startsWith('task-rca'))).toBe(false);
     expect(data.events.some((e) => e.refId.startsWith('task-rca'))).toBe(false);
   });
@@ -191,6 +161,6 @@ describe('the sample thesis', () => {
 it('opens data saved by the version before amounts, unchanged', () => {
   const data = seed();
   data.focus.tasks = data.focus.tasks.map(({ target: _, unit: _unit, step: _step, amount: _amount, ...t }) => t);
-  const opened = readBackup(JSON.stringify({ version: 6, data }));
-  expect(opened.ok && opened.data.focus.tasks).toEqual(data.focus.tasks);
+  // Up to the version before the one that takes the sample out.
+  expect(migrate(6, data, 8)!.focus.tasks).toEqual(data.focus.tasks);
 });

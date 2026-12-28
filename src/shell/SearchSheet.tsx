@@ -1,6 +1,6 @@
 // One search for everything, from any screen.
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Button, GroupedList, GroupedRow, Sheet, TextField } from '../components';
+import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet, TextField } from '../components';
 import { BarbellIcon, CheckSquareIcon, NotePencilIcon, UserIcon, type IconType } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { noteTitle } from '../core/notes';
@@ -56,11 +56,12 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
   };
   const asking = settled.trim() !== '';
   const count = results?.total ?? 0;
+  const nothing = !!data && !data.notes.length && !data.focus.tasks.length && data.people.length < 2 && !data.body.sessions.length;
 
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title="Search" returnTo={() => (left.current ? document.getElementById('main') : null)}>
       <TextField ref={box} data-first-focus label="Search everything" type="search" enterKeyHint="search" autoComplete="off" placeholder="A word, a name, or last night" value={query} onChange={(event) => setQuery(event.target.value)} />
-      {!asking && (
+      {!asking && !nothing && (
         <div className="search-chips" role="group" aria-label="Browse">
           {[...TIMES, ...marks].map((text) => <Button key={text} onClick={() => ask(text)}>{text}</Button>)}
         </div>
@@ -72,6 +73,7 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
         {asking
           ? count > 0 && <GroupedList>{results!.found.map((found) => <Row key={`${found.kind}-${found.id}`} found={found} words={results!.words} />)}</GroupedList>
           : recent.length > 0 && <GroupedList header="Recent">{recent.map((found) => <Row key={found.id} found={found} words={[]} />)}</GroupedList>}
+        {!asking && nothing && <EmptyState title="Your notes, tasks, people and workouts are found here." action={<a className={buttonVariants({ variant: 'primary' })} href={href('notes', 'new')}>Write a note</a>} />}
       </div>
     </Sheet>
   );

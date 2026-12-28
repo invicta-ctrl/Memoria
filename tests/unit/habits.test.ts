@@ -211,26 +211,18 @@ describe('saved data', () => {
   /** The sample as version 5 kept it. */
   const old = () => {
     const now = seed();
-    const names: Record<string, string> = { 'habit-water': 'Drink 3 liters', 'habit-read': 'Read a chapter' };
-    const habits = now.rhythm.habits.map(({ id, label, detail, autoTick, history }) => ({ id, label: names[id] ?? label, detail, autoTick, history }));
+    const habits = now.rhythm.habits.map(({ id, label, detail, autoTick, history }) => ({ id, label, detail, autoTick, history }));
     return { ...now, rhythm: { habits, resets: now.rhythm.resets } } as unknown as AppData;
   };
 
-  it('gives the sample habits their icons, amounts and days, and changes no history', () => {
+  it('gains a place for amounts, and changes no habit or history', () => {
     const before = old();
-    const next = migrate(5, before)!;
-    expect(SCHEMA_VERSION).toBe(9);
+    const next = migrate(5, before, 8)!;
+    expect(SCHEMA_VERSION).toBe(10);
     expect(isAppData(next)).toBe(true);
     expect(next.rhythm.logs).toEqual([]);
-    expect(next.rhythm.habits.map((h) => h.history)).toEqual(before.rhythm.habits.map((h) => h.history));
-    const byId = Object.fromEntries(next.rhythm.habits.map((h) => [h.id, h]));
-    expect(byId['habit-water']).toMatchObject({ label: 'Drink water', icon: 'drop', target: 3, unit: 'L', step: 0.25 });
-    expect(byId['habit-study']).toMatchObject({ target: 5, unit: 'problems', step: 1, days: [1, 2, 3, 4, 5, 6] });
-    expect(byId['habit-deepwork']).toMatchObject({ days: [1, 2, 3, 4, 5] });
-    expect(next.rhythm.habits.filter((h) => h.icon)).toHaveLength(9);
-    // Renamed, so it is the person's own now.
-    expect(byId['habit-read']).toEqual(before.rhythm.habits.find((h) => h.id === 'habit-read'));
-    expect(readBackup(JSON.stringify({ version: 5, data: before }))).not.toBeNull();
+    expect(next.rhythm.habits).toEqual(before.rhythm.habits);
+    expect(readBackup(JSON.stringify({ version: 5, data: before }))).toMatchObject({ ok: true });
   });
 
   it('starts the sample with something left to do, some amounts and one skipped day', () => {

@@ -81,7 +81,7 @@ test('an unsent thought survives leaving the note and the region', async ({ page
   await expect(box).toHaveValue('Half a thought');
 });
 
-test('derived is shown only for samples, and added thoughts append to the timeline', async ({ page }) => {
+test('a derived version is labelled, and added thoughts append to the timeline', async ({ page }) => {
   await openApp(page, '/#/notes');
   await page.getByRole('link', { name: /column interaction/ }).click();
   await expect(heading(page, 'Notes')).toBeVisible();
@@ -90,7 +90,6 @@ test('derived is shown only for samples, and added thoughts append to the timeli
   await expect(entries.first()).toContainText('na-gets ko na');
   await page.getByText('Derived', { exact: true }).click();
   await expect(entries.first()).toContainText('I finally understood');
-  await expect(entries.first()).toContainText('did not transcribe');
   // A machine-made version is labelled as such and never passes for the person's words.
   await expect(page.getByRole('region', { name: 'Derived version' })).toContainText('not your words');
   await expect(page.getByRole('region', { name: 'Captured words' })).toHaveCount(0);

@@ -46,19 +46,13 @@ test('today lists by due date, fills what has an amount and shows the projects a
   await checkScreen(page);
 });
 
-test('the sample thesis shows as one row that opens its numbers, and nothing of it can be changed', async ({ page }) => {
+test('the set-aside thesis shows nowhere', async ({ page }) => {
   await open(page, '/#/focus/projects');
-  const thesis = row(page, 'RCA Thesis', 'Academic projects');
-  await expect(thesis).toContainText('1 of 3 tasks finished');
-  await button(page, 'RCA Thesis').click();
-  await expect(page).toHaveURL(/#\/focus\/statistics\/rca-thesis$/);
-  await expect(page.getByRole('table', { name: 'Finished by day' }).getByRole('rowheader')).toHaveText(['RCA Thesis']);
-  await expect(page.getByRole('button', { name: /cylinder|methodology/i })).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/thesis|cylinder/i);
   // Its own address opens no task.
   await page.evaluate(() => { location.hash = '#/focus/task/task-rca-1'; });
   await expect(heading(page, 'Focus')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // And nowhere else shows the thesis.
   await page.goto('/#/');
   await expect(page.locator('main h1')).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/thesis|cylinder/i);
@@ -221,7 +215,7 @@ test('finishing by keyboard keeps the focus with the row, the last one too', asy
   await expect(button(page, 'Surveying mock exam: done, open')).toBeFocused();
 });
 
-test('with no project to add to, the form says so instead of failing', async ({ page }) => {
+test('with no project, Focus says so and a new task starts with the project', async ({ page }) => {
   await open(page);
   // As a restored copy without projects would be.
   await page.evaluate(() => new Promise<void>((resolve) => {
@@ -242,10 +236,9 @@ test('with no project to add to, the form says so instead of failing', async ({ 
     };
   }));
   await page.reload();
-  await button(page, 'New task').first().click();
-  const form = page.getByRole('dialog', { name: 'New task' });
-  await expect(form).toContainText('There are no projects to add to. Restoring a copy from Core brings them back.');
-  await expect(form.getByRole('button', { name: 'Add task' })).toHaveCount(0);
+  await expect(page.getByText('Your projects and their next steps show here.')).toBeVisible();
+  await page.goto('/#/focus/new');
+  await expect(page.getByRole('dialog', { name: 'New project' }).getByRole('button', { name: 'Add project' })).toBeVisible();
   await checkScreen(page);
 });
 
@@ -450,4 +443,19 @@ test('every Focus screen fits the narrowest phones with 44 px targets', async ({
     await checkNoOverflow(page);
     await checkTapTargets(page);
   }
+});
+
+test('a project lists every finished task, the newest few first', async ({ page }) => {
+  await open(page, '/#/focus/projects/steeldes');
+  const rows = page.getByRole('list', { name: 'Parked and finished' }).getByRole('listitem');
+  for (const n of [1, 2, 3, 4, 5]) {
+    await page.getByRole('button', { name: 'New task', exact: true }).last().click();
+    const sheet = page.getByRole('dialog', { name: /New/ });
+    await sheet.getByLabel('Task', { exact: true }).fill(`Made up chore ${n}`);
+    await sheet.getByRole('button', { name: /^Add/ }).click();
+    await button(page, `Finish Made up chore ${n}`).click();
+  }
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(rows).toHaveCount(5);
 });

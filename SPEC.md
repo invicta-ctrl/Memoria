@@ -1,6 +1,6 @@
 # Memoria Phase 0 specification
 
-Phase 0 is the launcher: a complete, installable frontend. Its server parts are the owner's sign-in and profile, the shared copy that keeps the owner's devices the same ("Sync"), and turning a recording into words ([AI](#ai)). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage and made-up sample data. Phase 1 adds the rest of a Cloudflare backend under the same screens.
+Phase 0 is the launcher: a complete, installable frontend. Its server parts are the owner's sign-in and profile, the shared copy that keeps the owner's devices the same ("Sync"), and turning a recording into words ([AI](#ai)). All state goes through one asynchronous `DataAdapter`, backed by the browser's storage, which starts empty. Phase 1 adds the rest of a Cloudflare backend under the same screens.
 
 ## Scope
 
@@ -397,7 +397,11 @@ Icons are Phosphor (`src/components/icons.tsx`), filled for the selected tab. Be
 
 ## Sample data
 
-`src/core/seed-data.ts` builds everything from today's date, and all of it is made up. It is loaded on first run and after a reset.
+The app holds none, since 2026-12-27: "make sure to reset and strip the app clean so that it will be started from scratch and set up like how a new app is downloaded and everything". This ends the decision to keep the sample for now.
+
+An empty database is filled by `src/core/blank.ts`: no record of anyone, only the tools (the exercise catalogue and usual foods in `src/core/catalogue.ts`), the settings and the card that is you. There are no food targets until the person sets them on Body's Eat tab (`settings.proteinTargetG` 0 says so); saved data keeps 1,500, 1,750 and 2,000 kcal unless changed there.
+
+The made-up sample is a test fixture, `tests/fixtures/sample.ts`. Browser tests load it in one place, `loadSample` in `tests/e2e/support.ts`, as a save from before the database that the app moves in itself.
 
 **The thesis is set aside** (`src/core/visible.ts`): saved, and shown nowhere, with one exception. Focus shows the RCA Thesis as a row, and its read-only numbers, from the sample records alone (`sampleThesis` in `src/core/focus.ts`): while `task-rca-1` and `task-rca-2` are there, and every task in the project still has the sample's title, status and days from creation to due, no one it was handed to and no amount. Anything added, renamed, moved, handed over or finished by the person leaves the whole row out. The counts of all projects together never include it. Data sampled before `task-rca-3` existed shows none of its two tasks finished.
 
