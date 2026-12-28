@@ -1,24 +1,22 @@
 /* A reading column: rows and the treemap do not stretch across a wide window. The search height is the box below. */
-.mind-screen { --mind-search-height: 5.5rem; max-width: 48rem; }
+.mind-screen { --mind-search-height: 5.5rem; max-width: 48rem; margin-inline: 0; }
 /* On a wide window the graph's map is as wide as Home, and everything around it keeps the reading width. */
 @media (min-width: 1100px) {
   .mind-screen:has(.mind-graph) { max-width: var(--content-max); }
   .mind-screen:has(.mind-graph) > :not(.tabs, .visually-hidden),
   .mind-screen:has(.mind-graph) > .tabs > [role="tablist"],
   .mind-stack:has(.mind-graph) > :not(.mind-graph),
-  .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; margin-inline: auto; }
-  .mind-screen:has(.mind-graph) > .mind-search { max-width: calc(48rem + 2 * var(--space-2)); }
+  .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; }
 }
 
 /* Focus moved by the keyboard, and search results, stop below the pinned search box. */
 .mind-screen :is(a, button, summary, .mind-results) { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--mind-search-height) + var(--space-2)); }
 
-/* The glass is a little wider than the column, so no row shows beside it; the field lines up with the cards. */
+/* As wide as the cards that pass under it. */
 .mind-search {
   position: sticky;
   top: calc(var(--header-height) + env(safe-area-inset-top));
   z-index: 2;
-  margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--glass);

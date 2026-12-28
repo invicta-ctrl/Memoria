@@ -167,5 +167,6 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Voice to words (laptop) | `ponytail`; Astral Router's `security-review`, `api-design` and `cost-aware-llm-pipeline`; `impeccable` 4.9.2 (`harden`, its context and detector, no findings); the built-in security review's categories applied by hand, because it could not start its own sub-tasks. All by the Sonnet 5.6 writer. No separate design audit | |
 | Voice to words, finished for merge (laptop), 2026-12-27 | `security-review` (loaded; its categories applied by hand, without its sub-agents), by the Sonnet 5.6 writer. No separate design audit | `ponytail` |
 | The glass look on every screen (cloud), 2026-12-28 | `dataviz`, for the charts | From the Astral Router: `finish-a-screen` |
+| Design audit of the glass look (cloud), 2026-12-29 | None run: their scripts are not in cloud sessions | By a separate agent that built none of it, by hand, on pictures of every area on a phone and five on a PC. Findings and answers are on pull request 50 |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

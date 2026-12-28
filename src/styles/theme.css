@@ -79,7 +79,7 @@
   --accent-fill: linear-gradient(135deg, var(--accent-2), var(--accent));
   --accent-soft: oklch(0.755 0.165 57 / 0.12);
   --on-accent: oklch(0.2 0.03 50);
-  --tint: oklch(0.465 0.13 45);
+  --tint: oklch(0.45 0.13 45);
   --focus: oklch(0.52 0.17 255);
 
   /* The current choice among pills: orange, and read by its bolder words or filled icon as well */
@@ -371,18 +371,24 @@
     --well: var(--surface-2);
     --glass: var(--surface-1);
     --glass-sheet: var(--surface-1);
+    --pane: var(--surface-2);
     --blur: none;
+    --scene: none;
+    --veil: none;
   }
 }
 
 /* The same, when it is asked for in Core. */
-:root[data-solid] {
+:root[data-solid][data-theme] {
   --card: var(--surface-1);
   --row: var(--surface-1);
   --well: var(--surface-2);
   --glass: var(--surface-1);
   --glass-sheet: var(--surface-1);
+  --pane: var(--surface-2);
   --blur: none;
+  --scene: none;
+  --veil: none;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -398,6 +404,15 @@
 @media (prefers-contrast: more) {
   :root,
   :root[data-theme] {
+    --card: var(--surface-1);
+    --row: var(--surface-1);
+    --well: var(--surface-2);
+    --glass: var(--surface-1);
+    --glass-sheet: var(--surface-1);
+    --pane: var(--surface-2);
+    --blur: none;
+    --scene: none;
+    --veil: none;
     --hairline: var(--line-strong);
     --card-line: var(--line-strong);
     --text-3: var(--text-2);

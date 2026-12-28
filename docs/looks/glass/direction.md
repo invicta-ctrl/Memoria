@@ -21,7 +21,7 @@ The recording is another designer's work and is not kept here. We take its feel:
 5. **Numbers are large and thin,** weight 300, tabular. Their unit is small beside them.
 6. **Marks are black or white** (`--mark`). Orange is for the one main action, the current choice, a working muscle and the newest thing in a chart.
 7. **Motion once, on arrival.** Cards rise a few pixels one after the other, the headline sharpens, bars and lines grow from nothing. A card never fades in, because a card that is fading has no glass. Nothing loops except the running figure and the slow turn of the body, and both have a button that stops them.
-8. **Text never sits on the bare photograph smaller than a group title,** and what does is checked against the brightest and darkest part behind it.
+8. **Little text stands on the bare photograph:** headlines, group titles and one-line notes. What does is measured against the photograph behind it, at least 4.5 to 1.
 9. **Reduced motion, reduced transparency, higher contrast and the "solid" switch in Core** turn off the movement, or the photograph and the glass, and change nothing else.
 10. **The photograph and the 3D body are never part of the first load** that `npm run check:budget` counts.
 

@@ -77,7 +77,7 @@
 .body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: var(--space-2); border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); font-size: var(--text-sm); text-align: center; list-style: none; }
 .body-week li { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 10px 0 9px; border-radius: 22px; color: var(--text-2); }
 .body-week b { color: var(--text); font-size: var(--text-lg); font-weight: 600; }
-.body-week li[aria-current] { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
+.body-week li[aria-current] { background: var(--current); color: var(--on-current); font-weight: 700; }
 .body-week li[aria-current] b { color: inherit; font-weight: 700; }
 .body-marks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; min-height: var(--space-4); font-size: var(--text-xs); }
 .body-marks i { display: grid; place-items: center; width: 0.625rem; height: 0.625rem; border: 2px solid currentColor; border-radius: 50%; }
