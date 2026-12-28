@@ -14,8 +14,8 @@ Camera: azimuth 0° = from the front, 90° = from the figure's left side, 180° 
 |---|---|---|---|---|---|
 | 1 | `run` | 52° (as now) | quads, hamstrings, calves 1; glutes 0.5 | none | upright |
 | 2 | `squat` | 60° | quads, glutes 1; core, hamstrings 0.5 | bar, 2 plates | upright |
-| 3 | `bench` (also incline) | 55°, elev. 25° | chest 1; triceps, shoulders 0.5 | flat bench, bar, 2 plates | wide |
-| 4 | `press` | 30° | shoulders 1; triceps, core 0.5 | bar, 2 small plates | tall |
+| 3 | `bench` (also incline) | 36°, elev. 22° | chest 1; triceps, shoulders 0.5 | flat bench, bar, 2 plates | 1200 × 1080 |
+| 4 | `press` | 40° | shoulders 1; triceps, core 0.5 | bar, 2 small plates | 1200 × 1440 |
 | 5 | `pullup` | 180° | back, biceps 1; forearms 0.5 | pull-up bar | upright (hanging) |
 | 6 | `deadlift` | 60° | back, hamstrings 1; glutes, forearms 0.5 | bar, 2 plates | upright |
 | 7 | `curl` | 35° | biceps 1; forearms 0.5 | 2 dumbbells | upright |
@@ -23,9 +23,9 @@ Camera: azimuth 0° = from the front, 90° = from the figure's left side, 180° 
 | 9 | `plank` | 75°, elev. 0° | core 1 | 1 plate on the back | wide |
 | 10 | `row` | 120° | back 1; biceps, forearms 0.5 | bar, 2 plates | upright |
 | 11 | `rdl` | 110° | hamstrings, glutes 1; back 0.5 | bar, 2 plates | upright |
-| 12 | `bjj` | 45° | core 1; back, forearms 0.67; shoulders, glutes 0.33 | none | upright |
-| 13 | `pushdown` | 40° | triceps 1 | short bar, cable going up out of the picture | upright |
-| 14 | `lateral` | 20° | shoulders 1 | 2 dumbbells | upright |
+| 12 | `bjj` | 58° | core 1; back, forearms 0.67; shoulders, glutes 0.33 | none | upright |
+| 13 | `pushdown` | 68° | triceps 1 | short bar, cable going up out of the picture | upright |
+| 14 | `lateral` | 20° | shoulders 1 | 2 dumbbells | 1080 × 1200 |
 
 `run` and `bjj` strengths are `CARDIO_MUSCLES` in `src/core/rules.ts` divided by their largest.
 
@@ -51,6 +51,20 @@ Angles in degrees. Spine = lean of the trunk from vertical, + forward. Neck = he
 | lateral | 8 / 0 | 25, 80, 0 (plane of the shoulder blade) | 15 | −20 | 0 | 8 | 8 | 3 | stance 0.9 W |
 
 The `run` numbers are the ones `run(R)` in `scripts/figure/fig.py` already uses, read as joint angles; keep that function.
+
+### Corrected after rendering
+
+The table above holds the starting values; `scripts/figure/poses.py` holds what is drawn. All of it is set by hand: no measured pose or motion capture was used. Feet, hands and equipment are solved to their targets, so some angles follow from those.
+
+- `bench`: at 55° and 25° the near plate and the bar hid the head and chest. 36° and 22° shows the chest; the canvas is 1200 × 1080.
+- `press`: at 30° the 2.2 m bar did not fit; 40° and a 1200 wide canvas. `lateral` needs 1080.
+- `bjj`: a trunk 20° from vertical leaves the post hand far off the floor with a 0.52 m arm. The trunk now leans about 45° back and to the side, the hips stay just clear, and the head is kept level.
+- `pullup`: with knees at 90° the shins pointed at the camera and read as stumps; they hang nearly straight down, a little back.
+- `pushdown`: at 40° the lit triceps was a sliver; 68° shows it.
+- `run`: the old turn splayed the fingers; they are loose fists.
+- `plank`: the plate tilts to rest on the back ahead of and behind its middle.
+- Hips: volume-preserving skinning swelled a deeply bent hip into a ball, so ordinary skinning is mixed in there.
+- Bench, floor: from above, what is nearer than the pelvis is drawn below its floor point, so its `floorRow` is not `height − 36`. Screens read `floorRow`.
 
 ## 3. Why each moment, and what a drawing gets wrong
 
@@ -147,7 +161,7 @@ Each picture carries `{ w, h, ppm: 600, floorRow }` in one data file the script 
 
 A close crop of the standing figure (thumbnails, the set screen) may still zoom; it must never stand beside a pose.
 
-The standing figure changes shape (760 × 1640 → 960 × 1200 canvas), so `SIZE`, `CROPS`, `SPOTS` and `SPOT`, the label table in `src/figure/README.md` and the CSS that zooms `.figure img` must follow. Re-measure the spots; do not convert them by hand.
+The standing front and back are rendered on the 960 × 1200 canvas and kept as a 494 × 1066 part of it (left 233, top 107): empty canvas only, at 600 px/m, and the framing the screens were made for, so their crops and the CSS that zooms them stand.
 
 ### The test that proves it
 

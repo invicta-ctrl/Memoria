@@ -36,6 +36,15 @@ def load():
     body=make('body',C,F); skin(body,W); attr(body,'fib',Z['fib']); attr(body,'alo',Z['alo'])
     masks={g:Z['m_'+g] for g in GROUPS}
     return body,R,masks,Z,names,J
+def soften_hips(body,R,C):
+    """Volume-preserving skinning swells a deeply bent hip into a ball; around the hips, most of the plain kind is mixed in."""
+    hip=C[:,2].min()+.93; w=np.clip(1-(np.abs(C[:,2]-hip)-.05)/.13,0,1)*(np.abs(C[:,0])<.24); w=w*w*(3-2*w)*.92
+    g=body.vertex_groups.new(name='plain_hips'); q=np.round(w,2)
+    for x in np.unique(q):
+        if x>0: g.add(np.nonzero(q==x)[0].tolist(),float(x),'REPLACE')
+    m=body.modifiers.new('b','ARMATURE'); m.object=R; m.use_deform_preserve_volume=False; m.use_multi_modifier=True; m.vertex_group='plain_hips'
+    body.modifiers.move(body.modifiers.find('b'),body.modifiers.find('a')+1)
+    body.modifiers['c'].iterations=18
 def shorts(P,Z,J,names,masks):
     """The shorts, made from the skin as it is posed now (P), so that they follow the thighs and nothing pokes through."""
     C,F,W=Z['C'],Z['F'],Z['W']

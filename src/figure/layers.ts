@@ -12,7 +12,8 @@ export interface Label {
   text: string;
 }
 
-export const SIZE = { width: 760, height: 1640 };
+/** The standing front and back: 600 pixels for each metre, as every pose (poses.json has the same numbers). */
+export const SIZE = { width: 494, height: 1066 };
 /**
  * The band of the picture each crop keeps, from top to bottom as shares of its height. A crop keeps the whole width,
  * so no picture is ever wider than its box.

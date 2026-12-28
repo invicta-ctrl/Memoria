@@ -8,8 +8,9 @@ import { addDays, dayKey, daysBetween } from '../../core/dates';
 import { readDraft, useDraft, writeDraft } from '../../core/drafts';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
-import { Figure } from '../../figure/Figure';
+import { Figure, Posed } from '../../figure/Figure';
 import { bestView } from '../../figure/layers';
+import { poseFor, poseWords } from '../../figure/poses';
 import { MuscleThumb, spotOf } from './Card';
 import { anyDone, badSet, doneLogs, doneTimes, finish, goTo, isLeft, markDone, minutes, nextPlace, openLift, parseLift, refresh, restsAfter, SESSION_DRAFT, shiftRest, skipSet, typeSet, undoSet, written, type Lift, type LiftItem } from './session';
 import { amount, detail, lastLine, lastSession, MUSCLE_LABELS, SPOT, worked } from './logic';
@@ -153,6 +154,7 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
   const place = `${lift.item}:${lift.set}`;
   // The figure shows only what the exercise on screen works.
   const { muscles, primary, lit } = worked(data, [{ exerciseId: item.exerciseId, sets: 1 }]);
+  const pose = poseFor(data.body.exercises.find((e) => e.id === item.exerciseId));
   const all = lift.items.flatMap((i) => i.sets);
   const sofar = all.filter((s) => s.at !== undefined).length;
 
@@ -200,9 +202,15 @@ function Session({ data, lift, edited, onEnd }: { data: AppData; lift: Lift; edi
       </header>
       <p className="body-note" role="status">{edited ? 'The workout changed. Done sets are kept.' : ''}</p>
 
-      <div className="body-stage" data-legs={(SPOT[primary[0] ?? 'chest'] > 0.45) || undefined} style={spotOf(primary)}>
-        <Figure view={bestView(primary)} lit={lit} alt={muscles.length ? `Body figure. ${name} works ${muscles.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(', ')}.` : 'Body figure.'} />
-      </div>
+      {pose ? (
+        <div className="body-stage posed-place">
+          <Posed pose={pose} alt={poseWords(pose, primary)} />
+        </div>
+      ) : (
+        <div className="body-stage" data-legs={(SPOT[primary[0] ?? 'chest'] > 0.45) || undefined} style={spotOf(primary)}>
+          <Figure view={bestView(primary)} lit={lit} alt={muscles.length ? `Body figure. ${name} works ${muscles.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(', ')}.` : 'Body figure.'} />
+        </div>
+      )}
 
       <section className="body-frost body-deck" aria-label="This exercise">
       <nav className="body-thumbs" aria-label="Exercises">

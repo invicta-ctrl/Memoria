@@ -1,9 +1,10 @@
 // The still figure with its lit muscles on top, and labels drawn like a technical drawing.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { plannedMuscles } from '../core/rules';
 import { useThemeName } from '../core/theme';
 import type { AppData, DayKey } from '../core/types';
 import { CROPS, layers, PICTURE_SHARE, placeLabels, SIZE, type Crop, type Label, type Lit, type View } from './layers';
+import { PICTURES, poseFile, type PoseId } from './poses';
 import './figure.css';
 
 interface Props {
@@ -17,11 +18,16 @@ interface Props {
 
 const pct = (share: number) => `${share * 100}%`;
 
-export function Figure({ view, lit = {}, crop = 'full', alt, labels = [] }: Props) {
-  const theme = useThemeName();
-  // The pictures are asked for after the first paint; the box already has their shape.
+/** The pictures are asked for after the first paint; their box already has their shape. */
+function usePainted(): boolean {
   const [painted, setPainted] = useState(false);
   useEffect(() => setPainted(true), []);
+  return painted;
+}
+
+export function Figure({ view, lit = {}, crop = 'full', alt, labels = [] }: Props) {
+  const theme = useThemeName();
+  const painted = usePainted();
   const { top, bottom } = CROPS[crop];
   const placed = placeLabels(view, labels, crop);
   const share = placed.length ? PICTURE_SHARE : 1;
@@ -50,6 +56,25 @@ export function Figure({ view, lit = {}, crop = 'full', alt, labels = [] }: Prop
           })}
         </svg>
       )}
+    </div>
+  );
+}
+
+/**
+ * A pose, or without one the standing figure, at the scale of its place: the place sets --p, CSS pixels for each metre,
+ * and every body in it has the same size and stands on the same floor line (figure.css).
+ */
+export function Posed({ pose, view = 'front', lit, alt }: { pose: PoseId | null; view?: View; lit?: Lit; alt: string }) {
+  const theme = useThemeName();
+  const painted = usePainted();
+  const { w, h, ppm, floorRow } = PICTURES[pose ?? view];
+  return (
+    <div className="posed" style={{ '--w': w / ppm, '--under': (h - floorRow) / ppm } as CSSProperties}>
+      {pose ? (
+        <div className="figure" role="img" aria-label={alt} style={{ aspectRatio: w / h }}>
+          {painted && <img src={poseFile(theme, pose)} alt="" width={w} height={h} loading="lazy" decoding="async" data-pose={pose} />}
+        </div>
+      ) : <Figure view={view} lit={lit} alt={alt} />}
     </div>
   );
 }

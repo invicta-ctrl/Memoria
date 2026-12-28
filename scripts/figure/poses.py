@@ -24,7 +24,7 @@ TABLE = {
     'row':      (120, 0, UPRIGHT, {'back': 1, 'biceps': .5, 'forearms': .5}),
     'rdl':      (110, 0, UPRIGHT, {'hamstrings': 1, 'glutes': 1, 'back': .5}),
     'bjj':      (58, 0, UPRIGHT, {'core': 1, 'back': .67, 'forearms': .67, 'shoulders': .33, 'glutes': .33}),
-    'pushdown': (40, 0, UPRIGHT, {'triceps': 1}),
+    'pushdown': (68, 0, UPRIGHT, {'triceps': 1}),
     'lateral':  (20, 0, (1080, 1200), {'shoulders': 1}),
 }
 HANGING = {'pullup': 180}  # the row of the bar's middle
@@ -119,14 +119,19 @@ def plank(p, k):
     both(one)
     p.settle(np.ones(len(p.rest), bool), 0)
     p.apply()
-    # flat on the back, resting on whatever of it is highest
+    # on the back, resting where it first touches ahead of its middle and behind it
     hip, shoulder = p.joint('upperleg01.L'), p.joint('upperarm01.L')
-    along = Vector((0, shoulder.y - hip.y, shoulder.z - hip.z)).normalized()
-    out = Vector((0, -along.z, along.y)); out = out if out.z > 0 else -out
-    mid = Vector((0, hip.y + (shoulder.y - hip.y) * .68, hip.z + (shoulder.z - hip.z) * .68))
-    skin = p.verts()[p.has('spine', 'pelvis', 'root', 'breast', 'clavicle', 'shoulder01')] - np.array(mid)
-    flat = skin - np.outer(skin @ np.array(out), np.array(out))
-    k.plate_on(mid + out * float((skin @ np.array(out))[np.linalg.norm(flat, axis=1) < .2].max()), out)
+    along = np.array(Vector((0, shoulder.y - hip.y, shoulder.z - hip.z)).normalized())
+    up = np.array((0, -along[2], along[1])); up = up if up[2] > 0 else -up
+    mid = np.array((0, hip.y + (shoulder.y - hip.y) * .6, hip.z + (shoulder.z - hip.z) * .6))
+    skin = p.verts()[p.has('spine', 'pelvis', 'root', 'breast', 'clavicle', 'shoulder01')] - mid
+    s, t, x = skin @ along, skin @ up, skin[:, 0]
+    touch = lambda side: max(((t[i], s[i]) for i in np.nonzero((side * s > .03) & (s * s + x * x < .19 ** 2))[0]), key=lambda c: c[0])
+    (t1, s1), (t0, s0) = touch(1), touch(-1)
+    slope = (t1 - t0) / (s1 - s0)
+    out = Vector(up - along * slope).normalized()
+    at = mid + up * (t0 - slope * s0)
+    k.plate_on(Vector(at) + out * .001, out)
 
 def row(p, k):
     p.trunk((0, .2, .855), pitch=56, spine=8, neck=-14, head=-6)
@@ -179,7 +184,7 @@ def pushdown(p, k):
     bar = (ends['L'] + ends['R']) / 2
     bar.x = 0
     k.short_bar(bar)
-    k.cable(bar, bar + Vector((0, -.22, 2.0)))
+    k.cable(bar, bar + Vector((0, -.09, 2.0)))
 
 def lateral(p, k):
     p.trunk((0, .02, .925), pitch=3, spine=6, neck=-4)

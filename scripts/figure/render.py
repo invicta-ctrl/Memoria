@@ -90,6 +90,7 @@ def build(name, dark):
         lift(R, floor + .11 - p.verts()[:, 2].min())
     else:
         p = Rig(R, body, Z['F'], floor)
+        soften_hips(body, R, Z['C'])
         POSES[name](p, kit)
         p.apply()
     sh = shorts(p.verts(), Z, J, names, masks)

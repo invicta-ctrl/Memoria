@@ -4,9 +4,11 @@ Memoria's own figure: a matte grey body without a face, in black shorts, with el
 
 ## Files
 
-- `still/<light|dark>-<front|back>-figure.webp`: the plain figure, 760 x 1640, see-through background.
+Every picture is drawn by an orthographic camera at **600 pixels for each metre**, so bodies placed side by side are the same size. `poses.json` holds each one's width, height, floor row and the muscles it lights in full; `poses.ts` holds which exercise gets which.
+
+- `still/<light|dark>-<front|back>-figure.webp`: the plain standing figure, 494 x 1066, see-through background.
 - `still/<light|dark>-<front|back>-<muscle group>.webp`: one group's lit fibres, the same size. Lay it exactly over the figure; its opacity is how strongly the group shows. Group names are `MuscleGroup` in `src/core/types.ts`. A view has no file for a group that cannot be seen from there: `biceps` and `chest` from the back, `glutes` and `hamstrings` from the front. `triceps` from the front is only a sliver.
-- `still/run-<light|dark>.webp`: the running figure, 760 x 980, legs already lit.
+- `poses/<light|dark>-<id>.webp`: fourteen poses, one flat picture each with its muscles already lit. The list, cameras and angles: [docs/looks/figure/poses.md](../../docs/looks/figure/poses.md).
 - `figure.glb`: the same body in 3D, 13,223 points, 0.9 MB, in metres, facing +z, feet at y = -0.82, top of the head near y = 0.89, arms held away from the sides.
   - Morph targets `bodyFat`, `muscle`, `shoulders`, `waist`. Influence 0 is the body as drawn; about -1 to 1 is the useful range.
   - The colour attribute says which muscle a point belongs to: red x 16, rounded, is 0 for none, else its place in this list: 1 chest, 2 back, 3 shoulders, 4 biceps, 5 triceps, 6 forearms, 7 core, 8 glutes, 9 quads, 10 hamstrings, 11 calves. Green is how deep inside the muscle the point sits, 0 to 1. It carries data, not a colour to draw.
@@ -32,4 +34,12 @@ The middle of each group in the still figures, as a share of the width and heigh
 
 ## Where it comes from
 
-The body starts from the MakeHuman base mesh and its shape targets, public domain under CC0 1.0, as shipped in the Python package `anny` 0.6.2 (`anny/data/mpfb2`, with its `LICENSE.md`). The plain head, muscles, fibres, shorts, poses, light and pictures are Memoria's own, made with Blender 5.3 (`bpy` 5.3.1 from PyPI) by the scripts in `scripts/figure/`. It is a drawing of which muscles a set trains, not a medical model.
+The body starts from the MakeHuman base mesh and its shape targets, public domain under CC0 1.0, as shipped in the Python package `anny` 0.6.2 (`anny/data/mpfb2`, with its `LICENSE.md`). The plain head, muscles, fibres, shorts, poses, light and pictures are Memoria's own, made with Blender (`bpy` 4.5.18 from PyPI) by the scripts in `scripts/figure/`. The joint angles of the poses are set by hand; no measured pose data is used. It is a drawing of which muscles a set trains, not a medical model.
+
+## Credit and licence of the lit muscles
+
+The outlines of the lit chest, shoulders, back, quads, hamstrings and calves, and the fibre directions of the lit muscles, are taken from Z-Anatomy and changed to fit this body. The files that hold something made from it, and their licence (CC BY-SA 4.0), are listed in [still/LICENSE.md](still/LICENSE.md):
+
+> "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan" mixed and modified by 'Z-anatomy.com' (<https://www.z-anatomy.com>). Changed for Memoria.
+
+The plain figure files and `figure.glb` hold nothing from it. The code keeps the repository's own licence.
