@@ -83,7 +83,7 @@ export function Kitchen({ data, today }: { data: AppData; today: DayKey }) {
       </section>
       {have.length > 0 && (
         <GroupedList header="What you paid" footer="Cook works out the cost of a serving from these.">
-          {[...have].sort(byName).map((id) => <GroupedRow key={id} title={ingredientName(id)} subtitle={<span className="num">{priceLine(kitchen.get(id))}</span>} onClick={() => setPricing({ id, open: true })} />)}
+          {[...have].sort(byName).map((id) => <GroupedRow key={id} trailing={kitchen.get(id)?.pricePerKg ? 'Change' : 'Add'} title={ingredientName(id)} subtitle={<span className="num">{priceLine(kitchen.get(id))}</span>} onClick={() => setPricing({ id, open: true })} />)}
         </GroupedList>
       )}
       {pricing && <Price key={pricing.id} id={pricing.id} item={kitchen.get(pricing.id)} today={today} open={pricing.open} onClose={() => setPricing({ ...pricing, open: false })} />}

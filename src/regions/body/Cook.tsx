@@ -85,7 +85,7 @@ export function Cook({ data, today }: { data: AppData; today: DayKey }) {
       {!home && <a className={buttonVariants({ block: true })} href={href('body', 'kitchen')}>Say what you have at home</a>}
       {limits ? <Limits data={data} onDone={() => setLimits(false)} /> : (
         <GroupedList>
-          <GroupedRow onClick={() => setLimits(true)} leading={<span className="row-tile"><SlidersIcon size={22} /></span>} title="Budget and foods to avoid" subtitle={<span className="num">{limitLine}</span>} />
+          <GroupedRow onClick={() => setLimits(true)} leading={<span className="row-tile"><SlidersIcon size={22} /></span>} title="Budget and foods to avoid" trailing="Change" subtitle={<span className="num">{limitLine}</span>} />
         </GroupedList>
       )}
       {rest.length > 2 && (

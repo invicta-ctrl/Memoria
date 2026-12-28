@@ -22,8 +22,8 @@ export function useSend() {
     return result.ok;
   };
   const undo = back ? () => {
-    // The button goes once it is pressed, so the focus goes to the screen.
-    document.getElementById('main')?.focus({ preventScroll: true });
+    // The button goes once it is pressed, so the focus goes to the sheet it is in, or to the screen.
+    (document.activeElement?.closest<HTMLElement>('[role="dialog"]') ?? document.getElementById('main'))?.focus({ preventScroll: true });
     void send(back, 'Undone.');
   } : undefined;
   return { send, status, error, setError, undo };

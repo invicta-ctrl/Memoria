@@ -112,7 +112,7 @@ Earl, 2026-12-27: "setup cloudflare workers ai", "no ai organising of notes", "m
 - A note without words says "Waiting for words" and why in words: Saved, Turning it into words, Waiting until you are online, Waiting until you sign in, full for today, busy, off, Nothing was heard, or could not be turned into words. It sends itself when the app opens, comes back to the front or the connection returns, one tab at a time, until it has an answer. Silence and an unreadable recording are sent again only when "Try again" is pressed. Writing the words by hand is possible throughout.
 - Silence gets no words: an answer with under one second of speech, or fewer than two letters or numbers, adds nothing.
 - Suggested links read only the person’s own words ([Topics and suggested links](#topics-and-suggested-links)), so a machine’s words suggest none.
-- Saved data is version 8: a voice note may have no words yet. The upgrade changes nothing saved before. A build from before version 8 sets such data aside instead of writing over it.
+- Saved data is version 9. Version 8 let a voice note have no words yet, and version 9 added the kitchen (what is at home, to buy and paid). Neither upgrade changes anything saved before, and a build from before them sets such data aside instead of writing over it.
 
 **The server** (`worker/transcribe.ts`). The same sign-in and `Origin` checks as other writes, then the request goes unread to the Durable Object, which may use 30 s of CPU where a free Worker has 10 ms. It takes `audio/webm` or `audio/mp4` whose first bytes agree, at most 10 minutes and 10 MiB, and asks `@cf/openai/whisper-large-v3-turbo` to transcribe, never translate, with no language named (one sentence may mix English and Tagalog), the voice-activity filter on. Nothing is stored or logged, neither sound nor words; Cloudflare lists the model as keeping no data. The app shows the words as text only.
 
@@ -407,11 +407,13 @@ A note's text is `blocks` (`TextBlock`: `kind` of `original`, `thought` or `deri
 
 Plain rules in `src/regions/body/` (`cooking.ts`, `learn.ts`), without AI and offline.
 
-- **Food list** (`foods.ts`): energy, protein, carbs and fat of 100 g and one everyday measure, from USDA FoodData Central, SR Legacy (public domain, CC0 1.0), each row with its FDC id, read on 2026-12-28. Search takes English and Filipino words. What it lacks, the person adds as a food of their own.
+- **Food list** (`foods.ts`): energy, protein, carbs and fat of 100 g and one everyday measure, from USDA FoodData Central, SR Legacy (public domain, CC0 1.0), each row with its FDC id, read on 2026-12-28. Search takes English and Filipino words, whole words before the start of one, so that "egg" is an egg and not an eggplant. What it lacks, the person adds as a food of their own, which can be changed and removed there.
+- **Several at once** ("2 eggs, half a cup of rice"): numbers, fractions and small number words, in grams, millilitres, cups, spoons, pieces and the like. Only whole words count. What names no known food is shown as such and stays in the box after the rest is logged.
 - **Recipes** (`recipes.ts`): 15 everyday Filipino dishes written for Memoria. Their numbers are added up from the raw ingredients of one serving. Fish sauce, salt, pepper and bay leaf are asked for but not counted.
 - **Ideas** rank by what is at home, what goes off first, what is left to eat, the budget, and what was cooked or turned down lately, and say why. A kind of food to avoid is never shown. A missed workout is not looked at: food is never cut to make up for one.
 - **Cost** comes only from what the person typed that they paid, with the day. An ingredient without a price leaves the cost open, and nothing is guessed. No price list is shipped: the Department of Agriculture's daily prices cannot be read by a program, by its site's rules.
 - **What I've learned**: the meal logged most at each time of day and dishes cooked often (three times in four weeks), training days a week and planned sessions that rarely happen (over full weeks only). They order suggestions and offer a tap. They change no workout, weight or target, and "Wrong" forgets one.
+- **Undo** follows a meal or own food removed, a dish turned down and a pattern called wrong.
 
 ## Decisions
 
