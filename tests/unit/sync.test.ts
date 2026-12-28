@@ -1104,6 +1104,12 @@ async function play(seed: number, steps: number) {
   const removed = new Set<string>();
   const last: ({ id: string; text: string } | null)[] = [null, null, null];
   hub.lose = () => roll(100) < 8;
+  /** A device about to join brings what it holds of its own, a removed sample task that it changed included. */
+  const joins = async (d: Device) => {
+    if (d.store.sync) return;
+    const data = await d.data();
+    for (const r of [...data.focus.tasks, ...data.body.meals, ...data.body.sessions]) removed.delete(r.id);
+  };
 
   for (let step = 0; step < steps; step += 1) {
     const who = roll(3);
@@ -1179,10 +1185,14 @@ async function play(seed: number, steps: number) {
     // A quarter of the time a note, the rest anything.
     await commands[roll(4) ? roll(commands.length) : 0]!();
     if (roll(100) < 6) online[who] = !online[who];
-    if (online[who] && roll(100) < 25) await d.sync().catch((error: Error) => { if (error.message !== 'lost') throw error; });
+    if (online[who] && roll(100) < 25) {
+      await joins(d);
+      await d.sync().catch((error: Error) => { if (error.message !== 'lost') throw error; });
+    }
   }
 
   hub.lose = null;
+  for (const d of devices) await joins(d);
   const shared = await level(hub, ...devices);
   /** The words of notes that a device keeps to itself for their size, which the others need not have. */
   const kept = new Set<string>();
