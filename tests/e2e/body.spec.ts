@@ -828,6 +828,18 @@ test('every body on the cards of Train is drawn at one size, on one floor line, 
   await expect.poll(async () => (await drawn()).every((one) => one.src.includes('/assets/dark-'))).toBe(true);
 });
 
+test('the set screen shows the whole pose of the exercise on screen, inside its stage', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  const picture = page.locator('.body-stage img[data-pose="bench"]');
+  await expect(picture).toBeAttached();
+  await expect.poll(async () => {
+    const [img, stage] = [(await picture.boundingBox())!, (await page.locator('.body-stage').boundingBox())!];
+    // The canvas is 1200 x 1080 (2 m wide) and keeps that shape. Its scale fits the stage both ways: 2 m across, 2.46 m up.
+    const p = img.width / 2;
+    return Math.abs(img.width / img.height - 1200 / 1080) < 0.01 && p <= stage.width / 2 + 0.5 && p <= stage.height / 2.46 + 0.5;
+  }).toBe(true);
+});
+
 test('shows still pictures without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;

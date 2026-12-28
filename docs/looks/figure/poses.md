@@ -161,6 +161,8 @@ Each picture carries `{ w, h, ppm: 600, floorRow }` in one data file the script 
 
 A close crop of the standing figure (thumbnails, the set screen) may still zoom; it must never stand beside a pose.
 
+As built (`src/figure/figure.css`): a place that shows poses takes `P = min(slotWidth / 2.0, slotHeight / 2.46)`; 2.46 m is the highest drawing with the floor line 0.26 m above the bottom. The Form tab's running card shows the `run` pose while its 3D body loads, and on a machine without a graphics chip.
+
 The standing front and back are rendered on the 960 × 1200 canvas and kept as a 494 × 1066 part of it (left 233, top 107): empty canvas only, at 600 px/m, and the framing the screens were made for, so their crops and the CSS that zooms them stand.
 
 ### The test that proves it

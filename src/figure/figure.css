@@ -5,12 +5,14 @@
 
 /*
  * A place that shows poses. --p is its CSS pixels for each metre, chosen from the largest picture it can show and not
- * from the one at hand: 1.86 m is the widest drawing (a loaded bar), 2.46 m the highest, floor line included. What is
- * cut off is empty canvas. 0.26 m under the floor line is the most any picture draws there.
+ * from the one at hand: 2 m is the widest canvas, so no picture's box is wider than its place, and 2.46 m holds the
+ * highest drawing with its floor line. 0.26 m under the floor line is the most any picture draws there.
  */
 .posed-place { position: relative; overflow: hidden; container-type: size; }
-.posed-place > .posed { --p: min(calc(100cqw / 1.86), calc(100cqh / 2.46)); position: absolute; top: auto; bottom: calc((0.26 - var(--under)) * var(--p)); left: 50%; width: calc(var(--w) * var(--p)); transform: translateX(-50%); }
+.posed-place > .posed { --p: min(calc(100cqw / 2), calc(100cqh / 2.46)); position: absolute; top: auto; bottom: calc((0.26 - var(--under)) * var(--p)); left: 50%; width: calc(var(--w) * var(--p)); transform: translateX(-50%); }
 .posed > .figure { width: 100%; }
+/* A pose is never zoomed or cut, whatever a screen does to the standing figure. */
+.posed-place > .posed .figure img[data-pose] { height: auto; }
 
 .figure-labels { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--text); font-size: var(--text-sm); }
 .figure-labels line { stroke: var(--text-3); stroke-width: 1; }
