@@ -44,19 +44,13 @@ export default function NetworkRegion({ path }: RegionProps) {
   };
 
   const found = data ? data.people.filter((p) => ids.has(p.id) && matches(p, query)) : [];
+  const friction = data?.people.filter((p) => isFriction(p.ring)).length ?? 0;
   const flat = !can3d || view === 'flat';
   const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.length ?? 0} people in rings around you. Every person is also in the list.`;
 
   return (
     <div className="screen" data-area="network">
-      <ScreenHeader title="Network" />
-      {data && (
-        <section className="hero network-hero" aria-label="Your people">
-          <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
-          <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
-          <div className="hero-actions"><Button onClick={showMap}>Show map</Button></div>
-        </section>
-      )}
+      <ScreenHeader title="Network" say={data && <span className="num">{data.people.length} {data.people.length === 1 ? 'person' : 'people'}{friction > 0 && `, ${friction} with friction`}</span>} actions={data && <span className="network-jump"><Button onClick={showMap}>Show map</Button></span>} />
       {data && graph && (
         <div className="network-grid">
           {/* Search and list come first, so finding a person on a phone needs no scrolling past the map. */}

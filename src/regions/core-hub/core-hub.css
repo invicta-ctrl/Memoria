@@ -8,7 +8,7 @@
 .core-hub-section { min-width: 0; }
 .core-hub-lost:not(:empty) { display: block; margin-top: var(--space-2); }
 .core-hub-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.core-hub-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.core-hub-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 .core-hub-text { color: var(--text-2); font-size: var(--text-sm); }
 .core-hub-error { color: var(--danger); font-size: var(--text-sm); }
 /* Live regions stay in the accessibility tree while empty, without taking a gap. */

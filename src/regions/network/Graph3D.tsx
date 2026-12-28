@@ -121,7 +121,8 @@ export default function Graph3D({ graph, label, onSelect, onFail }: { graph: Gra
           width={size.width}
           height={size.height}
           graphData={graphData}
-          backgroundColor={`#${color('--surface-1').getHexString()}`}
+          // See-through, so the card's glass shows behind it. No colour: eight digits, the last two of them the alpha.
+          backgroundColor={`#${color('--surface-1').getHexString()}00`}
           controlType="orbit"
           showNavInfo={false}
           enableNodeDrag={false}

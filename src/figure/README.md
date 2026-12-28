@@ -11,6 +11,8 @@ Memoria's own figure: a matte grey body without a face, in black shorts, with el
   - Morph targets `bodyFat`, `muscle`, `shoulders`, `waist`. Influence 0 is the body as drawn; about -1 to 1 is the useful range.
   - The colour attribute says which muscle a point belongs to: red x 16, rounded, is 0 for none, else its place in this list: 1 chest, 2 back, 3 shoulders, 4 biceps, 5 triceps, 6 forearms, 7 core, 8 glutes, 9 quads, 10 hamstrings, 11 calves. Green is how deep inside the muscle the point sits, 0 to 1. It carries data, not a colour to draw.
   - It has no shorts and no material: give it one matte grey material.
+- `live.glb`: the body that moves, with a skeleton. The same file as on `feat/live-figure`, where its scripts are. `moving.ts` draws it: front and back side by side with the muscles lit, or running. There is one 3D renderer for the page, loaded after the still pictures are on screen.
+- `Bodies.tsx`: what a screen uses. It shows the stills first, then the moving body, and keeps the stills when there is no 3D. With reduced motion the body stands still.
 
 ## Where a label can point
 
