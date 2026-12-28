@@ -385,6 +385,8 @@ test('damaged saved data is kept aside and said so', async ({ page }) => {
   await expect(homeHeading(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Core' }).click();
+  await page.getByRole('button', { name: /^Replaced copies/ }).click();
+  await page.getByRole('button', { name: /^Saved data that could not be read/ }).click();
   const [later] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the unreadable copy' }).click()]);
   expect(later.suggestedFilename()).toBe('memoria-unreadable-copy.json');
 });

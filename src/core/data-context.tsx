@@ -19,6 +19,9 @@ interface DataValue {
   restore: DataAdapter['restore'];
   space: DataAdapter['space'];
   damaged: DataAdapter['damaged'];
+  copies: DataAdapter['copies'];
+  dropCopy: DataAdapter['dropCopy'];
+  keepCopy: DataAdapter['keepCopy'];
 }
 
 /** The notes are other notes now, so what was learned from the old ones goes. */
@@ -63,7 +66,7 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
     return adapter.reset().then(clearDrafts).then(forget);
   }, [adapter]);
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text).then((result) => (result.ok ? forget().then(() => result) : result))), space: () => adapter.space(), damaged: () => adapter.damaged() }), [adapter]);
+  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged' | 'copies' | 'dropCopy' | 'keepCopy'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text).then((result) => (result.ok ? forget().then(() => result) : result))), space: () => adapter.space(), damaged: () => adapter.damaged(), copies: () => adapter.copies(), dropCopy: (key) => adapter.dropCopy(key), keepCopy: (aside) => adapter.keepCopy(aside) }), [adapter]);
   const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, reset, subscribe, ...files }), [data, status, failed, dispatch, reset, subscribe, files]);
 
   return <SavedContext.Provider value={data}><DataContext.Provider value={value}>{children}</DataContext.Provider></SavedContext.Provider>;

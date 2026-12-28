@@ -716,7 +716,8 @@ describe('reset, restore and older releases', () => {
     meta: () => store.meta(),
     save: ({ sync: _, ...save }) => store.save(save),
     setAside: (a) => store.setAside(a),
-    damaged: () => store.damaged(),
+    copies: () => store.copies(),
+    dropCopy: (key) => store.dropCopy(key),
     watch: () => undefined,
     protect: () => store.protect(),
     space: () => store.space(),
@@ -998,6 +999,46 @@ describe('a record over the limit', () => {
     expect(task(await one.data(), 'task-steel-1')).toBeUndefined();
     expect(aside(one, 'conflict')).toContain('doomed é');
     expect(await paused(one)).toEqual([]);
+    await level(hub, one, two);
+  });
+
+  it('takes the place of one just removed without keeping that one alive', async () => {
+    const { hub, one, two } = await pair();
+    const gone = await one.run(addTask('to be removed'));
+    await level(hub, one, two);
+    await one.run({ type: 'task.remove', taskId: gone });
+    await one.run(addTask(big('in its place')));
+    await one.sync();
+    await two.sync();
+    expect(task(await two.data(), gone)).toBeUndefined();
+    await level(hub, one, two);
+    expect(titled(await one.data(), big('in its place'))).toHaveLength(1);
+  });
+
+  it('never makes a fifth active Kawing task', async () => {
+    const { hub, one, two } = await pair();
+    const active = (data: AppData) => kawingActiveCount(data);
+    const free = 4 - active(await one.data());
+    for (let i = 1; i < free; i += 1) await one.run(addTask(`filler ${i}`, 'kawing'));
+    await level(hub, one, two);
+    await one.run(addTask(big('mine, never sent'), 'kawing'));
+    await two.run(addTask('theirs', 'kawing'));
+    await two.sync();
+    await one.sync();
+    expect(active(await one.data())).toBe(4);
+    expect(titled(await one.data(), big('mine, never sent'))[0]!.status).toBe('parked');
+  });
+
+  it('that was never shared takes a thought once, also when the device is behind', async () => {
+    const { hub, one, two } = await pair();
+    const id = await one.run(note(big('never shared')));
+    await one.sync();
+    await two.run(note('pushes the copy on'));
+    await two.sync();
+    await one.run({ type: 'note.addThought', noteId: id, text: 'thought on it' });
+    await one.sync();
+    expect(counted(await one.data(), 'thought on it')).toBe(1);
+    expect(aside(one, 'conflict')).toBe('');
     await level(hub, one, two);
   });
 
