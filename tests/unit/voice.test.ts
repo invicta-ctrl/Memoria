@@ -98,7 +98,7 @@ describe('saved data version 8', () => {
   const seven = () => apply(seed(), { type: 'note.capture', text: 'typed under the recording', source: 'voice', durationSec: 9 });
 
   it('reads version 7 and changes nothing in it', () => {
-    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([9, 9]);
+    expect([SCHEMA_VERSION, CURRENT_VERSION]).toEqual([10, 10]);
     const before = seven();
     expect(migrate(7, before, 8)).toEqual(before);
     expect(readBackup(JSON.stringify({ version: 7, data: before }))).toMatchObject({ ok: true });
@@ -114,7 +114,7 @@ describe('saved data version 8', () => {
     expect(status).toEqual({ state: 'ok' });
     // The person's recording stays; the sample's notes leave.
     expect(data.notes).toEqual(notes.filter((n) => n.blocks[0]!.text === 'typed under the recording'));
-    expect(store.now).toMatchObject({ version: 9 });
+    expect(store.now).toMatchObject({ version: 10 });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
   });
 

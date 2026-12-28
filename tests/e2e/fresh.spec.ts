@@ -19,7 +19,7 @@ const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['notes-dates', '/#/notes/dates', 'The thoughts you write or say show here.', 'New note'],
   ['body-today', '/#/body', 'Write your first workout and it shows here.', 'New workout'],
   ['body-train', '/#/body/train', 'The workouts you write and the runs you log show here.', 'New workout'],
-  ['body-eat', '/#/body/fuel', 'What you eat shows here. Tap a usual to log it.', 'Set food targets'],
+  ['body-eat', '/#/body/fuel', 'Say what you have', 'Set food targets'],
   ['body-progress', '/#/body/3d', 'Your muscles light up here as you log workouts.', 'New workout'],
   ['rhythm', '/#/rhythm', 'The habits you keep show here.', 'New habit'],
   ['rhythm-statistics', '/#/rhythm/statistics', 'Your streaks and months show here once you keep a habit.', 'Start a habit'],
@@ -118,8 +118,12 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await expect(page.getByRole('button', { name: /Robin Example/ })).toBeVisible();
 
   await page.goto('/#/body/fuel');
-  await page.getByRole('button', { name: /Oats with yogurt/ }).click();
-  await expect(page.getByRole('region', { name: 'Fuel today' }).locator('.hero-number')).toContainText('380');
+  await page.getByRole('link', { name: /^Log (breakfast|lunch|dinner|food)$/ }).click();
+  const log = page.getByRole('dialog', { name: 'Log food' });
+  await log.getByLabel('What did you eat?').fill('2 eggs');
+  await log.getByRole('button', { name: /^Boiled egg/ }).click();
+  await log.getByRole('button', { name: 'Log it' }).click();
+  await expect(page.getByRole('region', { name: 'Fuel today' }).locator('.hero-number')).toContainText(/1[45]\d/);
   await page.getByRole('button', { name: 'Set food targets' }).click();
   const targets = page.getByRole('form', { name: 'Food targets' });
   await look(page, 'body-eat-targets', info.project.name);
@@ -128,7 +132,7 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await targets.getByLabel('Heavy day (kcal)').fill('2400');
   await targets.getByLabel('Protein (g a day)').fill('110');
   await targets.getByRole('button', { name: 'Save targets' }).click();
-  await expect(page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number')).toContainText('1,620');
+  await expect(page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number')).toContainText(/1,8\d\d/);
 
   await page.goto('/#/pulse');
   await page.getByRole('button', { name: 'Log sleep' }).first().click();

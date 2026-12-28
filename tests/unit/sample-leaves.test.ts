@@ -1,4 +1,4 @@
-// The sample that earlier versions started with leaves a used device by itself (version 9), and only the sample.
+// The sample that earlier versions started with leaves a used device by itself (version 10), and only the sample.
 import { describe, expect, it } from 'vitest';
 import { blankData } from '../../src/core/blank';
 import { applyCommand, type Command } from '../../src/core/commands';
@@ -10,7 +10,7 @@ import { MemoryStorage, MemoryStore, NOW, seed, TODAY } from './helpers';
 
 const LATER = new Date(NOW.getTime() + 3 * 86_400_000);
 const DAY3 = dayKey(LATER);
-const upgrade = (data: AppData) => migrate(8, structuredClone(data))!;
+const upgrade = (data: AppData) => migrate(9, structuredClone(data))!;
 
 let n = 0;
 /** Runs a command with an id as the app gives them. */
@@ -65,6 +65,7 @@ function used() {
   add('planned', { type: 'habit.toggle', habitId: 'habit-plan' });
   add('habit', { type: 'habit.save', habit: { label: 'Stretch' } });
   add('meal', { type: 'meal.log', name: 'Lunch', kcal: 500, proteinG: 30 });
+  add('food', { type: 'food.save', food: { name: 'My own soup', kcal: 200, proteinG: 10 } });
   add('session', { type: 'workout.complete', sessionType: 'lift', title: 'My lift', sets: [{ exerciseId: 'squat', reps: 5, loadKg: 60 }], durationMin: 30, splitId: 'upper-a' });
   add('priority', { type: 'priority.set', title: 'My one thing' });
   // Logged on the very first day, over the sample's own entry for it.
@@ -89,6 +90,7 @@ describe('a sample with the person’s own things in it', () => {
     expect(data.rhythm.logs.map((l) => [l.habitId, l.date, l.amount])).toEqual([['habit-water', DAY3, 1]]);
     expect(data.rhythm.resets).toEqual([]);
     expect(data.body.meals.map((m) => m.name)).toEqual(['Lunch']);
+    expect(data.body.usuals.map((u) => u.name)).toEqual(['My own soup']);
     expect(data.body.sessions.map((s) => s.title)).toEqual(['My lift']);
     expect(data.body.split.some((s) => s.id === 'upper-a')).toBe(true);
     expect(data.body.split.every((s) => s.workoutId === 'workout-upper-a')).toBe(true);
@@ -114,14 +116,14 @@ describe('a sample with the person’s own things in it', () => {
     const store = new MemoryStore();
     const open = (small = new MemoryStorage()) => new DeviceAdapter({ store, seed: () => structuredClone(before), small, now: () => LATER });
     await open().load();
-    store.now = { version: 8, rev: store.now!.rev };
+    store.now = { version: 9, rev: store.now!.rev };
     const opened = await open().load();
     expect(opened.data.notes).toHaveLength(2);
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
     expect(JSON.parse(store.asides[0]!.text).data.notes).toHaveLength(before.notes.length);
 
     const small = new MemoryStorage();
-    const raw = JSON.stringify({ version: 8, data: before });
+    const raw = JSON.stringify({ version: 9, data: before });
     small.setItem(LEGACY_KEY, raw);
     const moved = await new DeviceAdapter({ store: new MemoryStore(), seed: blankData, small, now: () => LATER }).load();
     expect(moved.data.notes).toHaveLength(2);

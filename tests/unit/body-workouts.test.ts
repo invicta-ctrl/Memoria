@@ -162,7 +162,7 @@ describe('upgrading to saved workouts', () => {
     const split = [row('a'), row('b', { weekday: 4 }), row('c', { title: 'Heavy' }), row('d', { exercises: [{ ...lifts[0]!, reps: 5 }] }), row('r', { type: 'run', exercises: [], run: { kind: 'easy', distanceKm: 5 } })];
     const before = old(split);
     const data = migrate(4, before, 8)!;
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
     expect(data.body.workouts.map((w) => [w.id, w.name, w.restSec, w.items.length])).toEqual([['workout-a', 'Full body', 120, 1], ['workout-c', 'Heavy', 120, 1], ['workout-d', 'Full body', 120, 1]]);
     expect(data.body.workouts[0]!.items[0]).toEqual({ id: 'workout-a-1', exerciseId: 'bench', sets: 3, reps: 8, loadKg: 40 });
     expect(data.body.split.map((s) => s.workoutId)).toEqual(['workout-a', 'workout-a', 'workout-c', 'workout-d', undefined]);

@@ -218,7 +218,7 @@ describe('saved data', () => {
   it('gains a place for amounts, and changes no habit or history', () => {
     const before = old();
     const next = migrate(5, before, 8)!;
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
     expect(isAppData(next)).toBe(true);
     expect(next.rhythm.logs).toEqual([]);
     expect(next.rhythm.habits).toEqual(before.rhythm.habits);

@@ -227,6 +227,31 @@ describe('joining', () => {
 });
 
 describe('changes made apart', () => {
+  it('keep what is at home from one device and its price from another, and the later word on one field', async () => {
+    const { hub, one, two } = await pair();
+    await one.run({ type: 'kitchen.set', items: [{ id: 'egg', have: '2026-03-11' }, { id: 'rice', buy: true }] });
+    await two.run({ type: 'kitchen.set', items: [{ id: 'egg', pricePerKg: 180, pricedOn: '2026-03-10' }] });
+    const own = await two.run({ type: 'food.save', food: { name: 'Halo-halo', kcal: 300, proteinG: 5 } });
+    let shared = await level(hub, one, two);
+    expect(shared.body.kitchen.find((k) => k.id === 'egg')).toEqual({ id: 'egg', have: '2026-03-11', pricePerKg: 180, pricedOn: '2026-03-10' });
+    expect(shared.body.usuals.filter((u) => u.id === own)).toHaveLength(1);
+    await one.run({ type: 'kitchen.set', items: [{ id: 'egg', pricePerKg: 170, pricedOn: '2026-03-11' }, { id: 'rice', buy: null }] });
+    hub.now += MINUTE;
+    await two.run({ type: 'kitchen.set', items: [{ id: 'egg', pricePerKg: 200, pricedOn: '2026-03-11' }] });
+    shared = await level(hub, one, two);
+    expect(shared.body.kitchen).toEqual([{ id: 'egg', have: '2026-03-11', pricePerKg: 200, pricedOn: '2026-03-11' }, { id: 'rice' }]);
+    await two.run({ type: 'food.remove', foodId: own });
+    expect((await level(hub, one, two)).body.usuals.some((u) => u.id === own)).toBe(false);
+  });
+
+  it('take in the kitchen of a device that joins later', async () => {
+    const hub = server();
+    const [one, two] = [device(hub), device(hub)];
+    await one.sync();
+    await two.run({ type: 'kitchen.set', items: [{ id: 'garlic', have: '2026-03-11' }] });
+    expect((await level(hub, one, two)).body.kitchen).toEqual([{ id: 'garlic', have: '2026-03-11' }]);
+  });
+
   it('keeps edits of different records and of different fields', async () => {
     const { hub, one, two } = await pair();
     await one.run(retitle('task-mste', 'renamed on one'));
@@ -812,7 +837,7 @@ describe('versions, limits and a server that lost everything', () => {
   }, 30_000);
 });
 
-describe('the sample and the shared copy (version 9)', () => {
+describe('the sample and the shared copy (version 10)', () => {
   /** What only the sample has: ids written by hand, and its own words. */
   const SAMPLE = /"(note-\d|task-steel-1|habit-sleep|session-\d{4}|meal-\d|cyl-0|primus|pointer-bridge|evt-seed-|upper-b)|Sample vault|Mara Sample|Surveying mock exam/;
   const sample = () => JSON.stringify(createSeed(NOW)).match(SAMPLE);
@@ -822,7 +847,7 @@ describe('the sample and the shared copy (version 9)', () => {
     const one = device(hub);
     await one.run(note('my own, before the update'));
     // Saved by the version before, and never synced: automatic sync is off until it is turned on.
-    one.store.now = { ...one.store.now!, version: 8 };
+    one.store.now = { ...one.store.now!, version: SCHEMA_VERSION - 1 };
     one.reopen();
     expect(sample()).not.toBeNull();
     expect(await one.sync()).toMatchObject({ ok: true });
@@ -836,7 +861,7 @@ describe('the sample and the shared copy (version 9)', () => {
     const old = device(hub);
     await old.run(note('mine, shared by the version before'));
     await old.run(addTask('my task, shared by the version before'));
-    await old.sync((request) => hub.exchange({ ...request, version: 8 }));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
     expect(JSON.stringify(hub.rows())).toMatch(SAMPLE);
 
     const one = device(hub, { seed: () => blankData(new Date(NOW.getTime() + 3 * DAY)) });
@@ -1001,6 +1026,8 @@ async function play(seed: number, steps: number) {
       () => run({ type: 'topic.rename', topicId: pick(data.topics)?.id ?? 'none', name: `Renamed ${roll(5)}` }),
       async () => roll(5) === 0 && run({ type: 'person.save', person: { type: 'person', tags: ['person'], name: `Topic ${roll(4)}`, groups: [], private: true, ring: 'friend', facts: [] } }),
     ];
+    // By the step and not by the dice, so that each seed keeps the run it had before the kitchen came.
+    if (step % 4 === 0) await run({ type: 'kitchen.set', items: [{ id: ['egg', 'rice', 'garlic'][step % 3]!, ...(step % 8 ? { have: '2026-03-11', buy: null } : { have: null, buy: true }) }, { id: 'onion', pricePerKg: 50 + step }] });
     // A quarter of the time a note, the rest anything.
     await commands[roll(4) ? roll(commands.length) : 0]!();
     if (roll(100) < 6) online[who] = !online[who];

@@ -21,7 +21,7 @@ const bare = (): AppData => {
 
 /**
  * The sample as version 1 saved it: none of what version 2 added. Without the devices and storage that only the sample
- * had, so that version 9 takes nothing out; sample-leaves.test.ts has that.
+ * had, so that version 10 takes nothing out; sample-leaves.test.ts has that.
  */
 function versionOne(change: (data: AppData) => void = () => {}): string {
   const data = seed();

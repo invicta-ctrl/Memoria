@@ -1,6 +1,6 @@
-// What a new Memoria starts with: nobody's records. Only the tools (the exercise catalogue and the usual foods), the
-// settings and the card that is you. Loaded when a database is empty, and again after a start from scratch.
-import { EXERCISES, USUALS } from './catalogue';
+// What a new Memoria starts with: nobody's records. Only a tool (the exercise catalogue), the settings and the card
+// that is you. Loaded when a database is empty.
+import { EXERCISES } from './catalogue';
 import { emptyMind } from './neural-bus';
 import type { AppData } from './types';
 
@@ -10,7 +10,7 @@ export function blankData(now: Date): AppData {
     settings: { theme: 'system', heatAdjust: false, heatIndexC: 34, restSeconds: 90, proteinTargetG: 0 },
     priority: null,
     sleep: [],
-    body: { exercises: EXERCISES, split: [], workouts: [], plan: [], sessions: [], usuals: USUALS, meals: [], fuelDays: [], weekly: [], monthly: [] },
+    body: { exercises: EXERCISES, split: [], workouts: [], plan: [], sessions: [], usuals: [], kitchen: [], meals: [], fuelDays: [], weekly: [], monthly: [] },
     rhythm: { habits: [], resets: [], logs: [] },
     focus: { projects: [], tasks: [], thesisMatrix: [], pointers: [] },
     notes: [],

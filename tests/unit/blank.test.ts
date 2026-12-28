@@ -5,7 +5,7 @@ import { fuelMet, hasTargets } from '../../src/core/rules';
 import { apply, MemoryStore, NOW, TODAY } from './helpers';
 
 /** What a new app already has. Every other list is empty, and a list added later has to be too. */
-const TOOLS = ['body.exercises', 'body.usuals', 'people', 'mind.nodes'];
+const TOOLS = ['body.exercises', 'people', 'mind.nodes'];
 
 function lists(value: object, path = ''): [string, unknown[]][] {
   return Object.entries(value).flatMap(([key, child]): [string, unknown[]][] =>
@@ -23,7 +23,6 @@ describe('a new Memoria', () => {
     expect(data.mind.nodes.every((n) => n.kind === 'hub')).toBe(true);
     expect(data.mind.edges).toEqual([]);
     expect(data.body.exercises.length).toBeGreaterThan(0);
-    expect(data.body.usuals.length).toBeGreaterThan(0);
   });
 
   it('is what an empty device opens with, and keeps what is then written', async () => {

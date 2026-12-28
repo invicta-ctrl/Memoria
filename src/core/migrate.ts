@@ -58,15 +58,18 @@ const toVersion7 = (data: AppData): AppData => withMap({ ...data, topics: [], no
  */
 const toVersion8 = (data: AppData): AppData => data;
 
+/** Version 9 keeps what is at home, what to buy and what it cost. */
+const addKitchen = (data: AppData): AppData => ({ ...data, body: { ...data.body, kitchen: data.body.kitchen ?? [] } });
+
 /** An id the app gave: a prefix, the time in base 36, and more. The sample's ids were written by hand. */
 const appMade = (id: string) => /^[a-z]+-[0-9a-z]{8,}-/.test(id) || id.startsWith('session-once-');
 
 /**
- * Version 9 starts empty: the sample that earlier versions began with leaves. A record stays when the app gave it its
+ * Version 10 starts empty: the sample that earlier versions began with leaves. A record stays when the app gave it its
  * id, when it is dated after the day the app was first opened, or when something of the person's uses it. When in
  * doubt it stays. The adapter keeps a copy of everything as it was.
  */
-function toVersion9(data: AppData): AppData {
+function toVersion10(data: AppData): AppData {
   // Only the sample ever filled these, so without them there is nothing to take out.
   if (!data.core.devices.length && !data.core.vault.length && !data.core.telemetry.length) return data;
   const opened = data.mind.nodes.find((n) => n.id === 'hub:pulse')?.createdAt;
@@ -110,6 +113,9 @@ function toVersion9(data: AppData): AppData {
   const logs = data.rhythm.logs.filter((l) => habits.some((h) => h.id === l.habitId) && (appMade(l.habitId) || l.date > openDay));
 
   const { body } = data;
+  const meals = body.meals.filter((m) => mine(m.id, m.date));
+  // A food of the person's own: one they saved, ate, or gave the carbs or fat that the sample's never had.
+  const usuals = body.usuals.filter((u) => appMade(u.id) || u.carbsG !== undefined || u.fatG !== undefined || meals.some((m) => m.usualId === u.id));
   const sessions = body.sessions.filter((s) => mine(s.id, s.date));
   // A plan the person had built replaced the sample's whole week.
   const built = body.plan.some((m) => m.kind === 'setup');
@@ -153,7 +159,7 @@ function toVersion9(data: AppData): AppData {
     ...data,
     priority: keepPriority ? priority : null,
     sleep: data.sleep.filter((s) => used.has(s.date) || after(s.date)),
-    body: { ...body, split, workouts, sessions, meals: body.meals.filter((m) => mine(m.id, m.date)), fuelDays, weekly, monthly: body.monthly.filter((m) => m.month >= openDay.slice(0, 7)) },
+    body: { ...body, split, workouts, sessions, usuals, meals, fuelDays, weekly, monthly: body.monthly.filter((m) => m.month >= openDay.slice(0, 7)) },
     rhythm: { habits, logs, resets: data.rhythm.resets.filter((r) => mine(r.id, r.at)) },
     focus: {
       projects,
@@ -173,7 +179,7 @@ function toVersion9(data: AppData): AppData {
 }
 
 /** STEPS[0] takes version 1 to version 2, and so on. */
-const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, toVersion8, toVersion9];
+const STEPS = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6, toVersion7, toVersion8, addKitchen, toVersion10];
 
 export const CURRENT_VERSION = STEPS.length + 1;
 
