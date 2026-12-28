@@ -66,9 +66,9 @@ test('a PC that never reported is one calm line and no outage', async ({ page })
   await expect(sheet.getByText('PC Bridge', { exact: true })).toHaveCount(0);
 });
 
-test('live rows, then an outage with its incidents, then this device offline', async ({ page, context }) => {
+test('live rows, then an outage with its incidents, then this device offline', async ({ page, context, errors }) => {
   const now = { view: live() };
-  await fake(page, now);
+  const asked = await fake(page, now);
   const sheet = await openCore(page);
   for (const name of ['PC Bridge', 'Skill Router', 'Memory Ledger', 'Session Sync']) await expect(sheet.getByText(name, { exact: true })).toBeVisible();
   await expect(sheet.getByText('pc-1, last seen 2 min ago')).toBeVisible();
@@ -105,8 +105,14 @@ test('live rows, then an outage with its incidents, then this device offline', a
   await expect(sheet.getByText('This device is offline, so this may be old. It says nothing about your PC.')).toBeVisible();
   await expect(sheet.getByText('Online', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Outage', { exact: true })).toHaveCount(0);
+  const before = asked.count;
+  await comeBack(page);
+  await page.waitForTimeout(500);
+  expect(asked.count).toBe(before);
   await context.setOffline(false);
   await expect(sheet.getByText('This device is offline', { exact: false })).toHaveCount(0);
+  // The network is cut here on purpose, with no service worker to serve a file asked for just then. The browser notes it.
+  errors.splice(0, errors.length, ...errors.filter((text) => !text.includes('net::ERR_INTERNET_DISCONNECTED')));
 });
 
 test('what is wrong is said in everyday words', async ({ page }) => {
