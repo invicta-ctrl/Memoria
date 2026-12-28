@@ -109,7 +109,7 @@ The owner's PC says how it is, and Core shows only that. The contract is `src/co
 - **The owner reads** `GET /api/telemetry` with the session. Core asks every 15 seconds while it is open.
 - **Off** means silent for over 3 minutes, by the server's clock.
 - **Kept** in the private R2 bucket as three small files under `desktop-state/`: the last report, the last 50 outages, and which emails went out. A write that another one overtook is done again on the newer state.
-- **Emails:** a timer looks every 5 minutes. One email for an outage of the PC or its Bridge, one when it is over, at least 30 minutes between outages, at most 6 a day, and never more than half of the day's emails, so that sign-in codes keep theirs. They go to the secret `MEMORIA_ALERT_EMAIL`; without it nothing is sent.
+- **Emails:** a timer looks every 5 minutes. One email for an outage of the PC or its Bridge and one when it is over, each tried up to three times when sending fails; at least 30 minutes between outages, at most 6 a day with one place kept for the all-clear, and outage emails stay under half of the day's emails, so that sign-in codes keep theirs. They go to the secret `MEMORIA_ALERT_EMAIL`; without it nothing is sent.
 
 ## AI
 
