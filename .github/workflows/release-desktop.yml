@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,14 +59,27 @@ jobs:
           npm run build
           npm run check:budget
 
-      - name: Build signed Windows NSIS installer
+      # No secret is in reach while code from the registries runs: the build makes an unsigned installer.
+      - name: Test and build the Windows NSIS installer
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE) { throw "cargo test failed" }
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Path "$env:RUNNER_TEMP/unsigned.json" -Encoding utf8
+          npx --no-install tauri build --bundles nsis --config "$env:RUNNER_TEMP/unsigned.json" -- --locked
+
+      # The only step that sees the signing key, and it runs only the CLI that package-lock.json pins.
+      - name: Sign the installer
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "TAURI_SIGNING_PRIVATE_KEY secret is missing" }
-          npx --yes @tauri-apps/cli@2 build --bundles nsis
+          $exe = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "NSIS .exe installer not found" }
+          npx --no-install tauri signer sign --app-version $env:APP_VERSION $exe.FullName
+          if ($LASTEXITCODE) { throw "Signing failed" }
 
       - name: Upload installer and activate single-installer release
         shell: pwsh

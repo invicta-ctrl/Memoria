@@ -45,6 +45,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY2MEJGQzU2NjM2RkNFNDEKUldSQnptOWpWdndMWnFSZ09jODdYRysrczJ1L1BDSEVLS0VDNFE5Y0F6RkdJSHhCS081ODNwaUkK",
+      "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
       }

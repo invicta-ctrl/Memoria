@@ -368,7 +368,7 @@ describe('src/desktop/cortex-client.ts (Cortex v1.2.0 contract)', () => {
 
     const transport: CortexTransport = {
       status: async () => ({ available: true, running: true, cliPath: 'cortex' }),
-      setCliPath: async (cliPath) => ({ available: true, running: false, cliPath }),
+      chooseCli: async () => ({ available: true, running: false, cliPath: 'cortex' }),
       async send<T>(request: JsonRpcRequest) {
         sent.push(request);
         if (request.method === 'spine_snapshot') {
@@ -447,7 +447,6 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
 
     let checkCount = 0;
     const updater = createDesktopUpdater({
-      getToken: async () => VALID_SESSION_TOKEN,
       isOnline: () => true,
       checkForUpdate: async () => {
         checkCount += 1;
@@ -477,15 +476,13 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
     expect(updater.getState().progressPercent).toBe(100);
   });
 
-  it('sends authenticated PC heartbeat using Credential Manager token and updates tray', async () => {
+  it('sends the PC heartbeat with no token of its own and updates the tray', async () => {
     const trayUpdates: string[] = [];
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ lastSeenAt: '2026-12-27T12:00:00Z' }), { status: 200 }));
 
     const result = await sendPcHeartbeat({
-      workerOrigin: 'https://memoria.example',
       appVersion: '0.1.0',
       cortexAvailable: async () => true,
-      getToken: async () => VALID_SESSION_TOKEN,
       fetchImpl: fetchMock as unknown as typeof fetch,
       onTrayStatus: (label) => {
         trayUpdates.push(label);
@@ -495,5 +492,7 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe('connected');
     expect(trayUpdates).toEqual(['PC: Connected (Cortex ready)']);
+    // Rust adds the token on the way out.
+    expect(fetchMock.mock.calls[0]).toEqual(['/api/desktop/heartbeat', expect.objectContaining({ headers: { 'Content-Type': 'application/json' } })]);
   });
 });

@@ -173,6 +173,14 @@ async function pair(options: Options = {}) {
 }
 
 describe('joining', () => {
+  it('makes an empty PC that turns on sync ready for the phone', async () => {
+    const hub = server();
+    const pc = device(hub, { seed: () => blankData(NOW) });
+    expect(hub.shared.pcReady).toBe(false);
+    await pc.sync((request) => hub.exchange({ ...request, kind: 'pc' }));
+    expect(hub.shared.pcReady).toBe(true);
+  });
+
   it('joins two blank devices into one blank copy', async () => {
     const hub = server();
     const [one, two] = [device(hub, { seed: () => blankData(NOW) }), device(hub, { seed: () => blankData(new Date(NOW.getTime() - 3 * DAY)) })];

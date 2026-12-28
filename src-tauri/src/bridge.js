@@ -10,7 +10,10 @@
     if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return direct(request);
 
     const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
-    if (signal?.aborted) throw signal.reason;
+    // Listened for before anything is waited for, or an abort in between would be missed.
+    signal?.throwIfAborted();
+    const aborted = signal && new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    aborted?.catch(() => {});
     const headers = { 'x-method': request.method, 'x-path': url.pathname + url.search };
     for (const name of ['content-type', 'x-audio-seconds']) {
       const value = request.headers.get(name);
@@ -21,7 +24,6 @@
       // As a browser says it when a request does not get through.
       throw new TypeError(String(error));
     });
-    const aborted = signal && new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
     const answer = await (aborted ? Promise.race([sent, aborted]) : sent);
     const empty = request.method === 'HEAD' || [204, 205, 304].includes(answer.status);
     return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
