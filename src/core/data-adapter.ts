@@ -34,6 +34,8 @@ export interface DataAdapter {
   backup(): Promise<string>;
   /** Replaces everything with a backup file's contents. What was there is copied aside first. */
   restore(text: string): Promise<DispatchResult>;
+  /** The kept copy of saved data that could not be read, as it was, or null. */
+  damaged(): Promise<string | null>;
   /** How much room the saved data takes, and whether the browser promised to keep it. */
   space(): Promise<Space>;
   /** For the connection to the shared copy. */
@@ -303,6 +305,10 @@ export class DeviceAdapter implements DataAdapter {
       this.emit([]);
       return { ok: true, events: [] };
     });
+  }
+
+  damaged(): Promise<string | null> {
+    return this.store.damaged().then((aside) => aside?.text ?? null);
   }
 
   space(): Promise<Space> {

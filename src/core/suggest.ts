@@ -1,10 +1,14 @@
-// Suggested links, by rule: a note that names a thing in its words, or shares two rare marks with another note.
-// Nothing here changes anything; the person accepts or refuses each one. No model and no network.
+// Suggested links, by rule: a note that names a thing in its words, shares two rare marks with another note, or is about
+// the same thing by its rarer words. And suggested topics, from notes that share their words. Nothing here changes
+// anything; the person accepts or refuses each one. No model and no network.
+import { findGroups } from './discover';
+import { isHidden } from './learned';
 import { findNames, nameIndex, textWords, type NameIndex } from './names';
 import { noteTitle } from './notes';
 import { COMMON_MARK, fold } from './recall';
-import { byDate, linkId, noteKeys, subject, subjects } from './topics';
+import { byDate, foldName, linkId, linkNames, noteKeys, subject, subjects } from './topics';
 import type { AppData, Note } from './types';
+import { alikeNotes, wordsOf } from './vocabulary';
 
 export interface Suggestion {
   to: string;
@@ -59,8 +63,7 @@ export function suggestionsFor(data: AppData, note: Note, limit = 3): Suggestion
   const uses = new Map<string, number>();
   for (const joined of keys.values()) for (const key of joined) uses.set(key, (uses.get(key) ?? 0) + 1);
   const rare = [...mine].filter((key) => !key.startsWith('note:') && uses.get(key)! <= COMMON_MARK);
-  if (rare.length < 2) return named;
-  const near = data.notes
+  const near = rare.length < 2 ? [] : data.notes
     .flatMap((other) => {
       if (other === note || mine.has(`note:${other.id}`) || done.has(linkId(note.id, `note:${other.id}`))) return [];
       const shared = rare.filter((key) => keys.get(other.id)!.has(key));
@@ -69,7 +72,40 @@ export function suggestionsFor(data: AppData, note: Note, limit = 3): Suggestion
     .sort((a, b) => b.shared.length - a.shared.length || byDate(a.other, b.other))
     .slice(0, limit - named.length)
     .map(({ other, shared }) => ({ to: `note:${other.id}`, title: noteTitle(other), why: `Shares ${shared.slice(0, 2).map(title).join(', ')}` }));
-  return [...named, ...near];
+  const byMarks = [...named, ...near];
+  if (byMarks.length >= limit) return byMarks;
+
+  // Words that belong to a name above, or to something the note is joined to, have been counted there.
+  const told = new Set([...named.map((s) => s.title), ...[...mine].map(title)].flatMap((name) => textWords(name).flat()));
+  const taken = new Set(byMarks.map((s) => s.to));
+  const byId = new Map(data.notes.map((n) => [n.id, n]));
+  const alike = alikeNotes(data.notes, note, told)
+    .filter(({ id }) => !mine.has(`note:${id}`) && !taken.has(`note:${id}`) && !done.has(linkId(note.id, `note:${id}`)))
+    .slice(0, limit - byMarks.length)
+    .map(({ id, shares }) => ({ to: `note:${id}`, title: noteTitle(byId.get(id)!), why: `Both say ${shares.slice(0, 3).join(', ')}` }));
+  return [...byMarks, ...alike];
+}
+
+export interface PossibleTopic {
+  name: string;
+  /** In a few words. */
+  why: string;
+  noteIds: string[];
+}
+
+/** Notes read for topics, newest first. Enough to find a subject, and little enough to be instant. */
+const READ_FOR_TOPICS = 400;
+
+/** Up to three topics the notes seem to have, from those in no topic or project yet. Often none. */
+export function possibleTopics(data: AppData, limit = 3): PossibleTopic[] {
+  const keys = noteKeys(data);
+  const loose = data.notes.filter((note) => ![...keys.get(note.id)!].some((key) => key.startsWith('topic:') || key.startsWith('project:'))).slice(0, READ_FOR_TOPICS);
+  const taken = linkNames(data);
+  return findGroups(loose.map((note) => [...wordsOf(note)].flatMap(([word, times]) => Array<string>(times).fill(word)))).flatMap(({ words, members }) => {
+    const word = words.find((w) => !taken.has(foldName(w)));
+    const noteIds = members.map((m) => loose[m]!.id);
+    return word && !isHidden(noteIds) ? [{ name: word[0]!.toUpperCase() + word.slice(1), why: `Share ${words.slice(0, 3).join(', ')}`, noteIds }] : [];
+  }).slice(0, limit);
 }
 
 /** The notes that name a thing in their words without being linked to it, newest first. Refused ones stay away. */

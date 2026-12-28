@@ -354,11 +354,33 @@ test('the chosen appearance is kept and System follows the device', async ({ pag
   }
 });
 
+test('glass can be turned off on this device, and stays off', async ({ page }) => {
+  await openApp(page);
+  const blur = () => page.getByRole('button', { name: 'Core' }).evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--blur').trim());
+  expect(await blur()).not.toBe('none');
+  await page.getByRole('button', { name: 'Core' }).click();
+  await page.getByRole('switch', { name: 'Less see-through' }).click();
+  expect(await blur()).toBe('none');
+  await checkAccessibility(page);
+  await page.reload();
+  await expect(homeHeading(page)).toBeVisible();
+  expect(await blur()).toBe('none');
+});
+
 test('damaged saved data is kept aside and said so', async ({ page }) => {
   await openApp(page);
   await writeSaved(page, [{ c: 'settings', p: 0, v: 'broken' }]);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Saved data could not be read');
+  const [now] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save that copy' }).click()]);
+  expect(now.suggestedFilename()).toBe('memoria-unreadable-copy.json');
+  // The warning goes with the next opening; the copy does not.
+  await page.reload();
+  await expect(homeHeading(page)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Core' }).click();
+  const [later] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the unreadable copy' }).click()]);
+  expect(later.suggestedFilename()).toBe('memoria-unreadable-copy.json');
 });
 
 test('a sheet takes the focus and gives it back', async ({ page }) => {

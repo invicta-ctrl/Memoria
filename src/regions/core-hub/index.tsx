@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { GroupedList, SegmentedControl, Sheet, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { setSolid, solidChosen } from '../../core/theme';
 import type { ThemePreference } from '../../core/types';
 import { AccountPanel } from '../../setup/AccountPanel';
 import { AppControls } from './AppControls';
@@ -25,6 +26,7 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
   const { data, status, dispatch } = useAppData();
   const [error, setError] = useState('');
+  const [solid, setSolidShown] = useState(solidChosen);
   const send = async (command: Parameters<typeof dispatch>[0]) => {
     const result = await dispatch(command);
     setError(result.ok ? '' : result.error.message);
@@ -54,6 +56,11 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       <section className="core-hub-section" aria-labelledby="core-hub-appearance">
         <h2 className="group-header" id="core-hub-appearance">Appearance</h2>
         <SegmentedControl label="Appearance" options={THEMES} value={data?.settings.theme ?? 'system'} onChange={(theme) => void send({ type: 'settings.update', patch: { theme } })} />
+        <GroupedList>
+          <li className="row-item core-hub-switch">
+            <Switch label="Less see-through" description="Solid bars and sheets on this device" checked={solid} onCheckedChange={(on) => { setSolid(on); setSolidShown(on); }} />
+          </li>
+        </GroupedList>
       </section>
       <AccountPanel />
       <Sync />

@@ -1,5 +1,8 @@
 // Hands a file to the person: the share sheet on a phone or tablet, where it can go to Files, and a download elsewhere.
 
+/** The kept copy of data that could not be read, as it was, so that someone can look into it. */
+export const saveDamaged = (text: string) => saveFile('memoria-unreadable-copy.json', text, 'application/json');
+
 /** False when the person closed the share sheet. */
 export async function saveFile(name: string, content: BlobPart, type: string): Promise<boolean> {
   const file = new File([content], name, { type });

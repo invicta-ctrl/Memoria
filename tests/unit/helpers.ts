@@ -110,6 +110,10 @@ export class MemoryStore implements DeviceStore {
     this.room();
     this.asides.push(aside);
   }
+  async damaged() {
+    this.ready();
+    return this.asides.filter((a) => a.reason === 'unreadable').at(-1) ?? null;
+  }
   protectedOnce = 0;
   async protect() {
     this.protectedOnce += 1;

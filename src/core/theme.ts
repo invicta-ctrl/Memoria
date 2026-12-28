@@ -26,6 +26,31 @@ export function applyTheme(preference: ThemePreference): () => void {
   return () => media.removeEventListener('change', apply);
 }
 
+const SOLID_KEY = 'memoria:solid';
+
+/** Solid surfaces instead of glass. Kept on this device, because it is about this screen: Safari has no such setting to follow. */
+export function solidChosen(): boolean {
+  try {
+    return localStorage.getItem(SOLID_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function applySolid(on = solidChosen()): void {
+  document.documentElement.toggleAttribute('data-solid', on);
+}
+
+export function setSolid(on: boolean): void {
+  applySolid(on);
+  try {
+    if (on) localStorage.setItem(SOLID_KEY, 'on');
+    else localStorage.removeItem(SOLID_KEY);
+  } catch {
+    // Holds until the app closes.
+  }
+}
+
 /** A token's current value, such as "--heat-2". Usable directly as a 2D canvas fillStyle. */
 export const readToken = (name: `--${string}`): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
