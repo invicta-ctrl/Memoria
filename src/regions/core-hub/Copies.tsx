@@ -6,7 +6,7 @@ import { useAppData } from '../../core/data-context';
 import { dayKey } from '../../core/dates';
 import type { KeptAside, Space } from '../../core/device-store';
 import { useSaveCopy } from './use-save-copy';
-import { copyAge, copyHolds, formatSize } from './logic';
+import { copyAge, copyHolds, formatSize, LEFT_OUT } from './logic';
 
 const Replaced = lazy(() => import('./Replaced'));
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -18,6 +18,7 @@ interface Chosen {
   text: string;
   holds: string;
   savedAt: string | null;
+  loses: boolean;
 }
 
 export function Copies() {
@@ -52,7 +53,7 @@ export function Copies() {
     setMessage({ text: '' });
     const read = readBackup(text);
     if (!read.ok) return setMessage({ text: read.message, bad: true });
-    setChosen({ text, holds: copyHolds(read.data), savedAt: read.savedAt });
+    setChosen({ text, holds: copyHolds(read.data), savedAt: read.savedAt, loses: read.loses });
   };
 
   const put = async (text: string, done: string, keep: boolean) => {
@@ -95,7 +96,7 @@ export function Copies() {
         {chosen ? (
           <>
             <p className="core-hub-text" id="core-hub-restore-warning">
-              This copy has {chosen.holds}{chosen.savedAt ? `, saved ${when.format(new Date(chosen.savedAt))}` : ''}. It replaces everything here. Sync turns off on this device, and your other devices keep what they have.
+              This copy has {chosen.holds}{chosen.savedAt ? `, saved ${when.format(new Date(chosen.savedAt))}` : ''}. It replaces everything here. {chosen.loses && `${LEFT_OUT} `}Sync turns off on this device, and your other devices keep what they have.
             </p>
             <div className="core-hub-actions" role="group" aria-labelledby="core-hub-restore-warning">
               <Button autoFocus onClick={() => setChosen(null)} disabled={busy}>Cancel</Button>

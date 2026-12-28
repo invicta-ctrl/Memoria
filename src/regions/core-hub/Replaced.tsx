@@ -4,7 +4,7 @@ import { Button } from '../../components';
 import { useAppData } from '../../core/data-context';
 import type { KeptAside } from '../../core/device-store';
 import { describe, type Change, type Kept } from '../../core/replaced';
-import { copyHolds } from './logic';
+import { copyHolds, LEFT_OUT } from './logic';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 /** How long a dismissal can be taken back. */
@@ -72,6 +72,7 @@ export default function Replaced({ copies, onChanged, onRestore }: { copies: Kep
             {open === item.key && (
               <div className="core-hub-kept-open">
                 {item.data && <p className="core-hub-text">It holds {copyHolds(item.data)}.</p>}
+                {item.loses && <p className="core-hub-text">{LEFT_OUT}</p>}
                 {item.changes.length ? (
                   item.changes.map((change, i) => (
                     <div key={i}>
@@ -84,6 +85,7 @@ export default function Replaced({ copies, onChanged, onRestore }: { copies: Kep
                 <div className="core-hub-actions">
                   <Button onClick={() => void tried(() => navigator.clipboard.writeText(item.text), 'Copied.', 'The text could not be copied.')}>Copy text</Button>
                   {item.restore && <Button onClick={() => onRestore(item.restore!)}>Restore this copy…</Button>}
+                  {item.restore && item.unreadable === undefined && <Button onClick={() => void tried(async () => (await import('../../core/save-file')).saveKept(item.restore!, item.at), 'Copy saved.', 'The copy could not be saved. Try again.')}>Save as a file</Button>}
                   {item.unreadable !== undefined && <Button onClick={() => void tried(async () => (await import('../../core/save-file')).saveDamaged(item.unreadable!), 'Copy saved.', 'The copy could not be saved. Try again.')}>Save the unreadable copy</Button>}
                   <Button onClick={() => dismiss(item)}>Dismiss</Button>
                 </div>
