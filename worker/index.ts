@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
+import { handleDesktopRequest } from './desktop';
 import { addressOf, Owner, SESSION_DAYS, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
@@ -14,6 +15,10 @@ interface Env {
   AI?: Ai;
   /** A secret: the text of a prepared profile, shown in the setup until the owner has saved one. Never in the repository. */
   PROFILE_DRAFT?: string;
+  /** Private R2 bucket holding the single active Windows installer + latest.json. */
+  MEMORIA_R2?: R2Bucket;
+  /** Shared publish token for GitHub Actions desktop releases. */
+  DESKTOP_PUBLISH_TOKEN?: string;
 }
 
 const SESSION = '__Host-memoria';
@@ -243,6 +248,8 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
+    // Desktop updater and CI publish routes run before the browser Origin guard.
+    if (path.startsWith('/api/desktop/')) return handleDesktopRequest(request, env, owner);
     const token = cookie(request, SESSION);
     const session = token && (await sha256(token));
 
