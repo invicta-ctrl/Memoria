@@ -65,7 +65,7 @@ export function Cook({ data, today }: { data: AppData; today: DayKey }) {
           <p className="body-note">{best.over ? 'Closest to your budget' : 'Best for today'}</p>
           <h2 className="body-title" id="body-idea">{best.recipe.name}</h2>
           <p className="body-facts num"><span><TimerIcon size={16} />{best.recipe.minutes} min</span><span>{best.nutrition.kcal} kcal</span><span>{best.nutrition.proteinG} g protein</span></p>
-          <p className="body-heading num">{costLine(best.cost)}</p>
+          <p className={best.cost.priced ? 'body-heading num' : 'body-note'}>{costLine(best.cost)}</p>
           {best.cost.oldest && <p className="body-note num">Your prices, oldest from {shortDate(best.cost.oldest)}</p>}
           {best.why && <p>{best.why}</p>}
           <div className="body-detail-actions">
