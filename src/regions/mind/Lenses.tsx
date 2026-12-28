@@ -1,5 +1,5 @@
 // The list lenses: every node by pillar, open loops, the pillar treemap and memories by day.
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { EmptyState, GroupedList, GroupedRow } from '../../components';
 import { CaretRightIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
@@ -77,7 +77,7 @@ export function Treemap({ mind, onTag }: { mind: MindState; onTag: TagHandler })
             type="button"
             className="mind-tile"
             aria-pressed={tile.key === chosen}
-            style={{ left: `${tile.x}%`, top: `${tile.y}%`, width: `${tile.w}%`, height: `${tile.h}%`, borderTopColor: `var(${pillarToken(tile.key)})` }}
+            style={{ left: `${tile.x}%`, top: `${tile.y}%`, width: `${tile.w}%`, height: `${tile.h}%`, '--pillar': `var(${pillarToken(tile.key)})` } as CSSProperties}
             onClick={() => {
               setPicked(tile.key);
               // The list starts below the fold on a phone: bring up its first row, which keeps the map in view.

@@ -14,7 +14,7 @@ import { emptyMuscleSets, hardest, KAWING_ACTIVE_LIMIT, kawingActiveCount } from
 import { createSeed } from './seed-data';
 import { isLocal, MAX_DAY, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from './shared';
 import { foldTopic } from './topic-commands';
-import { foldName, linkId, topicNames } from './topics';
+import { foldName, linkId, topicIdFor, topicNames } from './topics';
 import { MUSCLE_GROUPS } from './types';
 import type { AppData, FuelDay, Habit, HabitLog, MuscleSets, Note, NoteLink, Person, Priority, Topic, WorkoutSession } from './types';
 
@@ -363,6 +363,9 @@ function aimsOf(command: Command, now: Date): Aim[] {
     case 'link.accept':
     case 'link.dismiss':
       return [aim('noteLinks', linkId(command.noteId, command.to), ['state'])];
+    case 'topic.gather':
+      // Links are only added, so nothing here can clash.
+      return command.noteIds.map((noteId) => dated('noteLinks', linkId(noteId, `topic:${topicIdFor(command.name, new Set())}`)));
     default:
       return [];
   }
@@ -400,7 +403,7 @@ function apply(data: AppData, command: Command, now: Date, ids: string[]): Comma
   }
 }
 
-const REMOVALS: Command['type'][] = ['task.remove', 'meal.remove', 'workout.remove', 'exercise.remove', 'routine.delete', 'note.undoCapture', 'link.undo'];
+const REMOVALS: Command['type'][] = ['task.remove', 'meal.remove', 'workout.remove', 'exercise.remove', 'routine.delete', 'note.undoCapture', 'link.undo', 'topic.scatter'];
 /** `data` with these commands run on it again. */
 const rerun = (data: AppData, commands: Waiting[]): AppData =>
   commands.reduce((held, { command, now, ids }) => {

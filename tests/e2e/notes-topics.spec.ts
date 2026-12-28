@@ -258,3 +258,46 @@ for (const theme of ['dark', 'light'] as const) {
     await check(page);
   });
 }
+
+test('notes about the same thing suggest a topic, which can be made, taken back or turned down', async ({ page }) => {
+  for (const text of ['Moist curing raises concrete strength in the beam', 'Beam strength after curing the concrete seven days', 'Concrete curing notes, beam cracked at low strength']) await write(page, text);
+  await openApp(page, '/#/notes/topics');
+  const possible = group(page, 'Possible topics');
+  await expect(possible.getByRole('listitem')).toHaveCount(1);
+  await expect(possible.getByRole('listitem')).toContainText('3 notes');
+  await check(page);
+  await checkNarrow(page);
+  // Nothing is saved by looking.
+  expect(await links(page)).toEqual([]);
+
+  await possible.getByRole('button', { name: /^Make topic: / }).click();
+  await expect(possible.getByRole('status')).toHaveText(/^Made /);
+  await expect(possible.getByRole('button', { name: 'Undo' })).toBeFocused();
+  expect(await links(page)).toHaveLength(3);
+  await possible.getByRole('button', { name: 'Undo' }).click();
+  await expect(possible.getByRole('listitem')).toHaveCount(1);
+  expect(await links(page)).toEqual([]);
+
+  await possible.getByRole('button', { name: /^Not a topic: / }).click();
+  await expect(possible.getByRole('status')).toHaveText('Hidden.');
+  await page.reload();
+  await expect(heading(page, 'Notes')).toBeVisible();
+  await expect(possible).toHaveCount(0);
+
+  // The same words suggest a link between two of them.
+  await openApp(page, '/#/notes');
+  await open(page, /Beam strength after/);
+  await expect(group(page, 'Suggested links')).toContainText(/Both say \w+, \w+/);
+  await check(page);
+});
+
+test('two notes opened together twice are listed on each other', async ({ page }) => {
+  for (let round = 0; round < 2; round += 1) {
+    for (const words of [/Good roll today/, /Tawagan si Lola/]) {
+      await openApp(page, '/#/notes');
+      await open(page, words);
+      await expect(page.locator('.notes-words')).toBeVisible();
+    }
+  }
+  await expect(group(page, 'Related notes')).toContainText('Often opened together');
+});
