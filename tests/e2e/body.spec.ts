@@ -797,6 +797,33 @@ test('the 3D tab scrubs weeks and saves this month', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
+test('every body on the cards of Train is drawn at one size, on one floor line, in the theme on screen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page, '/#/body/train');
+  for (const [card, name] of [['Upper A', 'Figure pressing a bar from a flat bench. Works chest.'], ['Lower A', 'Figure at the bottom of a squat. Works quads and glutes.'], ['Easy run', 'Figure mid-stride in a run.']] as const) {
+    await expect(workoutRow(page, card).getByRole('img', { name })).toHaveCount(1);
+  }
+  const images = page.locator('.wcard .posed img');
+  await expect(images.first()).toBeAttached();
+  const drawn = () => images.evaluateAll((all) => all.map((img) => {
+    const posed = img.closest<HTMLElement>('.posed')!;
+    const width = Number(img.getAttribute('width'));
+    // CSS pixels for each metre, and where the floor is above the bottom of the card's picture, in metres.
+    const p = img.getBoundingClientRect().width / (width / 600);
+    const floor = posed.parentElement!.getBoundingClientRect().bottom - posed.getBoundingClientRect().bottom + Number(posed.style.getPropertyValue('--under')) * p;
+    return { p, floor: floor / p, src: img.getAttribute('src')! };
+  }));
+  const all = await drawn();
+  expect(all.length).toBeGreaterThanOrEqual(9);
+  for (const one of all) {
+    expect(Math.abs(one.p / all[0]!.p - 1)).toBeLessThan(0.005);
+    expect(one.floor).toBeCloseTo(0.26, 1);
+    expect(one.src).toContain('/assets/light-');
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await drawn()).every((one) => one.src.includes('/assets/dark-'))).toBe(true);
+});
+
 test('shows still pictures without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;

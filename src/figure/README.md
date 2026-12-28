@@ -7,7 +7,7 @@ Memoria's own figure: a matte grey body without a face, in black shorts, with el
 Every picture is drawn by an orthographic camera at **600 pixels for each metre**, so bodies placed side by side are the same size. `poses.json` holds each one's width, height, floor row and the muscles it lights in full; `poses.ts` holds which exercise gets which.
 
 - `still/<light|dark>-<front|back>-figure.webp`: the plain standing figure, 494 x 1066, see-through background.
-- `still/<light|dark>-<front|back>-<muscle group>.webp`: one group's lit fibres, the same size. Lay it exactly over the figure; its opacity is how strongly the group shows. Group names are `MuscleGroup` in `src/core/types.ts`. A view has no file for a group that cannot be seen from there: `biceps` and `chest` from the back, `glutes` and `hamstrings` from the front. `triceps` from the front is only a sliver.
+- `still/<light|dark>-<front|back>-<muscle group>.webp`: one group's lit fibres, the same size. Lay it exactly over the figure; its opacity is how strongly the group shows. Group names are `MuscleGroup` in `src/core/types.ts`. A view has no file for a group that cannot be seen from there: `biceps` and `chest` from the back, `glutes` and `hamstrings` from the front. `triceps` and `back` from the front, and `quads` from the back, are only slivers.
 - `poses/<light|dark>-<id>.webp`: fourteen poses, one flat picture each with its muscles already lit. The list, cameras and angles: [docs/looks/figure/poses.md](../../docs/looks/figure/poses.md).
 - `figure.glb`: the same body in 3D, 13,223 points, 0.9 MB, in metres, facing +z, feet at y = -0.82, top of the head near y = 0.89, arms held away from the sides.
   - Morph targets `bodyFat`, `muscle`, `shoulders`, `waist`. Influence 0 is the body as drawn; about -1 to 1 is the useful range.
@@ -20,17 +20,17 @@ The middle of each group in the still figures, as a share of the width and heigh
 
 | Group | Front | Back |
 |---|---|---|
-| chest | 0.38, 0.24 | |
-| back | 0.30, 0.30 | 0.40, 0.27 |
-| shoulders | 0.21, 0.22 | 0.20, 0.22 |
-| biceps | 0.23, 0.30 | |
-| triceps | | 0.24, 0.28 |
-| forearms | 0.21, 0.37 | 0.21, 0.39 |
-| core | 0.40, 0.36 | 0.31, 0.36 |
-| glutes | | 0.39, 0.47 |
-| quads | 0.38, 0.61 | 0.30, 0.60 |
-| hamstrings | | 0.39, 0.61 |
-| calves | 0.36, 0.78 | 0.37, 0.77 |
+| chest | 0.39, 0.24 | |
+| back | | 0.41, 0.28 |
+| shoulders | 0.23, 0.21 | 0.24, 0.21 |
+| biceps | 0.22, 0.30 | |
+| triceps | | 0.23, 0.28 |
+| forearms | 0.19, 0.37 | 0.18, 0.39 |
+| core | 0.40, 0.36 | 0.34, 0.36 |
+| glutes | | 0.40, 0.47 |
+| quads | 0.38, 0.63 | 0.30, 0.60 |
+| hamstrings | | 0.40, 0.62 |
+| calves | 0.42, 0.79 | 0.37, 0.78 |
 
 ## Where it comes from
 
