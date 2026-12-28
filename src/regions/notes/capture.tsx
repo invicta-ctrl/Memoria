@@ -135,7 +135,7 @@ export function VoiceCapture({ open, onSaved, onWriteInstead }: VoiceProps) {
 
   return (
     <div className="notes-form" data-area="notes">
-      {idle && <p className="notes-muted">Memoria writes down what you say. The sound goes to Cloudflare for that and is kept only on this device.</p>}
+      {idle && <p className="notes-muted">Memoria writes down what you say. The sound goes to Cloudflare to be written down and is not kept there.</p>}
       <div className="notes-state" data-phase={phase}>
         <p role="status" className={bad ? 'notes-problem' : undefined}>{status}</p>
         {phase === 'recording' && <p className="notes-timer num" role="timer" aria-label="Recorded time">{formatClock(elapsed)}</p>}

@@ -64,8 +64,7 @@ function Form({ me, onDone }: { me: Me; onDone: () => void }) {
             <span aria-hidden>{photo ? 'Change photo' : 'Choose a photo'}</span>
             <input type="file" accept="image/*" aria-label={photo ? 'Change photo' : 'Choose a photo'} onChange={(event) => void pick(event.currentTarget.files?.[0])} />
           </span>
-          {/* The person's own picture is not the profile's to remove. */}
-          {photo && photo !== self?.picture && <Button variant="plain" onClick={() => setPhoto(self?.picture)}>Remove</Button>}
+          {photo && <Button variant="plain" aria-label="Remove photo" onClick={() => setPhoto(undefined)}>Remove</Button>}
         </div>
       </div>
       <TextField label="Nickname" autoComplete="nickname" maxLength={ME_LIMITS.nickname} {...field('nickname')} />

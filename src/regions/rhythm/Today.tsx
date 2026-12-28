@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Sheet } from '../../components';
+import { Button, EmptyState, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import { weekStart } from '../../core/dates';
@@ -11,7 +11,7 @@ import type { AppData, DayKey, Habit } from '../../core/types';
 import { EditHabits } from './EditHabits';
 import { HabitForm } from './HabitForm';
 import { HabitSheet } from './HabitSheet';
-import { habitIcon, SlidersIcon, StatisticsIcon } from './icons';
+import { habitIcon, RepeatIcon, SlidersIcon, StatisticsIcon } from './icons';
 import { allDoneText, count, dayShare, daysText, longDay, shortDay, spanText, subtitle, tapStep, weekdayName } from './logic';
 import { FillRow, type FillRowProps } from './parts/FillRow';
 import { Head } from './parts/Head';
@@ -109,6 +109,19 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
   const sheetTitle = view.kind === 'habit' ? habit?.label ?? '' : view.kind === 'edit' ? 'Edit habits' : view.id ? 'Edit habit' : 'New habit';
   const description = view.kind === 'habit' && habit ? `${day === today ? daysText(habit.days) : longDay(day)}${streak ? `, ${count(streak, 'day')} in a row` : ''}` : undefined;
 
+  const form = view.kind === 'form' && <HabitForm key={view.id ?? 'new'} habit={habit} onSaved={() => setOpen(false)} onArchive={(h) => void archive(h)} />;
+
+  // No habit yet: one line and the way to make one, not a week of empty rings.
+  if (data && !data.rhythm.habits.length) {
+    return (
+      <div className="screen rhythm" data-area="rhythm">
+        <h1>Rhythm</h1>
+        <EmptyState icon={RepeatIcon} title="The habits you keep show here." action={<Button variant="primary" icon={PlusIcon} onClick={() => show({ kind: 'form' })}>New habit</Button>} />
+        <Sheet open={open} onOpenChange={setOpen} title="New habit">{form}</Sheet>
+      </div>
+    );
+  }
+
   return (
     <div className="screen rhythm" data-area="rhythm">
       <div className="page-bar rhythm-bar">
@@ -120,13 +133,13 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
       </div>
 
       <div className="rhythm-main">
-        <div className="rhythm-title">
-          <h1 className="rhythm-soft">
+        <div className="headline">
+          <h1>
             <span className={allDone ? 'visually-hidden' : undefined}>Rhythm</span>
             {allDone && <span aria-hidden>All done</span>}
           </h1>
-          {big && <p className="rhythm-big">{big}</p>}
-          {sub && <p className="rhythm-sub">{sub}</p>}
+          {big && <p className="headline-say">{big}</p>}
+          {sub && <p className="headline-sub">{sub}</p>}
           <p className="visually-hidden" role="status">{allDone ? `All done ${big}` : ''}</p>
         </div>
 
@@ -164,7 +177,7 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
       {data && (
         <Sheet open={open} onOpenChange={setOpen} title={sheetTitle} description={description}>
           {view.kind === 'habit' && habit && <HabitSheet key={`${habit.id}:${day}`} data={data} habit={habit} day={day} today={today} onEdit={() => show({ kind: 'form', id: habit.id })} />}
-          {view.kind === 'form' && <HabitForm key={view.id ?? 'new'} habit={habit} onSaved={() => setOpen(false)} onArchive={(h) => void archive(h)} />}
+          {form}
           {view.kind === 'edit' && <EditHabits data={data} onEdit={(h) => show({ kind: 'form', id: h.id })} onBack={(h) => void bringBack(h)} />}
         </Sheet>
       )}

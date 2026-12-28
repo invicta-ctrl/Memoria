@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, SegmentedTabs, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
-import { dayShare, dueOn, overdue, type sampleThesis } from '../../core/focus';
+import { dayShare, dueOn, overdue } from '../../core/focus';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey, Project, Task } from '../../core/types';
 import { shortDay, spanText, weekdayName } from '../rhythm/logic';
@@ -14,7 +14,7 @@ import { FromNotes } from './FromNotes';
 import { StatisticsIcon } from './icons';
 import { dueSentence, nextDay, todayList, weekOf } from './logic';
 import { KawingCard, ProjectView, Projects, Rows } from './Projects';
-import { projectRow, taskRow, useRows, withThesis } from './rows';
+import { projectRow, taskRow, useRows, tasksIn } from './rows';
 import { FocusGrid, FocusTiles } from './stats';
 import { AddTask, EditTask } from './TaskForms';
 import { TaskSheet } from './TaskSheet';
@@ -25,12 +25,11 @@ const tabHref = (tab: Tab) => (tab === 'today' ? href('focus') : href('focus', t
 
 interface Props {
   data: AppData | null;
-  thesis: ReturnType<typeof sampleThesis>;
   today: DayKey;
   path: string[];
 }
 
-export function Today({ data, thesis, today, path }: Props) {
+export function Today({ data, today, path }: Props) {
   const tab: Tab = path[0] === 'calendar' || path[0] === 'projects' ? path[0] : 'today';
   // The calendar's day. null follows today, past midnight too.
   const [picked, setPicked] = useState<DayKey | null>(null);
@@ -76,25 +75,24 @@ export function Today({ data, thesis, today, path }: Props) {
     navigate(tabHref(d === today ? 'today' : 'calendar'), { replace: true });
   };
 
-  const all = data && withThesis(data, thesis);
-  const openProject = (project: Project) => navigate(project.id === thesis?.project.id ? href('focus', 'statistics', project.id) : href('focus', 'projects', project.id));
-  const shared = data && all && { data, today, projects: all.projects, tasksOf: all.tasksOf, openProject, openTask, run, onAdd: add };
+  const openProject = (project: Project) => navigate(href('focus', 'projects', project.id));
+  const shared = data && { data, today, projects: data.focus.projects, tasksOf: tasksIn(data), openProject, openTask, run, onAdd: add };
   const project = tab === 'projects' ? data?.focus.projects.find((p) => p.id === path[1]) : undefined;
 
   const todayPanel = () => {
     const list = todayList(data!.focus.tasks, today);
     // The three whose work comes soonest; a project with nothing due comes last.
-    const soonest = (id: string) => nextDay(all!.tasksOf(id), today) ?? '9999';
-    const next = [...all!.projects].sort((a, b) => soonest(a.id).localeCompare(soonest(b.id))).slice(0, 3);
+    const soonest = (id: string) => nextDay(tasksIn(data!)(id), today) ?? '9999';
+    const next = [...data!.focus.projects].sort((a, b) => soonest(a.id).localeCompare(soonest(b.id))).slice(0, 3);
     return (
       <div className="focus-tab">
         {list.length ? <Rows label="Tasks" rows={list.map((t) => taskRow(t, projectOf(t.projectId), today, () => openTask(t), run))} /> : <Button block onClick={() => add('new')}>New task</Button>}
-        <KawingCard data={data!} />
+        {data!.focus.projects.some((p) => p.track === 'kawing') && <KawingCard data={data!} />}
         <section className="focus-block" aria-labelledby="focus-next-projects">
           <Head title="Projects" id="focus-next-projects">
             <a className="focus-all" href={href('focus', 'projects')} onClick={(e) => { e.preventDefault(); navigate(href('focus', 'projects'), { replace: true }); }}>See all<span className="visually-hidden"> projects</span></a>
           </Head>
-          <Rows label="Next projects" rows={next.map((p) => projectRow(p, all!.tasksOf(p.id), today, () => openProject(p)))} />
+          <Rows label="Next projects" rows={next.map((p) => projectRow(p, tasksIn(data!)(p.id), today, () => openProject(p)))} />
         </section>
         <FromNotes data={data!} today={today} />
       </div>
@@ -111,13 +109,13 @@ export function Today({ data, thesis, today, path }: Props) {
       </div>
 
       <div className="rhythm-main">
-        <div className="rhythm-title">
+        <div className="headline">
           <h1>
             <span className={allDone ? 'visually-hidden' : undefined}>Focus</span>
             {allDone && <span aria-hidden>All done</span>}
           </h1>
-          {big && <p className="rhythm-big">{big}</p>}
-          {sub && <p className="rhythm-sub">{sub}</p>}
+          {big && <p className="headline-say">{big}</p>}
+          {sub && <p className="headline-sub">{sub}</p>}
           <p className="visually-hidden" role="status">{allDone ? `All done ${big}` : ''}</p>
         </div>
 
@@ -133,7 +131,7 @@ export function Today({ data, thesis, today, path }: Props) {
                 onChange={(next) => navigate(tabHref(next), { replace: true })}
                 tabs={[
                   { value: 'today', label: 'Today', content: tab === 'today' && todayPanel() },
-                  { value: 'projects', label: 'Projects', content: <div className="focus-tab">{project ? <ProjectView {...shared} project={project} /> : <Projects {...shared} />}</div> },
+                  { value: 'projects', label: 'Projects', content: <div className="focus-tab">{project ? <ProjectView key={project.id} {...shared} project={project} /> : <Projects {...shared} />}</div> },
                   { value: 'calendar', label: 'Calendar', content: <Calendar data={data} today={today} selected={picked ?? today} onSelect={(d) => setPicked(d === today ? null : d)} onOpen={openTask} run={run} /> },
                 ]}
               />
@@ -142,10 +140,10 @@ export function Today({ data, thesis, today, path }: Props) {
         )}
       </div>
 
-      {data && (
+      {data && data.focus.tasks.length > 0 && (
         <aside className="rhythm-aside" aria-label="This week in numbers">
           <Head title={`Finished, ${spanText(days[0]!, days[6]!)}`} />
-          <FocusGrid data={data} thesis={thesis} today={today} days={days} />
+          <FocusGrid data={data} today={today} days={days} />
           <Head title="Last 30 days" />
           <FocusTiles tasks={data.focus.tasks} today={today} period={30} />
         </aside>

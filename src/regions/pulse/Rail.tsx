@@ -29,6 +29,8 @@ export function Rail({ data }: { data: AppData }) {
     return () => clearInterval(timer);
   }, []);
   const { past, ahead, now } = rail(data, new Date());
+  // A line for now with nothing before or after it says nothing.
+  if (!past.length && !ahead.length) return null;
   return (
     <Panel header="Today" className="pulse-day">
       <ol className="card pulse-rail">

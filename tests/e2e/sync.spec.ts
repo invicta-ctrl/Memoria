@@ -3,10 +3,12 @@
 // test starts from what the ones before it left on the server.
 import { readFileSync } from 'node:fs';
 import { expect, request as api, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { createSeed } from '../../src/core/seed-data';
+import { SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { isLocal, type SyncRequest } from '../../src/core/shared';
+import { MOCK_CODE } from '../../src/core/account-api';
+import { createSeed } from '../fixtures/sample';
 import { cookiesOf } from './owner.setup';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, readSaved } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, loadSample, readSaved } from './support';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
@@ -48,7 +50,7 @@ function watch(device: Device, page: Page) {
 }
 
 /** A browser of its own, signed in, with automatic sync turned on before the app first opens. `off`: with no choice made, as on a new device. */
-async function device(browser: Browser, { off = false, wide = false } = {}): Promise<Device> {
+async function device(browser: Browser, { off = false, wide = false, cookies }: { off?: boolean; wide?: boolean; cookies?: ReturnType<typeof cookiesOf> } = {}): Promise<Device> {
   const context = await browser.newContext({
     baseURL: url,
     viewport: wide ? { width: 1440, height: 900 } : { width: 390, height: 844 },
@@ -56,7 +58,9 @@ async function device(browser: Browser, { off = false, wide = false } = {}): Pro
     isMobile: !wide,
     storageState: { cookies: [], origins: off ? [] : [{ origin: url, localStorage: [{ name: 'memoria:sync', value: 'on' }] }] },
   });
-  await context.addCookies(await signIn());
+  await context.addCookies(cookies ?? (await signIn()));
+  // The app starts empty, so the sample that these tests change is put there first.
+  await loadSample(context);
   context.on('request', (sent) => {
     if (new URL(sent.url()).pathname === '/api/sync' && sent.method() === 'POST') bodies.push(sent.postData() ?? '');
   });
@@ -308,23 +312,25 @@ test('5: a change still waiting is sent after a reload, and after closing the ap
   expected(a, OFFLINE);
 });
 
-test('6: a reset leaves the other device as it was, and turning sync on brings everything back', async () => {
+test('6: a restore leaves the other device as it was, and turning sync on brings everything back', async () => {
   const others = await notes(b.page);
   const theirTasks = await tasks(b.page);
   await openCore(a.page);
-  await core(a.page).getByRole('button', { name: 'Reset sample data' }).click();
+  // A copy from before anything was written here: restoring it is the one way left to replace what a device holds.
+  const copy = JSON.stringify({ version: SCHEMA_VERSION, data: createSeed(new Date()) });
+  await core(a.page).getByLabel('Copy to restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(copy) });
   await expect(core(a.page).getByText('Sync turns off on this device, and your other devices keep what they have.', { exact: false })).toBeVisible();
-  await core(a.page).getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(core(a.page).getByText('Sample data restored. Sync is off on this device.')).toBeVisible();
+  await core(a.page).getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(core(a.page).getByText('Copy restored. Sync is off on this device.')).toBeVisible();
   await expect(row(a.page)).toContainText('Off on this device');
   await expect(toggle(a.page)).not.toBeChecked();
   expect(await readSync(a.page)).toBeNull();
   expect(await notes(a.page)).not.toContain('Made up on the first');
 
-  // A change on the other side still goes to the shared copy, and nothing of the reset reaches it.
-  await writeNote(b.page, 'Made up after the reset');
+  // A change on the other side still goes to the shared copy, and nothing of the restore reaches it.
+  await writeNote(b.page, 'Made up after the restore');
   await sent(b.page);
-  expect((await notes(b.page)).sort()).toEqual([...others, 'Made up after the reset'].sort());
+  expect((await notes(b.page)).sort()).toEqual([...others, 'Made up after the restore'].sort());
   expect(await tasks(b.page)).toEqual(theirTasks);
 
   await toggle(a.page).click();
@@ -435,6 +441,33 @@ test('9: no request of the whole run held anything that stays on a device', () =
   expect(rows.filter((r) => r.v !== null && isLocal(r.c, JSON.parse(r.v)))).toEqual([]);
 });
 
+test('9b: a kept copy is read, copied, dismissed and brought back', async () => {
+  await openCore(a.page);
+  const sheet = core(a.page);
+  await sheet.getByRole('button', { name: /^Replaced copies/ }).click();
+  const copies = sheet.locator('.core-hub-kept > li');
+  await expect(copies.first()).toBeVisible();
+  const before = await copies.count();
+  const first = copies.first().getByRole('button').first();
+  const name = (await first.textContent())!;
+  await first.click();
+  await a.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await sheet.getByRole('button', { name: 'Copy text' }).click();
+  await expect(sheet.getByText('Copied.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(copies).toHaveCount(before - 1);
+  await sheet.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(copies).toHaveCount(before);
+  // It is back in its old place.
+  await expect(first).toHaveText(name);
+  // A whole copy goes back through the restore that asks first.
+  await sheet.getByRole('button', { name: /^This device before it first synced/ }).first().click();
+  await sheet.getByRole('button', { name: 'Restore this copy…' }).click();
+  await expect(sheet.getByText('Sync turns off on this device, and your other devices keep what they have.', { exact: false })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await closeCore(a.page);
+});
+
 test('10: Core with the sync row fits, is reachable by touch and passes WCAG 2.2 AA in both themes', async ({ browser }) => {
   const pc = await device(browser, { wide: true });
   for (const made of [a, pc]) {
@@ -451,6 +484,14 @@ test('10: Core with the sync row fits, is reachable by touch and passes WCAG 2.2
       await checkTapTargets(made.page);
       await checkAccessibility(made.page);
       await made.page.screenshot({ path: `test-results/screens/sync-${made === pc ? 'desktop' : 'iphone'}-${theme}.png` });
+      // The kept copies, open: the one made as this device first joined is always there.
+      await core(made.page).getByRole('button', { name: /^Replaced copies/ }).click();
+      await core(made.page).getByRole('button', { name: /^This device before it first synced/ }).first().click();
+      await expect(core(made.page).getByRole('button', { name: 'Restore this copy…' })).toBeVisible();
+      await checkNoOverflow(made.page);
+      await checkTapTargets(made.page);
+      await checkAccessibility(made.page);
+      await made.page.screenshot({ path: `test-results/screens/replaced-${made === pc ? 'desktop' : 'iphone'}-${theme}.png` });
       await closeCore(made.page);
     }
   }
@@ -460,4 +501,21 @@ test('10: Core with the sync row fits, is reachable by touch and passes WCAG 2.2
   await a.page.waitForTimeout(300);
   await checkNoOverflow(a.page);
   await checkTapTargets(a.page);
+});
+
+test('11: a second device signs in by emailed code and gets the shared data, and the PC counts as ready', async ({ browser, playwright }) => {
+  const request = await playwright.request.newContext({ baseURL: url });
+  const headers = { Origin: url };
+  const email = owner().username;
+  // One code a minute from one network address, and the set-up asked for one.
+  await expect.poll(async () => (await request.post('/api/email/code', { headers, data: { email, use: 'signin' } })).status(), { timeout: 70_000, intervals: [5000] }).toBe(200);
+  const answer = await request.post('/api/session', { headers, data: { email, code: MOCK_CODE, device: { kind: 'phone', name: 'Test' } } });
+  expect(answer.status(), await answer.text()).toBe(200);
+  const cookies = cookiesOf(answer);
+  await request.dispose();
+  const phone = await device(browser, { cookies });
+  await go(phone.page, '#/notes');
+  await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
+  const state = await phone.page.evaluate(async () => (await fetch('/api/account')).json() as Promise<{ pcReady: boolean; email: string }>);
+  expect(state).toMatchObject({ pcReady: true, email });
 });

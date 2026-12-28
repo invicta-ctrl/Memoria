@@ -1,4 +1,4 @@
-// One saved workout, before it is done: the figure with what it works, large, and a smoked sheet over it from the waist.
+// One saved workout, before it is done: the figure with what it works, large, and a glass sheet over it from the waist.
 import { useState, type ReactNode } from 'react';
 import { buttonVariants, SegmentedControl } from '../../components';
 import { BackIcon, PencilIcon, PlayIcon, TimerIcon } from '../../components/icons';

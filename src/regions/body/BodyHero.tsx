@@ -1,15 +1,14 @@
-// Eat's hero: the calories still to eat.
-import { fuelTarget, fuelTotals } from '../../core/rules';
+// Eat's hero while no target is set: what was eaten. With a target, Eat shows what is left as a ring.
+import { fuelTotals, hasTargets } from '../../core/rules';
 import type { AppData, DayKey } from '../../core/types';
 
 export function FuelHero({ data, today }: { data: AppData; today: DayKey }) {
-  const target = fuelTarget(data, today);
-  const left = target - fuelTotals(data, today).kcal;
+  const eaten = fuelTotals(data, today).kcal;
+  if (hasTargets(data.settings) || !eaten) return null;
   return (
-    <section className="hero" aria-label="Fuel left today">
+    <section className="hero" aria-label="Fuel today">
       <p className="hero-label">Fuel today</p>
-      <p className="hero-number">{Math.abs(left).toLocaleString('en-US')}<small>{left < 0 ? ' kcal over' : ' kcal left'}</small></p>
-      <p className="hero-note num">Target {target.toLocaleString('en-US')} kcal</p>
+      <p className="hero-number">{eaten.toLocaleString('en-US')}<small> kcal eaten</small></p>
     </section>
   );
 }

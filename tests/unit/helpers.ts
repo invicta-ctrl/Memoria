@@ -1,9 +1,10 @@
+import type { Store } from '../../worker/owner';
 import { vi } from 'vitest';
 import type { Sql } from '../../worker/sync';
 import { applyCommand, type Command, type CommandResult } from '../../src/core/commands';
 import type { Aside, DeviceStore, Meta, Save, SyncRecord } from '../../src/core/device-store';
 import type { StoredRow } from '../../src/core/rows';
-import { createSeed } from '../../src/core/seed-data';
+import { createSeed } from '../fixtures/sample';
 import type { AppData } from '../../src/core/types';
 
 /** A Wednesday at noon, local time. */
@@ -41,6 +42,18 @@ interface Database {
 }
 // Imported this way because the app's type check does not know Node's modules.
 const { DatabaseSync } = await vi.importActual<{ DatabaseSync: new (path: string) => Database }>('node:sqlite');
+
+/** The Durable Object's small storage, as worker/owner.ts needs it. */
+export function memory(): Store & { map: Map<string, unknown> } {
+  const map = new Map<string, unknown>();
+  return {
+    map,
+    get: <T>(key: string) => map.get(key) as T | undefined,
+    put: (key, value) => void map.set(key, value),
+    delete: (key) => map.delete(key),
+    list: <T>({ prefix }: { prefix: string }) => [...map].filter(([key]) => key.startsWith(prefix)) as [string, T][],
+  };
+}
 
 /** The SQLite of the Durable Object, as Node's own: what worker/sync.ts needs of it. */
 export function sqlite(): Sql {
@@ -110,9 +123,14 @@ export class MemoryStore implements DeviceStore {
     this.room();
     this.asides.push(aside);
   }
-  async damaged() {
+  /** A copy's key is its place in the list. */
+  async copies() {
     this.ready();
-    return this.asides.filter((a) => a.reason === 'unreadable').at(-1) ?? null;
+    return this.asides.map((aside, key) => ({ ...aside, key }));
+  }
+  async dropCopy(key: number) {
+    this.ready();
+    this.asides.splice(key, 1);
   }
   protectedOnce = 0;
   async protect() {

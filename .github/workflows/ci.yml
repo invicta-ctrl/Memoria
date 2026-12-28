@@ -1,5 +1,5 @@
 # The one required result is the "checks" job. Merge only when it is green on the pull request's latest commit.
-# "app" typechecks, tests and builds the launcher; "browser" drives it, two jobs per screen size, one each for the sign-in, sync and updates;
+# "app" typechecks, tests and builds the launcher; "browser" drives it, three jobs per screen size, one each for the sign-in, sync and updates;
 # "checks" covers the repository and requires both.
 # scripts/check-repo.mjs fails if app code arrives without that job.
 name: CI
@@ -44,9 +44,9 @@ jobs:
       fail-fast: false
       matrix:
         # Every project in playwright.config.ts. "update" rewrites dist/, so it gets a build of its own here.
-        # Each screen size runs in two halves, because one job came within 20 seconds of its limit.
+        # Each screen size runs in three parts: drawing glass without a graphics chip is slow, and a job has a time limit.
         project: [iphone, ipad, desktop]
-        part: [1/2, 2/2]
+        part: [1/3, 2/3, 3/3]
         include:
           - { project: account, part: 1/1 }
           - { project: sync, part: 1/1 }

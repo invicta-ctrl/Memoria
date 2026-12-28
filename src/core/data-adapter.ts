@@ -1,14 +1,14 @@
 // The one door to stored data. The UI only knows DataAdapter; Phase 1 adds a server beside DeviceAdapter, which
 // keeps everything in the browser's database.
 import type { applyCommand, Command, CommandContext, CommandError } from './commands';
-import type { Aside, DeviceStore, Meta, Space, SyncRecord } from './device-store';
+import type { Aside, DeviceStore, KeptAside, Meta, Space, SyncRecord } from './device-store';
 import { assemble, difference, type Layout, type StoredRow } from './rows';
 import type { LocalSync } from './sync';
 import type { AppData, MemoryEvent, ThemePreference } from './types';
 
 export type StorageStatus =
   | { state: 'ok' }
-  /** Saved data could not be read. It was copied aside and sample data was loaded. */
+  /** Saved data could not be read. It was copied aside and the app started empty. */
   | { state: 'recovered' }
   /** Changes live in memory only and are lost when the app closes. "newer" data is from a later version of the app. */
   | { state: 'volatile'; reason: 'unavailable' | 'quota' | 'newer' };
@@ -28,7 +28,7 @@ export interface DataAdapter {
   dispatch(command: Command): Promise<DispatchResult>;
   /** Called after every change, including one made in another tab. Returns the unsubscribe function. */
   subscribe(listener: AdapterListener): () => void;
-  /** Deletes saved data and starts again from the seed. */
+  /** Replaces saved data with what a new app starts with. */
   reset(): Promise<void>;
   /** Everything as the text of a backup file. */
   backup(): Promise<string>;
@@ -36,6 +36,10 @@ export interface DataAdapter {
   restore(text: string): Promise<DispatchResult>;
   /** The kept copy of saved data that could not be read, as it was, or null. */
   damaged(): Promise<string | null>;
+  /** Every kept copy, to read, to dismiss, and to keep again when a dismissal is undone. */
+  copies(): Promise<KeptAside[]>;
+  dropCopy(key: number): Promise<void>;
+  keepCopy(aside: Aside): Promise<void>;
   /** How much room the saved data takes, and whether the browser promised to keep it. */
   space(): Promise<Space>;
   /** For the connection to the shared copy. */
@@ -47,7 +51,7 @@ export const LEGACY_KEY = 'memoria:data';
 /** Kept beside the database because the first paint cannot wait for it. */
 export const THEME_KEY = 'memoria:theme';
 /** The same as CURRENT_VERSION in migrate.ts, written here so that the upgrade steps stay out of the first load. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 10;
 
 export interface Stored {
   version: number;
@@ -81,6 +85,7 @@ const ROWS: Record<string, string> = {
   'body.plan': 'id:string kind:string date:string',
   'body.sessions': 'id:string date:string type:string title:string sets:array muscles:object intensity:string',
   'body.usuals': 'id:string name:string kcal:number proteinG:number',
+  'body.kitchen': 'id:string',
   'body.meals': 'id:string date:string name:string kcal:number proteinG:number',
   'body.fuelDays': 'date:string targetKcal:number',
   'body.weekly': 'weekStart:string sets:object',
@@ -307,8 +312,12 @@ export class DeviceAdapter implements DataAdapter {
     });
   }
 
+  copies = () => this.store.copies();
+  dropCopy = (key: number) => this.store.dropCopy(key);
+  keepCopy = ({ at, reason, text }: Aside) => this.store.setAside({ at, reason, text });
+
   damaged(): Promise<string | null> {
-    return this.store.damaged().then((aside) => aside?.text ?? null);
+    return this.store.copies().then((all) => all.filter((a) => a.reason === 'unreadable').at(-1)?.text ?? null);
   }
 
   space(): Promise<Space> {
@@ -335,7 +344,7 @@ export class DeviceAdapter implements DataAdapter {
       const join = this.joining;
       return { data: join.data, layout: join.layout, base: null, record: null, rev: join.rev, device: join.device, resets };
     }),
-    confirm: ({ device, seq, epoch, since, base }) => this.run(async () => {
+    confirm: ({ device, seq, epoch, since, base, paused }) => this.run(async () => {
       await this.current();
       await this.follow();
       if (!this.saved?.sync || this.saved.sync.device !== device || this.unsaved.length) return;
@@ -343,27 +352,28 @@ export class DeviceAdapter implements DataAdapter {
       const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
       // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
       const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
-      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
+      // What waits for its size is kept even so: a round that had nothing else to send ends where it began.
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(paused ? { paused } : {}), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
       if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
     }),
-    take: ({ rev, device, data, base, epoch, since, seq, outbox, aside }) => this.run(async () => {
+    take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, aside }) => this.run(async () => {
       await this.current();
       await this.follow();
       const merge = this.merge!;
       if (!this.saved || this.unsaved.length) return false;
       const { layout: before, meta: { rev: now }, sync } = this.saved;
-      let next = { data, outbox, seq, lost: [] as unknown[] };
+      let next = { data, outbox, seq, paused, lost: [] as unknown[] };
       if (now !== rev) {
         // Only a join goes on past a change: what was done meanwhile runs again on its result. Not when another tab
         // has joined meanwhile, whose result holds more than this one.
         const join = this.joining;
         const meanwhile = !sync ? (join?.rev === rev && join.upto === now ? join.ran : null) : sync.device === device && sync.epoch !== epoch ? sync.outbox.filter((w) => w.seq > seq) : null;
         if (aside?.reason !== 'joined' || !meanwhile) return false;
-        next = merge.caughtUp(this.state!.data, base, meanwhile, seq);
+        next = merge.caughtUp(this.state!.data, base, meanwhile, seq, paused);
       }
-      const { data: placed, layout } = merge.settle(base, next.data, before!);
+      const { data: placed, layout } = merge.settle(base, next.data, before!, next.paused);
       const meta = { version: SCHEMA_VERSION, rev: now + 1 };
-      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, undo: merge.undoOf(base, layout) };
+      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, paused: next.paused, undo: merge.undoOf(base, layout) };
       if (!(await this.store.save({ ...merge.between(before!, layout), meta, expected: now, sync: record, ...(aside ? { aside: this.aside(aside.reason, aside.text) } : {}) }))) return false;
       this.saved = { layout, meta, sync: record };
       this.joining = null;

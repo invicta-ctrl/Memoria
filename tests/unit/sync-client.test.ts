@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '../../src/core/commands';
 import { DeviceAdapter } from '../../src/core/data-adapter';
-import { createSeed } from '../../src/core/seed-data';
+import { createSeed } from '../fixtures/sample';
 import { round } from '../../src/core/sync';
 import { setSync, SYNC_KEY, syncChosen } from '../../src/core/sync-choice';
 import { startSync, syncStatus } from '../../src/core/sync-client';

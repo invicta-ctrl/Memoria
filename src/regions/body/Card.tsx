@@ -38,7 +38,7 @@ export const planFace = (split: SplitSession): CardFace => {
  * The card itself opens href, and Start stands beside that link, never inside it. `main` is the screen's one next
  * session, whose Start is spelled out in both themes. `quiet` while a session is open, when Continue is the main action.
  */
-export function WorkoutCard({ face, title, href, start, main, quiet, mark, children }: {
+export function WorkoutCard({ face, title, href, start, main, quiet, mark, lifts = [], children }: {
   face: CardFace;
   title: string;
   href: string;
@@ -46,6 +46,8 @@ export function WorkoutCard({ face, title, href, start, main, quiet, mark, child
   main?: boolean;
   quiet?: boolean;
   mark?: ReactNode;
+  /** What it is made of, in order, where there is room to say it. */
+  lifts?: string[];
   children?: ReactNode;
 }) {
   return (
@@ -63,10 +65,9 @@ export function WorkoutCard({ face, title, href, start, main, quiet, mark, child
               {face.note && <span>{face.note}</span>}
             </p>
           )}
+          {lifts.length > 0 && <ul className="wcard-lifts" aria-label="Exercises">{lifts.map((name, i) => <li key={i}>{name}</li>)}</ul>}
         </div>
         <div className="wcard-actions">
-          {/* Only drawn: a press on it falls through to the card's own link. */}
-          {href !== start && <span className="wcard-details" aria-hidden>Details</span>}
           <a className={buttonVariants({ variant: quiet ? 'secondary' : 'primary', className: 'wcard-start' })} href={start} aria-label={`Start ${title}`}>
             <PlayIcon size={18} filled /><span>Start</span>
           </a>

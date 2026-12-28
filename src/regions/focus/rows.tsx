@@ -4,7 +4,7 @@ import { Button } from '../../components';
 import { CaretRightIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
 import { useAppData } from '../../core/data-context';
-import { projectShare, type sampleThesis } from '../../core/focus';
+import { projectShare } from '../../core/focus';
 import type { AppData, DayKey, Project, Task } from '../../core/types';
 import { tapStep } from '../rhythm/logic';
 import type { FillRowProps } from '../rhythm/parts/FillRow';
@@ -14,13 +14,8 @@ import { sideDue, taskLine, unitFor } from './logic';
 
 export type RowProps = FillRowProps & { key: string };
 export type Run = (task: Task, command: Command) => void;
-
-/** The visible projects, with the sample thesis first where the sample has it, and each one's tasks. */
-export function withThesis(data: AppData, thesis: ReturnType<typeof sampleThesis>) {
-  const projects: Project[] = thesis ? [thesis.project, ...data.focus.projects] : data.focus.projects;
-  const tasksOf = (id: string) => (id === thesis?.project.id ? thesis.tasks : data.focus.tasks.filter((t) => t.projectId === id));
-  return { projects, tasksOf };
-}
+/** Each project's own tasks. */
+export const tasksIn = (data: AppData) => (id: string) => data.focus.tasks.filter((t) => t.projectId === id);
 
 /**
  * A row that changes lists is drawn anew, and a pressed Undo goes: a focus that was lost with either goes to the

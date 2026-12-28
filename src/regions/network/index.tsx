@@ -1,7 +1,7 @@
 // Network: the people around you, drawn as rings with you in the middle, and listed for searching.
-import { LockIcon, SearchIcon } from '../../components/icons';
+import { LockIcon, NetworkIcon, PlusIcon, SearchIcon } from '../../components/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, TextField } from '../../components';
+import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SegmentedControl, Sheet, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import type { RegionProps } from '../../core/regions.manifest';
 import { RING_LABELS, ringToken } from '../../core/rules';
@@ -10,6 +10,7 @@ import { RINGS } from '../../core/types';
 import { hasWebGL } from '../../core/webgl';
 import { GraphView } from './GraphView';
 import { buildGraph, byRing, isFriction, matches, visibleIds, type Filter } from './model';
+import { PersonForm } from './PersonForm';
 import { Profile } from './Profile';
 import './network.css';
 
@@ -32,6 +33,7 @@ export default function NetworkRegion({ path }: RegionProps) {
   const ids = useMemo(() => (data ? visibleIds(data, filter) : new Set<string>()), [data, filter]);
   const graph = useMemo(() => (data ? buildGraph(data, ids) : null), [data, ids]);
   const fail = useCallback(() => setCan3d(false), []);
+  const [adding, setAdding] = useState(false);
   const close = () => {
     setPicked(null);
     if (linked) navigate(href('network'), { replace: true });
@@ -43,27 +45,30 @@ export default function NetworkRegion({ path }: RegionProps) {
     mapHeading.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
+  // Nobody but you: one line and the way to add someone, not a map of one.
+  const known = data ? data.people.length - 1 : 0;
+  const alone = data && !known;
+  const me = data?.people.find((p) => p.is_self)?.id;
   const found = data ? data.people.filter((p) => ids.has(p.id) && matches(p, query)) : [];
+  const friction = data?.people.filter((p) => isFriction(p.ring)).length ?? 0;
   const flat = !can3d || view === 'flat';
-  const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.length ?? 0} people in rings around you. Every person is also in the list.`;
+  const label = `${flat ? 'Flat' : '3D'} map of ${graph?.nodes.filter((n) => n.ring !== 'self').length ?? 0} people in rings around you. Every person is also in the list.`;
 
   return (
     <div className="screen" data-area="network">
-      <ScreenHeader title="Network" />
-      {data && (
-        <section className="hero network-hero" aria-label="Your people">
-          <p className="hero-number">{data.people.length}<small>{data.people.length === 1 ? ' person' : ' people'}</small></p>
-          <p className="hero-note num">{data.people.filter((p) => isFriction(p.ring)).length} with friction, drawn with dashed links</p>
-          <div className="hero-actions"><Button onClick={showMap}>Show map</Button></div>
-        </section>
-      )}
-      {data && graph && (
+      <ScreenHeader
+        title="Network"
+        say={data && !alone && <span className="num">{known} {known === 1 ? 'person' : 'people'}{friction > 0 && `, ${friction} with friction`}</span>}
+        actions={data && !alone && <span className="hero-actions"><span className="network-jump"><Button onClick={showMap}>Show map</Button></span><Button icon={PlusIcon} onClick={() => setAdding(true)}>Add person</Button></span>}
+      />
+      {alone && <EmptyState icon={NetworkIcon} title="The people in your life show here." action={<Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>Add person</Button>} />}
+      {data && graph && !alone && (
         <div className="network-grid">
           {/* Search and list come first, so finding a person on a phone needs no scrolling past the map. */}
           <div className="network-column">
             <TextField label="Search people" type="search" autoComplete="off" hint="Name, @handle, group or ring" value={query} onChange={(e) => setQuery(e.target.value)} />
             <SegmentedControl label="Show" options={[{ value: 'all', label: 'Everyone' }, { value: 'blood', label: 'Bloodlines' }]} value={filter} onChange={setFilter} />
-            <p className="network-note num" role="status">{found.length} of {ids.size} people</p>
+            <p className="network-note num" role="status">{found.filter((p) => !p.is_self).length} of {[...ids].filter((id) => id !== me).length} people</p>
             {found.length === 0 && <EmptyState icon={SearchIcon} title="No one matches" description={filter === 'blood' ? 'Only your bloodline is being searched.' : 'Try another name, group or ring.'} />}
             {byRing(found).map(({ ring, people }) => (
               <GroupedList key={ring} header={RING_LABELS[ring]}>
@@ -92,9 +97,10 @@ export default function NetworkRegion({ path }: RegionProps) {
               {RINGS.map((ring) => <li key={ring}>{swatch(ring)}{RING_LABELS[ring]}</li>)}
             </ul>
           </section>
-          <Profile data={data} person={data.people.find((p) => p.id === shown)} open={current !== undefined} onClose={close} onSelect={setPicked} />
         </div>
       )}
+      {data && <Profile data={data} person={data.people.find((p) => p.id === shown)} open={current !== undefined} onClose={close} onSelect={setPicked} />}
+      <Sheet open={adding} onOpenChange={setAdding} title="Add a person"><PersonForm onAdded={() => setAdding(false)} /></Sheet>
     </div>
   );
 }

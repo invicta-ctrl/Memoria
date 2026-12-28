@@ -3,7 +3,7 @@ import { addDays, dayKey, weekday, weekStart } from './dates';
 import { noteTitle } from './notes';
 import { linkTarget } from './parse-input';
 import { MUSCLE_GROUPS, PILLARS, RELATION_KEYS } from './types';
-import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, SplitSession, Task, WorkoutSession } from './types';
+import type { AppData, BodyState, DayIntensity, DayKey, FuelTarget, MindNode, MindState, MuscleGroup, MuscleSets, Person, Pillar, RelationKey, Ring, SetLog, Settings, Exercise, SleepLog, SplitSession, Task, Track, WorkoutSession } from './types';
 
 /** Kawing & Co. may hold at most this many active tasks. Delegated ones count. */
 export const KAWING_ACTIVE_LIMIT = 4;
@@ -83,14 +83,21 @@ export function splitFor(data: AppData, day: DayKey): SplitSession[] {
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
-export const fuelTarget = (data: AppData, day: DayKey): FuelTarget => data.body.fuelDays.find((f) => f.date === day)?.targetKcal ?? FUEL_TARGETS.rest;
+/** A new app has no food targets until the person sets them, which a protein target of 0 says. */
+export const hasTargets = ({ proteinTargetG }: Settings): boolean => proteinTargetG > 0;
+export const kcalFor = ({ kcalTargets }: Settings, intensity: DayIntensity): number => kcalTargets?.[intensity] ?? FUEL_TARGETS[intensity];
+
+export function fuelTarget(data: AppData, day: DayKey): number {
+  const saved = data.body.fuelDays.find((f) => f.date === day);
+  return data.settings.kcalTargets ? kcalFor(data.settings, saved?.intensity ?? 'rest') : saved?.targetKcal ?? FUEL_TARGETS.rest;
+}
 
 export function fuelTotals(data: AppData, day: DayKey): { kcal: number; proteinG: number } {
   return data.body.meals.filter((m) => m.date === day).reduce((t, m) => ({ kcal: t.kcal + m.kcal, proteinG: t.proteinG + m.proteinG }), { kcal: 0, proteinG: 0 });
 }
 
 /** The day's target is met once the meals logged for it add up to it. */
-export const fuelMet = (data: AppData, day: DayKey): boolean => fuelTotals(data, day).kcal >= fuelTarget(data, day);
+export const fuelMet = (data: AppData, day: DayKey): boolean => hasTargets(data.settings) && fuelTotals(data, day).kcal >= fuelTarget(data, day);
 
 export const latestSleep = (data: AppData): SleepLog | undefined => [...data.sleep].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
 
@@ -100,7 +107,7 @@ export const isLowSleep = (data: AppData, today: DayKey): boolean => (data.sleep
 /** Pampanga Heat Adjust: a run is 1% slower for each degree of heat index above 27 C, to at most 15%. */
 export const heatPaceFactor = ({ heatAdjust, heatIndexC }: Settings): number => (heatAdjust ? 1 + Math.min(15, Math.max(0, heatIndexC - 27)) / 100 : 1);
 
-export function tasksInTrack(data: AppData, track: 'academic' | 'kawing' | 'astral'): Task[] {
+export function tasksInTrack(data: AppData, track: Track): Task[] {
   const ids = new Set(data.focus.projects.filter((p) => p.track === track).map((p) => p.id));
   return data.focus.tasks.filter((t) => ids.has(t.projectId));
 }
@@ -196,6 +203,12 @@ export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar
 /** Every node except the region hubs, grouped by pillar. For the cluster view and the Treemap lens. */
 /** What the Mind holds. The region hubs are structure, so no count includes them. */
 export const memoryNodes = (mind: MindState) => mind.nodes.filter((n) => n.kind !== 'hub');
+
+/** Nothing has been saved yet: the only thing Mind holds, if anything, is you. */
+export function mindIsEmpty({ mind, people }: AppData): boolean {
+  const me = people.find((p) => p.is_self);
+  return memoryNodes(mind).every((n) => n.kind === 'person' && n.refId === me?.id);
+}
 
 export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
   const groups = Object.fromEntries(PILLARS.map((p) => [p, []])) as unknown as Record<Pillar, MindNode[]>;
