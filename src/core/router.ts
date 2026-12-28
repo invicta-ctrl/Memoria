@@ -12,15 +12,16 @@ export interface Route {
   notFound: boolean;
   /** The owner's profile, #/me. */
   me: boolean;
-  /** The first-time setup, which covers the whole app: #/setup, or #/setup/profile for the profile alone. */
-  setup?: 'all' | 'profile';
+  /** The first-time setup, which covers the whole app: #/setup, #/setup/profile for the profile alone, or
+   * #/setup/linked for a device that has just signed in. */
+  setup?: 'all' | 'profile' | 'linked';
 }
 
 export function parseHash(hash: string): Route {
   const [pathname = '', query = ''] = hash.replace(/^#/, '').split('?');
   const [first, ...path] = pathname.split('/').filter(Boolean).map(safeDecode);
   const region = REGION_IDS.find((id) => id === first) ?? null;
-  if (first === 'setup') return { region: null, path: [], core: false, notFound: false, me: false, setup: path[0] === 'profile' ? 'profile' : 'all' };
+  if (first === 'setup') return { region: null, path: [], core: false, notFound: false, me: false, setup: path[0] === 'profile' || path[0] === 'linked' ? path[0] : 'all' };
   const me = first === 'me';
   return { region, path: region ? path : [], core: query === 'core', notFound: first !== undefined && region === null && !me, me };
 }

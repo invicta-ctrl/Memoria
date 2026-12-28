@@ -47,7 +47,7 @@ function StorageLists({ items }: { items: VaultItem[] }) {
           };
         })}
       />
-      <p className="group-footer">Sample data. Names and sizes only. No vault, inbox or drive is connected.</p>
+      <p className="group-footer">Names and sizes only. No vault, inbox or drive is connected.</p>
     </section>
   );
 }
@@ -55,37 +55,42 @@ function StorageLists({ items }: { items: VaultItem[] }) {
 export function Status({ data }: { data: AppData }) {
   const { devices, vault, audit } = data.core;
   const now = new Date();
+  // A new app has no device, storage or numbers, and shows no made-up ones.
   return (
     <div className="core-hub-status">
       <PcStatus />
-      <GroupedList header="Devices" footer="Sample data. No device is connected.">
-        {devices.map((device) => {
-          const { icon: Icon, label } = DEVICES[device.kind];
-          return (
+      {!devices.length && !vault.length && <p className="group-footer">Devices and storage show here once a server is connected.</p>}
+      {devices.length > 0 && (
+        <GroupedList header="Devices" footer="No device is connected.">
+          {devices.map((device) => {
+            const { icon: Icon, label } = DEVICES[device.kind];
+            return (
+              <GroupedRow
+                key={device.id}
+                leading={<Icon size={20} />}
+                title={device.name}
+                subtitle={<span className="num">{label}, last heartbeat {ago(device.lastSeen, now)}</span>}
+                trailing={device.batteryPct === undefined ? undefined
+                  : batteryLow(device.batteryPct) ? <Pill tone="warning">Low battery, {device.batteryPct}%</Pill>
+                    : <span className="num">{device.batteryPct}% battery</span>}
+              />
+            );
+          })}
+        </GroupedList>
+      )}
+      {vault.length > 0 && <StorageLists items={vault} />}
+      {audit.length > 0 && (
+        <GroupedList header="Given to Agents" footer={`Audit log${audit.length > AUDIT_SHOWN ? `, newest ${AUDIT_SHOWN} of ${audit.length}` : ''}. Your own switch changes. No agent is connected.`}>
+          {newestFirst(audit, AUDIT_SHOWN).map((entry) => (
             <GroupedRow
-              key={device.id}
-              leading={<Icon size={20} />}
-              title={device.name}
-              subtitle={<span className="num">{label}, last heartbeat {ago(device.lastSeen, now)}</span>}
-              trailing={device.batteryPct === undefined ? undefined
-                : batteryLow(device.batteryPct) ? <Pill tone="warning">Low battery, {device.batteryPct}%</Pill>
-                  : <span className="num">{device.batteryPct}% battery</span>}
+              key={entry.id}
+              title={entry.target}
+              subtitle={<span className="num">{entry.actor}, {entry.action}, {dayTime.format(new Date(entry.at))}</span>}
+              trailing={<Pill tone={entry.allowed ? 'success' : 'danger'}>{entry.allowed ? 'Allowed' : 'Blocked'}</Pill>}
             />
-          );
-        })}
-      </GroupedList>
-      <StorageLists items={vault} />
-      <GroupedList header="Given to Agents" footer={`MCP audit log${audit.length > AUDIT_SHOWN ? `, newest ${AUDIT_SHOWN} of ${audit.length}` : ''}. Sample entries and your own switch changes. No agent is connected.`}>
-        {newestFirst(audit, AUDIT_SHOWN).map((entry) => (
-          <GroupedRow
-            key={entry.id}
-            title={entry.target}
-            subtitle={<span className="num">{entry.actor}, {entry.action}, {dayTime.format(new Date(entry.at))}</span>}
-            trailing={<Pill tone={entry.allowed ? 'success' : 'danger'}>{entry.allowed ? 'Allowed' : 'Blocked'}</Pill>}
-          />
-        ))}
-        {!audit.length && <GroupedRow title="Nothing has been shared" />}
-      </GroupedList>
+          ))}
+        </GroupedList>
+      )}
     </div>
   );
 }

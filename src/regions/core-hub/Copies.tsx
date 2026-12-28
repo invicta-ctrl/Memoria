@@ -1,13 +1,14 @@
 // Copies of everything: save one outside the app, bring one back, and see how safely this device keeps the data.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button, GroupedList, GroupedRow } from '../../components';
 import { readBackup } from '../../core/backup';
 import { useAppData } from '../../core/data-context';
 import { dayKey } from '../../core/dates';
-import type { Space } from '../../core/device-store';
+import type { KeptAside, Space } from '../../core/device-store';
 import { useSaveCopy } from './use-save-copy';
 import { copyAge, copyHolds, formatSize } from './logic';
 
+const Replaced = lazy(() => import('./Replaced'));
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 /** A restore turns sync off on this device, whether or not it then works. */
 const OFF = 'Sync is off on this device.';
@@ -20,7 +21,7 @@ interface Chosen {
 }
 
 export function Copies() {
-  const { data, backup, restore, space, damaged } = useAppData();
+  const { data, backup, restore, space, copies } = useAppData();
   const { save, saving, said } = useSaveCopy();
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,21 +29,27 @@ export function Copies() {
   /** What a restore replaced, to put back. Kept until the sheet is closed for good. */
   const [before, setBefore] = useState<string | null>(null);
   const [room, setRoom] = useState<Space | null>(null);
-  /** Saved data that could not be read, as it was kept. */
-  const [kept, setKept] = useState<string | null>(null);
+  /** The copies this device kept of what was replaced or could not be read. */
+  const [kept, setKept] = useState<KeptAside[]>([]);
+  const [showKept, setShowKept] = useState(false);
+  const look = useCallback(() => void copies().then(setKept, () => undefined), [copies]);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
     space().then((s) => live && setRoom(s), () => undefined);
-    damaged().then((text) => live && setKept(text), () => undefined);
+    look();
     return () => { live = false; };
-  }, [space, damaged, data]);
+  }, [space, look, data]);
 
   const choose = async (picked: File | undefined) => {
     if (!picked) return;
+    offer(await picked.text().catch(() => ''));
+  };
+
+  /** A copy from a file or from the kept ones is read and checked, then waits for a yes. */
+  const offer = (text: string) => {
     setMessage({ text: '' });
-    const text = await picked.text().catch(() => '');
     const read = readBackup(text);
     if (!read.ok) return setMessage({ text: read.message, bad: true });
     setChosen({ text, holds: copyHolds(read.data), savedAt: read.savedAt });
@@ -74,15 +81,6 @@ export function Copies() {
     }
   };
 
-  const saveUnread = async (text: string) => {
-    setMessage({ text: '' });
-    try {
-      if (await (await import('../../core/save-file')).saveDamaged(text)) setMessage({ text: 'Copy saved.' });
-    } catch {
-      setMessage({ text: 'The copy could not be saved. Try again.', bad: true });
-    }
-  };
-
   const copiedAt = data?.settings.copiedAt;
   const status = message.text ? message : said;
 
@@ -109,13 +107,26 @@ export function Copies() {
             <Button variant="primary" onClick={() => { setMessage({ text: '' }); void save(); }} disabled={saving || !data}>Save a copy</Button>
             <Button onClick={() => file.current?.click()} disabled={!data}>Restore a copy</Button>
             <Button onClick={() => void exportNotes()} disabled={!data}>Save notes as files</Button>
-            {kept !== null && <Button onClick={() => void saveUnread(kept)}>Save the unreadable copy</Button>}
           </div>
         )}
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Copy to restore" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
         <p className={status.bad ? 'core-hub-error' : 'core-hub-text'} role="status">{status.text}</p>
         {before && !chosen && <Button onClick={() => void put(before, 'What was here before is back.', false)} disabled={busy}>Undo the restore</Button>}
       </div>
+      {(kept.length > 0 || showKept) && (
+        <>
+          <GroupedList>
+            <li className="row-item core-hub-switch">
+              <Button aria-expanded={showKept} onClick={() => setShowKept(!showKept)}>Replaced copies ({kept.length})</Button>
+            </li>
+          </GroupedList>
+          {showKept && (
+            <Suspense fallback={<p className="loading" role="status">Loading</p>}>
+              <Replaced copies={kept} onChanged={look} onRestore={offer} />
+            </Suspense>
+          )}
+        </>
+      )}
     </section>
   );
 }

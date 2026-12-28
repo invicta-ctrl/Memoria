@@ -1,5 +1,6 @@
 // Sending a command and saying what became of it.
 import { useState, type ReactNode } from 'react';
+import { Button } from '../../components';
 import type { Command } from '../../core/commands';
 import { useAppData } from '../../core/data-context';
 
@@ -7,22 +8,35 @@ export function useSend() {
   const { dispatch } = useAppData();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const send = async (command: Command, done = ''): Promise<boolean> => {
+  const [back, setBack] = useState<Command | null>(null);
+  /** `takeBack` is the command that undoes this one. With it, the message has an Undo beside it. */
+  const send = async (command: Command, done = '', takeBack?: Command): Promise<boolean> => {
     setStatus('');
     setError('');
+    setBack(null);
     const result = await dispatch(command);
-    if (result.ok) setStatus(done);
-    else setError(result.error.message);
+    if (result.ok) {
+      setStatus(done);
+      setBack(takeBack ?? null);
+    } else setError(result.error.message);
     return result.ok;
   };
-  return { send, status, error, setError };
+  const undo = back ? () => {
+    // The button goes once it is pressed, so the focus goes to the sheet it is in, or to the screen.
+    (document.activeElement?.closest<HTMLElement>('[role="dialog"]') ?? document.getElementById('main'))?.focus({ preventScroll: true });
+    void send(back, 'Undone.');
+  } : undefined;
+  return { send, status, error, setError, undo };
 }
 
 /** Both stay on the page while empty, so a message is announced when it comes. */
-export function Outcome({ status, error }: { status: string; error: string }) {
+export function Outcome({ status, error, undo }: { status: string; error: string; undo?: (() => void) | undefined }) {
   return (
     <>
-      <p className="body-note" role="status">{status}</p>
+      <div className="body-said" data-undo={undo ? '' : undefined}>
+        <p className="body-note" role="status">{status}</p>
+        {undo && <Button variant="plain" onClick={undo}>Undo</Button>}
+      </div>
       <p className="body-error" role="alert">{error}</p>
     </>
   );

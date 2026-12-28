@@ -76,14 +76,14 @@ export function SleepPanel({ data, today, children }: { data: AppData; today: Da
             <p className="hero-number">{log.hours}<small> h</small></p>
             <p className="pulse-gate-what" role="status">
               <strong>{low ? 'Short night' : 'Full day'}</strong>
-              <span>{low ? 'Under' : 'Meets'} the {LOW_SLEEP_HOURS} h gate</span>
+              <span>{low ? 'Under' : 'At least'} {LOW_SLEEP_HOURS} h</span>
               <span>Slept {QUALITY.find((q) => q.value === log.quality)?.label.toLowerCase()}</span>
             </p>
           </div>
           {/* The bar runs from 4 to 9 hours, so the gate sits in its middle. */}
-          <div className="pulse-scale" role="img" aria-label={`${log.hours} hours against the ${LOW_SLEEP_HOURS} hour gate`}>
+          <div className="pulse-scale" role="img" aria-label={`${log.hours} hours, where less than ${LOW_SLEEP_HOURS} is short`}>
             <span><b style={{ width: `${Math.min(Math.max((log.hours - 4) / 5, 0), 1) * 100}%` }} /><u /></span>
-            <p><i>4 h</i><i>{LOW_SLEEP_HOURS} h gate</i><i>9 h</i></p>
+            <p><i>4 h</i><i>{LOW_SLEEP_HOURS} h</i><i>9 h</i></p>
           </div>
           <Button
             block

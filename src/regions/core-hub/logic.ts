@@ -46,4 +46,4 @@ const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString(
 
 /** What a copy holds, so the right one is chosen before it replaces anything. */
 export const copyHolds = ({ notes, people, focus, body }: AppData): string =>
-  `${count(notes.length, 'note')}, ${count(people.length, 'person', 'people')}, ${count(focus.tasks.length, 'task')} and ${count(body.sessions.length, 'workout')}`;
+  `${count(notes.length, 'note')}, ${count(people.filter((p) => !p.is_self).length, 'person', 'people')}, ${count(focus.tasks.length, 'task')} and ${count(body.sessions.length, 'workout')}`;

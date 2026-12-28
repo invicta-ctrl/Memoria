@@ -1,31 +1,22 @@
-// Sample data for the Phase 0 shell. Everything here is made up: the people, notes, meals, numbers and devices.
-// Dates are computed from `now`, so the sample always looks current.
-import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from './dates';
-import { withMap } from './mind-map';
-import { addToMind, emptyMind, personNode } from './neural-bus';
-import { lead, thoughts } from './notes';
-import { parseInput } from './parse-input';
-import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from './rules';
-import { MUSCLE_GROUPS } from './types';
-import { linkWorkouts } from './workouts';
-import type { AppData, DayIntensity, DayKey, Exercise, FuelDay, Habit, HabitLog, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, MuscleGroup, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from './types';
+// Sample data for the tests; none of it ships. Everything here is made up: the people, notes, meals, numbers and
+// devices. Dates are computed from `now`, so the sample always looks current.
+import { EXERCISES } from '../../src/core/catalogue';
+import { addDays, dayKey, fromDayKey, lastDays, monthKey, weekday, weekStart } from '../../src/core/dates';
+import { withMap } from '../../src/core/mind-map';
+import { addToMind, emptyMind, personNode } from '../../src/core/neural-bus';
+import { lead, thoughts } from '../../src/core/notes';
+import { parseInput } from '../../src/core/parse-input';
+import { CARDIO_MUSCLES, emptyMuscleSets, FUEL_TARGETS, muscleSets, sessionLoad, SLEEP_GATE_HOURS } from '../../src/core/rules';
+import { MUSCLE_GROUPS } from '../../src/core/types';
+import { linkWorkouts } from '../../src/core/workouts';
+import type { AppData, DayIntensity, DayKey, FuelDay, Habit, HabitLog, MatrixCell, MealEntry, MealUsual, MemoryEvent, MindState, Note, Person, Pillar, PlannedExercise, Project, RcaPercent, Ring, SleepLog, SplitSession, Task, TextBlock, WeeklyBodySnapshot, WorkoutSession } from '../../src/core/types';
 
-const exercise = (id: string, name: string, primary: MuscleGroup[], secondary: MuscleGroup[] = []): Exercise => ({ id, name, primary, secondary });
-
-const EXERCISES: Exercise[] = [
-  exercise('squat', 'Back squat', ['quads', 'glutes'], ['core', 'hamstrings']),
-  exercise('bench', 'Bench press', ['chest'], ['triceps', 'shoulders']),
-  exercise('deadlift', 'Deadlift', ['back', 'hamstrings'], ['glutes', 'forearms']),
-  exercise('press', 'Overhead press', ['shoulders'], ['triceps', 'core']),
-  exercise('row', 'Barbell row', ['back'], ['biceps', 'forearms']),
-  exercise('pullup', 'Pull-up', ['back', 'biceps'], ['forearms']),
-  exercise('incline', 'Incline dumbbell press', ['chest'], ['shoulders', 'triceps']),
-  exercise('rdl', 'Romanian deadlift', ['hamstrings', 'glutes'], ['back']),
-  exercise('lunge', 'Walking lunge', ['quads', 'glutes'], ['hamstrings']),
-  exercise('curl', 'Dumbbell curl', ['biceps'], ['forearms']),
-  exercise('pushdown', 'Triceps pushdown', ['triceps']),
-  exercise('lateral', 'Lateral raise', ['shoulders']),
-  exercise('plank', 'Weighted plank', ['core']),
+const USUALS: MealUsual[] = [
+  { id: 'usual-silog', name: 'Tapsilog, half rice', kcal: 520, proteinG: 32 },
+  { id: 'usual-adobo', name: 'Chicken adobo and rice', kcal: 610, proteinG: 42 },
+  { id: 'usual-shake', name: 'Whey and banana shake', kcal: 260, proteinG: 30 },
+  { id: 'usual-eggs', name: 'Three boiled eggs', kcal: 230, proteinG: 19 },
+  { id: 'usual-oats', name: 'Oats with yogurt', kcal: 380, proteinG: 22 },
 ];
 
 const lifts = (...list: [string, number, number, number?][]): PlannedExercise[] => list.map(([exerciseId, sets, reps, loadKg]) => ({ exerciseId, sets, reps, ...(loadKg === undefined ? {} : { loadKg }) }));
@@ -48,14 +39,6 @@ const SPLIT: SplitSession[] = [
   bjj('bjj-fri', 5),
   run('run-intervals', 6, '06:00', 'Interval run', 'intervals', 6),
   run('run-long', 0, '05:30', 'Long run', 'long', 12),
-];
-
-const USUALS: MealUsual[] = [
-  { id: 'usual-silog', name: 'Tapsilog, half rice', kcal: 520, proteinG: 32 },
-  { id: 'usual-adobo', name: 'Chicken adobo and rice', kcal: 610, proteinG: 42 },
-  { id: 'usual-shake', name: 'Whey and banana shake', kcal: 260, proteinG: 30 },
-  { id: 'usual-eggs', name: 'Three boiled eggs', kcal: 230, proteinG: 19 },
-  { id: 'usual-oats', name: 'Oats with yogurt', kcal: 380, proteinG: 22 },
 ];
 
 const HABITS: [string, string, string, Habit['autoTick'], Partial<Habit>][] = [
@@ -355,7 +338,7 @@ export function createSeed(now: Date): AppData {
     for (const thought of thoughts(note)) event({ kind: 'note.thought_added', region: 'notes', refId: thought.id, parentId: note.id, title: thought.text.slice(0, 60), pillar: 'none', at: thought.at, day: note.date });
   }
   for (const s of sessions.slice(-12)) event({ kind: 'workout.completed', region: 'body', refId: s.id, title: s.title, pillar: 'body', at: s.completedAt, day: s.date });
-  const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
+  const pillarOf: Record<Project['track'], Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral', own: 'none' };
   // The set-aside thesis leaves no memory behind it.
   for (const task of tasks.filter((t) => t.status === 'done' && t.projectId !== 'rca-thesis')) {
     const track = projects.find((p) => p.id === task.projectId)?.track ?? 'academic';
@@ -388,6 +371,7 @@ export function createSeed(now: Date): AppData {
       plan: [],
       sessions,
       usuals: USUALS,
+      kitchen: [],
       ...buildFuel(today, sessions, now),
       weekly: buildWeekly(today, sessions),
       monthly: [-3, -2, -1].map((offset, i) => ({ month: monthKey(today, offset), heightCm: 170, weightKg: 70 - i * 0.6, morph: { bodyFat: 0.46 - i * 0.04, shoulders: 0.48 + i * 0.04, waist: 0.5 - i * 0.03, muscle: 0.44 + i * 0.05 } })),

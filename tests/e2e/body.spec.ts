@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { SCHEMA_VERSION } from '../../src/core/data-adapter';
+import { createSeed } from '../fixtures/sample';
 import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
@@ -266,9 +268,10 @@ test('nothing is changed for the person, and nothing waits for an answer', async
   await expect(page.getByRole('link', { name: 'Start Upper B' })).toBeVisible();
   for (const name of ['Changed for you', 'Waiting for your tap', 'Recovery', 'How do you want to pick this up?']) await expect(page.getByRole('heading', { name })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /What I’ve learned/ })).toHaveCount(0);
-  // Its old address is Today.
+  // What was noticed has its own page under Eat, and it says that nothing is changed by it.
   await page.goto('/#/body/learned');
-  await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');
+  await expect(heading(page, 'What I’ve learned')).toBeVisible();
+  await expect(page.getByText('Your workouts and targets stay as you set them.')).toBeVisible();
 });
 
 test('with no workout and no plan, Today is one line and New workout', async ({ page }) => {
@@ -460,7 +463,7 @@ test('Eat shows the calories left', async ({ page }) => {
   await page.goto('/#/body/fuel');
   const fuel = page.getByRole('region', { name: 'Fuel left today' }).locator('.hero-number');
   const before = await fuel.innerText();
-  await page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click();
+  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /^Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
   await expect(fuel).not.toHaveText(before);
 });
 
@@ -772,11 +775,12 @@ test('a usual logs in one tap and can be removed', async ({ page }) => {
   await page.getByText('Heavy', { exact: true }).click();
   await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuemax', '2000');
   const before = await now(page, 'Calories');
-  await page.getByRole('button', { name: /Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click();
+  await page.goto('/#/body/fuel/log').then(() => page.getByRole('button', { name: /^Three boiled eggs/ }).filter({ hasText: '230 kcal' }).click());
   await expect(page.getByText('Three boiled eggs logged.')).toBeVisible();
   await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before + 230));
   await checkAll(page);
-  await page.getByRole('button', { name: 'Remove Three boiled eggs' }).click();
+  await page.getByRole('link', { name: /Three boiled eggs/ }).click();
+  await page.getByRole('dialog', { name: 'Change meal' }).getByRole('button', { name: 'Remove this meal' }).click();
   await expect(meter(page, 'Calories')).toHaveAttribute('aria-valuenow', String(before));
 });
 
@@ -834,6 +838,8 @@ test('the week is lit on the still figure, from either side and in the theme on 
   // On a Monday morning the sample week has no workout yet, and nothing is lit.
   await wednesday(page);
   await page.emulateMedia({ colorScheme: 'light' });
+  // On a Monday the week has nothing in it yet.
+  await wednesday(page);
   await openApp(page, '/#/body/3d');
   const week = page.getByRole('region', { name: 'Muscles this week' });
   const worked = await page.getByRole('listitem').filter({ has: page.locator('.body-swatch'), hasText: /sets?$/ }).evaluateAll((rows) =>
@@ -888,7 +894,7 @@ for (const scheme of ['dark', 'light'] as const) {
   });
 }
 
-test('the monthly shape follows the saved data after a reset', async ({ page }) => {
+test('the monthly shape follows the saved data after a restore', async ({ page }) => {
   await openApp(page, '/#/body/3d');
   const height = page.getByLabel('Height (cm)');
   const sample = await height.inputValue();
@@ -899,9 +905,11 @@ test('the monthly shape follows the saved data after a reset', async ({ page }) 
   // The Core sheet opens over the screen, which stays mounted.
   await page.goto('/#/body/3d?core');
   const sheet = page.getByRole('dialog', { name: 'Core' });
-  await sheet.getByRole('button', { name: 'Reset sample data' }).click();
-  await sheet.getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(sheet.getByText('Sample data restored.')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Restore a copy' }).click();
+  await (await chooser).setFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: SCHEMA_VERSION, data: createSeed(new Date()) })) });
+  await sheet.getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(sheet.getByText('Copy restored.')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(height).toHaveValue(sample);

@@ -5,15 +5,15 @@ import { changeHabits, cleanAmount, MOST, round2, type HabitCommand } from './ha
 import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
-import { withMap } from './mind-map';
+import { trackPillar, withMap } from './mind-map';
 import { derivedVersion } from './notes';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
 import { changeTopics, foldTopic, type TopicCommand } from './topic-commands';
 import { foldName, topicNames } from './topics';
-import { MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
+import { FOOD_KINDS, MEAL_SLOTS, MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, MatrixCell, Me, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, KitchenItem, MatrixCell, Me, MealEntry, MealUsual, MemoryEvent, Note, Person, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -43,14 +43,21 @@ export type Command =
   | { type: 'workout.remove'; sessionId: string }
   | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
   | { type: 'exercise.remove'; exerciseId: string }
-  | { type: 'meal.log'; name: string; kcal: number; proteinG: number; usualId?: string; date?: DayKey }
-  | { type: 'meal.edit'; mealId: string; name: string; kcal: number; proteinG: number; date?: DayKey }
+  | ({ type: 'meal.log'; usualId?: string; recipeId?: string; date?: DayKey } & MealFields)
+  | ({ type: 'meal.edit'; mealId: string; date?: DayKey } & MealFields)
   | { type: 'meal.remove'; mealId: string }
+  /** A food of the person's own: a new one without an id. */
+  | { type: 'food.save'; food: Omit<MealUsual, 'id'> & { id?: string } }
+  | { type: 'food.remove'; foodId: string }
+  /** What is at home, to buy, paid or turned down. null takes a field away, and one left out stays. */
+  | { type: 'kitchen.set'; items: KitchenPatch[] }
   | { type: 'fuel.setIntensity'; intensity: DayIntensity; date?: DayKey }
   | { type: 'body.saveSnapshot'; snapshot: BodySnapshot }
   | HabitCommand
   | TopicCommand
   | { type: 'reset.complete'; minutes: number }
+  /** A project of the person's own. One with that name already is answered with its id. */
+  | { type: 'project.add'; name: string }
   /** `target`, `unit` and `step` are all there or all left out: the amount to reach. */
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string; target?: number; unit?: string; step?: number }
   | { type: 'task.complete'; taskId: string }
@@ -62,6 +69,9 @@ export type Command =
   | { type: 'matrix.update'; cellId: string; status: MatrixCell['status']; strengthMpa?: number }
   | { type: 'person.save'; person: Omit<Person, 'id'> & { id?: string } }
   | { type: 'agents.setAccess'; read?: boolean; write?: boolean };
+
+export type MealFields = Pick<MealEntry, 'name' | 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'slot'>;
+export type KitchenPatch = { id: string } & { [K in Exclude<keyof KitchenItem, 'id'>]?: KitchenItem[K] | null };
 
 export type CommandErrorCode = 'invalid' | 'not_found' | 'task_limit';
 
@@ -87,7 +97,6 @@ const fail = (code: CommandErrorCode, message: string): CommandResult => ({ ok: 
 const done = (data: AppData, events: MemoryEvent[] = [], id?: string): CommandResult => ({ ok: true, data: events.reduce(applyMemoryEvent, data), events, ...(id ? { id } : {}) });
 
 export const AUDIT_CAP = 100;
-const TRACK_PILLAR: Record<Track, Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
 const limitMessage = `Kawing & Co. already has ${KAWING_ACTIVE_LIMIT} active tasks. Finish, park or delete one first.`;
 
 const trackOf = (data: AppData, projectId: string): Track | undefined => data.focus.projects.find((p) => p.id === projectId)?.track;
@@ -106,6 +115,9 @@ const SETTING_OK: { [K in Exclude<keyof Settings, 'me'>]-?: (value: Required<Set
   heatIndexC: (v) => between(v, 0, 70),
   restSeconds: (v) => Number.isInteger(v) && between(v, 5, 3600),
   proteinTargetG: (v) => between(v, 0, 500),
+  kcalTargets: (v) => (['rest', 'moderate', 'heavy'] as const).every((day) => Number.isInteger(v?.[day]) && between(v[day], 500, 10000)),
+  servingBudget: (v) => between(v, 0, 100_000),
+  avoid: (v) => Array.isArray(v) && v.every((kind) => FOOD_KINDS.includes(kind)),
   copiedAt: (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)),
 };
 const settingsOk = (patch: Partial<Settings>) => Object.entries(patch).every(([key, value]) => (SETTING_OK as Record<string, ((v: never) => boolean) | undefined>)[key]?.(value as never) === true);
@@ -126,7 +138,12 @@ function workoutProblem(data: AppData, { title, sets, run, durationMin, effort }
   return null;
 }
 
-const mealOk = ({ name, kcal, proteinG }: { name: string; kcal: number; proteinG: number }) => Boolean(name.trim()) && between(kcal, 0, 10000) && between(proteinG, 0, 500);
+const mealOk = ({ name, kcal, proteinG, carbsG = 0, fatG = 0, slot }: MealFields) =>
+  Boolean(name.trim()) && between(kcal, 0, 10000) && between(proteinG, 0, 500) && between(carbsG, 0, 2000) && between(fatG, 0, 1000) && (slot === undefined || MEAL_SLOTS.includes(slot));
+/** What a meal or a food says of itself. Carbs and fat of 0 are kept, because 0 is not the same as unknown. */
+const mealFields = ({ name, kcal, proteinG, carbsG, fatG, slot }: MealFields): MealFields => ({ name: name.trim(), kcal, proteinG, ...(carbsG === undefined ? {} : { carbsG }), ...(fatG === undefined ? {} : { fatG }), ...optional('slot', slot) });
+const kitchenOk = ({ id, have, buy, pricePerKg, pricedOn, no }: KitchenPatch, today: DayKey) =>
+  Boolean(id) && [have, pricedOn, no].every((d) => d === undefined || d === null || (isDayKey(d) && d <= today)) && (buy === undefined || buy === null || typeof buy === 'boolean') && (pricePerKg === undefined || pricePerKg === null || between(pricePerKg, 0.01, 100_000));
 const badMeal = 'A meal needs a name, calories and protein.';
 
 /**
@@ -169,7 +186,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
   // The one way a task is finished, so the Mind node, the deep work tick and a linked priority always follow.
   const finish = (task: Task): CommandResult => {
     const track = trackOf(data, task.projectId);
-    const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? TRACK_PILLAR[track] : 'mind' })];
+    const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? trackPillar(track) : 'mind' })];
     return done(putTask({ ...task, status: 'done', completedAt: at }), events, task.id);
   };
 
@@ -381,7 +398,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const name = command.name.trim();
       const id = ctx.newId('meal');
       const date = command.date ?? today;
-      const meal = { id, date, at, name, kcal: command.kcal, proteinG: command.proteinG, ...optional('usualId', command.usualId) };
+      const meal = { id, date, at, ...mealFields(command), ...optional('usualId', command.usualId), ...optional('recipeId', command.recipeId) };
       const events = [event({ kind: 'meal.logged', region: 'body', refId: id, title: name, pillar: 'body', day: date })];
       return done({ ...data, body: { ...data.body, meals: [...data.body.meals, meal] } }, events, id);
     }
@@ -389,7 +406,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const before = data.body.meals.find((m) => m.id === command.mealId);
       if (!before) return fail('not_found', 'That meal no longer exists.');
       if (!mealOk(command)) return fail('invalid', badMeal);
-      const meal = { ...before, date: command.date ?? before.date, name: command.name.trim(), kcal: command.kcal, proteinG: command.proteinG };
+      const { carbsG: _carbs, fatG: _fat, ...kept } = before;
+      const meal: MealEntry = { ...kept, date: command.date ?? before.date, ...mealFields(command) };
       const events = data.events.map((e) => (e.kind === 'meal.logged' && e.refId === meal.id ? { ...e, title: meal.name, day: meal.date } : e));
       const next = { ...data, events, body: { ...data.body, meals: data.body.meals.map((m) => (m.id === meal.id ? meal : m)) } };
       // The tick follows only when the edit changes whether a day's target is met.
@@ -409,6 +427,26 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       // Removing the meal that had met the day's target takes the tick back.
       const lost = fuelMet(data, meal.date) && !fuelMet(next, meal.date);
       return done(lost ? { ...next, rhythm: { ...next.rhythm, habits: untickHabits(next.rhythm.habits, 'meal.logged', meal.date) } } : next);
+    }
+    case 'food.save': {
+      const { id: given, ...fields } = command.food;
+      if (!mealOk(fields)) return fail('invalid', 'A food needs a name, calories and protein.');
+      if (given && !data.body.usuals.some((u) => u.id === given)) return fail('not_found', 'That food no longer exists.');
+      const food: MealUsual = { id: given ?? ctx.newId('usual'), ...mealFields(fields) };
+      const usuals = given ? data.body.usuals.map((u) => (u.id === given ? food : u)) : [...data.body.usuals, food];
+      return done({ ...data, body: { ...data.body, usuals } }, [], food.id);
+    }
+    case 'food.remove':
+      if (!data.body.usuals.some((u) => u.id === command.foodId)) return fail('not_found', 'That food no longer exists.');
+      return done({ ...data, body: { ...data.body, usuals: data.body.usuals.filter((u) => u.id !== command.foodId) } });
+    case 'kitchen.set': {
+      if (!command.items.length || !command.items.every((item) => kitchenOk(item, today))) return fail('invalid', 'That price or day is not valid.');
+      const kitchen = new Map(data.body.kitchen.map((k) => [k.id, k]));
+      for (const patch of command.items) {
+        const next = Object.entries({ ...kitchen.get(patch.id), ...patch }).filter(([, value]) => value !== null && value !== undefined && value !== false);
+        kitchen.set(patch.id, Object.fromEntries(next) as unknown as KitchenItem);
+      }
+      return done({ ...data, body: { ...data.body, kitchen: [...kitchen.values()] } });
     }
 
     case 'fuel.setIntensity': {
@@ -450,6 +488,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const id = ctx.newId('reset');
       const events = [event({ kind: 'reset.completed', region: 'rhythm', refId: id, title: 'Mental reset', pillar: 'mind' })];
       return done({ ...data, rhythm: { ...data.rhythm, resets: [...data.rhythm.resets, { id, at, minutes: command.minutes }] } }, events, id);
+    }
+    case 'project.add': {
+      const name = command.name.trim();
+      if (!name || name.length > 60) return fail('invalid', 'Name the project in 60 characters or fewer.');
+      const known = data.focus.projects.find((p) => foldName(p.name) === foldName(name));
+      if (known) return done(data, [], known.id);
+      const id = ctx.newId('project');
+      return done(withMap({ ...data, focus: { ...data.focus, projects: [...data.focus.projects, { id, track: 'own', name, description: '' }] } }), [], id);
     }
     case 'task.add': {
       const title = command.title.trim();
@@ -573,7 +619,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };
       const entries = (['read', 'write'] as const)
         .filter((key) => access[key] !== data.core.access[key])
-        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agent ${key} turned ${access[key] ? 'on' : 'off'}`, allowed: true }));
+        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agents may ${key === 'read' ? 'read' : 'change'}: ${access[key] ? 'on' : 'off'}`, allowed: true }));
       return done({ ...data, core: { ...data.core, access, audit: [...data.core.audit, ...entries].slice(-AUDIT_CAP) } });
     }
   }

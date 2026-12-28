@@ -4,7 +4,7 @@ import { Button, buttonVariants, GroupedList, GroupedRow } from '../../component
 import { BarbellIcon, CheckCircleIcon, CheckIcon, MealIcon, PlusIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { useDraft } from '../../core/drafts';
-import { fuelTarget, fuelTotals } from '../../core/rules';
+import { fuelTarget, fuelTotals, hasTargets } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, SessionType } from '../../core/types';
 import { planFace, WorkoutCard, workoutFace } from './Card';
@@ -106,7 +106,9 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
       </section>
 
       <GroupedList>
-        <GroupedRow href={href('body', 'fuel')} leading={<MealIcon size={22} />} title={<span className="num">{Math.abs(left).toLocaleString('en-US')} kcal {left < 0 ? 'over' : 'left'}</span>} subtitle={<span className="num">{protein} g protein left</span>} />
+        <GroupedRow href={href('body', 'fuel')} leading={<MealIcon size={22} />}
+          title={hasTargets(data.settings) ? <span className="num">{Math.abs(left).toLocaleString('en-US')} kcal {left < 0 ? 'over' : 'left'}</span> : food.kcal ? <span className="num">{food.kcal.toLocaleString('en-US')} kcal eaten</span> : 'Nothing eaten yet'}
+          subtitle={hasTargets(data.settings) ? <span className="num">{protein} g protein left</span> : food.kcal ? <span className="num">{food.proteinG} g protein</span> : 'Log food'} />
       </GroupedList>
 
       {items.length > 0 && (
@@ -115,7 +117,7 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
         </GroupedList>
       )}
       <div className="body-buttons body-add">
-        <a className={buttonVariants()} href={href('body', 'fuel')}><PlusIcon size={18} />Log food</a>
+        <a className={buttonVariants()} href={href('body', 'fuel', 'log')}><PlusIcon size={18} />Log food</a>
         <a className={buttonVariants()} href={href('body', 'run')}><PlusIcon size={18} />Add a run</a>
       </div>
       {changing && <ChangeSheet key={slotKey(changing.session)} data={data} today={today} session={changing.session} open={changing.open} onClose={() => setChanging({ ...changing, open: false })} />}

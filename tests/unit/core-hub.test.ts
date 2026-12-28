@@ -45,6 +45,6 @@ describe('core-hub agent switches', () => {
 
     const { core } = (await open().load()).data;
     expect(core.access).toEqual({ read: false, write: true });
-    expect(newestFirst(core.audit, 2).map((e) => e.target)).toEqual(['Agent write turned on', 'Agent read turned off']);
+    expect(newestFirst(core.audit, 2).map((e) => e.target)).toEqual(['Agents may change: on', 'Agents may read: off']);
   });
 });

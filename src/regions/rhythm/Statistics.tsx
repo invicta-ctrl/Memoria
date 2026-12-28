@@ -6,6 +6,7 @@ import { habitDay, habitStart } from '../../core/habits';
 import { href, navigate } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import { RepeatIcon } from './icons';
+import { buttonVariants, EmptyState } from '../../components';
 import { count, dayShare, spanText } from './logic';
 import { Arrows, Head } from './parts/Head';
 import { Month, type MonthDay } from './parts/Month';
@@ -47,6 +48,15 @@ export function Statistics({ data, today, habitId }: { data: AppData | null; tod
     }
     return `${shownYear}: ${count(full, 'day')} fully done, ${count(some, 'day')} partly done`;
   };
+
+  if (data && !data.rhythm.habits.length) {
+    return (
+      <div className="screen rhythm" data-area="rhythm">
+        <h1>Rhythm</h1>
+        <EmptyState icon={RepeatIcon} title="Your streaks and months show here once you keep a habit." action={<a className={buttonVariants({ variant: 'primary' })} href={href('rhythm')}>Start a habit</a>} />
+      </div>
+    );
+  }
 
   return (
     <div className="screen rhythm rhythm-stats" data-area="rhythm">

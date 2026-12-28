@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { lead } from '../../src/core/notes';
 import { DeviceAdapter, isAppData, LEGACY_KEY, peekTheme, SCHEMA_VERSION } from '../../src/core/data-adapter';
-import { createSeed } from '../../src/core/seed-data';
+import { createSeed } from '../fixtures/sample';
 import type { AppData, Habit, Note } from '../../src/core/types';
 import { apply, MemoryStorage, MemoryStore, NOW, seed } from './helpers';
 

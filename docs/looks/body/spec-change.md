@@ -1,6 +1,6 @@
 # Proposed change to the specification: Body becomes training and food
 
-**Status: accepted on December 26, 2026. Steps 1 and 2, the data foundation, Today and Train, are built.** Reading screenshots still waits for a server. [SPEC.md](../../../SPEC.md) describes the app as built and takes each step as it lands. The layouts picked so far are in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
+**Status: accepted on December 26, 2026. Steps 1 to 4, the data foundation, Today, Train, Eat and Cook, are built.** Pantry and shopping list became one screen, Kitchen, and prices are only the person's own. Reading screenshots still waits for a server. [SPEC.md](../../../SPEC.md) describes the app as built and takes each step as it lands. The layouts picked so far are in [decisions.md](decisions.md). Drawings: [body.html](body.html) and [shots/](shots/), all with made-up data.
 
 ## Goal
 

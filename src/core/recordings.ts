@@ -87,8 +87,3 @@ export async function deleteRecording(noteId: string): Promise<void> {
   held.delete(noteId);
   await step('readwrite', (store) => { store.delete(noteId); return () => undefined; }).catch(() => undefined);
 }
-
-export async function clearRecordings(): Promise<void> {
-  held.clear();
-  await step('readwrite', (store) => { store.clear(); return () => undefined; });
-}

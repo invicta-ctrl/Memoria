@@ -12,8 +12,8 @@ import './styles/theme.css';
 import './components/components.css';
 import './styles/shell.css';
 
-// The sample data is loaded only when it is needed.
-const adapter = new DeviceAdapter({ store: deviceStore(), seed: async (now) => (await import('./core/seed-data')).createSeed(now) });
+// Loaded only when a database is empty.
+const adapter = new DeviceAdapter({ store: deviceStore(), seed: async (now) => (await import('./core/blank')).blankData(now) });
 
 applyTheme(peekTheme());
 applySolid();
