@@ -1,5 +1,7 @@
 # The studio look: where Earl wants the whole app to go
 
+**2026-12-28: [the glass look](../glass/direction.md) builds on this page and wins where they differ:** the page is a photograph, cards are see-through, numbers are thin.
+
 From Earl, 2026-12-26, with six pictures. It replaces the warm paper look and the game-style Home and profile ([looks/player](../player/direction.md)), and wins over [the redesign contract](../../redesign/contract.md) where they differ. What that direction says about content still holds: few words, no thesis on Home or the profile, real data or an honest empty state, the life bar.
 
 ## Earl's words

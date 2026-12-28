@@ -1,28 +1,22 @@
 /* A reading column: rows and the treemap do not stretch across a wide window. The search height is the box below. */
-.mind-screen { --mind-search-height: 5.5rem; max-width: 48rem; }
+.mind-screen { --mind-search-height: 5.5rem; max-width: 48rem; margin-inline: 0; }
 /* On a wide window the graph's map is as wide as Home, and everything around it keeps the reading width. */
 @media (min-width: 1100px) {
   .mind-screen:has(.mind-graph) { max-width: var(--content-max); }
   .mind-screen:has(.mind-graph) > :not(.tabs, .visually-hidden),
   .mind-screen:has(.mind-graph) > .tabs > [role="tablist"],
   .mind-stack:has(.mind-graph) > :not(.mind-graph),
-  .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; margin-inline: auto; }
-  .mind-screen:has(.mind-graph) > .mind-search { max-width: calc(48rem + 2 * var(--space-2)); }
+  .mind-graph > :not(.mind-graph-stage) { width: 100%; max-width: 48rem; }
 }
 
 /* Focus moved by the keyboard, and search results, stop below the pinned search box. */
 .mind-screen :is(a, button, summary, .mind-results) { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--mind-search-height) + var(--space-2)); }
 
-/* The count and its words share a line, which keeps search near the top. */
-.mind-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-4); }
-.mind-total .hero-note { margin: 0; }
-
-/* The glass is a little wider than the column, so no row shows beside it; the field lines up with the cards. */
+/* As wide as the cards that pass under it. */
 .mind-search {
   position: sticky;
   top: calc(var(--header-height) + env(safe-area-inset-top));
   z-index: 2;
-  margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--glass);
@@ -40,7 +34,7 @@
 .mind-stack, .mind-field { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
 /* The drawing, its legend and its controls are one solid card. */
-.mind-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.mind-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--row); box-shadow: var(--box-shadow); }
 
 .mind-canvas {
   position: relative;
@@ -78,7 +72,7 @@
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border-radius: var(--box-radius);
-  background: var(--box-bg);
+  background: var(--row);
   box-shadow: var(--box-shadow);
   font-weight: 600;
   cursor: pointer;
@@ -101,7 +95,8 @@
   min-height: var(--tap);
   padding: var(--space-2);
   overflow: hidden;
-  border: 2px solid var(--bg);
+  border: 2px solid transparent;
+  background-clip: padding-box;
   border-radius: var(--radius-md);
   background: var(--box-bg);
   color: var(--text);
@@ -114,7 +109,7 @@
 .mind-tile > span:first-child::before { content: ""; display: inline-block; width: 0.625em; height: 0.625em; margin-inline-end: 0.375em; border-radius: 50%; background: var(--pillar); }
 .mind-tile > span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 /* Selected is a thick ring and an underline, so it does not rest on the fill color. */
-.mind-tile[aria-pressed="true"] { background: var(--surface-3); box-shadow: inset 0 0 0 3px var(--text); }
+.mind-tile[aria-pressed="true"] { background: var(--row); box-shadow: inset 0 0 0 3px var(--text); }
 .mind-tile[aria-pressed="true"] > span:first-child { text-decoration: underline; }
 /* Inside the selected ring, so both show. */
 .mind-tile:focus-visible { outline-offset: -8px; }
@@ -123,7 +118,7 @@
 
 /* The graph view. The map and its buttons are one solid card; the rules above stay the brain's. */
 .mind-graph { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.mind-graph-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.mind-graph-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--row); box-shadow: var(--box-shadow); }
 /* graph-view.ts puts the canvas in, sized to this box, and says which touches are the map's. */
 .mind-graph-canvas { position: relative; width: 100%; height: clamp(20rem, 60svh, 36rem); overflow: hidden; user-select: none; }
 .mind-graph-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-top: var(--hairline-width) solid var(--hairline); }
