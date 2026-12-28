@@ -36,9 +36,9 @@ export function AccountPanel() {
           <AddEmail
             salt={account.salt}
             onCancel={() => setEditing(false)}
-            onDone={(email) => {
+            onDone={(email, told) => {
               setEditing(false);
-              setSaved(account.email && account.email !== email ? 'Email saved. Your old address was told.' : 'Email saved.');
+              setSaved(!account.email || account.email === email ? 'Email saved.' : told ? 'Email saved. Your old address was told.' : 'Email saved. Your old address could not be told.');
               setAccount({ ...account, email });
             }}
           />
@@ -51,7 +51,7 @@ export function AccountPanel() {
 }
 
 /** A code is sent to the address, and typing it back with the passphrase saves the address. */
-function AddEmail({ salt, onDone, onCancel }: { salt: string; onDone: (email: string) => void; onCancel: () => void }) {
+function AddEmail({ salt, onDone, onCancel }: { salt: string; onDone: (email: string, told: boolean) => void; onCancel: () => void }) {
   const [passphrase, setPassphrase] = useState('');
   const [email, setAddress] = useState('');
   const [againAt, setAgainAt] = useState<number | null>(null);
@@ -80,7 +80,8 @@ function AddEmail({ salt, onDone, onCancel }: { salt: string; onDone: (email: st
     if (!CODE.test(code)) return setError('Type the 6 digits from the email.');
     if (!passphrase) return setError('Type your passphrase.');
     const tidy = tidyEmail(email);
-    if ((await hold(() => setEmail(tidy, code, passphrase, salt))).ok) onDone(tidy);
+    const answer = await hold(() => setEmail(tidy, code, passphrase, salt));
+    if (answer.ok) onDone(tidy, answer.value.told);
   };
 
   return (

@@ -72,8 +72,11 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await page.getByLabel('New passphrase').fill(PASSPHRASE);
   await look(page);
   await next(page, 'Create my account');
+  await expect(step(page, 'Save your recovery code')).toBeVisible();
+  await look(page);
+  await next(page, 'I saved it');
 
-  // The profile prepared on the server is there already, and no recovery code is asked to be kept.
+  // The profile prepared on the server is there already.
   await expect(step(page, 'About you')).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Prepared');
   await page.getByLabel('Add a picture').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
@@ -165,6 +168,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await page.getByLabel('New passphrase').fill(`${PASSPHRASE} again`);
   await look(page);
   await next(page, 'Save and sign in');
+  await expect(step(page, 'Save your recovery code')).toBeVisible();
+  await next(page, 'I saved it');
   await expect(step(page, 'Focus')).toBeVisible();
   // The other device was signed out with it.
   await phone.reload();

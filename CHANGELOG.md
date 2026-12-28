@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After making an account or setting a new passphrase, the recovery code is always shown, also with email on, so that losing the mailbox does not lock you out. Changing the email address says whether the old one could be told. A sync request that never answers is given up after two minutes and the next one runs. After ten wrong sign-in codes for an address in a day, no more are looked at until the next day; the passphrase and the recovery code still work.
 - Memoria starts empty, like a newly installed app. The made-up sample is gone, also from devices that had it: a copy of everything is kept first, and whatever you added, used or changed in a way the app could see stays. The button in Core that wiped everything is gone. Saved data moves to version 10.
 - Setting up and signing in are one journey with one progress bar and a small drawing of your brain, PC and cloud that moves when touched. Make an account with an email address, a six-digit code and a passphrase; sign in with the passphrase or a code; reset a forgotten passphrase by email. A new account on a phone or tablet asks you to set up the PC first; signing in never waits. The last step asks whether to turn on sync. An account with a username works as before and can add an address in Core. No email is sent until its sender is set on the server.
 - One record too large to sync is held back by itself, and Core names it, while everything else goes on. "Replaced copies" in Core lists what this device set aside, to read, copy, put back or dismiss.
