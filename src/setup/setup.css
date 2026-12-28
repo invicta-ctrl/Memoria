@@ -21,7 +21,7 @@
 @media (prefers-reduced-motion: reduce) { .setup-body { animation: none; } }
 
 /* Stays in reach on a long step. A soft pane behind the button, so that words scrolling under it do not show through. */
-.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-1)); padding: var(--space-3) var(--space-1) calc(var(--safe-bottom) + var(--space-1)); background: linear-gradient(transparent, var(--glass-sheet) 24px); }
+.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-5)); padding: var(--space-5) var(--space-5) calc(var(--safe-bottom) + var(--space-1)); background: linear-gradient(transparent, var(--glass-sheet) 40px); }
 .setup-error { color: var(--danger); }
 .setup-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
@@ -40,3 +40,13 @@
 .setup-areas button:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 .setup-areas button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--tint); }
 .setup-about { min-height: 3rem; }
+
+/* With room around it the column is one glass card in the middle, and what stands in it is a tint. */
+@media (min-width: 768px) and (min-height: 600px) {
+  body:has(.setup) { display: grid; align-items: center; }
+  .setup { width: 100%; min-height: 0; margin-block: var(--space-8); padding: var(--space-6); border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+  .setup :is(.setup-card, .setup-code, .setup-areas button) { background: var(--well); box-shadow: inset 0 0 0 1px var(--card-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .setup .setup-areas button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--tint); }
+  .setup-top:not(:has(*)) { display: none; }
+  .setup-foot { position: static; margin: 0; padding: var(--space-3) 0 0; background: none; }
+}

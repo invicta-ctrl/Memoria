@@ -491,9 +491,11 @@
 .body-yearcard > .ui-ring { align-self: center; }
 .body-yearcard .body-ring b { font-size: 3rem; }
 
-@media (min-width: 700px) {
+@media (min-width: 900px) {
   .body-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .body-pair3d, .body-runner { grid-column: 1 / -1; }
+}
+@media (min-width: 700px) {
   .wcard[data-main] { min-height: 24rem; }
 }
 @media (min-width: 768px) {
