@@ -42,7 +42,8 @@ export interface Ticket { ticket: string }
  * 200 {}. 401 wrong, 429 wait.
  * POST /api/recover { code, key, salt } with the recovery code, or { email, code, key, salt } with an emailed one: 200 { recovery }.
  * PUT /api/email { email, code, key }: a signed-in owner adds or changes the address. The key is the passphrase's, asked
- * for again, because this address can open the account. 200 {}, 401 when either is wrong. The older address is told.
+ * for again, because this address can open the account. 200 { told }, 401 when either is wrong. told: there was an older
+ * address and the notice to it was handed to the email service.
  * The three that sign in set the cookie. With the header X-Memoria-Client: desktop and no browser Origin they set none
  * and answer { token } as well, which the desktop app sends back as Authorization: Bearer.
  */
