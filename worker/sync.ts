@@ -32,8 +32,17 @@ export class Shared {
     sql.all('INSERT OR IGNORE INTO shared_state (key, value) VALUES (?, ?)', 'epoch', epoch);
   }
 
+  /** A PC has completed an exchange: it took the copy, or has all that was in it. */
+  get pcReady(): boolean {
+    return this.get('pc') === '1';
+  }
+
   exchange(request: SyncRequest, now: number = Date.now()): SyncAnswer {
-    return this.sql.atomic(() => this.answer(request, now));
+    return this.sql.atomic(() => {
+      const result = this.answer(request, now);
+      if (request.kind === 'pc' && result.state === 'ok' && (result.applied || (result.head > 0 && !result.more)) && !this.pcReady) this.set('pc', '1');
+      return result;
+    });
   }
 
   private answer({ device, epoch: known, since: seenUpTo, version, push }: SyncRequest, now: number): SyncAnswer {
@@ -141,9 +150,10 @@ function readRow(value: unknown): WireRow | null {
 /** A request's body as it may be trusted, or null. A row that must stay on its device refuses the whole request. */
 export function readRequest(value: unknown): SyncRequest | null {
   if (!isObject(value)) return null;
-  const { device, epoch, since, version, push } = value;
+  const { device, epoch, since, version, kind, push } = value;
   if (!matches(device, DEVICE) || !(epoch === null || matches(epoch, DEVICE)) || !whole(since) || !whole(version)) return null;
-  const request: SyncRequest = { device, epoch, since, version };
+  if (!(kind === undefined || kind === 'pc' || kind === 'phone' || kind === 'tablet')) return null;
+  const request: SyncRequest = { device, epoch, since, version, ...(kind ? { kind } : {}) };
   if (push === undefined) return request;
   if (!isObject(push) || !whole(push.seq) || !Array.isArray(push.rows) || push.rows.length > MAX_PUSH_ROWS) return null;
   const rows = push.rows.map(readRow);

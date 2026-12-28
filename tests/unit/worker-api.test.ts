@@ -1,0 +1,671 @@
+// The Worker's own routes, run as deployed over a stand-in Durable Object: who may ask, what each answers, and that
+// the mock code is no good anywhere but on this machine. No network: Resend is a stubbed fetch.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LIMITS, MOCK_CODE, type DeviceKind } from '../../src/core/account-api';
+import { memory, sqlite } from './helpers';
+
+vi.mock('cloudflare:workers', () => ({
+  DurableObject: class {
+    constructor(public ctx: unknown, public env: unknown) {}
+  },
+}));
+
+// Named in a variable, so that the typecheck does not take the Worker's Cloudflare types into the app's.
+const WORKER = '../../worker/index';
+/** What the tests call on the object itself, to end a session in the middle of one of its steps. */
+interface Door {
+  fetch(request: Request): Promise<Response>;
+  signOut(session: string): void;
+  setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<{ ok: boolean; reason?: string }>;
+  requestCode(use: string, email: string, code: string, client: string, session: string): Promise<{ state: string }>;
+}
+interface Handler { fetch(request: Request, env: object, ctx: object): Promise<Response> }
+const load = (await import(/* @vite-ignore */ WORKER)) as { default: Handler; OwnerObject: new (ctx: object, env: object) => object };
+
+const EMAIL = 'ana@example.com';
+const OTHER = 'eve@example.com';
+const KEY = 'k'.repeat(43);
+const SALT = 's'.repeat(22);
+const HERE = 'http://127.0.0.1:8800';
+const LIVE = 'https://memoria.example.com';
+const LIVE_ENV = { RESEND_API_KEY: 're_made_up', MEMORIA_EMAIL_FROM: 'Memoria <memoria@example.com>' };
+const MOCK_ENV = { MEMORIA_EMAIL_MODE: 'mock' };
+
+interface Sent { to: string[]; subject: string; text: string; from: string }
+let mails: Sent[] = [];
+let headers: Record<string, string>[] = [];
+let answers = 200;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 27, 10) });
+  vi.stubGlobal('WebSocketRequestResponsePair', class {});
+  mails = [];
+  headers = [];
+  answers = 200;
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    expect(url).toBe('https://api.resend.com/emails');
+    mails.push(JSON.parse(init.body as string) as Sent);
+    headers.push(init.headers as Record<string, string>);
+    return new Response('{"id":"made-up"}', { status: answers });
+  }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
+/** From the network address numbered `i`. */
+const from = (i: number) => ({ headers: { 'CF-Connecting-IP': `198.51.100.${i}` } });
+
+interface Ask {
+  body?: unknown;
+  /** null sends none. */
+  origin?: string | null;
+  cookie?: string;
+  headers?: Record<string, string>;
+  method?: string;
+}
+
+/** A Memoria of its own at `base`, with these variables. */
+function memoria(env: Record<string, string> = MOCK_ENV, base = HERE) {
+  const db = sqlite();
+  const ctx = {
+    storage: {
+      kv: memory(),
+      sql: { exec: (query: string, ...values: (string | number | null)[]) => ({ toArray: () => db.all(query, ...values) }) },
+      transactionSync: <T>(work: () => T) => db.atomic(work),
+    },
+    setWebSocketAutoResponse: () => {},
+    getWebSockets: () => [],
+  };
+  const all: Record<string, unknown> = { ...env, ASSETS: { fetch: async () => new Response('page') } };
+  const object = new load.OwnerObject(ctx, all) as Door;
+  all.OWNER = { idFromName: () => 'owner', get: () => object };
+  const waiting: Promise<unknown>[] = [];
+  const running = { waitUntil: (work: Promise<unknown>) => void waiting.push(work) };
+
+  const ask = async (path: string, { body, origin = base, cookie, headers: extra, method = body === undefined ? 'GET' : 'POST' }: Ask = {}) => {
+    const sent = body === undefined ? undefined : JSON.stringify(body);
+    const response = await load.default.fetch(new Request(base + path, {
+      method,
+      headers: {
+        ...(origin === null ? {} : { Origin: origin }),
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(sent === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': String(sent.length) }),
+        ...extra,
+      },
+      ...(sent === undefined ? {} : { body: sent }),
+    }), all, running);
+    await Promise.all(waiting.splice(0));
+    const set = response.headers.getSetCookie();
+    const json = response.headers.get('Content-Type')?.includes('json') ? ((await response.json()) as Record<string, unknown>) : {};
+    return { status: response.status, body: json, retry: Number(response.headers.get('Retry-After') ?? 0), cookie: set.map((c) => c.split(';')[0]).join('; '), response };
+  };
+  const code = (email: string, use: string, more: Ask = {}) => ask('/api/email/code', { body: { email, use }, ...more });
+  const last = () => /code is (\d{6})/.exec(mails.at(-1)?.text ?? '')?.[1] ?? MOCK_CODE;
+  /** Makes the account by emailed code and gives the cookie, a minute later so that another code may be asked for. */
+  const own = async (kind: DeviceKind = 'pc') => {
+    expect((await code(EMAIL, 'create')).status).toBe(200);
+    const { body } = await ask('/api/email/verify', { body: { email: EMAIL, code: last(), use: 'create' } });
+    const made = await ask('/api/account', { body: { email: EMAIL, ticket: body.ticket, key: KEY, salt: SALT, device: { kind, name: 'x' } } });
+    expect(made.status).toBe(200);
+    later(LIMITS.codeAgain);
+    return { cookie: made.cookie, recovery: made.body.recovery as string };
+  };
+  return { ask, code, last, own, kv: ctx.storage.kv, env: all, object };
+}
+
+describe('the mock code', () => {
+  it('works on this machine, and sends nothing', async () => {
+    for (const base of [HERE, 'http://localhost:8800']) {
+      const app = memoria(MOCK_ENV, base);
+      expect((await app.ask('/api/account')).body).toMatchObject({ emailOn: true });
+      expect((await app.code(EMAIL, 'create')).body).toEqual({ state: 'SENT', again: 60 });
+      expect((await app.ask('/api/email/verify', { body: { email: EMAIL, code: MOCK_CODE, use: 'create' } })).status).toBe(200);
+    }
+    expect(mails).toEqual([]);
+  });
+
+  it('is never the code on a real host, whatever the variables say', async () => {
+    const hosts = [LIVE, 'https://memoria.workers.example', 'https://127.0.0.1.example.com', 'https://localhost.example.com', 'http://[::1]:8800'];
+    const variables = [MOCK_ENV, { ...MOCK_ENV, RESEND_API_KEY: '' }, { ...MOCK_ENV, MEMORIA_EMAIL_FROM: LIVE_ENV.MEMORIA_EMAIL_FROM }, { ...MOCK_ENV, ...LIVE_ENV }];
+    // A made code could by chance be the mock one; this makes it another.
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(((array: Uint32Array) => array.fill(7)) as never);
+    for (const base of hosts) {
+      for (const env of variables) {
+        mails = [];
+        const app = memoria(env, base);
+        const asked = await app.code(EMAIL, 'create');
+        expect(asked.status).toBe('RESEND_API_KEY' in env && env.RESEND_API_KEY ? 200 : 501);
+        if (asked.status === 200) expect(app.last()).toBe('000007');
+        const tried = await app.ask('/api/email/verify', { body: { email: EMAIL, code: MOCK_CODE, use: 'create' } });
+        expect(tried.body.ticket).toBeUndefined();
+      }
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('is off on this machine where a key is set, and sends nothing while the mode says mock', async () => {
+    const app = memoria({ ...MOCK_ENV, ...LIVE_ENV });
+    expect((await app.ask('/api/account')).body).toMatchObject({ emailOn: false });
+    expect((await app.code(EMAIL, 'create')).status).toBe(501);
+    expect(mails).toEqual([]);
+  });
+
+  it('is not needed for email to be off: a key without a sender is not enough', async () => {
+    const app = memoria({ RESEND_API_KEY: 're_made_up' }, LIVE);
+    expect((await app.ask('/api/account')).body).toMatchObject({ emailOn: false });
+    expect((await app.code(EMAIL, 'create')).status).toBe(501);
+    expect((await app.ask('/api/email/verify', { body: { email: EMAIL, code: '123456', use: 'create' } })).status).toBe(501);
+    expect((await app.ask('/api/session', { body: { email: EMAIL, code: '123456' } })).status).toBe(501);
+  });
+});
+
+describe('a sent email', () => {
+  it('goes to Resend once, with its own key against doubles, and nothing of it is logged', async () => {
+    const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.code(' ANA@example.com ', 'create');
+    answers = 403;
+    later(60);
+    await app.code(EMAIL, 'create');
+    expect(mails.map((m) => [m.from, m.to])).toEqual([[LIVE_ENV.MEMORIA_EMAIL_FROM, [EMAIL]], [LIVE_ENV.MEMORIA_EMAIL_FROM, [EMAIL]]]);
+    expect(headers[0]).toMatchObject({ Authorization: 'Bearer re_made_up', 'User-Agent': 'memoria' });
+    expect(headers[0]!['Idempotency-Key']).not.toBe(headers[1]!['Idempotency-Key']);
+    for (const log of logged) expect(log).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('that could not go is 503, and still counts', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    answers = 500;
+    expect((await app.code(EMAIL, 'create')).status).toBe(503);
+    expect((await app.code(EMAIL, 'create')).status).toBe(429);
+    vi.mocked(fetch).mockRejectedValueOnce(new DOMException('slow', 'TimeoutError'));
+    later(60);
+    expect((await app.code(EMAIL, 'create')).status).toBe(503);
+    expect(app.kv.get('mail:day')).toMatchObject({ count: 2 });
+  });
+});
+
+describe('codes', () => {
+  const verify = (app: ReturnType<typeof memoria>, code: string, email = EMAIL, more: Ask = {}) => app.ask('/api/email/verify', { body: { email, code, use: 'create' }, ...more });
+  const wrong = (code: string) => (code === '000000' ? '111111' : '000000');
+
+  it('work once, for their own address', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.code(EMAIL, 'create');
+    const code = app.last();
+    expect((await verify(app, code, OTHER)).status).toBe(401);
+    const [one, two] = await Promise.all([verify(app, code), verify(app, code)]);
+    expect([one.status, two.status].sort()).toEqual([200, 401]);
+    expect((await verify(app, code)).status).toBe(401);
+    expect(JSON.stringify([...app.kv.map])).not.toContain(code);
+  });
+
+  it('run out after ten minutes', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.code(EMAIL, 'create');
+    later(LIMITS.codeMinutes * 60);
+    expect((await verify(app, app.last())).status).toBe(401);
+  });
+
+  it('are dead after five wrong tries, and a new one replaces the old', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.code(EMAIL, 'create');
+    const first = app.last();
+    later(60);
+    await app.code(EMAIL, 'create');
+    const code = app.last();
+    if (first !== code) expect((await verify(app, first)).status).toBe(401);
+    // Each from another address, so that the sign-in's own wait stays out of it.
+    for (let i = 0; i < LIMITS.codeTries; i += 1) expect((await verify(app, wrong(code), EMAIL, { headers: { 'CF-Connecting-IP': `203.0.113.${i}` } })).status).toBe(401);
+    expect((await verify(app, code, EMAIL, { headers: { 'CF-Connecting-IP': '203.0.113.200' } })).status).toBe(401);
+  });
+
+  it('count wrong ones with the sign-in’s wrong tries', async () => {
+    const app = memoria();
+    await app.own();
+    for (let i = 0; i < 5; i += 1) await app.ask('/api/session', { body: { email: EMAIL, code: '000000' } });
+    const waited = await app.ask('/api/session', { body: { username: EMAIL, key: KEY } });
+    expect(waited.status).toBe(429);
+    expect(waited.retry).toBeGreaterThan(0);
+  });
+
+  it('may be asked for once a minute and six times a day from one network address', async () => {
+    const app = memoria();
+    expect((await app.code(EMAIL, 'create', from(1))).status).toBe(200);
+    later(59);
+    expect(await app.code(OTHER, 'create', from(1))).toMatchObject({ status: 429, retry: 1 });
+    later(1);
+    for (let i = 1; i < LIMITS.codesADayEach; i += 1) {
+      expect((await app.code(EMAIL, 'create', from(1))).status).toBe(200);
+      later(60);
+    }
+    const full = await app.code(EMAIL, 'create', from(1));
+    expect(full.status).toBe(429);
+    expect(full.retry).toBeGreaterThan(3600);
+    expect((await app.code(EMAIL, 'create', from(2))).status).toBe(200);
+    later(full.retry);
+    expect((await app.code(EMAIL, 'create', from(1))).status).toBe(200);
+  });
+
+  it('stop at the day’s and the month’s emails, also when sending fails', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    answers = 500;
+    const today = () => new Date().toISOString().slice(0, 10);
+    app.kv.put('mail:day', { period: today(), count: LIMITS.emailsADay - 1 });
+    expect((await app.code(EMAIL, 'create')).status).toBe(503);
+    later(60);
+    expect((await app.code(EMAIL, 'create')).status).toBe(429);
+    expect(mails).toHaveLength(1);
+    app.kv.put('mail:day', { period: today(), count: 0 });
+    app.kv.put('mail:month', { period: today().slice(0, 7), count: LIMITS.emailsAMonth });
+    const month = await app.code(EMAIL, 'create');
+    expect(month.status).toBe(429);
+    expect(month.retry).toBeGreaterThan(86_400);
+    expect(mails).toHaveLength(1);
+    later(month.retry);
+    answers = 200;
+    expect((await app.code(EMAIL, 'create')).status).toBe(200);
+  });
+});
+
+describe('the account by email', () => {
+  it('is made once with a ticket that works once, and only with one', async () => {
+    const app = memoria();
+    const account = (more: object) => app.ask('/api/account', { body: { key: KEY, salt: SALT, ...more } });
+    expect((await account({ username: 'ana' })).status).toBe(400);
+    await app.code(EMAIL, 'create');
+    const { body } = await app.ask('/api/email/verify', { body: { email: EMAIL, code: MOCK_CODE, use: 'create' } });
+    expect((await account({ email: OTHER, ticket: body.ticket })).status).toBe(401);
+    later(LIMITS.ticketMinutes * 60);
+    expect((await account({ email: EMAIL, ticket: body.ticket })).status).toBe(401);
+    await app.code(EMAIL, 'create');
+    const fresh = await app.ask('/api/email/verify', { body: { email: EMAIL, code: MOCK_CODE, use: 'create' } });
+    const made = await account({ email: EMAIL, ticket: fresh.body.ticket });
+    expect(made.status).toBe(200);
+    expect((await account({ email: EMAIL, ticket: fresh.body.ticket })).status).toBe(409);
+    later(60);
+    expect((await app.code(OTHER, 'create')).status).toBe(409);
+    expect((await app.ask('/api/account', { cookie: made.cookie })).body).toEqual({ setUp: true, signedIn: true, salt: SALT, username: null, email: EMAIL, pcReady: false, emailOn: true });
+    expect((await app.ask('/api/account')).body).toMatchObject({ username: null, email: null });
+    expect((await app.ask('/api/session', { body: { username: EMAIL.toUpperCase(), key: KEY } })).status).toBe(200);
+    expect((await app.ask('/api/session', { body: { username: '', key: KEY } })).status).toBe(401);
+  });
+
+  it('keeps a username account signing in by name, and gives it an address', async () => {
+    const app = memoria({}, LIVE);
+    const made = await app.ask('/api/account', { body: { username: 'Tester', key: KEY, salt: SALT } });
+    expect(made.status).toBe(200);
+    // The same Memoria, with email switched on later.
+    Object.assign(app.env, LIVE_ENV);
+    const on = app;
+    expect((await on.ask('/api/session', { body: { username: 'tester', key: KEY } })).status).toBe(200);
+    expect((await on.code(EMAIL, 'add')).status).toBe(401);
+    expect((await on.code(EMAIL, 'add', { cookie: made.cookie })).status).toBe(200);
+    const put = (code: string, cookie?: string) => on.ask('/api/email', { method: 'PUT', body: { email: EMAIL, code, key: KEY }, cookie });
+    expect((await put(on.last())).status).toBe(401);
+    expect((await put(on.last() === '000000' ? '111111' : '000000', made.cookie)).status).toBe(401);
+    expect((await put(on.last(), made.cookie)).status).toBe(200);
+    expect((await on.ask('/api/account', { cookie: made.cookie })).body).toMatchObject({ username: 'tester', email: EMAIL });
+    expect((await on.ask('/api/session', { body: { username: EMAIL, key: KEY } })).status).toBe(200);
+    expect((await on.ask('/api/session', { body: { username: 'tester', key: KEY } })).status).toBe(200);
+  });
+
+  it('says nothing about whose address it is', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    mails = [];
+    for (const use of ['signin', 'recover']) {
+      for (const email of [EMAIL, OTHER]) {
+        // A failing sender must not tell them apart either.
+        answers = 500;
+        const asked = await app.code(email, use);
+        expect([asked.status, asked.body]).toEqual([200, { state: 'SENT', again: 60 }]);
+        expect((await app.code(email, use)).status).toBe(429);
+        later(60);
+      }
+    }
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL], [EMAIL]]);
+    expect([...app.kv.map.keys()].filter((k) => k.includes(OTHER))).toEqual([]);
+  });
+
+  it('signs a second device in by code, and recovers by code by signing every other device out', async () => {
+    const app = memoria();
+    const pc = await app.own();
+    await app.code(EMAIL, 'signin');
+    const phone = await app.ask('/api/session', { body: { email: EMAIL, code: MOCK_CODE, device: { kind: 'phone', name: 'x' } } });
+    expect(phone.status).toBe(200);
+    expect((await app.ask('/api/session', { body: { email: EMAIL, code: MOCK_CODE } })).status).toBe(401);
+    later(60);
+    await app.code(EMAIL, 'recover');
+    // A code to sign in is no code to recover.
+    expect((await app.ask('/api/session', { body: { email: EMAIL, code: MOCK_CODE } })).status).toBe(401);
+    const back = await app.ask('/api/recover', { body: { email: EMAIL, code: MOCK_CODE, key: 'n'.repeat(43), salt: SALT } });
+    expect(back.status).toBe(200);
+    expect(back.body.recovery).not.toBe(pc.recovery);
+    for (const cookie of [pc.cookie, phone.cookie]) expect((await app.ask('/api/session', { cookie })).status).toBe(401);
+    expect((await app.ask('/api/session', { cookie: back.cookie })).status).toBe(200);
+  });
+
+  it('tells the owner of new sign-ins, a few a day, never of the first device', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    expect(mails).toHaveLength(1);
+    for (let i = 0; i < 5; i += 1) expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY, device: { kind: 'phone', name: '<b>x</b>' } } })).status).toBe(200);
+    const notices = mails.slice(1);
+    expect(notices).toHaveLength(3);
+    expect(notices[0]!.text).toContain('A phone signed in to your Memoria on 27 December 2026');
+    for (const notice of notices) expect(notice.text).not.toMatch(/<b>|example\.com|127\.0|203\./);
+  });
+
+  it('refuses writes from anywhere else', async () => {
+    const app = memoria();
+    for (const origin of ['https://elsewhere.example.com', 'null', null]) {
+      expect((await app.code(EMAIL, 'create', { origin })).status).toBe(403);
+      expect((await app.ask('/api/email/verify', { body: {}, origin })).status).toBe(403);
+      expect((await app.ask('/api/email', { method: 'PUT', body: {}, origin })).status).toBe(403);
+    }
+  });
+});
+
+describe('the desktop app', () => {
+  const desktop = { 'X-Memoria-Client': 'desktop' };
+  const token = async (app: ReturnType<typeof memoria>, origin: string | null = null) => {
+    const answer = await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin, headers: desktop });
+    expect([answer.status, answer.cookie]).toEqual([200, '']);
+    return answer.body.token as string;
+  };
+
+  it('is given a token and no cookie, and no website is', async () => {
+    const app = memoria();
+    await app.own();
+    for (const origin of [null, 'http://tauri.localhost']) expect(await token(app, origin)).toMatch(/^[\w-]{43}$/);
+    // Only the origin the Windows app really has: not the other schemes, and not the same name on another port.
+    for (const origin of ['tauri://localhost', 'https://tauri.localhost', 'http://tauri.localhost:8080', 'http://localhost:5173']) {
+      expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin, headers: desktop })).status, origin).toBe(403);
+    }
+    const browser = await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, headers: desktop });
+    expect([browser.body.token, browser.cookie.startsWith('__Host-memoria=')]).toEqual([undefined, true]);
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin: 'https://elsewhere.example.com', headers: desktop })).status).toBe(403);
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, origin: null })).status).toBe(403);
+  });
+
+  it('is let in by its token as by a cookie, from no website', async () => {
+    const app = memoria();
+    await app.own();
+    const sent = await token(app);
+    const auth = { Authorization: `Bearer ${sent}` };
+    expect((await app.ask('/api/session', { origin: null, headers: auth })).status).toBe(200);
+    expect((await app.ask('/api/session', { origin: 'http://tauri.localhost', headers: auth })).status).toBe(200);
+    expect((await app.ask('/api/session', { origin: 'tauri://localhost', headers: auth })).status).toBe(403);
+    const sync = { device: 'device-one', epoch: null, since: 0, version: 8 };
+    expect((await app.ask('/api/sync', { body: sync, origin: null, headers: auth })).status).toBe(200);
+    const live = await app.ask('/api/sync/live?device=device-one', { origin: 'https://elsewhere.example.com', headers: { ...auth, Upgrade: 'websocket' } });
+    expect(live.status).toBe(403);
+    for (const origin of ['https://elsewhere.example.com', HERE, 'null']) {
+      expect((await app.ask('/api/session', { origin, headers: auth })).status, origin).toBe(403);
+      expect((await app.ask('/api/sync', { body: sync, origin, headers: auth })).status, origin).toBe(403);
+    }
+    for (const Authorization of ['Bearer ', 'Bearer made-up', `Bearer ${'a'.repeat(43)}`]) {
+      expect((await app.ask('/api/sync', { body: sync, origin: null, headers: { Authorization } })).status).toBe(401);
+    }
+    // With a cookie beside it, the rule for writes is the browser's.
+    expect((await app.ask('/api/sync', { body: sync, origin: null, headers: auth, cookie: 'other=1' })).status).toBe(403);
+    // A page is not served for a token.
+    expect((await app.ask('/', { origin: null, headers: auth })).status).toBe(401);
+    expect((await app.ask('/api/session', { method: 'DELETE', origin: null, headers: auth })).status).toBe(200);
+    expect((await app.ask('/api/session', { origin: null, headers: auth })).status).toBe(401);
+  });
+});
+
+describe('the PC', () => {
+  it('is ready once it has synced, and a phone’s sync does not count', async () => {
+    const app = memoria();
+    const { cookie } = await app.own('phone');
+    const ready = async () => (await app.ask('/api/account')).body.pcReady;
+    const exchange = (kind: string | undefined, push?: object) => app.ask('/api/sync', { cookie, body: { device: 'device-one', epoch: null, since: 0, version: 8, ...(kind ? { kind } : {}), ...(push ? { push } : {}) } });
+    const rows = { seq: 0, rows: [{ c: 'notes', p: 0, v: JSON.stringify({ id: 'note-1' }) }] };
+    expect((await exchange('pc')).status).toBe(200);
+    expect(await ready()).toBe(false);
+    expect((await exchange('phone', rows)).status).toBe(200);
+    await exchange(undefined);
+    expect(await ready()).toBe(false);
+    expect((await exchange('toaster')).status).toBe(400);
+    expect((await exchange('pc')).status).toBe(200);
+    expect(await ready()).toBe(true);
+  });
+});
+
+const hashed = async (text: string) => {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...digest)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+};
+const sessionOf = (cookie: string) => hashed(/__Host-memoria=([^;]+)/.exec(cookie)![1]!);
+const NEW = 'new@example.com';
+const put = (app: ReturnType<typeof memoria>, cookie: string, more: object = {}) => app.ask('/api/email', { method: 'PUT', body: { email: NEW, code: app.last(), key: KEY, ...more }, cookie });
+/** Another device of the owner, signed in with the passphrase. */
+const another = async (app: ReturnType<typeof memoria>) => (await app.ask('/api/session', { body: { username: EMAIL, key: KEY } })).cookie;
+
+describe('changing the address', () => {
+  it('asks for the passphrase again, with one message for whichever is wrong', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { cookie } = await app.own();
+    await app.code(NEW, 'add', { cookie });
+    const code = app.last();
+    const noKey = await put(app, cookie, { code, key: undefined });
+    const badKey = await put(app, cookie, { code, key: 'x'.repeat(43) });
+    const badCode = await put(app, cookie, { code: code === '000000' ? '111111' : '000000' });
+    expect([noKey.status, badKey.status, badCode.status]).toEqual([400, 401, 401]);
+    expect(badKey.body).toEqual(badCode.body);
+    expect((await app.ask('/api/account', { cookie })).body.email).toBe(EMAIL);
+    // Counted like wrong passwords: five, and the sign-in waits.
+    for (let i = 0; i < 3; i += 1) await put(app, cookie, { code, key: 'x'.repeat(43) });
+    expect((await put(app, cookie, { code })).status).toBe(429);
+  });
+
+  it('tells the older address, and not the new one in it', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { cookie } = await app.own();
+    await app.code(NEW, 'add', { cookie });
+    const code = app.last();
+    mails = [];
+    expect((await put(app, cookie, { code })).status).toBe(200);
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL]]);
+    expect(mails[0]!.text).toContain('was changed');
+    expect(mails[0]!.text + mails[0]!.subject).not.toContain(NEW);
+  });
+});
+
+describe('a session that ends meanwhile', () => {
+  it('does not change the address', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    await app.code(NEW, 'add', { cookie });
+    const session = await sessionOf(cookie);
+    const changing = app.object.setEmail(session, NEW, MOCK_CODE, await hashed(KEY), 'x');
+    app.object.signOut(session);
+    expect(await changing).toEqual({ ok: false, reason: 'signed-out' });
+    expect(app.kv.get('account')).toMatchObject({ email: EMAIL });
+  });
+
+  it('gets no code for a new address', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const session = await sessionOf(cookie);
+    const asking = app.object.requestCode('add', NEW, MOCK_CODE, 'x', session);
+    app.object.signOut(session);
+    expect(await asking).toEqual({ state: 'signed-out' });
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('code:'))).toEqual([]);
+  });
+
+  it('does not save the profile', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const session = await sessionOf(cookie);
+    const text = JSON.stringify({ profile: { name: 'Late', groups: [], facts: [] }, confirmed: true });
+    // Signed out while the body is on its way, after the Worker has looked at the session.
+    const body = new ReadableStream({ pull: (to) => { app.object.signOut(session); to.enqueue(new TextEncoder().encode(text)); to.close(); } }, { highWaterMark: 0 });
+    const request = new Request(`${HERE}/api/profile`, { method: 'PUT', body, duplex: 'half', headers: { Origin: HERE, Cookie: cookie, 'Content-Type': 'application/json', 'Content-Length': String(text.length) } } as RequestInit);
+    expect((await load.default.fetch(request, app.env, { waitUntil: () => {} })).status).toBe(401);
+    expect(app.kv.get('profile')).toBeUndefined();
+  });
+
+  it('takes its waiting codes with it, and another session cannot use them', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const other = await another(app);
+    await app.code(NEW, 'add', { cookie });
+    expect((await put(app, other)).status).toBe(401);
+    await app.ask('/api/session', { method: 'DELETE', cookie });
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('code:'))).toEqual([]);
+  });
+
+  it('a recovery and a change of address delete every waiting code and ticket', async () => {
+    const waiting = (app: ReturnType<typeof memoria>) => [...app.kv.map.keys()].filter((k) => k.startsWith('code:') || k.startsWith('ticket:'));
+    const app = memoria();
+    const { cookie, recovery } = await app.own();
+    await app.code(EMAIL, 'signin', from(1));
+    app.kv.put('ticket:left', { email: NEW, until: Date.now() + 60_000 });
+    expect((await app.ask('/api/recover', { body: { code: recovery, key: KEY, salt: SALT } })).status).toBe(200);
+    expect(waiting(app)).toEqual([]);
+    const fresh = await another(app);
+    await app.code(EMAIL, 'recover', from(2));
+    await app.code(NEW, 'add', { cookie: fresh, ...from(3) });
+    expect((await put(app, fresh)).status).toBe(200);
+    expect(waiting(app)).toEqual([]);
+    expect(cookie).not.toBe(fresh);
+  });
+});
+
+describe('a stranger', () => {
+  const sentTo = (email: string) => mails.filter((m) => m.to[0] === email).length;
+
+  it('asking a hundred times from many addresses leaves the owner able to get a code', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    mails = [];
+    for (let i = 0; i < 100; i += 1) await app.code(i % 2 ? EMAIL : OTHER, 'signin', from(i));
+    // One email to the owner for the whole burst, and the owner is not made to wait on another connection.
+    expect(sentTo(EMAIL)).toBe(1);
+    expect((await app.code(EMAIL, 'signin', from(200))).status).toBe(200);
+    later(60);
+    expect((await app.code(EMAIL, 'signin', from(200))).status).toBe(200);
+    expect(sentTo(EMAIL)).toBe(2);
+    expect(mails).toHaveLength(2);
+  });
+
+  it('asking about other addresses uses up none of the owner’s codes', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    mails = [];
+    for (let i = 0; i < 100; i += 1) {
+      await app.code(`someone${i}@example.com`, 'signin', from(i));
+      later(1);
+    }
+    expect((await app.code(EMAIL, 'signin', from(200))).status).toBe(200);
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL]]);
+  });
+
+  it('who spends the day’s codes leaves some for a new address, and the answers say nothing', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { cookie } = await app.own();
+    mails = [];
+    const answers: unknown[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      const asked = await app.code(EMAIL, 'signin', from(i));
+      answers.push([asked.status, asked.body]);
+      later(60);
+    }
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
+    const other = await app.code(OTHER, 'signin', from(100));
+    expect([other.status, other.body]).toEqual(answers[0]);
+    // The day's codes, less what making the account took and what is kept back.
+    expect(sentTo(EMAIL)).toBe(LIMITS.codesADay - 1 - 4);
+    expect((await app.code(NEW, 'add', { cookie, ...from(101) })).status).toBe(200);
+    expect(sentTo(NEW)).toBe(1);
+    // The passphrase is not held up by any of it.
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY } })).status).toBe(200);
+  });
+});
+
+describe('a flood from many addresses', () => {
+  /** Every row written, deleted or listed, as the free plan counts them. */
+  function counting(app: ReturnType<typeof memoria>) {
+    const used = { written: 0, listed: 0 };
+    const { put: write, delete: drop, list } = app.kv;
+    Object.assign(app.kv, {
+      put: (key: string, value: unknown) => (used.written++, write(key, value)),
+      delete: (key: string) => (used.written++, drop(key)),
+      list: (options: { prefix: string }) => {
+        const rows = [...list(options)];
+        used.listed += rows.length;
+        return rows;
+      },
+    });
+    return used;
+  }
+  const at = (i: number) => ({ headers: { 'CF-Connecting-IP': `10.${i >> 16}.${(i >> 8) & 255}.${i & 255}` } });
+
+  it('writes and lists only a bounded number of rows, and leaves the owner the passphrase and a new address', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const used = counting(app);
+    for (let i = 0; i < 10_000; i += 1) {
+      await app.code(`someone${i}@example.com`, 'signin', at(i));
+      await app.ask('/api/session', { body: { username: EMAIL, key: 'x'.repeat(43) }, ...at(i) });
+    }
+    expect(used.written).toBeLessThan(1_500);
+    expect(used.listed).toBeLessThan(1_000);
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked'))).toHaveLength(302);
+    // Past the day's rows, a new connection leaves nothing behind, and a refused request writes nothing.
+    const before = used.written;
+    for (let i = 0; i < 100; i += 1) {
+      expect((await app.code(OTHER, 'signin', at(20_000 + i))).status).toBe(200);
+      expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(20_000 + i) })).status).toBe(429);
+    }
+    expect(used.written).toBe(before);
+    // A signed-in owner can still have a code for a new address, from a connection never seen before.
+    expect((await app.code('new@example.com', 'add', { cookie, ...at(30_000) })).status).toBe(200);
+    expect(app.kv.map.has('code:add:new@example.com')).toBe(true);
+    later(3600);
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY }, ...at(30_001) })).status).toBe(200);
+  }, 60_000);
+
+  it('leaves the owner, on a connection never seen before, a sign-in code at the first try', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    await app.own();
+    const used = counting(app);
+    mails = [];
+    for (let i = 0; i < 10_000; i += 1) expect((await app.code(`someone${i}@example.com`, 'signin', at(i))).status).toBe(200);
+    expect((await app.code(EMAIL, 'signin', at(50_000))).status).toBe(200);
+    expect(mails.map((m) => m.to)).toEqual([[EMAIL]]);
+    expect(used.written).toBeLessThan(1_000);
+  }, 60_000);
+
+  it('counts a new IPv6 connection by its /48', async () => {
+    const app = memoria();
+    const v6 = (i: number) => ({ headers: { 'CF-Connecting-IP': `2001:db8:1:${i.toString(16)}::1` } });
+    for (let i = 0; i < LIMITS.codesADayEach; i += 1) {
+      expect((await app.code(EMAIL, 'create', v6(i))).status).toBe(200);
+      later(60);
+    }
+    expect((await app.code(EMAIL, 'create', v6(100))).status).toBe(429);
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:'))).toEqual(['asked:2001:db8:1']);
+    expect((await app.code(EMAIL, 'create', { headers: { 'CF-Connecting-IP': '2001:db8:2::1' } })).status).toBe(200);
+  });
+
+  it('cleans old rows once a day, not on every request', async () => {
+    const app = memoria();
+    for (let i = 0; i < 20; i += 1) await app.code(EMAIL, 'signin', at(i));
+    later(86_400);
+    const used = counting(app);
+    await app.code(EMAIL, 'signin', at(100));
+    expect([...app.kv.map.keys()].filter((k) => k.startsWith('asked:'))).toHaveLength(1);
+    const listed = used.listed;
+    for (let i = 101; i < 120; i += 1) await app.code(EMAIL, 'signin', at(i));
+    expect(used.listed).toBe(listed);
+  });
+});

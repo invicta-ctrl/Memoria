@@ -1,19 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { hashPassword, passwordProblem, usernameProblem } from '../../src/core/account';
 import { asPerson, parseProfileFile, readProfile, sameProfile } from '../../src/core/profile';
-import { addressOf, LIMITS, Owner, SESSION_DAYS, type Store } from '../../worker/owner';
-import { seed } from './helpers';
+import { addressOf, LIMITS, Owner, SESSION_DAYS } from '../../worker/owner';
+import { memory, seed } from './helpers';
 
-const memory = (): Store & { map: Map<string, unknown> } => {
-  const map = new Map<string, unknown>();
-  return {
-    map,
-    get: <T>(key: string) => map.get(key) as T | undefined,
-    put: (key, value) => void map.set(key, value),
-    delete: (key) => map.delete(key),
-    list: <T>({ prefix }: { prefix: string }) => [...map].filter(([key]) => key.startsWith(prefix)) as [string, T][],
-  };
-};
 const key = { salt: 'salt', keyHash: 'right', recoveryHash: 'code' };
 const DAY = 86_400_000;
 
@@ -31,7 +21,7 @@ describe('the one account', () => {
   it('can be created once', () => {
     expect(owner.create('eve', { ...key, keyHash: 'hers' }, 'hers')).toEqual({ ok: false, reason: 'exists' });
     expect(owner.isSignedIn('hers')).toBe(false);
-    expect(owner.account).toEqual({ username: 'ana', salt: 'salt' });
+    expect(owner.account).toEqual({ username: 'ana', email: null, salt: 'salt' });
   });
 
   it('keeps a device signed in for a month, until it signs out', () => {
