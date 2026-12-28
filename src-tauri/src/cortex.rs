@@ -2,10 +2,11 @@ use serde::Serialize;
 use serde_json::Value;
 use std::env;
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -43,68 +44,49 @@ pub struct CortexStatus {
     pub reason: Option<String>,
 }
 
-/// Resolves the Cortex CLI entrypoint without hardcoded personal user paths.
-fn resolve_cli_path(configured: &Option<PathBuf>) -> Option<PathBuf> {
-    if let Some(p) = configured {
-        if p.is_file() {
-            return Some(p.clone());
-        }
+/// The only file names a Cortex CLI goes by (the contract runs `node .../cli.js ipc` or `cortex ipc`).
+const CLI_NAMES: [&str; 3] = ["cortex.exe", "cortex.cmd", "cli.js"];
+
+/// A path is used only when it is a file of the right name on a drive of this PC. Network shares and device
+/// paths are refused before anything touches them; a mapped drive or a link to one is refused once resolved.
+fn check_cli_path(path: &Path) -> Result<PathBuf, String> {
+    let text = path.to_str().ok_or("That path could not be read.")?.as_bytes();
+    if !(text.len() > 3 && text[0].is_ascii_alphabetic() && text[1] == b':' && matches!(text[2], b'\\' | b'/')) {
+        return Err("Choose a file on a drive of this PC, not a network or device path.".to_string());
     }
-    if let Ok(from_env) = env::var("ASTRAL_CORTEX_CLI") {
-        let candidate = PathBuf::from(from_env.trim());
-        if candidate.is_file() {
-            return Some(candidate);
-        }
+    let named = |p: &Path| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| CLI_NAMES.iter().any(|w| n.eq_ignore_ascii_case(w)));
+    let real = path.canonicalize().map_err(|_| "That file is not there.".to_string())?;
+    let local = matches!(real.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::VerbatimDisk(_) | Prefix::Disk(_)));
+    if !local {
+        return Err("Choose a file on a drive of this PC, not a network or device path.".to_string());
     }
-    if let Ok(path_var) = env::var("PATH") {
-        let names: &[&str] = if cfg!(windows) {
-            &["cortex.cmd", "cortex.exe", "cortex"]
-        } else {
-            &["cortex"]
-        };
-        for dir in env::split_paths(&path_var) {
-            for name in names {
-                let candidate = dir.join(name);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
-        }
+    if !named(path) || !named(&real) || !real.is_file() {
+        return Err("That is not the Cortex CLI. It is cortex.exe, cortex.cmd or cli.js.".to_string());
     }
-    None
+    Ok(path.to_path_buf())
 }
 
-fn is_allowed_cli_extension(path: &Path) -> bool {
-    match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
-        Some(ext) => matches!(ext.as_str(), "js" | "mjs" | "cjs" | "exe" | "cmd"),
-        None => !cfg!(windows),
-    }
+/// The file the person chose, then ASTRAL_CORTEX_CLI, then PATH. The page names none of them.
+fn resolve_cli_path(configured: &Option<PathBuf>) -> Option<PathBuf> {
+    let from_env = env::var("ASTRAL_CORTEX_CLI").ok().map(|p| PathBuf::from(p.trim()));
+    let on_path = env::var_os("PATH")
+        .into_iter()
+        .flat_map(|dirs| env::split_paths(&dirs).collect::<Vec<_>>())
+        .flat_map(|dir| [dir.join("cortex.cmd"), dir.join("cortex.exe")]);
+    configured.clone().into_iter().chain(from_env).chain(on_path).find_map(|p| check_cli_path(&p).ok())
 }
 
 fn spawn_cortex(cli_path: &Path) -> Result<CortexProcess, String> {
-    if !cli_path.is_file() || !is_allowed_cli_extension(cli_path) {
-        return Err("Cortex CLI path is invalid or unsupported".to_string());
-    }
-
-    let ext = cli_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-
-    let mut cmd = if matches!(ext.as_str(), "js" | "mjs" | "cjs") {
+    let is_script = cli_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("js"));
+    let mut cmd = if is_script {
         let mut c = Command::new("node");
-        c.arg(cli_path).arg("ipc");
+        c.arg(cli_path);
         c
     } else {
-        let mut c = Command::new(cli_path);
-        c.arg("ipc");
-        c
+        Command::new(cli_path)
     };
-
-    cmd.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+    // The one argument is fixed; nothing the page sends reaches a command line.
+    cmd.arg("ipc").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
 
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -137,7 +119,7 @@ fn stop_process(state: &mut CortexBridgeState) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cortex_status(state: State<'_, CortexState>) -> Result<CortexStatus, String> {
     let mut guard = state.0.lock().map_err(|_| "Cortex state lock poisoned".to_string())?;
     if let Some(proc) = guard.process.as_mut() {
@@ -168,33 +150,35 @@ pub fn cortex_status(state: State<'_, CortexState>) -> Result<CortexStatus, Stri
     })
 }
 
-#[tauri::command]
-pub fn cortex_set_cli_path(path: String, state: State<'_, CortexState>) -> Result<CortexStatus, String> {
-    let trimmed = path.trim();
+/// The person picks the file in Windows' own dialog. The page can only ask for the dialog.
+#[tauri::command(async)]
+pub fn cortex_choose_cli(app: AppHandle, state: State<'_, CortexState>) -> Result<CortexStatus, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose the Cortex CLI (cortex.exe, cortex.cmd or cli.js)")
+        .add_filter("Cortex CLI", &["exe", "cmd", "js"])
+        .blocking_pick_file();
+    let chosen = match picked {
+        Some(file) => Some(check_cli_path(&file.into_path().map_err(|e| e.to_string())?)?),
+        None => None,
+    };
     let mut guard = state.0.lock().map_err(|_| "Cortex state lock poisoned".to_string())?;
-    stop_process(&mut guard);
-
-    if trimmed.is_empty() {
-        guard.configured_path = None;
-    } else {
-        let candidate = PathBuf::from(trimmed);
-        if !candidate.is_file() || !is_allowed_cli_extension(&candidate) {
-            return Err("Configured Cortex CLI path does not point to a valid CLI file".to_string());
-        }
-        guard.configured_path = Some(candidate);
+    if chosen.is_some() {
+        stop_process(&mut guard);
+        guard.configured_path = chosen;
     }
-
     let resolved = resolve_cli_path(&guard.configured_path);
     Ok(CortexStatus {
         available: resolved.is_some(),
-        running: false,
+        running: guard.process.is_some(),
         cli_path: resolved.map(|p| p.to_string_lossy().into_owned()),
         reason: None,
     })
 }
 
 /// Sends one newline-delimited JSON-RPC 2.0 request over stdio to `cortex ipc` (zero TCP ports).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cortex_request(request: Value, state: State<'_, CortexState>) -> Result<Value, String> {
     let mut guard = state.0.lock().map_err(|_| "Cortex state lock poisoned".to_string())?;
 
@@ -231,5 +215,33 @@ pub fn cortex_request(request: Value, state: State<'_, CortexState>) -> Result<V
             stop_process(&mut guard);
             Err(format!("Failed reading from Cortex IPC stdio: {err}"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_device_and_relative_paths_are_refused_without_being_touched() {
+        for path in [r"\\server\share\cortex.exe", "//server/share/cortex.cmd", r"\\?\C:\cortex.exe", r"\\.\pipe\cortex.exe", "cortex.exe", r"..\cortex.cmd", r"C:cortex.exe"] {
+            let refused = check_cli_path(Path::new(path)).unwrap_err();
+            assert!(refused.contains("network or device"), "{path}: {refused}");
+        }
+    }
+
+    #[test]
+    fn only_the_cortex_cli_by_name_is_taken() {
+        let dir = env::temp_dir().join(format!("memoria-cli-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["cortex.cmd", "cli.js", "calc.exe", "cortex.ps1"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        assert!(check_cli_path(&dir.join("cortex.cmd")).is_ok());
+        assert!(check_cli_path(&dir.join("cli.js")).is_ok());
+        assert!(check_cli_path(&dir.join("calc.exe")).is_err());
+        assert!(check_cli_path(&dir.join("cortex.ps1")).is_err());
+        assert!(check_cli_path(&dir.join("cortex.exe")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

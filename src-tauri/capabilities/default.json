@@ -1,10 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege capabilities for Memoria Windows desktop shell",
+  "description": "The page may call Memoria's own commands and nothing of Tauri's",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "updater:default"
+    "allow-api-request",
+    "allow-update-check",
+    "allow-update-install",
+    "allow-cortex-status",
+    "allow-cortex-choose-cli",
+    "allow-cortex-request",
+    "allow-set-tray-status"
   ]
 }

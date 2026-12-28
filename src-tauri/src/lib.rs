@@ -1,5 +1,7 @@
 mod auth;
 mod cortex;
+mod net;
+mod update;
 
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
@@ -38,9 +40,23 @@ fn toggle_main_window(app: &tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        // The page's requests to /api, and nothing else, go through Rust.
+        .plugin(tauri::plugin::Builder::<Wry>::new("memoria-api").js_init_script(include_str!("bridge.js").to_string()).build())
+        .manage(update::Pending::default())
         .manage(cortex::CortexState::default())
         .manage(TrayStatusState(Mutex::new(None)))
         .setup(|app| {
+            let service = format!("{}.desktop", app.config().identifier);
+            let vault = auth::CredentialManager(service);
+            // The window is made here, so that a PC with no sign-in opens on the sign-in page, as the server does it on the web.
+            let mut window = app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
+            if auth::Vault::get(&vault).is_none() {
+                window.url = tauri::WebviewUrl::App("signin.html".into());
+            }
+            app.manage(net::Api::new(net::server(), Box::new(vault)));
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
+
             let status_item = MenuItem::with_id(app, "status", "PC: Checking...", false, None::<&str>)?;
             let toggle_item = MenuItem::with_id(app, "toggle", "Show / Hide Memoria", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Memoria", true, None::<&str>)?;
@@ -77,11 +93,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            auth::auth_get_token,
-            auth::auth_set_token,
-            auth::auth_clear_token,
+            net::api_request,
+            update::update_check,
+            update::update_install,
             cortex::cortex_status,
-            cortex::cortex_set_cli_path,
+            cortex::cortex_choose_cli,
             cortex::cortex_request,
             set_tray_status,
         ])

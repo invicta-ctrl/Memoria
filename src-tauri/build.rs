@@ -32,5 +32,7 @@ fn ensure_windows_ico() {
 
 fn main() {
     ensure_windows_ico();
-    tauri_build::build();
+    // Naming the commands makes each one need a permission in capabilities/default.json.
+    let commands = &["api_request", "update_check", "update_install", "cortex_status", "cortex_choose_cli", "cortex_request", "set_tray_status"];
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands))).expect("tauri build");
 }
