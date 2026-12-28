@@ -10,7 +10,7 @@ import { assemble, identity } from '../../src/core/rows';
 import { kawingActiveCount } from '../../src/core/rules';
 import { createSeed } from '../../src/core/seed-data';
 import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
-import { advance, dataOf, join, outgoing, round, type Exchange } from '../../src/core/sync';
+import { advance, dataOf, holdBack, join, outgoing, round, type Exchange } from '../../src/core/sync';
 import type { AppData, Note, Person } from '../../src/core/types';
 import { readRequest, Shared } from '../../worker/sync';
 import { MemoryStore, NOW, sqlite } from './helpers';
@@ -117,8 +117,8 @@ async function level(hub: Hub, ...devices: Device[]): Promise<AppData> {
   const layout = hub.layout();
   for (const d of devices) {
     const held = await d.held();
-    // With the folding of topics into people undone, which is what outgoing() does.
-    expect(outgoing(layout, held.layout)).toEqual([]);
+    // With the folding of topics into people undone, which is what outgoing() does. What is paused differs by design.
+    expect(holdBack(outgoing(layout, held.layout), layout, held.record!.paused).send).toEqual([]);
     expect(held.record!.outbox).toEqual([]);
     expect(isAppData(held.data)).toBe(true);
     // What is saved is what is shown.
@@ -148,6 +148,19 @@ const counted = (data: AppData, text: string) => words(data).filter((w) => w ===
 const task = (data: AppData, id: string) => data.focus.tasks.find((t) => t.id === id);
 const titled = (data: AppData, title: string) => data.focus.tasks.filter((t) => t.title === title);
 const aside = (d: Device, reason: string) => d.store.asides.filter((a) => a.reason === reason).map((a) => a.text).join('\n');
+
+/** Runs `during` while the first request that matches is on its way. */
+const meanwhile = (hub: Hub, matches: (request: SyncRequest) => boolean, during: () => Promise<unknown>): Exchange => {
+  let done = false;
+  return async (request) => {
+    const answer = await hub.exchange(request);
+    if (!done && matches(request)) {
+      done = true;
+      await during();
+    }
+    return answer;
+  };
+};
 
 /** Two devices that have joined one shared copy. */
 async function pair(options: Options = {}) {
@@ -584,19 +597,6 @@ describe('when the way is cut', () => {
     for (const text of ['in the second tab', 'after it joined']) expect(counted(shared, text)).toBe(1);
   });
 
-  /** Runs `during` while the first request that matches is on its way. */
-  const meanwhile = (hub: Hub, matches: (request: SyncRequest) => boolean, during: () => Promise<unknown>): Exchange => {
-    let done = false;
-    return async (request) => {
-      const answer = await hub.exchange(request);
-      if (!done && matches(request)) {
-        done = true;
-        await during();
-      }
-      return answer;
-    };
-  };
-
   it('sends a change made while a round was under way', async () => {
     const { hub, one, two } = await pair();
     await one.run(note('first'));
@@ -884,6 +884,201 @@ describe('people', () => {
   });
 });
 
+/* What is too large to share */
+
+/** Under the limit in characters and over it in bytes. */
+const BIG = 'é'.repeat(760_000);
+const big = (text: string) => `${text} ${BIG}`;
+const sentText = (hub: Hub) => hub.requests.flatMap((r) => r.push?.rows ?? []).map((r) => r.v ?? '').join('\n');
+const paused = async (d: Device) => (await d.held()).record!.paused ?? [];
+
+describe('a record over the limit', () => {
+  it('waits alone, while everything else goes', async () => {
+    const { hub, one, two } = await pair();
+    const id = await one.run(note(big('too long to share')));
+    await one.run(note('short and shared'));
+    await one.run(retitle('task-steel-1', 'Shared too'));
+    expect(await one.sync()).toMatchObject({ ok: true, paused: [`too long to share ${'é'.repeat(21)}…`] });
+    expect((await one.held()).record!.outbox).toEqual([]);
+    expect(await paused(one)).toMatchObject([{ c: 'notes', id }]);
+    await two.sync();
+    expect(words(await two.data())).toContain('short and shared');
+    expect(task(await two.data(), 'task-steel-1')!.title).toBe('Shared too');
+    // Its line in the memory stream is shared, as any small record is; the note itself is not.
+    expect(sentText(hub)).not.toContain('é'.repeat(1000));
+    await level(hub, one, two);
+  });
+
+  it('is kept over a reload, another device’s changes and a server that lost everything', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(note(big('mine to keep')));
+    await one.sync();
+    one.reopen();
+    await two.run(note('from the other'));
+    await two.sync();
+    await one.run(note('while behind'));
+    await one.sync();
+    expect(counted(await one.data(), big('mine to keep'))).toBe(1);
+    hub.empty();
+    await two.sync();
+    await one.sync();
+    expect(counted(await one.data(), big('mine to keep'))).toBe(1);
+    expect(words(await one.data())).toEqual(expect.arrayContaining(['from the other', 'while behind']));
+    expect(await paused(one)).toHaveLength(1);
+    await level(hub, one, two);
+  });
+
+  it('is never taken for removed, and goes once it is small again', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(retitle('task-steel-1', big('grown')));
+    await one.sync();
+    await two.sync();
+    // The others keep it as they had it.
+    expect(task(await two.data(), 'task-steel-1')!.title).toBe(task(createSeed(NOW), 'task-steel-1')!.title);
+    await two.run(addTask('pushes the copy on'));
+    await two.sync();
+    await one.sync();
+    expect(task(await one.data(), 'task-steel-1')!.title).toBe(big('grown'));
+    expect(sentText(hub)).not.toContain('grown');
+    await one.run(retitle('task-steel-1', 'Small again'));
+    expect(await one.sync()).toEqual({ ok: true, waiting: 0, lost: 0 });
+    expect(await paused(one)).toEqual([]);
+    const shared = await level(hub, one, two);
+    expect(task(shared, 'task-steel-1')!.title).toBe('Small again');
+    expect(titled(shared, 'pushes the copy on')).toHaveLength(1);
+  });
+
+  it('follows the clash rules where another device changed it too', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(retitle('task-steel-1', big('mine')));
+    await one.sync();
+    // Another field there: both stay.
+    await two.run({ type: 'task.update', taskId: 'task-steel-1', patch: { status: 'parked' } });
+    await two.sync();
+    await one.sync();
+    expect(task(await one.data(), 'task-steel-1')).toMatchObject({ title: big('mine'), status: 'parked' });
+    // The same field, later there: theirs stands, mine is copied aside.
+    await two.run(retitle('task-steel-1', 'Theirs, later'));
+    await two.sync();
+    await one.sync();
+    expect(task(await one.data(), 'task-steel-1')!.title).toBe('Theirs, later');
+    expect(aside(one, 'conflict')).toContain('mine é');
+    expect(await paused(one)).toEqual([]);
+    // Later here: mine stays.
+    await two.run(retitle('task-steel-1', 'Theirs, earlier'));
+    await one.run(retitle('task-steel-1', big('mine, later')));
+    await two.sync();
+    await one.sync();
+    expect(task(await one.data(), 'task-steel-1')!.title).toBe(big('mine, later'));
+    await level(hub, one, two);
+  });
+
+  it('keeps the thoughts both added to one note', async () => {
+    const { hub, one, two } = await pair();
+    const id = await one.run(note('a note of both'));
+    await level(hub, one, two);
+    await one.run({ type: 'note.addThought', noteId: id, text: big('long thought') });
+    await one.sync();
+    await two.run({ type: 'note.addThought', noteId: id, text: 'their thought' });
+    await two.sync();
+    await one.sync();
+    const held = (await one.data()).notes.find((n) => n.id === id)!;
+    expect(held.blocks.map((b) => b.text)).toEqual(['a note of both', big('long thought'), 'their thought']);
+    await level(hub, one, two);
+  });
+
+  it('goes when another device deletes it, with a copy kept', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(retitle('task-steel-1', big('doomed')));
+    await one.sync();
+    await two.run({ type: 'task.remove', taskId: 'task-steel-1' });
+    await two.sync();
+    await one.sync();
+    expect(task(await one.data(), 'task-steel-1')).toBeUndefined();
+    expect(aside(one, 'conflict')).toContain('doomed é');
+    expect(await paused(one)).toEqual([]);
+    await level(hub, one, two);
+  });
+
+  it('can be deleted here like any other', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(retitle('task-steel-1', big('mine to delete')));
+    await one.sync();
+    await one.run({ type: 'task.remove', taskId: 'task-steel-1' });
+    await one.sync();
+    await two.sync();
+    expect(task(await two.data(), 'task-steel-1')).toBeUndefined();
+    await level(hub, one, two);
+  });
+
+  it('is kept when saved while the device is joining, for the first time and again', async () => {
+    const hub = server();
+    const one = device(hub);
+    await one.run(note('there before'));
+    await one.sync();
+    const two = device(hub);
+    await two.run(note('of its own'));
+    await two.sync(meanwhile(hub, (r) => !!r.push, () => two.run(note(big('saved while joining')))));
+    expect(counted(await two.data(), big('saved while joining'))).toBe(1);
+    hub.empty();
+    await two.sync(meanwhile(hub, (r) => !!r.push, () => two.run(note(big('and again')))));
+    expect(counted(await two.data(), big('saved while joining'))).toBe(1);
+    expect(counted(await two.data(), big('and again'))).toBe(1);
+    expect(sentText(hub)).not.toContain('é'.repeat(1000));
+    expect(words(hub.data())).toContain('of its own');
+  });
+
+  it('that was there before joining is not sent by it', async () => {
+    const hub = server();
+    const [one, two] = [device(hub), device(hub)];
+    await one.sync();
+    await two.run(note(big('from before')));
+    await two.run(note('small from before'));
+    expect(await two.sync()).toMatchObject({ ok: true });
+    await one.sync();
+    expect(words(await one.data())).toContain('small from before');
+    expect(counted(await two.data(), big('from before'))).toBe(1);
+    expect(await paused(two)).toHaveLength(1);
+    await level(hub, one, two);
+  });
+
+  it('is not doubled or lost when the answer to the rest is lost', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(note(big('long one')));
+    await one.run({ type: 'habit.add', habitId: 'habit-water', by: 1 });
+    const logs = plain((await one.data()).rhythm.logs);
+    loseNextTaken(hub);
+    await expect(one.sync()).rejects.toThrow('lost');
+    await two.run(note('meanwhile'));
+    await two.sync();
+    await one.sync();
+    expect((await one.data()).rhythm.logs).toEqual(logs);
+    expect(counted(await one.data(), big('long one'))).toBe(1);
+    await level(hub, one, two);
+  });
+
+  it('that the server cannot read is found by halving, and the rest still go', async () => {
+    const { hub, one, two } = await pair();
+    const refusing = (async (request) => {
+      if (request.push?.rows.some((r) => r.c === 'notes' && r.v?.includes('cannot read this'))) throw Object.assign(new Error('400'), { unreadable: true });
+      return hub.exchange(request);
+    }) as Exchange;
+    for (const text of ['one', 'two', 'we cannot read this', 'three']) await one.run(note(text));
+    expect(await one.sync(refusing)).toMatchObject({ ok: true, paused: ['we cannot read this'] });
+    await two.sync();
+    expect(words(await two.data())).toEqual(expect.arrayContaining(['one', 'two', 'three']));
+    expect(words(await two.data())).not.toContain('we cannot read this');
+    // A server that refuses everything is not one bad row.
+    await one.run(note('four'));
+    const all = (async (request) => {
+      if (request.push) throw Object.assign(new Error('400'), { unreadable: true });
+      return hub.exchange(request);
+    }) as Exchange;
+    await expect(one.sync(all)).rejects.toThrow('400');
+    expect((await one.held()).record!.outbox).toHaveLength(1);
+  });
+});
+
 /* Three devices, at random */
 
 /** The same seed gives the same run. */
@@ -967,6 +1162,17 @@ async function play(seed: number, steps: number) {
       () => run({ type: 'workout.remove', sessionId: pick(data.body.sessions)?.id ?? 'none' }),
       () => run({ type: 'fuel.setIntensity', intensity: pick(['rest', 'moderate', 'heavy'])! }),
       () => run({ type: 'topic.rename', topicId: pick(data.topics)?.id ?? 'none', name: `Renamed ${roll(5)}` }),
+      // Now and then something too large to share: a new note, a thought on any note, and a task's title, which may shrink again.
+      async () => {
+        if (roll(6)) return;
+        const result = await run(note(`${text} ${BIG}`));
+        if (result.ok) captured.push(`${text} ${BIG}`);
+      },
+      async () => {
+        if (!roll(6) && (await run({ type: 'note.addThought', noteId, text: `${text} ${BIG}` })).ok) captured.push(`${text} ${BIG}`);
+      },
+      // Only once joined: before that, a sample task that was changed comes back on joining, however large.
+      async () => roll(4) === 0 && !!d.store.sync && run(retitle(taskId, roll(2) ? `${text} ${BIG}` : text)),
       async () => roll(5) === 0 && run({ type: 'person.save', person: { type: 'person', tags: ['person'], name: `Topic ${roll(4)}`, groups: [], private: true, ring: 'friend', facts: [] } }),
     ];
     // A quarter of the time a note, the rest anything.
@@ -977,19 +1183,31 @@ async function play(seed: number, steps: number) {
 
   hub.lose = null;
   const shared = await level(hub, ...devices);
+  /** The words of notes that a device keeps to itself for their size, which the others need not have. */
+  const kept = new Set<string>();
+  const heldBack = new Set<string>();
   for (const d of devices) {
     const data = await d.data();
-    expect(kawingActiveCount(data)).toBeLessThanOrEqual(4);
-    for (const text of captured) {
-      const found = counted(data, text);
-      if (undone.has(text)) expect(found).toBeLessThanOrEqual(1);
-      else expect({ text, found }).toEqual({ text, found: 1 });
-    }
+    const paused = new Set((await d.held()).record!.paused?.map((w) => w.id));
+    for (const id of paused) heldBack.add(id);
+    for (const n of data.notes) if (paused.has(n.id)) for (const block of n.blocks) kept.add(block.text);
   }
+  const everyDevice = await Promise.all(devices.map((d) => d.data()));
+  for (const data of everyDevice) expect(kawingActiveCount(data)).toBeLessThanOrEqual(4);
+  for (const text of captured) {
+    const found = everyDevice.map((data) => counted(data, text));
+    const short = text.slice(0, 40);
+    if (undone.has(text)) expect(Math.max(...found)).toBeLessThanOrEqual(1);
+    else if (kept.has(text)) expect({ short, most: Math.max(...found) }).toEqual({ short, most: 1 });
+    else expect({ short, found }).toEqual({ short, found: [1, 1, 1] });
+  }
+  // Nothing too large ever reached the server.
+  expect(hub.requests.flatMap((r) => r.push?.rows ?? []).filter((r) => (r.v?.length ?? 0) * 2 > 1_500_000)).toEqual([]);
   expect(kawingActiveCount(shared)).toBeLessThanOrEqual(4);
   // What was added is there, once, unless someone took it away.
   const ids = [...shared.focus.tasks, ...shared.body.meals, ...shared.body.sessions].map((r) => r.id);
-  for (const id of added) if (!removed.has(id)) expect({ id, found: ids.filter((i) => i === id).length }).toEqual({ id, found: 1 });
+  // What was added and then grew too large before it was ever sent is on its own device only.
+  for (const id of added) if (!removed.has(id) && !(heldBack.has(id) && !ids.includes(id))) expect({ id, found: ids.filter((i) => i === id).length }).toEqual({ id, found: 1 });
   for (const id of removed) expect(ids).not.toContain(id);
 }
 

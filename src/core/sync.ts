@@ -242,7 +242,8 @@ export function holdBack(rows: WireRow[], base: Layout, before: Paused[] = [], r
       const name = rowKey(c, JSON.parse(v));
       const id = name.slice(c.length + 1);
       const old = before.find((w) => w.c === c && w.id === id);
-      waits.set(name, { c, id, size: v.length, at: old?.size === v.length ? old.at : (at ?? Date.now()) });
+      // Its own time stays until it changes: a row with no time was not changed here.
+      waits.set(name, { c, id, size: v.length, at: old && (old.size === v.length || at === undefined) ? old.at : (at ?? Date.now()) });
       kept.push(row);
     } else send.push(row);
   }
@@ -348,7 +349,8 @@ function restore(data: AppData, { paused, was, theirs, mine, times, lost }: { pa
       if (merged.lost) lost.push({ at: new Date(at).toISOString(), reason: later ? 'Replaced by a later change from this device.' : 'A later change from another device stands.', list: c, met: later ? other : own });
     }
     next = replace(next, c, id, row);
-    if (row) still.push(wait);
+    // Where the other side's version stands, nothing of it is left to send.
+    if (row && !(other && same(row, other))) still.push(wait);
   }
   return { data: next, paused: still };
 }
@@ -914,20 +916,23 @@ async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], s
 /** The server could not read what was sent. */
 const unreadable = (error: unknown) => !!(error as { unreadable?: boolean } | null)?.unreadable;
 
-/**
- * The rows the server cannot read, found by halving. Each try names a copy the server does not have, so it reads the
- * rows and takes none of them.
- */
-async function culprits(exchange: Exchange, { device, version }: SyncRequest, rows: WireRow[]): Promise<WireRow[]> {
+/** Whether the server can read these rows. The try names a copy the server does not have, so it takes none of them. */
+async function readable(exchange: Exchange, { device, version }: SyncRequest, rows: WireRow[]): Promise<boolean> {
   try {
     await exchange({ device, epoch: 'no-copy-at-all', since: 0, version, push: { seq: 0, rows } });
-    return [];
+    return true;
   } catch (error) {
     if (!unreadable(error)) throw error;
-    if (rows.length <= 1) return rows;
-    const half = Math.ceil(rows.length / 2);
-    return [...(await culprits(exchange, { device, version } as SyncRequest, rows.slice(0, half))), ...(await culprits(exchange, { device, version } as SyncRequest, rows.slice(half)))];
+    return false;
   }
+}
+
+/** The rows the server cannot read, found by halving. */
+async function culprits(exchange: Exchange, request: SyncRequest, rows: WireRow[]): Promise<WireRow[]> {
+  if (await readable(exchange, request, rows)) return [];
+  if (rows.length <= 1) return rows;
+  const half = Math.ceil(rows.length / 2);
+  return [...(await culprits(exchange, request, rows.slice(0, half))), ...(await culprits(exchange, request, rows.slice(half)))];
 }
 
 /** Sends what can go of `rows`, and says what waits. A row the server cannot read waits too, and the rest still go. */
@@ -936,9 +941,9 @@ async function offer(exchange: Exchange, request: SyncRequest, rows: WireRow[], 
   try {
     return { ...parts, answer: await send(exchange, request, parts.send, seq) };
   } catch (error) {
-    if (!unreadable(error) || !parts.send.length) throw error;
+    // Refused without any row too: it is not one of them.
+    if (!unreadable(error) || !parts.send.length || !(await readable(exchange, request, []))) throw error;
     const bad = await culprits(exchange, request, parts.send);
-    // Refused without any row: it is not one of them.
     if (!bad.length) throw error;
     parts = holdBack(rows, base, before, new Set(bad.map((row) => key(row.c, row.p))));
     return { ...parts, answer: await send(exchange, request, parts.send, seq) };

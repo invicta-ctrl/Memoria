@@ -337,7 +337,8 @@ export class DeviceAdapter implements DataAdapter {
       const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
       // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
       const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
-      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(further ? {} : { epoch, since, stale: false, paused, undo: this.merge!.undoOf(base, layout!) }) };
+      // What waits for its size is kept even so: a round that had nothing else to send ends where it began.
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(paused ? { paused } : {}), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
       if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
     }),
     take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, aside }) => this.run(async () => {
