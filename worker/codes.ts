@@ -101,6 +101,11 @@ export class Codes {
     return true;
   }
 
+  /** Counts an outage email. Alerts stop at half the day's cap, so codes keep their share. */
+  spendAlert(): boolean {
+    return this.counted('mail:day', this.day()) < LIMITS.emailsADay / 2 && this.spendEmail();
+  }
+
   /** Counts a new-device email, of which there are only a few a day. */
   spendNotice(): boolean {
     if (this.counted('notice:day', this.day()) >= NOTICES_A_DAY || !this.spendEmail()) return false;

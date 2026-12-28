@@ -6,8 +6,10 @@ import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
 import { changedMail, codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { handleDesktopRequest } from './desktop';
 import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
+import { serveTelemetry, watch } from './telemetry';
 import { transcribe } from './transcribe';
 
 interface Env extends EmailEnv {
@@ -17,6 +19,14 @@ interface Env extends EmailEnv {
   AI?: Ai;
   /** A secret: the text of a prepared profile, shown in the setup until the owner has saved one. Never in the repository. */
   PROFILE_DRAFT?: string;
+  /** Private R2 bucket holding the single active Windows installer + latest.json. */
+  MEMORIA_R2?: R2Bucket;
+  /** Shared publish token for GitHub Actions desktop releases. */
+  DESKTOP_PUBLISH_TOKEN?: string;
+  /** A secret for the PC's telemetry alone. */
+  ASTRAL_TELEMETRY_TOKEN?: string;
+  /** A secret: where outage alerts go. */
+  MEMORIA_ALERT_EMAIL?: string;
 }
 
 const SESSION = '__Host-memoria';
@@ -106,6 +116,8 @@ export class OwnerObject extends DurableObject<Env> {
     };
   }
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
+  /** False when alerts have had their share of the day's and month's emails. */
+  spendAlertEmail() { return this.codes.spendAlert(); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
   recover(...args: Parameters<Owner['recover']>) { return this.ended(this.owner.recover(...args)); }
@@ -304,6 +316,8 @@ const WRONG_CODE = 'That code is not right or has run out.';
 async function api(request: Request, env: Env, ctx: ExecutionContext, path: string, owner: DurableObjectStub<OwnerObject>, { session, trusted, desktop }: Caller): Promise<Response> {
   const route = `${request.method} ${path}`;
   const url = new URL(request.url);
+  // Only ever read, by the signed-in owner. It has its own headers, so it answers before the rules below.
+  if (path === '/api/telemetry') return serveTelemetry(request, env.MEMORIA_R2, !!session && (await owner.isSignedIn(session)));
   // A page on another site cannot act as the owner.
   if (request.method !== 'GET' && request.method !== 'HEAD' && !trusted) return refuse(403, 'That request did not come from Memoria.');
   const address = addressOf(request.headers.get('CF-Connecting-IP'));
@@ -442,9 +456,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
+    // Desktop updater and CI publish routes run before the browser Origin guard.
+    if (path.startsWith('/api/desktop/')) return handleDesktopRequest(request, env, owner);
     const token = cookie(request, SESSION);
     const session = token && (await sha256(token));
-
     if (path === '/api' || path.startsWith('/api/')) {
       const origin = request.headers.get('Origin');
       const bearer = request.headers.get('Authorization')?.match(/^Bearer(?:\s+(.*))?$/i);
@@ -479,5 +494,15 @@ export default {
     // service worker can never save the sign-in page as the app.
     if (request.headers.get('Sec-Fetch-Mode') === 'navigate') return new Response(null, { status: 303, headers: { Location: '/signin', 'Cache-Control': 'no-store' } });
     return refuse(401, 'Sign in first.');
+  },
+
+  /** Every 5 minutes (wrangler.jsonc): is the PC still there? */
+  async scheduled(_event, env) {
+    try {
+      const owner = env.OWNER.get(env.OWNER.idFromName('owner'));
+      await watch(env, async () => owner.spendAlertEmail());
+    } catch {
+      // The next run tries again. Nothing is logged.
+    }
   },
 } satisfies ExportedHandler<Env>;

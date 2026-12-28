@@ -18,5 +18,7 @@
   "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "OwnerObject" }] },
   "r2_buckets": [{ "binding": "MEMORIA_R2", "bucket_name": "memoria-releases" }],
+  // Looks whether the PC has gone quiet.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerObject"] }]
 }
