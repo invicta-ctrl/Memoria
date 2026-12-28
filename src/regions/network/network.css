@@ -10,7 +10,7 @@
 .network-note { color: var(--text-3); font-size: var(--text-sm); }
 .network-private { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
 
-.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.network-stage { container-type: inline-size; overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 /* Short enough on a phone to leave page to scroll by, since dragging the 3D view turns it. */
 .network-canvas,
 .network-flat { display: block; width: 100%; max-width: 36rem; height: min(100cqw, 60svh, 36rem); margin: 0 auto; }

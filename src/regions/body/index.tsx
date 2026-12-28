@@ -95,7 +95,7 @@ export default function BodyRegion({ path }: RegionProps) {
   return (
     <div className="screen" data-area="body">
       {!alone && (tab === 'today' || tab === 'train'
-        ? <header className="body-head"><h1>Body</h1>{data && <p>{headline(data, today, tab)}</p>}</header>
+        ? <header className="headline"><h1>Body</h1>{data && <p className="headline-say">{headline(data, today, tab)}</p>}</header>
         : <ScreenHeader title="Body" subtitle={new Date(`${today}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} />)}
       {!data && <p className="loading">Opening your saved plan.</p>}
       {/* Outside what changes below, so that a message set on the way out of a screen is announced. */}

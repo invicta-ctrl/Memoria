@@ -33,7 +33,7 @@
 @starting-style { .topbar-title { transform: translateY(6px); } }
 .search-button { grid-column: 3; }
 .core-button { grid-column: 4; }
-.round { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: var(--box-bg); box-shadow: var(--box-shadow); cursor: pointer; }
+.round { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); cursor: pointer; }
 
 /* A screen's own top row: round buttons at both ends and, between them, an optional short title. On a phone it takes the top bar's place. */
 .page-bar { display: flex; align-items: center; gap: var(--space-2); min-height: var(--header-height); }
@@ -59,12 +59,7 @@ main:focus { outline: none; }
   max-width: var(--content-max);
   min-width: 0;
   margin: 0 auto;
-  animation: place-enter var(--dur-enter) var(--ease-spring);
 }
-
-/* A new place settles into view without fading, so its text is at full contrast from the start. Under reduced motion --enter-shift is 0. */
-@keyframes place-enter { from { transform: translateY(var(--enter-shift)); } }
-@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
 
 /* Said only when it takes half a second: a word that flashes by makes a quick screen feel slow. */
 .loading { padding: var(--space-8); color: var(--text-3); text-align: center; animation: loading-show 1ms 500ms backwards; }
@@ -82,6 +77,8 @@ main:focus { outline: none; }
   border-radius: var(--box-radius);
   background: var(--box-bg);
   box-shadow: var(--box-shadow);
+  -webkit-backdrop-filter: var(--box-blur);
+  backdrop-filter: var(--box-blur);
 }
 
 .banner-warning { color: var(--warning); }
@@ -117,7 +114,7 @@ main:focus { outline: none; }
   height: var(--dock-height);
   border-radius: var(--radius-pill);
   background: var(--glass);
-  box-shadow: inset 0 var(--hairline-width) 0 var(--glass-edge), 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-2);
+  box-shadow: inset 0 0 0 1px var(--card-line), 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-2);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
 }
@@ -153,7 +150,7 @@ main:focus { outline: none; }
   border: 0;
   border-radius: 50%;
   background: var(--glass);
-  box-shadow: inset 0 var(--hairline-width) 0 var(--glass-edge), 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-2);
+  box-shadow: inset 0 0 0 1px var(--card-line), 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-2);
   color: var(--text);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-spring);
@@ -201,7 +198,7 @@ main:focus { outline: none; }
 /* More: the other areas as tiles, each one way in */
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--box-gap); margin: 0; padding: 0; list-style: none; }
 .more-grid li { display: flex; min-width: 0; }
-.more-grid li > * { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: 108px; padding: var(--box-pad); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); text-align: start; text-decoration: none; white-space: normal; cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
+.more-grid li > * { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: 108px; padding: var(--box-pad); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); color: var(--text); text-align: start; text-decoration: none; white-space: normal; cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
 .more-grid li > *:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 .more-grid span:last-child { color: var(--text-2); font-size: var(--text-sm); }
 .more-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--fill); }
@@ -216,17 +213,22 @@ main:focus { outline: none; }
 
   .sidebar {
     position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
+    /* A pane of glass that floats beside the page. */
+    top: max(var(--sidebar-inset), env(safe-area-inset-top));
+    bottom: max(var(--sidebar-inset), env(safe-area-inset-bottom));
+    left: max(var(--sidebar-inset), env(safe-area-inset-left));
     z-index: var(--z-dock);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    width: var(--sidebar-width);
+    width: calc(var(--sidebar-width) - 2 * var(--sidebar-inset));
     overflow-y: auto;
-    padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
-    border-right: 1px solid var(--hairline);
+    padding: var(--space-4) var(--space-2);
+    border-radius: var(--radius-sheet);
+    background: var(--box-bg);
+    box-shadow: var(--box-shadow);
+    -webkit-backdrop-filter: var(--box-blur);
+    backdrop-filter: var(--box-blur);
   }
 
   .brand { padding: 0 var(--space-3); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; }
@@ -244,7 +246,7 @@ main:focus { outline: none; }
   }
 
   .sidebar .nav-link:hover:not([aria-current]) { background: var(--fill); }
-  .sidebar .nav-link[aria-current] { background: var(--raised); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-1); }
+  .sidebar .nav-link[aria-current] { background: var(--quiet); box-shadow: var(--quiet-shadow); }
   .sidebar .nav-link[aria-current] > span:first-child { color: var(--tint); }
   .sidebar .nav-link > span:first-child { display: flex; flex: none; }
   .sidebar .nav-name { flex: 1; white-space: nowrap; }
@@ -253,13 +255,14 @@ main:focus { outline: none; }
   .sidebar .sidebar-core { margin-top: auto; flex: none; }
 
   .column { margin-left: var(--sidebar-width); }
-  /* The end of a screen scrolls clear of the floating button. */
-  main { padding: var(--space-2) var(--space-8) calc(var(--dock-height) + var(--space-10)); }
-  .fab { right: var(--space-6); bottom: var(--space-6); }
+  main { padding: var(--space-6) var(--space-8) var(--space-10) var(--space-3); }
   .toast { bottom: var(--space-6); }
-}
 
-/* A gutter for the floating button, so it never sits on content */
-@media (min-width: 1100px) {
-  main { padding-right: 104px; }
+  /* Search and Add stand at the top right, level with the headline, so that no card lies under them. The bar takes no
+     room of its own, and only its button can be pressed until it holds the title. */
+  .topbar { min-height: var(--topbar); margin-bottom: calc(-1 * var(--topbar)); padding-right: calc(var(--space-8) + var(--tap) + var(--space-2)); --topbar: calc(var(--tap) + 2 * var(--space-4)); }
+  .topbar:not([data-scrolled]) { pointer-events: none; }
+  .topbar .round { pointer-events: auto; }
+  .fab { top: var(--space-4); right: var(--space-8); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
+  :is(.headline, .screen-header), .page-bar { padding-right: calc(2 * var(--tap) + var(--space-6)); }
 }

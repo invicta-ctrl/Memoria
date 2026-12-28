@@ -12,16 +12,10 @@
 .home-bar .round { width: 48px; height: 48px; color: var(--text); }
 @media (min-width: 768px) { .home-bar .page-bar-end { display: none; } }
 
-/* One heading in two weights. In dark the bold line fades, as --title-soft says. */
 .home-heading { padding: 0 var(--space-1); }
-.home-heading h1, .home-heading p { font-family: var(--font-display); font-size: var(--text-3xl); line-height: 1.15; letter-spacing: -0.022em; }
-.home-heading h1 { font-weight: 350; }
-.home-heading p { width: fit-content; max-width: 100%; background: linear-gradient(90deg, var(--text) 35%, var(--title-soft)); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
 
 /* Today's workout: the figure on the left, cut off by the card's edge, and the one Start. */
-.home-hero { position: relative; isolation: isolate; display: grid; grid-template-columns: 45% minmax(0, 1fr); min-height: 16.25rem; overflow: hidden; border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); }
-/* The warm light behind the figure, in dark only. */
-:root[data-theme="dark"] .home-hero { background: radial-gradient(75% 90% at 25% 35%, color-mix(in oklab, var(--accent) 24%, transparent), transparent), var(--box-bg); }
+.home-hero { position: relative; isolation: isolate; display: grid; grid-template-columns: 45% minmax(0, 1fr); min-height: 16.25rem; overflow: hidden; border-radius: var(--radius-sheet); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 .home-hero-figure { position: relative; min-width: 0; }
 .home-hero-figure > * { position: absolute; top: var(--space-4); left: 55%; transform: translateX(-50%); }
 /* The pictures have clear margins: no wider than what keeps them on the screen beside the page's own 16 px. */
@@ -30,7 +24,7 @@
 .home-run { width: min(calc(108% + var(--space-8)), 16rem); height: auto; }
 .home-hero-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-2); min-width: 0; padding: var(--space-5) var(--space-5) var(--space-5) var(--space-3); }
 .home-tag { padding: 2px var(--space-3); border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-xs); font-weight: 650; }
-.home-hero-text h2 { max-width: 100%; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; line-height: 1.12; letter-spacing: -0.022em; overflow-wrap: anywhere; }
+.home-hero-text h2 { max-width: 100%; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .home-hero-text h2[data-long] { font-size: var(--text-title); }
 .home-time { display: flex; align-items: flex-start; gap: var(--space-2); max-width: 100%; color: var(--text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .home-time svg { flex: none; }
@@ -80,11 +74,10 @@
 
 @media (hover: hover) {
   .attention-row:has(> .stretch:hover) { background: var(--box-press); }
-  .home-grid .board:has(.board-link:hover) { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-1); }
+  .home-grid .board:has(.board-link:hover) { box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-1); }
 }
 
 @media (max-width: 359px) {
-  .home-heading h1, .home-heading p { font-size: var(--text-2xl); }
   .home-bar .round, .home-who .portrait { width: var(--tap); height: var(--tap); }
   .home-hero { grid-template-columns: 42% minmax(0, 1fr); }
   .home-hero-text { padding-right: var(--space-4); }

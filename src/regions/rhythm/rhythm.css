@@ -6,13 +6,7 @@
 .rhythm-bar .page-bar-title { align-self: flex-end; margin: 0; line-height: 44px; letter-spacing: -0.012em; }
 .rhythm-bar-space { width: var(--tap); }
 
-/* Two lines: the first quiet, the second bold. */
-.rhythm-title { padding: 0 var(--space-1); }
-.rhythm-title h1, .rhythm-big { font-size: var(--text-3xl); line-height: 1.12; letter-spacing: -0.8px; }
-.rhythm-title h1 { font-weight: 400; color: var(--title-soft); }
-:root:not([data-theme="dark"]) .rhythm-title h1 { color: var(--text-2); }
-.rhythm-big { font-weight: 700; text-wrap: balance; }
-.rhythm-sub { margin-top: 6px; color: var(--text-2); font-size: var(--text-md); line-height: 1.3; }
+.rhythm-main > .headline { padding-inline: var(--space-1); }
 
 .rhythm-rows { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 /* An empty alert takes no gap. */
@@ -28,14 +22,13 @@
 .rhythm-reset-top p { color: var(--text-2); font-size: 0.875rem; }
 .rhythm-reset-lengths { display: flex; gap: var(--space-2); }
 .rhythm-reset-lengths button { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--off-fill); font-size: var(--text-md); font-weight: 600; cursor: pointer; }
-.rhythm-reset-lengths button[data-on] { background: var(--text); color: var(--bg); }
+.rhythm-reset-lengths button[data-on] { background: var(--quiet); box-shadow: var(--quiet-shadow); }
 .rhythm-reset-run { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
 .rhythm-reset-ring .ui-ring-arc { transition: stroke-dasharray 1s linear; }
 @media (prefers-reduced-motion: reduce) { .rhythm-reset-ring .ui-ring-arc { transition: none; } }
-.rhythm-clock { font-size: var(--text-4xl); font-weight: 600; line-height: 1; }
+.rhythm-clock { font-size: var(--text-4xl); font-weight: var(--weight-num); line-height: 1; letter-spacing: -0.04em; }
 
 /* The habit's sheet, as drawn: round buttons over a centred name. */
-.sheet:has(.hs) { background: var(--surface-1); }
 .sheet:has(.hs) .sheet-grabber { width: 38px; margin-top: 10px; }
 .sheet:has(.hs) .sheet-header { flex-direction: column; align-items: stretch; gap: 2px; padding: var(--space-2) var(--space-5) 0; }
 .sheet:has(.hs) .sheet-header > div { order: 2; padding-top: 0; text-align: center; }
@@ -54,7 +47,7 @@
 .hs-dial .hs-ring { width: min(var(--size), 100%); margin-inline: auto; flex: 0 1 var(--size); min-width: 0; }
 .hs-amount, .hs-mark { display: flex; flex-direction: column; align-items: center; color: var(--text-2); font-size: var(--text-lg); font-weight: 500; line-height: 1.3; }
 .hs-mark { gap: var(--space-2); color: var(--text); }
-.hs-number { width: 150px; max-width: 100%; min-height: var(--text-hero); padding: 0; border: 0; background: none; color: var(--text); font-size: var(--text-hero); font-weight: 600; line-height: 1; letter-spacing: -2.5px; text-align: center; }
+.hs-number { width: 150px; max-width: 100%; min-height: var(--text-hero); padding: 0; border: 0; background: none; color: var(--text); font-size: var(--text-hero); font-weight: var(--weight-num); line-height: 1; letter-spacing: -0.045em; text-align: center; }
 button.hs-number { cursor: text; }
 input.hs-number { border-bottom: 2px solid var(--accent); border-radius: 0; }
 .hs-amount > span:last-child { margin-top: 6px; }
@@ -63,7 +56,7 @@ input.hs-number { border-bottom: 2px solid var(--accent); border-radius: 0; }
 .hs-act { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); width: 64px; color: var(--text-2); font-size: 0.75rem; font-weight: 500; line-height: 1.3; text-align: center; }
 .hs-act button { display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; background: var(--off-fill); color: var(--text); cursor: pointer; }
 .hs-act button:disabled { color: var(--text-3); cursor: default; }
-.hs-main { display: grid; flex: 1; place-items: center; min-width: 0; min-height: 56px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--accent-2), var(--accent)); color: var(--on-accent); font-size: var(--text-lg); font-weight: 700; white-space: normal; cursor: pointer; }
+.hs-main { display: grid; flex: 1; place-items: center; min-width: 0; min-height: 56px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-lg); font-weight: 700; white-space: normal; cursor: pointer; }
 .hs-done { background: var(--off-fill); color: var(--text-2); cursor: default; }
 .rhythm-sleep { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
 .hs-week { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hairline); }
@@ -97,7 +90,7 @@ input.hs-number { border-bottom: 2px solid var(--accent); border-radius: 0; }
 @media (max-width: 359.98px) { .hf-days { margin-inline: calc(-1 * var(--space-4)); } }
 .he ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .he h3 { margin-bottom: var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
-.he-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-lg); background: var(--surface-1); text-align: start; white-space: normal; }
+.he-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-lg); background: var(--row); text-align: start; white-space: normal; }
 button.he-row { cursor: pointer; }
 .he-row > span { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .he-row > span > span { color: var(--text-2); font-size: var(--text-sm); }

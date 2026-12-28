@@ -23,6 +23,8 @@
   border-radius: var(--box-radius);
   background: var(--box-bg);
   box-shadow: var(--box-shadow);
+  -webkit-backdrop-filter: var(--box-blur);
+  backdrop-filter: var(--box-blur);
 }
 
 .row-item { position: relative; }
@@ -61,6 +63,9 @@ button.row { white-space: normal; }
 .row-split > .row { flex: 1; min-width: 0; }
 .row-action { display: flex; flex: none; align-items: center; padding-right: var(--space-2); }
 .row-action > * { min-width: var(--tap); min-height: var(--tap); }
+
+/* Inside glass, a card is a lighter pane: it does not blur what is already blurred. */
+.sheet { --box-bg: var(--pane); --row: var(--pane); --box-shadow: inset 0 0 0 1px var(--card-line); --box-blur: none; }
 
 /* Fields */
 .field { position: relative; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -119,9 +124,14 @@ button.row { white-space: normal; }
   padding: 1px var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
-/* Screen header and empty state */
+/* Screen header and empty state. A headline is the place, light, over what is true there now, bold. */
+.headline { min-width: 0; }
+.headline :is(h1, .headline-say) { font-family: var(--font-display); font-size: var(--text-headline); line-height: 1.12; letter-spacing: var(--track-tight); text-wrap: balance; }
+.headline h1 { font-weight: var(--weight-light); }
+.headline-say { color: var(--title-soft); font-weight: 700; overflow-wrap: anywhere; }
+.headline-sub { margin-top: 6px; color: var(--text-2); font-size: var(--text-md); line-height: 1.3; }
 .screen-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.screen-subtitle { color: var(--text-3); font-size: var(--text-md); }
+.screen-subtitle { margin-top: 6px; color: var(--text-2); font-size: var(--text-md); }
 .screen-actions { display: flex; gap: var(--space-2); }
 
 .empty {
@@ -133,6 +143,8 @@ button.row { white-space: normal; }
   border-radius: var(--box-radius);
   background: var(--box-bg);
   box-shadow: var(--box-shadow);
+  -webkit-backdrop-filter: var(--box-blur);
+  backdrop-filter: var(--box-blur);
   color: var(--text-3);
 }
 
@@ -146,32 +158,32 @@ button.row { white-space: normal; }
 .meter-value { color: var(--text-3); }
 .meter-track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--fill); }
 /* Scaled, not resized. The end's horizontal radius is divided by the scale, so it still draws round; the track rounds the start. */
-.meter-fill { height: 100%; transform-origin: left; border-radius: 0 calc(var(--space-1) / var(--meter-scale)) calc(var(--space-1) / var(--meter-scale)) 0 / 0 var(--space-1) var(--space-1) 0; background: var(--text); transition: transform var(--dur-slow) var(--ease-spring), border-radius var(--dur-slow) var(--ease-spring); }
+.meter-fill { height: 100%; transform-origin: left; border-radius: 0 calc(var(--space-1) / var(--meter-scale)) calc(var(--space-1) / var(--meter-scale)) 0 / 0 var(--space-1) var(--space-1) 0; background: var(--mark); transition: transform var(--dur-slow) var(--ease-spring), border-radius var(--dur-slow) var(--ease-spring); }
 .meter-ring { align-items: center; text-align: center; }
 .meter-ring .meter-track { position: relative; display: grid; place-content: center; width: 7rem; height: 7rem; padding: var(--space-3); overflow: visible; border-radius: 50%; background: none; overflow-wrap: anywhere; line-height: 1.15; }
 /* The mask cuts the middle out; only its alpha counts, so any solid token will do. */
-.meter-ring .meter-track::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--text) var(--meter-share), var(--fill) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); }
-.meter-ring b { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: 600; }
+.meter-ring .meter-track::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--mark) var(--meter-share), var(--fill-strong) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), var(--text) calc(100% - 8px)); }
+.meter-ring b { display: block; color: var(--text); font-family: var(--font-num); font-size: var(--text-2xl); font-weight: var(--weight-num); letter-spacing: -0.035em; }
 
 /* Day strip: a tall pill for each day, oldest first, today's filled orange */
 .day-strip { display: flex; align-items: stretch; justify-content: space-between; gap: var(--space-1); height: 4rem; margin: 0; padding: 0; list-style: none; }
 .day-strip li { position: relative; display: flex; flex: 1; align-items: flex-end; min-width: 0; max-width: var(--space-8); overflow: hidden; border-radius: var(--radius-pill); background: var(--fill); }
-.day-strip .day-bar { width: 100%; background: var(--text-3); }
+.day-strip .day-bar { width: 100%; background: var(--mark-soft); transform-origin: bottom; }
 .day-strip li[data-today] { box-shadow: inset 0 0 0 1px var(--tint); }
 .day-strip li[data-today] .day-bar { background: var(--accent-fill); }
 
 /* A card, and the section heading above one */
-.card { min-width: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.card { min-width: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 30px; margin-bottom: var(--space-2); padding: 0 var(--space-1); }
 .head h2 { font-family: var(--font-display); letter-spacing: -0.012em; }
 .head a { display: inline-flex; align-items: center; min-height: var(--tap); margin: calc(-1 * var(--space-2)) 0; font-weight: 600; text-decoration: none; }
 .head .aside { color: var(--text-3); font-size: var(--text-sm); }
 
 /* An area's one hero: its key number the biggest thing on the screen */
-.hero { min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); }
+.hero { min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 .hero-label { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font-weight: 600; }
-.hero-number { font-family: var(--font-num); font-size: var(--text-hero); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.hero-number small { margin-left: 2px; font-size: var(--text-xl); letter-spacing: 0; }
+.hero-number { font-family: var(--font-num); font-size: var(--text-hero); font-weight: var(--weight-num); line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.hero-number small { margin-left: 2px; color: var(--text-2); font-size: var(--text-xl); font-weight: 400; letter-spacing: -0.01em; }
 .hero-note { margin-top: var(--space-1); color: var(--text-2); }
 .hero-title { margin-top: var(--space-2); font-size: var(--text-xl); font-weight: 700; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
@@ -182,8 +194,11 @@ button.row { white-space: normal; }
 .btn-secondary { background: var(--secondary); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .btn-primary.w-full { min-height: var(--control-main); }
 
-/* The current pill of a segmented control */
-.segment[data-state="active"], .segment[data-state="checked"] { background: var(--current); color: var(--on-current); font-weight: 700; }
+/* The current pill: strong among tabs, quiet in a control that only changes a view or a setting. */
+.segment[data-state="active"] { background: var(--current); color: var(--on-current); font-weight: 700; }
+.segment[data-state="checked"] { background: var(--quiet); box-shadow: var(--quiet-shadow); color: var(--text); font-weight: 700; }
+/* Tabs that stand on the picture are glass; those in a card or a sheet are a groove in it. */
+.screen > .tabs > .segmented, .screen > .segmented { background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 
 /* The pressable board: the link's ::after covers the box, and actions sit above it. */
 .board {
@@ -197,6 +212,8 @@ button.row { white-space: normal; }
   border-radius: var(--box-radius);
   background: var(--box-bg);
   box-shadow: var(--box-shadow);
+  -webkit-backdrop-filter: var(--box-blur);
+  backdrop-filter: var(--box-blur);
   color: var(--text);
   overflow-wrap: anywhere;
   transition: scale var(--dur-base) var(--ease-spring), background-color var(--dur-base) var(--ease-spring);
@@ -233,3 +250,19 @@ button.row { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   [data-vaul-drawer], [data-vaul-overlay] { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }
+
+/* Arriving. A screen's parts rise one after another, by moving only, because a fading parent would switch its cards'
+   glass off; the headline sharpens; then the marks inside grow to where they already are. */
+.screen > * { animation: arrive var(--dur-arrive) var(--ease-out) backwards; }
+.screen > :nth-child(2) { animation-delay: var(--arrive-step); }
+.screen > :nth-child(3) { animation-delay: calc(var(--arrive-step) * 2); }
+.screen > :nth-child(n + 4) { animation-delay: calc(var(--arrive-step) * 3); }
+.headline :is(h1, .headline-say) { animation: sharpen 800ms var(--ease-out) backwards; }
+.headline .headline-say { animation-delay: 110ms; }
+.meter-fill, .grow-x { animation: grow-x var(--dur-grow) var(--ease-out) 300ms backwards; transform-origin: left; }
+.day-bar, .grow-y { animation: grow-y var(--dur-grow) var(--ease-out) 300ms backwards; transform-origin: bottom; }
+@keyframes arrive { from { transform: translateY(var(--arrive-shift)); } }
+@keyframes sharpen { from { opacity: 0; filter: blur(var(--arrive-blur)); transform: translateY(10px); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .screen > *, .headline :is(h1, .headline-say), .meter-fill, .grow-x, .day-bar, .grow-y { animation: none; } }

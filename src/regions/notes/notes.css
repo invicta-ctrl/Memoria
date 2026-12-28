@@ -1,7 +1,7 @@
 .notes-screen { max-width: 48rem; }
 /* How many are kept, then the capture buttons at the bottom of the hero, nearest the thumb. */
 .notes-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); }
-.notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 72px; font-size: var(--text-2xl); }
+.notes-hero .btn-primary { flex-basis: 100%; max-width: none; min-height: 60px; font-size: var(--text-xl); }
 .notes-hero .btn-secondary { flex: 1; }
 
 .notes-saved { display: flex; align-items: center; gap: var(--space-3); color: var(--success); font-weight: 600; }
@@ -22,8 +22,8 @@
 .notes-form audio { width: 100%; }
 .notes-muted { color: var(--text-2); font-size: var(--text-sm); }
 .notes-problem { color: var(--danger); }
-.notes-timer { font-family: var(--font-num); font-size: var(--text-4xl); font-weight: 600; }
-.notes-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-1); font-weight: 600; text-align: center; }
+.notes-timer { font-family: var(--font-num); font-size: var(--text-4xl); font-weight: var(--weight-num); letter-spacing: -0.04em; }
+.notes-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--pane); font-weight: 600; text-align: center; }
 /* The words and the clock say it is recording; the color only adds to them. */
 .notes-state[data-phase='recording'] { border-color: var(--tint); background: var(--accent-soft); }
 .notes-record { min-height: calc(var(--tap) + var(--space-5)); }
@@ -52,7 +52,7 @@
 .notes-words { padding: var(--space-5) var(--space-4); }
 .notes-words .notes-text { margin-block: var(--space-2) 0; font-size: var(--text-xl); line-height: 1.5; }
 /* A machine-made version never looks like their words. */
-.notes-words.card { border: var(--hairline-width) dashed var(--line-strong); background: var(--surface-2); box-shadow: none; }
+.notes-words.card { border: 1px dashed var(--line-strong); box-shadow: none; }
 .notes-words.card .notes-text { margin-bottom: var(--space-2); font-size: var(--text-md); }
 
 /* While in use it stays above the dock and the on-screen keyboard. Otherwise it keeps its place and covers nothing. */
@@ -66,7 +66,9 @@
   padding: var(--space-3);
   border: var(--hairline-width) solid var(--hairline);
   border-radius: var(--radius-lg);
-  background: var(--surface-2);
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--box-blur);
+  backdrop-filter: var(--box-blur);
 }
 
 /* The dock is hidden while the keyboard is open. */
@@ -77,9 +79,9 @@
 }
 
 /* Four ways in, each with its count, in the segmented look and still four across at 320px. */
-.notes-browse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--secondary); box-shadow: inset 0 0 0 var(--hairline-width) var(--hairline); }
+.notes-browse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
 .notes-browse a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--tap); border-radius: var(--radius-pill); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; line-height: 1.25; text-decoration: none; }
-.notes-browse a[aria-current] { background: var(--current); box-shadow: inset 0 0 0 var(--hairline-width) var(--current-edge); color: var(--on-current); }
+.notes-browse a[aria-current] { background: var(--current); color: var(--on-current); }
 .notes-browse .num { font-size: var(--text-xs); }
 .notes-loose { align-self: flex-start; }
 .notes-loose[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }

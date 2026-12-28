@@ -1,7 +1,8 @@
 /*
  * Every design token. This is the only file in src/ that may hold raw color values (npm run check:tokens).
- * The studio look (docs/looks/studio/direction.md): neutral greys and one orange, for the main action, the current
- * choice and a working muscle. Cool off-white in light, near black with a warm glow from one corner in dark.
+ * The glass look (docs/looks/glass/direction.md): see-through cards over a photograph of a mountain, a light line over
+ * a bold one, large thin numbers, and marks in black or white. One orange, for the main action, the current choice, a
+ * working muscle and the newest thing in a chart.
  * The theme follows the device unless the person picks one: applyTheme sets data-theme.
  */
 
@@ -39,33 +40,38 @@
   --surface-2: oklch(0.975 0.002 265);
   --surface-3: oklch(0.925 0.003 265);
   --raised: var(--surface-1);
-  --fill: oklch(0.55 0.006 265 / 0.12);
-  --fill-strong: oklch(0.55 0.006 265 / 0.22);
+  --fill: oklch(0.45 0.006 265 / 0.12);
+  --fill-strong: oklch(0.45 0.006 265 / 0.22);
   --scrim: oklch(0.2 0.004 265 / 0.32);
-  /* A warm light from the top right corner, laid behind the page once. Dark only. */
-  --glow: none;
 
-  /* A card: white, no outline and almost no shadow. In dark, a little of the glow shows through, inside a line. */
-  --card: var(--surface-1);
-  --card-line: transparent;
+  /* The mountain behind every screen (public/icons/look/README.md), one crop for a tall window and one for a wide
+     one, under a veil. The light picture is never darker than words need, and the dark one never lighter. */
+  --scene: url("/icons/look/tall-light.webp");
+  --veil: linear-gradient(oklch(0.955 0.002 265 / 0.3), transparent 40%);
 
-  /* Glass: the top bar, tab bar, sheets and the add button only */
-  --glass: oklch(1 0 0 / 0.72);
-  --glass-sheet: oklch(0.975 0.002 265 / 0.88);
+  /* Glass: a card, a row in a long list (thicker, and not blurred, so that a long list scrolls well), a small box
+     inside a card, a card inside a sheet, and the bars and sheets. --edge is the light along a pane's rim. */
+  --card: oklch(1 0 0 / 0.66);
+  --card-line: oklch(1 0 0 / 0.75);
+  --row: oklch(1 0 0 / 0.8);
+  --well: oklch(1 0 0 / 0.5);
+  --pane: oklch(1 0 0 / 0.8);
+  --glass: oklch(1 0 0 / 0.74);
+  --glass-sheet: oklch(0.975 0.002 265 / 0.86);
   --glass-edge: oklch(1 0 0 / 0.8);
-  --blur: blur(22px) saturate(180%);
+  --blur: blur(26px) saturate(150%);
 
   /* Text */
   --text: oklch(0.19 0.004 265);
-  --text-2: oklch(0.42 0.006 265);
-  --text-3: oklch(0.5 0.008 265);
+  --text-2: oklch(0.37 0.006 265);
+  --text-3: oklch(0.42 0.008 265);
   /* The quiet half of a two-line heading: in light it is quiet by weight alone. */
   --title-soft: var(--text);
 
   /* Lines. --border edges a control, so it is at least 3:1 on every surface. */
   --hairline: oklch(0.2 0.005 265 / 0.09);
   --line-strong: oklch(0.2 0.005 265 / 0.16);
-  --border: oklch(0.61 0.006 265);
+  --border: oklch(0.56 0.006 265);
 
   /* The one orange: --accent fills, --tint is orange dark enough to be text or an icon */
   --accent: oklch(0.755 0.165 57);
@@ -73,7 +79,7 @@
   --accent-fill: linear-gradient(135deg, var(--accent-2), var(--accent));
   --accent-soft: oklch(0.755 0.165 57 / 0.12);
   --on-accent: oklch(0.2 0.03 50);
-  --tint: oklch(0.525 0.135 47);
+  --tint: oklch(0.465 0.13 45);
   --focus: oklch(0.52 0.17 255);
 
   /* The current choice among pills: orange, and read by its bolder words or filled icon as well */
@@ -81,6 +87,14 @@
   --on-current: var(--on-accent);
   --secondary: var(--surface-1);
   --switch-thumb: var(--surface-1);
+
+  /* The current one among pills that only change a view: quiet, so that orange stays the main choice */
+  --quiet: var(--surface-1);
+  --quiet-shadow: 0 1px 3px oklch(0.2 0.004 265 / 0.18), 0 4px 12px -4px oklch(0.2 0.004 265 / 0.2);
+
+  /* Marks in a chart: a bar, a ring, a line. The newest or chosen one is --accent. */
+  --mark: oklch(0.27 0.004 265);
+  --mark-soft: oklch(0.27 0.004 265 / 0.42);
 
   /* Status */
   --success: oklch(0.5 0.115 155);
@@ -124,7 +138,7 @@
   --ring-enemy: oklch(0.43 0.17 18);
 
   /* Elevation: one wide, faint shadow under a card, a deeper one under what floats */
-  --shadow-1: 0 8px 24px -18px oklch(0.2 0.004 265 / 0.2);
+  --shadow-1: 0 1px 2px oklch(0.2 0.004 265 / 0.05), 0 18px 40px -22px oklch(0.2 0.004 265 / 0.3);
   --shadow-2: 0 2px 6px oklch(0.2 0.004 265 / 0.08), 0 14px 34px -14px oklch(0.2 0.004 265 / 0.28);
 
   /* Type: the system's own family, at Apple's sizes */
@@ -141,7 +155,13 @@
   --text-3xl: 2.125rem;
   --text-4xl: 2.5rem;
   --text-hero: 4rem;
+  /* A screen's headline: a light line, then a bold one. */
+  --text-headline: clamp(1.75rem, 8.4vw, 2.125rem);
   --leading: 1.4;
+  --weight-light: 300;
+  /* Large numbers are thin. Below --text-title a number keeps the weight of the words beside it. */
+  --weight-num: 300;
+  --track-tight: -0.028em;
 
   /* Spacing */
   --space-1: 0.25rem;
@@ -157,7 +177,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 22px;
+  --radius-xl: 24px;
   --radius-sheet: 28px;
   --radius-pill: 999px;
   --hairline-width: 0.5px;
@@ -168,8 +188,10 @@
   --control-main: 50px;
   --dock-height: 56px;
   --header-height: 52px;
-  --sidebar-width: 232px;
-  --content-max: 74rem;
+  --sidebar-width: 236px;
+  /* The gap around the sidebar, which floats. */
+  --sidebar-inset: 14px;
+  --content-max: 84rem;
   --column-max: 36rem;
   --sheet-max: 30rem;
   --vv-keyboard-offset: 0px;
@@ -182,6 +204,13 @@
 
   /* Motion: one curve, no bounce */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Arriving: fast, then a long soft landing. The headline first, the cards after it, then the marks in them grow. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-arrive: 700ms;
+  --dur-grow: 900ms;
+  --arrive-step: 55ms;
+  --arrive-shift: 16px;
+  --arrive-blur: 12px;
   --dur-fast: 120ms;
   --dur-base: 220ms;
   --dur-slow: 360ms;
@@ -202,7 +231,19 @@
   --box-radius: var(--radius-xl);
   --box-pad: var(--space-4);
   --box-gap: var(--space-3);
-  --box-shadow: 0 0 0 1px var(--card-line), var(--shadow-1);
+  --box-shadow: inset 0 0 0 1px var(--card-line), var(--shadow-1);
+  --box-blur: var(--blur);
+}
+
+/* A wide window: the wide crop, and room for a larger headline. */
+@media (min-aspect-ratio: 9 / 10) {
+  :root { --scene: url("/icons/look/wide-light.webp"); }
+}
+@media (min-width: 768px) {
+  :root { --text-headline: clamp(2.125rem, 4vw, 2.75rem); }
+}
+@media (min-width: 1100px) {
+  :root { --text-headline: 3rem; --track-tight: -0.035em; }
 }
 
 /* A press still shows as a change of surface; nothing moves. */
@@ -210,6 +251,8 @@
   :root {
     --press-scale: 1;
     --enter-shift: 0px;
+    --arrive-shift: 0px;
+    --arrive-blur: 0px;
   }
 }
 
@@ -221,20 +264,24 @@
   --surface-2: oklch(0.25 0.007 50);
   --surface-3: oklch(0.31 0.008 50);
   --raised: var(--surface-3);
-  --fill: oklch(1 0 0 / 0.09);
-  --fill-strong: oklch(1 0 0 / 0.16);
+  --fill: oklch(1 0 0 / 0.1);
+  --fill-strong: oklch(1 0 0 / 0.2);
   --scrim: oklch(0 0 0 / 0.6);
-  --glow: radial-gradient(110% 60% at 100% 0%, oklch(0.55 0.15 50 / 0.3), transparent 65%);
-  --card: oklch(0.21 0.006 50 / 0.72);
-  --card-line: oklch(1 0 0 / 0.1);
-  --glass: oklch(0.22 0.006 55 / 0.72);
-  --glass-sheet: oklch(0.2 0.006 55 / 0.86);
+  --scene: url("/icons/look/tall-dark.webp");
+  --veil: linear-gradient(oklch(0.13 0.003 55 / 0.3), transparent 40%);
+  --card: oklch(0.185 0.006 50 / 0.64);
+  --card-line: oklch(1 0 0 / 0.11);
+  --row: oklch(0.2 0.006 50 / 0.82);
+  --well: oklch(1 0 0 / 0.06);
+  --pane: oklch(1 0 0 / 0.07);
+  --glass: oklch(0.22 0.006 55 / 0.74);
+  --glass-sheet: oklch(0.2 0.006 55 / 0.84);
   --glass-edge: oklch(1 0 0 / 0.1);
 
   --text: oklch(0.97 0.002 60);
-  --text-2: oklch(0.8 0.006 60);
-  --text-3: oklch(0.71 0.008 60);
-  --title-soft: var(--text-3);
+  --text-2: oklch(0.85 0.006 60);
+  --text-3: oklch(0.79 0.008 60);
+  --title-soft: oklch(0.8 0.008 60);
 
   --hairline: oklch(1 0 0 / 0.1);
   --line-strong: oklch(1 0 0 / 0.18);
@@ -252,6 +299,10 @@
   --on-current: var(--bg);
   --secondary: transparent;
   --switch-thumb: var(--text);
+  --quiet: oklch(1 0 0 / 0.2);
+  --quiet-shadow: 0 0 0 0 transparent;
+  --mark: oklch(0.95 0.004 60);
+  --mark-soft: oklch(0.95 0.004 60 / 0.4);
 
   --success: oklch(0.79 0.15 155);
   --warning: oklch(0.84 0.14 82);
@@ -280,8 +331,12 @@
   --ring-tension: oklch(0.66 0.19 20);
   --ring-enemy: oklch(0.57 0.2 18);
 
-  --shadow-1: 0 0 0 0 transparent;
+  --shadow-1: 0 24px 50px -30px oklch(0 0 0 / 0.8);
   --shadow-2: 0 2px 8px oklch(0 0 0 / 0.35), 0 16px 36px -12px oklch(0 0 0 / 0.6);
+}
+
+@media (min-aspect-ratio: 9 / 10) {
+  :root[data-theme="dark"] { --scene: url("/icons/look/wide-dark.webp"); }
 }
 
 /* Before the script has set data-theme, a dark device does not flash light. */
@@ -289,6 +344,8 @@
   :root:not([data-theme]) {
     color-scheme: dark;
     --bg: oklch(0.145 0.004 55);
+    --scene: none;
+    --veil: none;
   }
 }
 
@@ -297,6 +354,8 @@
   :root,
   :root[data-theme] {
     --card: var(--surface-1);
+    --row: var(--surface-1);
+    --well: var(--surface-2);
     --glass: var(--surface-1);
     --glass-sheet: var(--surface-1);
     --blur: none;
@@ -306,6 +365,8 @@
 /* The same, when it is asked for in Core. */
 :root[data-solid] {
   --card: var(--surface-1);
+  --row: var(--surface-1);
+  --well: var(--surface-2);
   --glass: var(--surface-1);
   --glass-sheet: var(--surface-1);
   --blur: none;
@@ -315,6 +376,8 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root,
   :root[data-theme] {
+    --card: var(--surface-1);
+    --row: var(--surface-1);
     --glass: var(--surface-1);
     --glass-sheet: var(--surface-1);
   }
@@ -360,13 +423,16 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* As tall as the window gets, so that it stays still while a phone's address bar comes and goes. */
   body::before {
     content: "";
     position: fixed;
     z-index: -1;
-    inset: 0;
-    background: var(--glow);
+    inset: 0 0 auto;
+    height: 100lvh;
+    background: var(--veil), var(--scene) center top / cover no-repeat;
     pointer-events: none;
+    animation: scene-settle 1.6s var(--ease-out);
   }
 
   ::selection {
@@ -393,8 +459,8 @@
 
   h1 {
     font-size: var(--text-3xl);
-    line-height: 1.15;
-    letter-spacing: -0.022em;
+    line-height: 1.12;
+    letter-spacing: var(--track-tight);
   }
 
   h2 {
@@ -428,9 +494,13 @@
   }
 }
 
+@keyframes scene-settle {
+  from { opacity: 0; transform: scale(1.04); }
+}
+
 /* Timers and metrics */
 .num {
-  font-variant-numeric: tabular-nums slashed-zero;
+  font-variant-numeric: tabular-nums;
 }
 
 .visually-hidden {

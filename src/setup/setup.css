@@ -20,15 +20,15 @@
 @keyframes setup-enter { from { transform: translateY(var(--enter-shift)); } }
 @media (prefers-reduced-motion: reduce) { .setup-body { animation: none; } }
 
-/* Stays in reach on a long step. The page's own color, so nothing shows through behind the button. */
-.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-1)); padding: var(--space-3) var(--space-1) calc(var(--safe-bottom) + var(--space-1)); background: var(--bg); }
+/* Stays in reach on a long step. A soft pane behind the button, so that words scrolling under it do not show through. */
+.setup-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-1)); padding: var(--space-3) var(--space-1) calc(var(--safe-bottom) + var(--space-1)); background: linear-gradient(transparent, var(--glass-sheet) 24px); }
 .setup-error { color: var(--danger); }
 .setup-error:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 
 .setup-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.setup-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); overflow-wrap: anywhere; }
+.setup-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); overflow-wrap: anywhere; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.setup-code { padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 600; letter-spacing: 0.04em; text-align: center; user-select: all; }
+.setup-code { padding: var(--space-5) var(--space-4); border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); font-family: var(--font-num); font-size: var(--text-xl); font-weight: 600; letter-spacing: 0.04em; text-align: center; user-select: all; }
 .setup-picture { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); align-self: center; color: var(--tint); font-weight: 600; }
 .setup-face { display: grid; place-items: center; width: 132px; height: 132px; overflow: hidden; border: 4px solid var(--surface-1); border-radius: 50%; background: var(--fill); box-shadow: var(--shadow-2); color: var(--text-3); }
 .setup-face img { width: 100%; height: 100%; object-fit: cover; }
@@ -36,7 +36,7 @@
 .setup-picture:has(input:focus-visible) .setup-face { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .setup-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.setup-areas button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: 92px; padding: var(--space-4); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); color: var(--text); font-weight: 600; cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
+.setup-areas button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: 92px; padding: var(--space-4); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); color: var(--text); font-weight: 600; cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
 .setup-areas button:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
 .setup-areas button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--tint); }
 .setup-about { min-height: 3rem; }
