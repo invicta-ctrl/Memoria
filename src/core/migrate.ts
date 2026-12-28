@@ -1,4 +1,5 @@
 // Brings saved data from an earlier schema up to the current one. The result still goes through isAppData.
+import { LISTS } from './data-adapter';
 import { dayKey, weekStart } from './dates';
 import { withMap } from './mind-map';
 import { fuelDay } from './neural-bus';
@@ -187,4 +188,17 @@ export const CURRENT_VERSION = STEPS.length + 1;
 export function migrate(version: number, data: AppData, to = CURRENT_VERSION): AppData | null {
   if (!Number.isInteger(version) || version < 1 || version > CURRENT_VERSION) return null;
   return STEPS.slice(version - 1, to - 1).reduce((value, step) => step(value), data);
+}
+
+/**
+ * Whether bringing data of `version` up to now leaves out something that was there, which only version 10 does. The
+ * map is left out of the comparison: it is worked out from the rest.
+ */
+export function takesOut(version: number, data: AppData): boolean {
+  if (version >= 10) return false;
+  const was = migrate(version, data, 9)!;
+  const now = migrate(version, data)!;
+  const rows = (of: AppData) => LISTS.filter((path) => !path.startsWith('mind.')).flatMap((path) => (path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], of) as unknown[]).map((row) => path + JSON.stringify(row)));
+  const stays = new Set(rows(now));
+  return rows(was).some((row) => !stays.has(row)) || (!!was.priority && !now.priority);
 }

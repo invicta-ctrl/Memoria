@@ -8,6 +8,7 @@ import { withMap } from '../../src/core/mind-map';
 import { lead } from '../../src/core/notes';
 import { assemble, identity } from '../../src/core/rows';
 import { kawingActiveCount } from '../../src/core/rules';
+import { readBackup } from '../../src/core/backup';
 import { blankData } from '../../src/core/blank';
 import { createSeed } from '../fixtures/sample';
 import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
@@ -114,7 +115,8 @@ type Device = ReturnType<typeof device>;
 
 /** Everyone syncs until they are level, then holds the same shared rows as the server. Gives the shared data. */
 async function level(hub: Hub, ...devices: Device[]): Promise<AppData> {
-  for (let i = 0; i < 2; i += 1) for (const d of devices) expect(await d.sync()).toMatchObject({ ok: true });
+  // The third time brings the first device what the last one could send only in the second.
+  for (let i = 0; i < 3; i += 1) for (const d of devices) expect(await d.sync()).toMatchObject({ ok: true });
   const layout = hub.layout();
   for (const d of devices) {
     const held = await d.held();
@@ -875,6 +877,54 @@ describe('the sample and the shared copy (version 10)', () => {
   });
 });
 
+describe('the older shared copy, kept as it was', () => {
+  /** A server that the version before filled from the sample, with one of its tasks renamed there. */
+  async function filled() {
+    const hub = server();
+    const old = device(hub);
+    await old.run(retitle('task-mste', 'renamed on a phone that is now lost'));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
+    return hub;
+  }
+  const blank = () => blankData(new Date(NOW.getTime() + 3 * DAY));
+  const copies = (d: Device) => d.store.asides.filter((a) => a.reason === 'upgraded');
+
+  it('is set aside, once, before anything is taken out of it', async () => {
+    const hub = await filled();
+    const one = device(hub, { seed: blank });
+    // The first push does not get through, so the next round meets the old copy again.
+    hub.lose = null;
+    await expect(one.sync((request) => (request.push ? Promise.reject(new Error('offline')) : hub.exchange(request)))).rejects.toThrow('offline');
+    expect(copies(one)).toHaveLength(1);
+    await level(hub, one);
+    expect(JSON.stringify(hub.rows())).not.toContain('renamed on a phone');
+    expect(copies(one)).toHaveLength(1);
+    const read = readBackup(copies(one)[0]!.text);
+    expect(read.ok && JSON.parse(copies(one)[0]!.text).version).toBe(SCHEMA_VERSION - 1);
+    expect(copies(one)[0]!.text).toContain('renamed on a phone that is now lost');
+  });
+
+  it('is not upgraded when the copy cannot be kept', async () => {
+    const hub = await filled();
+    const one = device(hub, { seed: blank });
+    const head = hub.head();
+    one.store.setAside = async () => { throw new Error('full'); };
+    expect(await one.sync()).toEqual({ ok: false, reason: 'volatile' });
+    expect(hub.head()).toBe(head);
+    expect(JSON.stringify(hub.rows())).toContain('renamed on a phone');
+  });
+
+  it('is not kept when the upgrade takes nothing out', async () => {
+    const hub = server();
+    const old = device(hub, { seed: () => blankData(NOW) });
+    await old.run(note('nothing of any sample'));
+    await old.sync((request) => hub.exchange({ ...request, version: SCHEMA_VERSION - 1 }));
+    const one = device(hub, { seed: blank });
+    await level(hub, one);
+    expect(copies(one)).toEqual([]);
+  });
+});
+
 describe('people', () => {
   const zed: Omit<Person, 'id'> = { type: 'person', tags: ['person'], name: 'Zed Private', handle: 'zed', groups: [], private: true, ring: 'friend', facts: [{ id: 'f1', text: 'a fact nobody sends', origin: 'own' }] };
   const sentRows = (hub: Hub) => hub.requests.flatMap((r) => r.push?.rows ?? []);
@@ -1204,7 +1254,14 @@ async function play(seed: number, steps: number) {
   const joins = async (d: Device) => {
     if (d.store.sync) return;
     const data = await d.data();
-    for (const r of [...data.focus.tasks, ...data.body.meals, ...data.body.sessions]) removed.delete(r.id);
+    // One that another device took away and has not sent yet still goes when it is sent.
+    const going = new Set<string>();
+    for (const other of devices) for (const { command } of other.store.sync?.outbox ?? []) {
+      if (command.type === 'task.remove') going.add(command.taskId);
+      if (command.type === 'meal.remove') going.add(command.mealId);
+      if (command.type === 'workout.remove') going.add(command.sessionId);
+    }
+    for (const r of [...data.focus.tasks, ...data.body.meals, ...data.body.sessions]) if (!going.has(r.id)) removed.delete(r.id);
   };
 
   for (let step = 0; step < steps; step += 1) {

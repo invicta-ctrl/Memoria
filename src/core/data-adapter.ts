@@ -325,6 +325,10 @@ export class DeviceAdapter implements DataAdapter {
   }
 
   readonly sync: LocalSync = {
+    keep: (text) => this.run(async () => {
+      const kept = await this.store.copies();
+      if (!kept.some((a) => a.reason === 'upgraded' && a.text === text)) await this.store.setAside(this.aside('upgraded', text));
+    }),
     count: () => this.run(async () => {
       await this.current();
       await this.follow();

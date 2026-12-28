@@ -1,7 +1,7 @@
 // Reading what was saved: the old small-storage value or a backup file, brought up to the current version. It
 // loads only when there is something to upgrade or read, and brings the upgrade steps with it.
 import { isAppData, SCHEMA_VERSION, type Stored } from './data-adapter';
-import { migrate } from './migrate';
+import { migrate, takesOut } from './migrate';
 import type { AppData } from './types';
 
 export { migrate };
@@ -25,10 +25,10 @@ const isNewer = (raw: string): boolean => {
   }
 };
 
-/** What a backup file holds, without restoring it, or why it cannot be. */
-export function readBackup(text: string): { ok: true; data: AppData; savedAt: string | null } | { ok: false; message: string } {
+/** What a backup file holds, without restoring it, or why it cannot be. `loses`: a restore leaves some of it out. */
+export function readBackup(text: string): { ok: true; data: AppData; savedAt: string | null; loses: boolean } | { ok: false; message: string } {
   const parsed = parseStored(text);
   if (!parsed) return { ok: false, message: isNewer(text) ? 'That backup is from a newer version of Memoria. Update the app first.' : 'That file is not a Memoria backup.' };
-  const { savedAt } = JSON.parse(text) as Stored;
-  return { ok: true, data: parsed.data, savedAt: typeof savedAt === 'string' && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null };
+  const { savedAt, data } = JSON.parse(text) as Stored;
+  return { ok: true, data: parsed.data, savedAt: typeof savedAt === 'string' && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null, loses: takesOut(parsed.from, data) };
 }
