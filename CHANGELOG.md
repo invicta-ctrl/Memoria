@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The notices to your email address about a changed address, a new sign-in or a recovery go out even when the other side drops the connection. Only a wrong try against a code that is really waiting counts toward the ten a day, and when they are used up, Memoria tells you by email once.
 - The first updated device keeps a copy of what your devices shared before it takes the old sample out, so nothing in it is lost for good. Restoring a copy from before that update says that the sample and edits to it do not come back, and every whole copy in "Replaced copies" can be saved as a file.
 - After making an account or setting a new passphrase, the recovery code is always shown, also with email on, so that losing the mailbox does not lock you out. Changing the email address says whether the old one could be told. A sync request that never answers is given up after two minutes and the next one runs. After ten wrong sign-in codes for an address in a day, no more are looked at until the next day; the passphrase and the recovery code still work.
 - Memoria starts empty, like a newly installed app. The made-up sample is gone, also from devices that had it: a copy of everything is kept first, and whatever you added, used or changed in a way the app could see stays. The button in Core that wiped everything is gone. Saved data moves to version 10.
