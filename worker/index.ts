@@ -341,7 +341,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (byEmail && !email) return unread();
     let outcome: Outcome;
     let recovery: string | undefined;
-    let wrong = 'That username and password do not match.';
+    let wrong = 'That name and passphrase do not match.';
     if (path === '/api/session') {
       if (byEmail) {
         if (!mode) return noEmail();
