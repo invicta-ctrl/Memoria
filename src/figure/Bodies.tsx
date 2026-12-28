@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useThemeName } from '../core/theme';
 import type { MuscleGroup } from '../core/types';
-import { hasWebGL } from '../core/webgl';
+import { hasQuickWebGL } from '../core/webgl';
 import { Figure } from './Figure';
 import type { Lit } from './layers';
 import type { Moving } from './moving';
@@ -32,7 +32,7 @@ export function Bodies({ motion, lit = {}, alt, chip, paused = false }: Props) {
 
   useEffect(() => {
     const box = host.current;
-    if (!box || !hasWebGL()) return;
+    if (!box || !hasQuickWebGL()) return;
     let live = true;
     let shown: Moving | null = null;
     // Nothing of the 3D is asked for until its card comes on screen.

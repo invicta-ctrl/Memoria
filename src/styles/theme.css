@@ -213,10 +213,10 @@
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   /* Arriving: fast, then a long soft landing. The headline first, the cards after it, then the marks in them grow. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-arrive: 700ms;
-  --dur-grow: 900ms;
-  --arrive-step: 55ms;
-  --arrive-shift: 16px;
+  --dur-arrive: 420ms;
+  --dur-grow: 600ms;
+  --arrive-step: 30ms;
+  --arrive-shift: 12px;
   --arrive-blur: 12px;
   --dur-fast: 120ms;
   --dur-base: 220ms;
@@ -384,7 +384,6 @@
   --glass-sheet: var(--surface-1);
   --blur: none;
 }
-:root[data-solid]:not([data-theme="dark"]) .body-frost { background: var(--ink); }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root,
@@ -445,7 +444,6 @@
     height: 100lvh;
     background: var(--veil), var(--scene) center top / cover no-repeat;
     pointer-events: none;
-    animation: scene-settle 1.6s var(--ease-out);
   }
 
   ::selection {
@@ -505,10 +503,6 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-}
-
-@keyframes scene-settle {
-  from { opacity: 0; transform: scale(1.04); }
 }
 
 /* Timers and metrics */

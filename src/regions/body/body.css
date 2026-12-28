@@ -149,33 +149,6 @@
 .body-stage .figure { width: 100%; height: 100%; }
 .body-stage .figure img { object-fit: cover; object-position: 50% 0; }
 .body-frost { position: relative; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5) var(--space-4); border-radius: var(--radius-sheet); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge), var(--shadow-1); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-/* In light the sheet is smoked glass: dark grey, so what stands on it takes white words. */
-:root:not([data-theme="dark"]) .body-frost {
-  --text: var(--paper);
-  --text-2: color-mix(in oklab, var(--paper) 90%, transparent);
-  --text-3: var(--text-2);
-  --hairline: color-mix(in oklab, var(--paper) 22%, transparent);
-  --line-strong: color-mix(in oklab, var(--paper) 30%, transparent);
-  --fill: color-mix(in oklab, var(--paper) 16%, transparent);
-  --fill-strong: color-mix(in oklab, var(--paper) 30%, transparent);
-  --surface-1: color-mix(in oklab, var(--paper) 14%, transparent);
-  --surface-2: color-mix(in oklab, var(--paper) 9%, transparent);
-  --tint: var(--accent-2);
-  --focus: var(--accent-2);
-  --danger: color-mix(in oklab, var(--alarm) 35%, var(--paper));
-  background: color-mix(in oklab, var(--ink) 72%, transparent);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  color: var(--text);
-}
-/* A white button on the smoke. */
-:root:not([data-theme="dark"]) .body-frost .btn-secondary { background: var(--paper); box-shadow: none; color: var(--ink); }
-@media (prefers-reduced-transparency: reduce) {
-  :root:not([data-theme="dark"]) .body-frost { background: var(--ink); }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root:not([data-theme="dark"]) .body-frost { background: var(--ink); }
-}
-.body-detail, .body-lift { --ink: var(--text); --paper: var(--surface-1); --alarm: var(--danger); }
 .body-title { align-self: flex-start; font-size: var(--text-2xl); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
 /* One workout, before it is done. */
@@ -322,18 +295,17 @@
 /* One small picture for each exercise; the one on screen is outlined. */
 .body-thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding: 4px; }
 .body-thumbs button { position: relative; flex: 1 1 0; min-width: var(--tap); max-width: 5rem; height: 5rem; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--fill); cursor: pointer; }
-:root:not([data-theme="dark"]) .body-thumbs button { background: color-mix(in oklab, var(--paper) 86%, var(--ink)); }
 .body-thumbs button[aria-current] { outline: 2px solid var(--text); outline-offset: 2px; }
 .body-thumbs button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .thumb { position: absolute; inset: 0; overflow: hidden; }
 .thumb .figure { position: absolute; inset: 0; width: 100%; height: 100%; }
 .thumb .figure img { height: 290%; object-fit: cover; object-position: 50% min(0px, calc(2.5rem - var(--spot) * 5rem * 2.9)); }
-.body-over { position: absolute; right: var(--space-1); bottom: var(--space-1); padding: 2px; border-radius: 50%; background: var(--paper); color: var(--ink); }
+.body-over { position: absolute; right: var(--space-1); bottom: var(--space-1); padding: 2px; border-radius: 50%; background: var(--surface-1); color: var(--text); }
 
 .body-progress { padding: var(--space-2) var(--space-2) 0; }
 .body-progress [role="progressbar"] { height: var(--space-1); border-radius: var(--radius-pill); background: var(--fill-strong); }
 .body-progress i { position: relative; display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width var(--dur-slow) var(--ease-spring); }
-.body-progress i::after { content: ""; position: absolute; top: 50%; right: calc(-1 * var(--space-2)); width: var(--space-4); height: var(--space-4); border: 4px solid var(--accent); border-radius: 50%; background: var(--paper); translate: 0 -50%; }
+.body-progress i::after { content: ""; position: absolute; top: 50%; right: calc(-1 * var(--space-2)); width: var(--space-4); height: var(--space-4); border: 4px solid var(--accent); border-radius: 50%; background: var(--surface-1); translate: 0 -50%; }
 .body-progress p { display: flex; justify-content: space-between; margin-top: var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
 
 /* Round buttons during a rest: less, skip in orange, more. */
@@ -426,7 +398,7 @@
 .body-big { font-family: var(--font-num); font-size: var(--text-4xl); font-weight: var(--weight-num); line-height: 1; letter-spacing: -0.04em; }
 .body-big small { margin-left: 5px; color: var(--text-2); font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; }
 
-.is-mark .ui-ring-arc { stroke: var(--mark); animation: ring-draw 1.2s var(--ease-out) 250ms backwards; }
+.is-mark .ui-ring-arc { stroke: var(--mark); animation: ring-draw 700ms var(--ease-out) 160ms backwards; }
 @keyframes ring-draw { from { stroke-dasharray: 0 2000; } }
 .body-ring { display: flex; flex-direction: column; align-items: center; color: var(--text-2); font-size: var(--text-sm); }
 .body-ring b { color: var(--text); font-family: var(--font-num); font-size: 1.9rem; font-weight: var(--weight-num); line-height: 1.1; letter-spacing: -0.04em; }
@@ -446,7 +418,7 @@
 .body-spark svg { display: block; width: 100%; height: 44px; overflow: visible; }
 .body-spark path { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .body-spark::after { content: ""; position: absolute; top: var(--end); right: 4px; width: 9px; height: 9px; margin: -4.5px 0 0; border-radius: 50%; background: var(--accent); }
-.body-spark svg { animation: line-draw 1.1s var(--ease-out) 350ms backwards; }
+.body-spark svg { animation: line-draw 700ms var(--ease-out) 160ms backwards; }
 @keyframes line-draw { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px); } }
 
 .body-hbars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; gap: 2px var(--space-5); margin: 0; padding: 0; list-style: none; }
@@ -508,6 +480,9 @@
 .body-sides span { flex: 1; }
 .body-form > .body-runner { position: relative; }
 .body-runner > .body-tiles { padding: 0 var(--space-3); }
+/* Only where something moves. */
+.bodies:not([data-live]) ~ .body-pause { display: none; }
+@media (prefers-reduced-motion: reduce) { .bodies ~ .body-pause { display: none; } }
 .body-pause { position: absolute; top: 3.2rem; right: var(--space-3); font-size: var(--text-sm); }
 .body-bars { min-height: 112px; }
 .body-fuel .ui-ring { align-self: center; margin: var(--space-1) 0; }

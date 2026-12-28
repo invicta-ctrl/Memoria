@@ -36,7 +36,7 @@
 .mind-stack, .mind-field { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
 /* The drawing, its legend and its controls are one solid card. */
-.mind-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+.mind-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--row); box-shadow: var(--box-shadow); }
 
 .mind-canvas {
   position: relative;
@@ -74,10 +74,8 @@
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border-radius: var(--box-radius);
-  background: var(--box-bg);
+  background: var(--row);
   box-shadow: var(--box-shadow);
-  -webkit-backdrop-filter: var(--box-blur);
-  backdrop-filter: var(--box-blur);
   font-weight: 600;
   cursor: pointer;
 }
@@ -122,7 +120,7 @@
 
 /* The graph view. The map and its buttons are one solid card; the rules above stay the brain's. */
 .mind-graph { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.mind-graph-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+.mind-graph-stage { overflow: hidden; border-radius: var(--box-radius); background: var(--row); box-shadow: var(--box-shadow); }
 /* graph-view.ts puts the canvas in, sized to this box, and says which touches are the map's. */
 .mind-graph-canvas { position: relative; width: 100%; height: clamp(20rem, 60svh, 36rem); overflow: hidden; user-select: none; }
 .mind-graph-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-top: var(--hairline-width) solid var(--hairline); }

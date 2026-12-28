@@ -17,6 +17,10 @@ Compare a built screen with its picture side by side, in light and in dark, at 3
 
 Earl on 1 to 5: "For the workout app and the launcher theme i want this exact look and feel of UI/UX". On 6: "I want it to be exactly like this."
 
+## Earl's look, 2026-12-28
+
+A seven second recording of another designer's fitness dashboard, "I like this design", with "Keep Memoria's orange". It is not kept here. It governs the glass, the photograph behind the page, the headlines, the thin numbers and the motion on every screen. Rules: [glass/direction.md](glass/direction.md).
+
 ## Our own drawings and renders
 
 | Pictures | Governs | Standing |

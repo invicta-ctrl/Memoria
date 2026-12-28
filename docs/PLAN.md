@@ -43,6 +43,7 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-27 | Four parts, each its own repository under `D:\Documents\Projects\Astral`: Memoria, Cortex, Router and Bridge. Heavy memory work on the PC is Cortex's and is not built again in Memoria's server |
 | 2026-12-27 | Order: finish the launcher's checks, then sync between devices, then the connection to Cortex |
 | 2026-12-28 | Automatic sync has a switch, and is off on each device until it is turned on there: "i want a button to turn on automatic syncing on and off. Just like how apple photos do it" |
+| 2026-12-28 | The whole app gets the glass look over a real photograph, from the theme's tokens, keeping the orange: "i want this to be applied to the entire memoria", "use real assets as much as possible, like a real mountain in the backgrond". Rules: [glass/direction.md](looks/glass/direction.md) |
 
 ## Tasks now
 
@@ -62,6 +63,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 14 | Voice to words by Workers AI (SPEC.md, "AI") | Built (`feat/voice-to-words`). Search by meaning is not started | A mixed English and Tagalog recording on the live address gets its words | Trying it on the live address |
 | 15 | Sync between the iPhone, iPad and PC | Built (`feat/device-sync`) | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
 | 16 | The connection to Astral Cortex | Not started. Contract 1.2.0 settles how the desktop app talks to Cortex and how Earl approves or rejects a proposal | Memoria's types match the contract, and the web app is no larger for it | Nothing |
+| 17 | The glass look on every screen ([direction](looks/glass/direction.md)) | Built (`feat/glass-look`) | Every area is on the photograph and the glass, Body matches its drawing, light and dark, in the checks' three sizes | Trying it on the live address |
 
 ## Later
 
