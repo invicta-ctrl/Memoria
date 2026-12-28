@@ -122,8 +122,9 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     if (answer.status === 429 && answer.wait && sent?.email === email) setSent({ ...sent, againAt: Date.now() + answer.wait * 1000 });
     if (answer.status === 501) {
       setAccount({ ...account, emailOn: false });
-      setName('');
-      go(use === 'recover' ? 'forgot-code' : 'identify', answer.message);
+      // Only a new account starts its name over: an owner goes on with the passphrase or the recovery code.
+      if (use === 'create') setName('');
+      go(use === 'create' ? 'identify' : use === 'recover' ? 'forgot-code' : 'passphrase', answer.message);
     }
   };
 
@@ -141,7 +142,6 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       }
       return;
     }
-    if (account.emailOn) return enterApp('#/setup');
     setRecovery(answer.value.recovery);
     go('recovery');
   };
@@ -299,10 +299,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         if (emailed && answer.status === 401) go('code', answer.message);
         return;
       }
-      if (emailed) return finish();
-      // With an address on the account, the new recovery code is not needed.
-      const now = await look();
-      if (now.ok && now.value.email) return finish();
+      // The older recovery code is gone with the reset, so the new one is always shown.
       setRecovery(answer.value.recovery);
       go('recovery');
     };
@@ -311,7 +308,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         id={screen}
         at={PROGRESS.passphrase}
         title="Set a new passphrase"
-        lead="Your other devices will be signed out."
+        lead={!emailed && !account.emailOn ? 'Email codes are off here, so use the recovery code you saved. Your other devices will be signed out.' : 'Your other devices will be signed out.'}
         next="Save and sign in"
         busy={busy}
         error={error}
@@ -326,7 +323,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   }
 
   return (
-    <Step id="recovery" at={flow === 'create' ? PROGRESS.recovery : undefined} title="Save your recovery code" lead="You need it if you forget your passphrase. It shows only once." next="I saved it" onNext={() => (flow === 'create' ? enterApp('#/setup') : finish())}>
+    <Step id="recovery" at={PROGRESS.recovery} title="Save your recovery code" lead="It is your way back in if you forget your passphrase and cannot get email, and it shows only once." next="I saved it" onNext={() => (flow === 'create' ? enterApp('#/setup') : finish())}>
       <p className="setup-code num">{recovery}</p>
       <div className="setup-actions setup-center">
         <Button onClick={() => navigator.clipboard.writeText(recovery).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>

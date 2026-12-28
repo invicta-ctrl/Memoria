@@ -39,6 +39,9 @@ const DESKTOP_ORIGIN = 'http://tauri.localhost';
 const USES: CodeUse[] = ['create', 'signin', 'recover', 'add'];
 const KINDS: DeviceKind[] = ['pc', 'phone', 'tablet'];
 
+/** What an address is counted by, so that one that was only typed is not kept. */
+const nameless = (email: string) => codeHash('', 'signin', email, '');
+
 /** One object holds the account, so its first creation, its tries and its sessions are decided in one place. */
 export class OwnerObject extends DurableObject<Env> {
   private readonly owner = new Owner(this.ctx.storage.kv);
@@ -129,6 +132,7 @@ export class OwnerObject extends DurableObject<Env> {
   async requestCode(use: CodeUse, email: string, code: string, client: string, session: string): Promise<{ state: 'exists' } | { state: 'signed-out' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
     const salt = crypto.randomUUID();
     const hash = await codeHash(salt, use, email, code);
+    const who = await nameless(email);
     // Nothing from here on waits, so two requests cannot both pass a limit, and a session that ended is seen.
     if (use === 'add' && !this.owner.isSignedIn(session)) return { state: 'signed-out' };
     const account = this.owner.account;
@@ -137,7 +141,7 @@ export class OwnerObject extends DurableObject<Env> {
     if (seconds) return { state: 'wait', seconds };
     const secret = use === 'signin' || use === 'recover';
     const room = this.codes.room(use);
-    const send = room && (!secret || account?.email === email) && !this.codes.onItsWay(use, email, session);
+    const send = room && (!secret || (account?.email === email && !this.codes.blocked(who))) && !this.codes.onItsWay(use, email, session);
     if (send) {
       this.codes.keep(use, email, salt, hash, session);
       this.codes.spendEmail();
@@ -148,7 +152,10 @@ export class OwnerObject extends DurableObject<Env> {
   /** Makes the hash of a given code first. What it returns uses the code up, inside the caller's synchronous part. */
   private async proof(use: CodeUse, email: string, code: string, session?: string): Promise<() => boolean> {
     const hash = await codeHash(this.codes.salt(use, email) ?? '', use, email, code);
-    return () => this.codes.check(use, email, hash, session);
+    const check = () => this.codes.check(use, email, hash, session);
+    if (use !== 'signin' && use !== 'recover') return check;
+    const who = await nameless(email);
+    return () => this.codes.guess(who, check);
   }
 
   /** A code for an account not made yet, changed for a ticket. */
@@ -348,7 +355,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (byEmail && !email) return unread();
     let outcome: Outcome;
     let recovery: string | undefined;
-    let wrong = 'That username and password do not match.';
+    let wrong = 'That name and passphrase do not match.';
     if (path === '/api/session') {
       if (byEmail) {
         if (!mode) return noEmail();
@@ -411,8 +418,9 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (!mode) return noEmail();
     const outcome = await owner.setEmail(session, email, sent.code, await sha256(sent.key), address);
     if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That code or passphrase is not right.');
-    if ('old' in outcome && mode === 'live') ctx.waitUntil(sendMail(env, outcome.old, changedMail(new Date())));
-    return json({});
+    // Waited for, so that the app does not say the old address was told when it was not.
+    const told = 'old' in outcome && (mode === 'mock' || (await sendMail(env, outcome.old, changedMail(new Date()))));
+    return json({ told });
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));

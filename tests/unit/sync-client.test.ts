@@ -61,6 +61,8 @@ function world() {
     /** The same, after the server has answered. */
     after: null as Promise<void> | null,
     obeysAbort: true,
+    /** A request that never answers: 'before' the server sees it, or 'after' it has taken what was sent. */
+    hangs: null as 'before' | 'after' | null,
     requests: [] as { body: string; keepalive: boolean }[],
     flying: 0,
     most: 0,
@@ -72,6 +74,9 @@ function world() {
         const aborted = () => {
           if (self.obeysAbort && init.signal?.aborted) throw new DOMException('aborted', 'AbortError');
         };
+        // As a browser's fetch: nothing comes until it is given up.
+        const never = () => new Promise<never>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+        if (self.hangs === 'before') await never();
         await self.gate;
         aborted();
         if (self.reply === 'offline') throw new TypeError('Failed to fetch');
@@ -80,6 +85,7 @@ function world() {
         const request = new Request('https://memoria.test/api/sync', { method: 'POST', body: init.body as string, headers: { [SESSION_HEADER]: 'session' } });
         const response = await serveExchange(request, { signedIn: () => true, shared: self.shared, taken: () => undefined });
         await self.after;
+        if (self.hangs === 'after') await never();
         aborted();
         return response;
       } finally {
@@ -189,6 +195,49 @@ describe('the connection', () => {
     await pass(1000);
     expect(w.most).toBe(1);
     expect(w.has('made up two')).toBe(true);
+    expect(syncStatus()).toMatchObject({ state: 'ok', waiting: 0 });
+  });
+
+  for (const hangs of ['before', 'after'] as const) {
+    it(`gives up a request that never answers (${hangs} the server has it), and sends once what waited`, async () => {
+      const w = await start();
+      w.hangs = hangs;
+      await w.note('made up, stuck');
+      await pass(300);
+      const stuck = w.requests.length;
+      await pass(2 * MINUTE - 1);
+      expect(w.requests).toHaveLength(stuck);
+      expect(syncStatus().waiting).toBe(1);
+      w.hangs = null;
+      // Given up, and the next round runs: at once if one was asked for meanwhile, or soon.
+      await pass(5001);
+      expect(syncStatus()).toMatchObject({ state: 'ok', waiting: 0 });
+      expect(w.notes().rows.filter((r) => r.c === 'notes' && r.v?.includes('made up, stuck'))).toHaveLength(1);
+    });
+  }
+
+  it('does not let a send as the app is hidden hold the next round for ever', async () => {
+    let free = true;
+    const w = await start((w) => {
+      w.browser.locks = {
+        request: async (_: string, __: unknown, work: (lock: object | null) => Promise<void>) => {
+          if (!free) return work(null);
+          free = false;
+          try {
+            await work({});
+          } finally {
+            free = true;
+          }
+        },
+      };
+    });
+    w.hangs = 'before';
+    await w.note('made up, then hidden');
+    w.show('hidden');
+    await pass(2 * MINUTE);
+    w.hangs = null;
+    w.show('visible');
+    await pass(1000);
     expect(syncStatus()).toMatchObject({ state: 'ok', waiting: 0 });
   });
 

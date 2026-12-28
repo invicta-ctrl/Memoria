@@ -29,6 +29,11 @@ const POLL = 30_000;
 const PING = 25_000;
 /** A browser sends at most 64 KB after its page has gone. */
 const KEEPALIVE = 60 * 1024;
+/**
+ * A request and its answer, together. An answer is a page of 512 KB, or one record of up to 1.5 MB, which as text inside
+ * JSON can be twice that: two minutes carries 3 MB at 25 KB a second, about the slowest a phone is still online.
+ */
+const REQUEST_LIMIT = 2 * 60_000;
 
 let status: SyncStatus = { state: 'off', at: null, waiting: 0, lost: 0, paused: [] };
 const listeners = new Set<() => void>();
@@ -55,6 +60,22 @@ class Failed extends Error {
 
 const post = (body: string, init: RequestInit) =>
   fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, cache: 'no-store', redirect: 'manual', ...init });
+
+/** Runs `work` with a signal that fires when `stop` does, or when the time is up: nothing waits for ever. */
+async function within<T>(stop: AbortSignal, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  // By hand, because AbortSignal.any is not in every browser that opens Memoria.
+  const limit = new AbortController();
+  const end = () => limit.abort();
+  if (stop.aborted) end();
+  stop.addEventListener('abort', end);
+  const timer = setTimeout(end, REQUEST_LIMIT);
+  try {
+    return await work(limit.signal);
+  } finally {
+    clearTimeout(timer);
+    stop.removeEventListener('abort', end);
+  }
+}
 
 /** Starts the connection and keeps it until the returned function is called. It does nothing while sync is off. */
 export function startSync(adapter: DataAdapter): () => void {
@@ -122,9 +143,9 @@ export function startSync(adapter: DataAdapter): () => void {
   async function one(): Promise<void> {
     const mine = generation;
     const current = () => mine === generation && syncChosen();
-    const exchange: Exchange = async (request) => {
+    const exchange: Exchange = (request) => within(abort.signal, async (signal) => {
       if (!current()) throw new Failed('off');
-      const response = await post(JSON.stringify({ ...request, kind: deviceKind() }), { signal: abort.signal });
+      const response = await post(JSON.stringify({ ...request, kind: deviceKind() }), { signal });
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new Failed('signed-out');
       if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused', response.status === 400);
       const answer = (await response.json()) as SyncAnswer;
@@ -132,7 +153,7 @@ export function startSync(adapter: DataAdapter): () => void {
       device = request.device;
       if (answer.state === 'ok') head = answer.head;
       return answer;
-    };
+    });
     const watched: LocalSync = {
       ...local,
       take: async (taken) => {
@@ -250,7 +271,8 @@ export function startSync(adapter: DataAdapter): () => void {
       const request = held && pushOf(held);
       if (!request || !syncChosen()) return;
       const body = JSON.stringify({ ...request, kind: deviceKind() });
-      if (new TextEncoder().encode(body).length < KEEPALIVE) await post(body, { keepalive: true });
+      // Limited too: it holds the lock that every other round waits for.
+      if (new TextEncoder().encode(body).length < KEEPALIVE) await within(abort.signal, (signal) => post(body, { keepalive: true, signal }));
     });
   }
 
