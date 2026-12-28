@@ -5,10 +5,11 @@ import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
-import { memoryNodes } from '../../core/rules';
+import { memoryNodes, mindIsEmpty, openLoops } from '../../core/rules';
 import { unlinkedNotes } from '../../core/topics';
 import { useToday } from '../../core/use-today';
 import { Brainfield } from './Brainfield';
+import { EmptyMind } from './Empty';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
 import { isBrain, lensOf } from './logic';
 import { MindGraph } from './MindGraph';
@@ -31,8 +32,10 @@ export default function MindRegion({ path }: RegionProps) {
   };
   useLayoutEffect(reveal, [query]);
   const count = data && memoryNodes(data.mind).length;
-  const header = <ScreenHeader title="Mind" say={data && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
+  const header = <ScreenHeader title="Mind" say={data && !mindIsEmpty(data) && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
+  // Nothing saved and nothing open: no empty map, lists or zeros.
+  if (mindIsEmpty(data) && !openLoops(data, today).length) return <div className="screen" data-area="mind">{header}<EmptyMind /></div>;
 
   const { mind } = data;
   const searching = query.trim() !== '';

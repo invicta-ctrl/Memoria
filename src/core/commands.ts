@@ -5,7 +5,7 @@ import { changeHabits, cleanAmount, MOST, round2, type HabitCommand } from './ha
 import { tickDay } from './habits';
 import { applyMemoryEvent, fuelDay, personNode, untickHabits, withoutNote, withoutWorkout } from './neural-bus';
 import { meProblem } from './me';
-import { withMap } from './mind-map';
+import { trackPillar, withMap } from './mind-map';
 import { derivedVersion } from './notes';
 import { linkTarget, parseInput } from './parse-input';
 import { fuelMet, KAWING_ACTIVE_LIMIT, kawingActiveCount, sessionLoad, SLEEP_GATE_HOURS } from './rules';
@@ -13,7 +13,7 @@ import { changeTopics, foldTopic, type TopicCommand } from './topic-commands';
 import { foldName, topicNames } from './topics';
 import { FOOD_KINDS, MEAL_SLOTS, MUSCLE_GROUPS, RELATION_KEYS, RINGS } from './types';
 import { cleanItem, plannedFrom, routineProblem } from './workouts';
-import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, KitchenItem, MatrixCell, Me, MealEntry, MealUsual, MemoryEvent, Note, Person, Pillar, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
+import type { AppData, BodySnapshot, DayIntensity, DayKey, Exercise, KitchenItem, MatrixCell, Me, MealEntry, MealUsual, MemoryEvent, Note, Person, PlanMark, RunLog, SessionType, SetLog, Settings, SleepLog, SplitSession, Task, TaskStatus, TextBlock, Track, Workout, WorkoutSession } from './types';
 
 export type Command =
   | { type: 'priority.set'; title: string; taskId?: string }
@@ -56,6 +56,8 @@ export type Command =
   | HabitCommand
   | TopicCommand
   | { type: 'reset.complete'; minutes: number }
+  /** A project of the person's own. One with that name already is answered with its id. */
+  | { type: 'project.add'; name: string }
   /** `target`, `unit` and `step` are all there or all left out: the amount to reach. */
   | { type: 'task.add'; projectId: string; title: string; due?: DayKey; delegateTo?: string; target?: number; unit?: string; step?: number }
   | { type: 'task.complete'; taskId: string }
@@ -95,7 +97,6 @@ const fail = (code: CommandErrorCode, message: string): CommandResult => ({ ok: 
 const done = (data: AppData, events: MemoryEvent[] = [], id?: string): CommandResult => ({ ok: true, data: events.reduce(applyMemoryEvent, data), events, ...(id ? { id } : {}) });
 
 export const AUDIT_CAP = 100;
-const TRACK_PILLAR: Record<Track, Pillar> = { academic: 'academic', kawing: 'kawing', astral: 'astral' };
 const limitMessage = `Kawing & Co. already has ${KAWING_ACTIVE_LIMIT} active tasks. Finish, park or delete one first.`;
 
 const trackOf = (data: AppData, projectId: string): Track | undefined => data.focus.projects.find((p) => p.id === projectId)?.track;
@@ -185,7 +186,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
   // The one way a task is finished, so the Mind node, the deep work tick and a linked priority always follow.
   const finish = (task: Task): CommandResult => {
     const track = trackOf(data, task.projectId);
-    const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? TRACK_PILLAR[track] : 'mind' })];
+    const events = [event({ kind: 'task.completed', region: 'focus', refId: task.id, title: task.title, pillar: track ? trackPillar(track) : 'mind' })];
     return done(putTask({ ...task, status: 'done', completedAt: at }), events, task.id);
   };
 
@@ -488,6 +489,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const events = [event({ kind: 'reset.completed', region: 'rhythm', refId: id, title: 'Mental reset', pillar: 'mind' })];
       return done({ ...data, rhythm: { ...data.rhythm, resets: [...data.rhythm.resets, { id, at, minutes: command.minutes }] } }, events, id);
     }
+    case 'project.add': {
+      const name = command.name.trim();
+      if (!name || name.length > 60) return fail('invalid', 'Name the project in 60 characters or fewer.');
+      const known = data.focus.projects.find((p) => foldName(p.name) === foldName(name));
+      if (known) return done(data, [], known.id);
+      const id = ctx.newId('project');
+      return done(withMap({ ...data, focus: { ...data.focus, projects: [...data.focus.projects, { id, track: 'own', name, description: '' }] } }), [], id);
+    }
     case 'task.add': {
       const title = command.title.trim();
       if (!title) return fail('invalid', 'Name the task.');
@@ -610,7 +619,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };
       const entries = (['read', 'write'] as const)
         .filter((key) => access[key] !== data.core.access[key])
-        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agent ${key} turned ${access[key] ? 'on' : 'off'}`, allowed: true }));
+        .map((key) => ({ id: ctx.newId('audit'), at, actor: 'You', action: 'switch' as const, target: `Agents may ${key === 'read' ? 'read' : 'change'}: ${access[key] ? 'on' : 'off'}`, allowed: true }));
       return done({ ...data, core: { ...data.core, access, audit: [...data.core.audit, ...entries].slice(-AUDIT_CAP) } });
     }
   }

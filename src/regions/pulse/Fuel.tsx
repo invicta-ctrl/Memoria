@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { buttonVariants } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
-import { fuelTarget, fuelTotals } from '../../core/rules';
+import { fuelTarget, fuelTotals, hasTargets } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, MealUsual } from '../../core/types';
 import { Panel } from './Panel';
 
-function Amount({ value, of, unit }: { value: number; of: number; unit: string }) {
+/** `of` is left out while no target is set, and then there is no bar. */
+function Amount({ value, of, unit }: { value: number; of?: number; unit: string }) {
   return (
     <div>
-      <p><span className="pulse-figure num">{value.toLocaleString('en-US')}</span> <span className="pulse-quiet num">of {of.toLocaleString('en-US')} {unit}</span></p>
-      <span className="pulse-bar" aria-hidden><b style={{ width: `${of ? Math.min(value / of, 1) * 100 : 0}%` }} /></span>
+      <p><span className="pulse-figure num">{value.toLocaleString('en-US')}</span> <span className="pulse-quiet num">{of === undefined ? unit : `of ${of.toLocaleString('en-US')} ${unit}`}</span></p>
+      {of !== undefined && <span className="pulse-bar" aria-hidden><b style={{ width: `${of ? Math.min(value / of, 1) * 100 : 0}%` }} /></span>}
     </div>
   );
 }
@@ -20,6 +21,7 @@ export function Fuel({ data, today, narrow }: { data: AppData; today: DayKey; na
   const { dispatch } = useAppData();
   const [message, setMessage] = useState('');
   const totals = fuelTotals(data, today);
+  const targets = hasTargets(data.settings);
   // What is already eaten today is not offered again here; Body keeps the whole list.
   const usuals = data.body.usuals.filter((u) => !data.body.meals.some((m) => m.date === today && m.usualId === u.id)).slice(0, 3);
   const log = async (usual: MealUsual) => {
@@ -31,8 +33,8 @@ export function Fuel({ data, today, narrow }: { data: AppData; today: DayKey; na
     <Panel header="Fuel today" className="pulse-fuel">
       <div className="card pulse-fuel-card" data-area="body">
         <div className="pulse-pair">
-          <Amount value={totals.kcal} of={fuelTarget(data, today)} unit="kcal" />
-          <Amount value={totals.proteinG} of={data.settings.proteinTargetG} unit="g protein" />
+          <Amount value={totals.kcal} of={targets ? fuelTarget(data, today) : undefined} unit="kcal" />
+          <Amount value={totals.proteinG} of={targets ? data.settings.proteinTargetG : undefined} unit="g protein" />
         </div>
         {!narrow && usuals.length > 0 && (
           <div role="group" aria-labelledby="pulse-usuals" className="pulse-chips">

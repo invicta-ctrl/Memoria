@@ -1,6 +1,6 @@
 // Ways to browse beside the list: by topic, by person and by date.
 import { useState } from 'react';
-import { Button, EmptyState, GroupedList, GroupedRow } from '../../components';
+import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow } from '../../components';
 import { fromDayKey } from '../../core/dates';
 import { href } from '../../core/router';
 import { byDate } from '../../core/topics';
@@ -11,6 +11,7 @@ import { NoteRow } from './parts';
 
 const VIEWS: [BrowseView, string][] = [['all', 'All'], ['topics', 'Topics'], ['people', 'People'], ['dates', 'Dates']];
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const write = <a className={buttonVariants({ variant: 'primary' })} href={href('notes', 'new')}>New note</a>;
 
 /** Links, since each view has its own address. */
 export function BrowseNav({ view, counts }: { view: BrowseView; counts: Record<BrowseView, number> }) {
@@ -38,7 +39,7 @@ export function Topics({ topics, projects, tags }: { topics: Browsed[]; projects
   return (
     <>
       <PossibleTopics />
-      {topics.length ? <Things header="Topics" list={topics} /> : <EmptyState title="No topics yet" description="Write [[a name]] in a note to make one." />}
+      {topics.length ? <Things header="Topics" list={topics} /> : <EmptyState title="No topics yet" description="Write [[a name]] in a note to make one." action={write} />}
       <Things header="Projects" list={projects} />
       <Things header="Tags" list={tags} />
     </>
@@ -46,7 +47,7 @@ export function Topics({ topics, projects, tags }: { topics: Browsed[]; projects
 }
 
 export function People({ people }: { people: Browsed[] }) {
-  return people.length ? <Things header="People" list={people} /> : <EmptyState title="No one named yet" description="Write @ and a handle in a note." />;
+  return people.length ? <Things header="People" list={people} /> : <EmptyState title="No one named yet" description="Write @ and a handle in a note." action={write} />;
 }
 
 export function Dates({ notes }: { notes: Note[] }) {

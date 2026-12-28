@@ -272,13 +272,13 @@ describe('the upgrade', () => {
 
   it('makes topics from the links, works out the pillars again and keeps every word', () => {
     expect(CURRENT_VERSION).toBe(SCHEMA_VERSION);
-    const next = migrate(6, old())!;
+    const next = migrate(6, old(), 8)!;
     expect(isAppData(next)).toBe(true);
     expect(next.notes).toEqual(seed().notes);
     expect(next.topics.map((t) => t.name).sort()).toEqual(['Price sheet', 'RCA Thesis Matrix']);
     expect(next.noteLinks).toEqual([]);
     expect(byId(next.mind)).toEqual(byId(seed().mind));
-    expect(migrate(6, old())).toEqual(next);
+    expect(migrate(6, old(), 8)).toEqual(next);
     expect(readBackup(JSON.stringify({ version: 6, data: old() }))).toMatchObject({ ok: true });
   });
 
@@ -297,9 +297,9 @@ describe('the upgrade', () => {
 
     expect(main.focus.tasks.find((t) => t.id === 'task-steel-1')).toMatchObject({ target: 8, amount: 3 });
     [one, two, three, four, five, main].forEach((saved, i) => {
-      const read = readBackup(JSON.stringify({ version: i + 1, data: saved }));
-      expect(read.ok, `version ${i + 1}`).toBe(true);
-      const next = (read as { data: AppData }).data;
+      expect(readBackup(JSON.stringify({ version: i + 1, data: saved })).ok, `version ${i + 1}`).toBe(true);
+      // Up to the version before the one that takes the sample out; sample-leaves.test.ts has that one.
+      const next = migrate(i + 1, structuredClone(saved), 8)!;
       expect(next.topics.map((t) => t.name).sort()).toEqual(['Price sheet', 'RCA Thesis Matrix']);
       expect(next.focus.tasks).toEqual(main.focus.tasks);
       expect(next.body.workouts.length).toBeGreaterThan(0);
@@ -317,8 +317,9 @@ describe('the upgrade', () => {
     store.now = { version: 6, rev: 1 };
     const { data, status } = await open().load();
     expect(status).toEqual({ state: 'ok' });
-    expect(data.topics.map((t) => t.name).sort()).toEqual(['Price sheet', 'RCA Thesis Matrix']);
-    expect(data.focus.tasks).toEqual(seed().focus.tasks);
+    // The sample leaves, and the copy of what was there holds it.
+    expect([data.notes, data.topics, data.focus.tasks]).toEqual([[], [], []]);
+    expect(store.asides[0]!.text).toContain('task-steel-1');
     expect(store.now).toMatchObject({ version: SCHEMA_VERSION });
     expect(store.asides).toMatchObject([{ reason: 'upgraded' }]);
   });

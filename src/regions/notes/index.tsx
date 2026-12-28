@@ -38,16 +38,18 @@ export default function NotesRegion({ path }: RegionProps) {
 
   // #/notes/voice, where the Add sheet and Home link, is voice capture and never a note's id.
   const asked = path[0] === 'voice';
+  // /notes/new, where an empty Mind, search or list links, opens the box to write in.
+  const writing = path[0] === 'new';
   const view: BrowseView = path[0] === 'topics' || path[0] === 'people' || path[0] === 'dates' ? path[0] : 'all';
   const part = path[0] === 'topic' ? path[1] : undefined;
-  const id = asked || view !== 'all' || part !== undefined ? undefined : path[0];
-  const mode = asked ? 'voice' : sheet;
+  const id = asked || writing || view !== 'all' || part !== undefined ? undefined : path[0];
+  const mode = asked ? 'voice' : writing ? 'text' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
   if (mode && mode !== kind) setKind(mode);
   // Replaced, so Back does not return to voice capture.
   const leave = () => {
-    if (asked) navigate(href('notes'), { replace: true });
+    if (asked || writing) navigate(href('notes'), { replace: true });
   };
   // The address wins over a sheet that was already open; its unsent words are kept, and Back returns to the list.
   useEffect(() => {
@@ -91,11 +93,13 @@ export default function NotesRegion({ path }: RegionProps) {
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
   // Worked out when the data changes, not at each letter typed.
   const known = useMemo(() => data && { tags: allTags(data.notes), loose: unlinkedNotes(data), found: browse(data) }, [data]);
-  // A tag that no longer exists, as after a reset, stops filtering.
+  // A tag that no longer exists, as after a restore, stops filtering.
   const activeTag = known?.tags.includes(tag) ? tag : '';
   const loose = onlyLoose && known?.loose.size ? known.loose : null;
   const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
+  // Nothing written yet: one line and the way to the first note, without counts, views or filters.
+  const blank = data !== null && !data.notes.length && !data.topics.length && !id && part === undefined;
   const home = !id && part === undefined && view === 'all';
 
   const capture = (
@@ -108,8 +112,9 @@ export default function NotesRegion({ path }: RegionProps) {
   return (
     <div className="screen notes-screen" data-area="notes">
       {/* On the list, capture is the hero; anywhere else it shrinks to the header. */}
-      <ScreenHeader title="Notes" say={newest === undefined || id || part !== undefined ? undefined : newestWords(newest)} actions={home ? undefined : capture} />
-      {home && (
+      <ScreenHeader title="Notes" say={newest === undefined || id || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
+      {blank && <EmptyState icon={NotePencilIcon} title="The thoughts you write or say show here." action={<div className="hero-actions">{capture}</div>} />}
+      {home && !blank && (
         <section className="hero notes-hero" aria-label="Capture">
           <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
           {data && (
@@ -127,11 +132,11 @@ export default function NotesRegion({ path }: RegionProps) {
         {saved && <Button onClick={() => void undo()}>Undo</Button>}
       </div>
 
-      {!data || !known ? null : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
+      {!data || !known || blank ? null : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
         note ? <NoteDetail key={note.id} note={note} /> : (
           <>
             <BackToNotes />
-            <EmptyState icon={NotePencilIcon} title="Note not found" description="It may have been removed by a reset." />
+            <EmptyState icon={NotePencilIcon} title="Note not found" description="It may have been removed." />
           </>
         )
       ) : (

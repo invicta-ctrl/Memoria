@@ -28,6 +28,7 @@ const EVERY: { [T in Command['type']]: Extract<Command, { type: T }> } = {
   'meal.log': { type: 'meal.log', name: 'x', kcal: 1, proteinG: 1 },
   'meal.edit': { type: 'meal.edit', mealId: 'note-1', name: 'x', kcal: 1, proteinG: 1 },
   'meal.remove': { type: 'meal.remove', mealId: 'note-1' },
+  'project.add': { type: 'project.add', name: 'x' },
   'food.save': { type: 'food.save', food: { name: 'x', kcal: 1, proteinG: 1 } },
   'food.remove': { type: 'food.remove', foodId: 'usual-oats' },
   'kitchen.set': { type: 'kitchen.set', items: [{ id: 'egg', have: '2026-03-11' }] },

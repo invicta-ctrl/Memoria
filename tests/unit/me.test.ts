@@ -56,7 +56,20 @@ describe('a profile card', () => {
 
   it('keeps only what differs from the person', () => {
     expect(ownDetails(card(undefined, self), self)).toEqual({});
-    expect(ownDetails({ ...card(undefined, self), nickname: 'Bee', birthday: '', line: 'Hi' }, self)).toEqual({ nickname: 'Bee', line: 'Hi' });
+    expect(ownDetails({ ...card(undefined, self), nickname: 'Bee', line: 'Hi' }, self)).toEqual({ nickname: 'Bee', line: 'Hi' });
+  });
+
+  it('keeps a removed photo or birthday removed, while a nickname still follows setup', () => {
+    const { photo: _photo, birthday: _birthday, ...left } = card(undefined, self);
+    const kept = ownDetails(left, self);
+    expect(kept).toEqual({ photo: '', birthday: '' });
+    expect(meProblem(kept, TODAY)).toBeNull();
+    expect(card(kept, self)).toEqual({ nickname: 'Ana' });
+    expect(card(kept, { ...self, name: 'Ana B' })).toEqual({ nickname: 'Ana B' });
+    // A second save of the card as shown changes nothing, and a birthday typed in the form's empty field stays out.
+    expect(ownDetails({ ...card(kept, self), birthday: '' }, self)).toEqual(kept);
+    // With nothing from setup to hide, there is nothing to remember.
+    expect(ownDetails({ photo: undefined, birthday: '' }, undefined)).toEqual({});
   });
 });
 

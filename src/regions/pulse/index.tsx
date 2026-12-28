@@ -3,7 +3,7 @@ import { Board, DayStrip, ScreenHeader, SegmentedControl } from '../../component
 import { RepeatIcon } from '../../components/icons';
 import { useAppData } from '../../core/data-context';
 import { plannedOn } from '../../core/habits';
-import { habitsDoneOn, isLowSleep, openLoops } from '../../core/rules';
+import { habitsDoneOn, hasTargets, isLowSleep, openLoops } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey } from '../../core/types';
 import { fromDayKey } from '../../core/dates';
@@ -57,21 +57,27 @@ function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; 
   const loops = narrow ? essentialLoops(data, today) : all;
   const history = narrow ? [] : strips(data, today);
   const habitsLeft = plannedOn(data, today).length - habitsDoneOn(data, today);
+  // A panel with nothing behind it would be a row of zeros or an empty chart, so it waits for something.
+  const hasHistory = data.sleep.length > 0 || data.rhythm.habits.length > 0 || data.body.sessions.length > 0;
+  const hasFuel = data.body.meals.length > 0 || hasTargets(data.settings);
+  const hasLoops = data.focus.tasks.length > 0 || all.length > 0;
+  const bare = !hasHistory && !hasFuel && !hasLoops && !data.notes.length && !data.body.split.length && !data.priority;
 
   return (
     <>
       {/* Always present, so a change of text is announced. */}
       <p className="pulse-notice" role="status">{notice}</p>
+      {bare && <p className="pulse-quiet">Your sleep, your one thing and what is due show here.</p>}
       <div className="pulse-grid">
         <div className="pulse-column">
           <SleepPanel data={data} today={today}>
-            <SegmentedControl label="Screen detail" options={VIEWS} value={view} onChange={onView} />
+            {data.sleep.length > 0 && <SegmentedControl label="Screen detail" options={VIEWS} value={view} onChange={onView} />}
           </SleepPanel>
           <PriorityPanel data={data} today={today} />
-          {!narrow && (
+          {!narrow && hasHistory && (
             <section className="pulse-trend" aria-label="Last 14 days">
               <Board area="rhythm" icon={RepeatIcon} level={2} title="Last 14 days" href={href('rhythm')}
-                status={habitsLeft ? `${habitsLeft} ${habitsLeft === 1 ? 'habit' : 'habits'} left today` : 'All habits done today'}>
+                status={!data.rhythm.habits.length ? undefined : habitsLeft ? `${habitsLeft} ${habitsLeft === 1 ? 'habit' : 'habits'} left today` : 'All habits done today'}>
                 <div className="pulse-stack">
                   {history.map((strip, i) => (
                     <div key={strip.label} data-area={STRIP_AREAS[i]}>
@@ -91,10 +97,10 @@ function Cockpit({ data, today, view, onView }: { data: AppData; today: DayKey; 
         </div>
         <div className="pulse-column">
           <Rail data={data} />
-          <Fuel data={data} today={today} narrow={narrow} />
+          {hasFuel && <Fuel data={data} today={today} narrow={narrow} />}
         </div>
         <div className="pulse-column">
-          <Loops data={data} today={today} loops={loops} open={all.length} narrow={narrow} />
+          {hasLoops && <Loops data={data} today={today} loops={loops} open={all.length} narrow={narrow} />}
         </div>
       </div>
     </>

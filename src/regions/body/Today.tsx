@@ -4,7 +4,7 @@ import { Button, buttonVariants, GroupedList, GroupedRow } from '../../component
 import { BarbellIcon, CheckCircleIcon, CheckIcon, PlusIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { useDraft } from '../../core/drafts';
-import { fuelTarget, fuelTotals, latestSleep } from '../../core/rules';
+import { fuelTarget, fuelTotals, hasTargets, latestSleep } from '../../core/rules';
 import { href } from '../../core/router';
 import type { AppData, DayKey, SessionType } from '../../core/types';
 import { planFace, WorkoutCard, workoutFace } from './Card';
@@ -43,6 +43,8 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
   const food = fuelTotals(data, today);
   const target = fuelTarget(data, today);
   const left = target - food.kcal;
+  /** No target is made up for anyone who set none. */
+  const aimed = hasTargets(data.settings);
   const nights = sleepWeek(data, today);
   const slept = nights.at(-1)!.value;
   const protein = Math.max(0, data.settings.proteinTargetG - food.proteinG);
@@ -115,10 +117,10 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
       <div className="body-two">
         <a className="card body-food" href={href('body', 'fuel')}>
           <Top title="Food" />
-          <Ring size={132} width={11} share={target > 0 ? food.kcal / target : 0} className="is-mark">
-            <span className="body-ring"><b className="num">{Math.abs(left).toLocaleString('en-US')}</b><span>kcal {left < 0 ? 'over' : 'left'}</span></span>
+          <Ring size={132} width={11} share={aimed ? food.kcal / target : 0} className="is-mark">
+            <span className="body-ring"><b className="num">{(aimed ? Math.abs(left) : food.kcal).toLocaleString('en-US')}</b><span>kcal {!aimed ? 'eaten' : left < 0 ? 'over' : 'left'}</span></span>
           </Ring>
-          <span className="body-note num">{protein} g protein left</span>
+          <span className="body-note num">{aimed ? `${protein} g protein left` : food.kcal ? `${food.proteinG} g protein` : 'Log food'}</span>
         </a>
         {latestSleep(data) && (
           <a className="card body-sleep" href={href('pulse')}>

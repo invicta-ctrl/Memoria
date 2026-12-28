@@ -1,5 +1,6 @@
 // The Projects tab: every project as a row, and one project with its tasks. Also Kawing & Co.'s four places.
-import { GroupedList, GroupedRow, Button } from '../../components';
+import { useState } from 'react';
+import { GroupedList, GroupedRow, Button, Sheet } from '../../components';
 import { CaretLeftIcon, PlusIcon } from '../../components/icons';
 import { href, navigate } from '../../core/router';
 import { KAWING_ACTIVE_LIMIT, kawingActiveCount } from '../../core/rules';
@@ -8,6 +9,7 @@ import { FillRow } from '../rhythm/parts/FillRow';
 import { Head } from '../rhythm/parts/Head';
 import { KawingIcon } from './icons';
 import { byDue, byFinish } from './logic';
+import { ProjectForm } from './ProjectForm';
 import { projectRow, taskRow, type RowProps, type Run } from './rows';
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four'];
@@ -40,10 +42,8 @@ export const Rows = ({ label, rows }: { label: string; rows: RowProps[] }) => (
 interface Props {
   data: AppData;
   today: DayKey;
-  /** With the sample thesis among them when it shows. */
   projects: Project[];
   tasksOf: (projectId: string) => Task[];
-  /** The thesis is read, never opened for changes. */
   openProject: (project: Project) => void;
   openTask: (task: Task) => void;
   run: Run;
@@ -51,11 +51,12 @@ interface Props {
   onAdd: (scope: string) => void;
 }
 
-const TRACKS: [Track, string][] = [['academic', 'Academic'], ['kawing', 'Kawing & Co.'], ['astral', 'Astral']];
+/** The sections of the Projects tab, in order. Only one with a project in it shows. */
+export const TRACK_LABELS: Record<Track, string> = { own: 'Projects', academic: 'Academic', kawing: 'Kawing & Co.', astral: 'Astral' };
 
 const NewTask = ({ onClick }: { onClick: () => void }) => <Button icon={PlusIcon} aria-haspopup="dialog" onClick={onClick}>New task</Button>;
 
-const Pointers = ({ data }: { data: AppData }) => (
+const Pointers = ({ data }: { data: AppData }) => data.focus.pointers.length > 0 && (
   <GroupedList header="Pointers">
     {data.focus.pointers.map((p) => <GroupedRow key={p.id} title={p.title} subtitle={p.note} />)}
   </GroupedList>
@@ -63,17 +64,25 @@ const Pointers = ({ data }: { data: AppData }) => (
 
 export function Projects({ data, today, projects, tasksOf, openProject, onAdd }: Props) {
   const rowOf = (project: Project) => projectRow(project, tasksOf(project.id), today, () => openProject(project));
-  return TRACKS.map(([track, name]) => (
-    <section key={track} className="focus-block" aria-labelledby={`focus-${track}`}>
-      <Head title={name} id={`focus-${track}`}>
-        {/* Astral holds pointers; a task for it is added with the round button. */}
-        {track !== 'astral' && <NewTask onClick={() => onAdd(track)} />}
-      </Head>
-      <Rows label={`${name} projects`} rows={projects.filter((p) => p.track === track).map(rowOf)} />
-      {track === 'kawing' && <KawingCard data={data} />}
-      {track === 'astral' && <Pointers data={data} />}
-    </section>
-  ));
+  const [adding, setAdding] = useState(false);
+  const tracks = (Object.entries(TRACK_LABELS) as [Track, string][]).filter(([track]) => projects.some((p) => p.track === track));
+  return (
+    <>
+      {tracks.map(([track, name]) => (
+        <section key={track} className="focus-block" aria-labelledby={`focus-${track}`}>
+          <Head title={name} id={`focus-${track}`}>
+            {/* Astral holds pointers; a task for it is added with the round button. */}
+            {track !== 'astral' && <NewTask onClick={() => onAdd(track)} />}
+          </Head>
+          <Rows label={name === 'Projects' ? 'Your projects' : `${name} projects`} rows={projects.filter((p) => p.track === track).map(rowOf)} />
+          {track === 'kawing' && <KawingCard data={data} />}
+          {track === 'astral' && <Pointers data={data} />}
+        </section>
+      ))}
+      <Button block icon={PlusIcon} aria-haspopup="dialog" onClick={() => setAdding(true)}>New project</Button>
+      <Sheet open={adding} onOpenChange={setAdding} title="New project"><ProjectForm onAdded={() => setAdding(false)} /></Sheet>
+    </>
+  );
 }
 
 /** One project: what is open, then what was parked or finished, each with its way back. */
@@ -81,7 +90,10 @@ export function ProjectView({ data, today, project, tasksOf, openTask, run, onAd
   const tasks = tasksOf(project.id);
   const row = (task: Task) => taskRow(task, project, today, () => openTask(task), run);
   const active = byDue(tasks.filter((t) => t.status === 'active'));
-  const aside = [...tasks.filter((t) => t.status === 'parked'), ...byFinish(tasks.filter((t) => t.status === 'done')).slice(0, 3)];
+  // The newest few finished, and the rest on request.
+  const [limit, setLimit] = useState(3);
+  const finished = byFinish(tasks.filter((t) => t.status === 'done'));
+  const aside = [...tasks.filter((t) => t.status === 'parked'), ...finished.slice(0, limit)];
   return (
     <section className="focus-block" aria-labelledby="focus-project">
       <a className="focus-back" href={href('focus', 'projects')} onClick={(e) => { e.preventDefault(); navigate(href('focus', 'projects'), { replace: true }); }}>
@@ -98,6 +110,7 @@ export function ProjectView({ data, today, project, tasksOf, openTask, run, onAd
         <>
           <Head title="Parked and finished" />
           <Rows label="Parked and finished" rows={aside.map(row)} />
+          {finished.length > limit && <Button block onClick={() => setLimit(limit + 20)}>Show more</Button>}
         </>
       )}
     </section>

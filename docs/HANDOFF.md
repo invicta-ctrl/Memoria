@@ -4,6 +4,14 @@
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Checkpoint, 2026-12-28 (Asia/Manila)
+
+This section is newer than everything below it, and wins over it. GitHub runs its checks again.
+
+- **`feat/first-run`** joins the empty start, the onboarding, email codes and the sync fixes (SPEC.md, "Sign-in and setup"). Saved data is version 10, so `feat/living-notes` must take 11.
+- **Next, each in a pull request of its own:** the PC's live status in Core (`feat/live-telemetry`), the Windows app's way to the server and its security fixes (`feat/desktop-ready`, which brings in pull request 45), and more poses of the figure, all at one scale (`feat/figure-poses`).
+- **Waiting for Earl:** the secret `MEMORIA_EMAIL_FROM`, without which no email is sent. Resend's own test sender reaches only the address of the Resend account.
+
 ## Checkpoint, 2026-12-27, 22:00 (Asia/Manila): the move to Astral
 
 This section is newer than everything below it, and wins over it. Paths below that start with `D:\Documents\Projects\Memoria` are the old ones.

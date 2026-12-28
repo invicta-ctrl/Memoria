@@ -13,10 +13,10 @@ const checkAll = async (page: Page) => {
 test('draws the 3D web, and one tap makes it flat', async ({ page }) => {
   await openApp(page, '/#/network');
   await expect(heading(page, 'Network')).toBeVisible();
-  await expect(page.getByRole('img', { name: /^3D map of 15 people/ })).toBeVisible(DRAWN);
+  await expect(page.getByRole('img', { name: /^3D map of 14 people/ })).toBeVisible(DRAWN);
   await expect(page.locator('.network-canvas canvas')).toHaveCount(1);
   await page.getByText('Flat', { exact: true }).click();
-  await expect(page.getByRole('img', { name: /^Flat map of 15 people/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Flat map of 14 people/ })).toBeVisible();
   await expect(page.locator('.network-friction')).toHaveCount(2);
   await checkAll(page);
   await page.getByText('3D', { exact: true }).click();
@@ -121,8 +121,8 @@ test('below the two-column width, Show map goes to the map', async ({ page }) =>
 test('the Bloodlines filter and search narrow the list', async ({ page }) => {
   await openApp(page, '/#/network');
   await page.getByText('Bloodlines', { exact: true }).click();
-  await expect(page.getByText('5 of 5 people')).toBeVisible();
-  await expect(page.getByRole('img', { name: /map of 5 people/ })).toBeVisible(DRAWN);
+  await expect(page.getByText('4 of 4 people')).toBeVisible();
+  await expect(page.getByRole('img', { name: /map of 4 people/ })).toBeVisible(DRAWN);
   await expect(row(page, 'Ana Example')).toHaveCount(0);
   await page.getByLabel('Search people').fill('zzz');
   await expect(page.getByRole('heading', { name: 'No one matches' })).toBeVisible();

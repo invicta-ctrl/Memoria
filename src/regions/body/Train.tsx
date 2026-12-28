@@ -89,6 +89,18 @@ export function Train({ data, today }: { data: AppData; today: DayKey }) {
   const groups = GROUPS.filter((g) => cards.some((c) => c.group === g));
   const picked = filter !== 'All' && groups.includes(filter) ? filter : 'All';
 
+  // Nothing written or logged: one line and the way to start, not three empty lists.
+  if (!data.body.workouts.length && !data.body.split.length && !data.body.sessions.length) {
+    return (
+      <div className="body-column body-narrow">
+        <ContinueSession />
+        <p className="card body-rest-day">The workouts you write and the runs you log show here.</p>
+        <a className={buttonVariants({ variant: 'primary', block: true })} href={href('body', 'workout', 'new')}><PlusIcon size={18} />New workout</a>
+        <a className={buttonVariants({ variant: 'plain', block: true })} href={href('body', 'run')}>Add a run instead</a>
+      </div>
+    );
+  }
+
   return (
     <div className="body-column">
       <ContinueSession />

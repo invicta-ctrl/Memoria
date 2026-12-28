@@ -34,6 +34,8 @@
 .notes-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--pane); font-weight: 600; text-align: center; }
 /* The words and the clock say it is recording; the color only adds to them. */
 .notes-state[data-phase='recording'] { border-color: var(--tint); background: var(--accent-soft); }
+/* Before a recording it is only a sentence: a box would pass for a button. */
+.notes-state[data-phase='idle'] { padding: 0; border: 0; background: none; color: var(--text-2); font-weight: 400; }
 .notes-record { min-height: calc(var(--tap) + var(--space-5)); }
 .notes-voice { display: flex; flex-direction: column; gap: var(--space-3); }
 .notes-player { width: 100%; }

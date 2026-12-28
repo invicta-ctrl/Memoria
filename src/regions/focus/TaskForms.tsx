@@ -3,7 +3,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { Command } from '../../core/commands';
 import { Button, SegmentedControl, SelectField, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
-import { PILLAR_LABELS } from '../../core/rules';
+import { TRACK_LABELS } from './Projects';
+import { ProjectForm } from './ProjectForm';
 import type { MemoryEvent, Project, Task } from '../../core/types';
 import type { View } from './FocusSheet';
 
@@ -88,14 +89,14 @@ export function AddTask({ projects, onAdded }: { projects: Project[]; onAdded: (
     onAdded();
   };
 
-  if (!projects.length) return <p className="focus-about">There are no projects to add to. Restoring a copy from Core brings them back.</p>;
+  if (!projects.length) return <ProjectForm onAdded={onAdded} />;
 
   return (
     <form className="focus-form" onSubmit={(e) => void submit(e)} noValidate>
       {projects.length > 1 && (
         <SelectField label="Project" value={projectId} onChange={(e) => { setProjectId(e.target.value); setError(''); }}>
           {tracks.length > 1
-            ? tracks.map((track) => <optgroup key={track} label={PILLAR_LABELS[track]}>{options(projects.filter((p) => p.track === track))}</optgroup>)
+            ? tracks.map((track) => <optgroup key={track} label={TRACK_LABELS[track]}>{options(projects.filter((p) => p.track === track))}</optgroup>)
             : options(projects)}
         </SelectField>
       )}

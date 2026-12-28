@@ -9,11 +9,11 @@ async function openCore(page: Page) {
   return dialog(page);
 }
 
-test('devices, storage and telemetry are labelled as sample data', async ({ page }) => {
+test('devices, storage and telemetry that are saved say that nothing is connected', async ({ page }) => {
   const sheet = await openCore(page);
   for (const name of ['Primus', 'Omnitrix', 'Requests today']) await expect(sheet.getByText(name, { exact: true })).toBeVisible();
-  await expect(sheet.getByText('Sample data. No device is connected.')).toBeVisible();
-  await expect(sheet.getByText('Sample data. Nothing is measured yet.')).toBeVisible();
+  await expect(sheet.getByText('No device is connected.')).toBeVisible();
+  await expect(sheet.getByText('Nothing is measured yet.')).toBeVisible();
 
   await expect(sheet.getByText('Sample vault')).toBeVisible();
   await sheet.getByRole('tab', { name: 'Inbox' }).click();
@@ -25,9 +25,9 @@ test('devices, storage and telemetry are labelled as sample data', async ({ page
 
 test('the agent switches persist, are logged and say they need a server', async ({ page }) => {
   let sheet = await openCore(page);
-  await expect(sheet.getByText('Takes effect only once a server exists.', { exact: false })).toBeVisible();
-  const read = sheet.getByRole('switch', { name: 'Agent Read' });
-  const write = sheet.getByRole('switch', { name: 'Agent Write' });
+  await expect(sheet.getByText('Nothing can connect yet.', { exact: false })).toBeVisible();
+  const read = sheet.getByRole('switch', { name: 'Agents may read' });
+  const write = sheet.getByRole('switch', { name: 'Agents may change' });
   await expect(read).toBeChecked();
   await expect(write).not.toBeChecked();
 
@@ -35,56 +35,40 @@ test('the agent switches persist, are logged and say they need a server', async 
   await write.click();
   await expect(read).not.toBeChecked();
   await expect(write).toBeChecked();
-  await expect(sheet.getByText('Agent read turned off')).toBeVisible();
-  await expect(sheet.getByText('Agent write turned on')).toBeVisible();
+  await expect(sheet.getByText('Agents may read: off')).toBeVisible();
+  await expect(sheet.getByText('Agents may change: on')).toBeVisible();
 
   await page.reload();
   sheet = dialog(page);
-  await expect(sheet.getByRole('switch', { name: 'Agent Read' })).not.toBeChecked();
-  await expect(sheet.getByRole('switch', { name: 'Agent Write' })).toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Agents may read' })).not.toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Agents may change' })).toBeChecked();
 });
 
 test('one press anywhere on a switch row toggles it exactly once', async ({ page }) => {
   const sheet = await openCore(page);
-  const read = sheet.getByRole('switch', { name: 'Agent Read' });
-  const row = sheet.locator('.switch-row').filter({ has: page.getByRole('switch', { name: 'Agent Read' }) });
+  const read = sheet.getByRole('switch', { name: 'Agents may read' });
+  const row = sheet.locator('.switch-row').filter({ has: page.getByRole('switch', { name: 'Agents may read' }) });
   await expect(read).toBeChecked();
 
   // The row's left edge, on neither the words nor the switch. A second toggle would log "turned on" too.
   const { height } = (await row.boundingBox())!;
   await row.click({ position: { x: 4, y: height / 2 } });
-  await expect(sheet.getByText('Agent read turned off')).toHaveCount(1);
-  await expect(sheet.getByText('Agent read turned on')).toHaveCount(0);
+  await expect(sheet.getByText('Agents may read: off')).toHaveCount(1);
+  await expect(sheet.getByText('Agents may read: on')).toHaveCount(0);
   await expect(read).not.toBeChecked();
 
   // The middle of the row.
   await row.click();
-  await expect(sheet.getByText('Agent read turned on')).toHaveCount(1);
-  await expect(sheet.getByText('Agent read turned off')).toHaveCount(1);
+  await expect(sheet.getByText('Agents may read: on')).toHaveCount(1);
+  await expect(sheet.getByText('Agents may read: off')).toHaveCount(1);
   await expect(read).toBeChecked();
 });
 
-test('reset asks first, then restores the sample data', async ({ page }) => {
+test('nothing in Core wipes what is saved', async ({ page }) => {
   const sheet = await openCore(page);
-  const read = sheet.getByRole('switch', { name: 'Agent Read' });
-  await read.click();
-  await expect(read).not.toBeChecked();
-
-  const reset = sheet.getByRole('button', { name: 'Reset sample data' });
-  const warning = sheet.getByText('It cannot be undone', { exact: false });
-  await reset.click();
-  await expect(warning).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(reset).toBeFocused();
-  await expect(warning).toBeHidden();
-  await expect(read).not.toBeChecked();
-
-  await reset.click();
-  await sheet.getByRole('button', { name: 'Delete and reset' }).click();
-  await expect(sheet.getByText('Sample data restored.')).toBeVisible();
-  await expect(read).toBeChecked();
-  await expect(sheet.getByText('Agent read turned off')).toBeHidden();
+  await expect(sheet.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /reset|delete|erase|start (over|from scratch)/i })).toHaveCount(0);
+  await expect(sheet.getByText('Danger zone')).toHaveCount(0);
 });
 
 test('a saved copy brings everything back, and a restore can be undone', async ({ page }) => {
@@ -97,7 +81,7 @@ test('a saved copy brings everything back, and a restore can be undone', async (
   await expect(sheet.getByText('Copy saved.')).toBeVisible();
   await expect(sheet.getByText('Today', { exact: true })).toBeVisible();
 
-  const read = sheet.getByRole('switch', { name: 'Agent Read' });
+  const read = sheet.getByRole('switch', { name: 'Agents may read' });
   await read.click();
   await expect(read).not.toBeChecked();
 
@@ -114,7 +98,7 @@ test('a saved copy brings everything back, and a restore can be undone', async (
 
   await page.reload();
   sheet = dialog(page);
-  await expect(sheet.getByRole('switch', { name: 'Agent Read' })).not.toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Agents may read' })).not.toBeChecked();
 });
 
 test('a file that is not a copy changes nothing, and notes leave as files', async ({ page }) => {
@@ -138,12 +122,8 @@ for (const theme of ['dark', 'light'] as const) {
     if (theme === 'light') await sheet.getByText('Light', { exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    // A switch change adds the widest audit row, and the reset question is the tallest state.
-    await sheet.getByRole('switch', { name: 'Agent Write' }).click();
-    // The reset button itself is gone once the question is up, so it is checked first.
-    await page.waitForTimeout(300);
-    await checkAccessibility(page);
-    await sheet.getByRole('button', { name: 'Reset sample data' }).click();
+    // A switch change adds the widest audit row.
+    await sheet.getByRole('switch', { name: 'Agents may change' }).click();
     for (const tab of ['Vault', 'Inbox', 'Drive']) {
       await sheet.getByRole('tab', { name: tab }).click();
       await checkNoOverflow(page);

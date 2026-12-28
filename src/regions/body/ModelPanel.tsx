@@ -1,6 +1,8 @@
 // The Progress tab: the year so far, a week's muscles on the figure, the neglected ones, and the monthly shape sliders with the 3D figure.
 import { useState } from 'react';
-import { Button, GroupedList, GroupedRow, SegmentedControl, TextField } from '../../components';
+import { Button, buttonVariants, GroupedList, GroupedRow, SegmentedControl, TextField } from '../../components';
+import { PlusIcon } from '../../components/icons';
+import { href } from '../../core/router';
 import { useAppData } from '../../core/data-context';
 import { monthKey, weekStart } from '../../core/dates';
 import { heatLevel, NEGLECTED_SETS, neglectedMuscles, weekSets } from '../../core/rules';
@@ -37,6 +39,8 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   // Edits count only while what they started from is still what is saved, so a reset drops them.
   const [edited, setEdited] = useState<{ from: string; draft: ShapeDraft } | null>(null);
   const [view, setView] = useState<View>('front');
+  /** The person asked to start with their shape before any workout. */
+  const [asked, setAsked] = useState(false);
   const saved = at(month);
   const from = JSON.stringify(saved);
   const draft = edited?.from === from ? edited.draft : saved;
@@ -72,6 +76,17 @@ export function ModelPanel({ data, today }: { data: AppData; today: DayKey }) {
   const worked = MUSCLE_GROUPS.length - neglected.length;
   const height = typed(draft.heightCm);
   const summary = `${weekName}: ${worked} of ${MUSCLE_GROUPS.length} muscles at ${NEGLECTED_SETS} sets or more. Sets are in the muscle list.`;
+
+  // Nothing logged and no shape saved: no unlit figure, rows of zeros or untouched sliders.
+  if (!data.body.sessions.length && !monthly.length && !asked) {
+    return (
+      <div className="body-column body-narrow">
+        <p className="card body-rest-day">Your muscles light up here as you log workouts.</p>
+        <a className={buttonVariants({ variant: 'primary', block: true })} href={href('body', 'workout', 'new')}><PlusIcon size={18} />New workout</a>
+        <Button variant="plain" block onClick={() => setAsked(true)}>Log height and weight instead</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="body-column">
