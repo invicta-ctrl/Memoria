@@ -115,6 +115,30 @@ test('live rows, then an outage with its incidents, then this device offline', a
   errors.splice(0, errors.length, ...errors.filter((text) => !text.includes('net::ERR_INTERNET_DISCONNECTED')));
 });
 
+test('an answer that comes in after the connection went does not hide that this device is offline', async ({ page, context, errors }) => {
+  let release = () => {};
+  let asked = 0;
+  await page.route('**/api/telemetry', async (route) => {
+    asked += 1;
+    if (asked === 2) await new Promise<void>((go) => (release = go));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(live()) });
+  });
+  const sheet = await openCore(page);
+  await expect(sheet.getByText('Checks out')).toBeVisible();
+  await comeBack(page);
+  await expect.poll(() => asked).toBe(2);
+  await context.setOffline(true);
+  const said = sheet.getByText('This device is offline, so this may be old.', { exact: false });
+  await expect(said).toBeVisible();
+  const answered = page.waitForResponse('**/api/telemetry');
+  release();
+  await answered;
+  await page.waitForTimeout(500);
+  await expect(said).toBeVisible();
+  await context.setOffline(false);
+  errors.splice(0, errors.length, ...errors.filter((text) => !text.includes('net::ERR_INTERNET_DISCONNECTED')));
+});
+
 test('what is wrong is said in everyday words', async ({ page }) => {
   const view = live();
   const { bridge, cortex, ingest } = view.snapshot!.services;

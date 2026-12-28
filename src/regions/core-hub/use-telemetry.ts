@@ -66,7 +66,8 @@ async function ask(): Promise<void> {
       const view = (await response.json()) as TelemetryView;
       failures = 0;
       note(view);
-      show({ view, at: Date.now(), state: 'ok' });
+      // The connection may have gone while the answer was on its way.
+      show({ view, at: Date.now(), state: navigator.onLine ? 'ok' : 'offline' });
     }
   } catch {
     failures += 1;
