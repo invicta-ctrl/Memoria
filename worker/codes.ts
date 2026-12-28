@@ -18,6 +18,8 @@ interface Asked extends Count { last: number }
 
 const MINUTE = 60_000;
 export const NOTICES_A_DAY = 3;
+/** Wrong sign-in and recovery codes for one address in a UTC day, before no more are looked at or sent. */
+export const WRONG_CODES_A_DAY = 10;
 /** Of the day's codes, how many only a signed-in owner's new address can have. */
 export const KEPT_FOR_ADD = 4;
 /**
@@ -141,6 +143,35 @@ export class Codes {
     if (held.tries + 1 >= LIMITS.codeTries) this.store.delete(key);
     else this.store.put<Held>(key, { ...held, tries: held.tries + 1 });
     return false;
+  }
+
+  /**
+   * The day's limit on guessing, for signing in and recovering. `who` is the hash of the address typed, the owner's or
+   * not, so that both are answered alike. A row is made only for a wrong try against a code that was waiting, so only
+   * for the owner's address, and it goes the next day.
+   */
+  guess(who: string, use: CodeUse, email: string, right: () => boolean): boolean {
+    // With no code waiting nothing is compared, so the try could never succeed and uses up nothing.
+    if (this.blocked(who) || !this.live(use, email)) return false;
+    if (right()) return true;
+    const day = this.day();
+    if (this.store.get<string>('bad-cleaned') !== day) {
+      for (const [key, { period }] of [...this.store.list<Count>({ prefix: 'bad:' })]) if (period !== day) this.store.delete(key);
+      this.store.put('bad-cleaned', day);
+    }
+    this.count(`bad:${who}`, day);
+    return false;
+  }
+
+  blocked(who: string): boolean {
+    return this.counted(`bad:${who}`, this.day()) >= WRONG_CODES_A_DAY;
+  }
+
+  /** Counts the one email a day that says codes are off. False: it has gone, or the emails are spent. */
+  spendBlockedNotice(): boolean {
+    if (this.counted('blocked-told', this.day()) || !this.spendEmail()) return false;
+    this.count('blocked-told', this.day());
+    return true;
   }
 
   /** `id` is the hash of the ticket, not the ticket. */

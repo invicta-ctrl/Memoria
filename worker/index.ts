@@ -5,7 +5,7 @@ import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type Code
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
-import { changedMail, codeMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { changedMail, codeMail, codesOffMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
 import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { transcribe } from './transcribe';
@@ -28,6 +28,9 @@ const MAX_BODY = 256 * 1024;
 const DESKTOP_ORIGIN = 'http://tauri.localhost';
 const USES: CodeUse[] = ['create', 'signin', 'recover', 'add'];
 const KINDS: DeviceKind[] = ['pc', 'phone', 'tablet'];
+
+/** What an address is counted by, so that one that was only typed is not kept. */
+const nameless = (email: string) => codeHash('', 'signin', email, '');
 
 /** One object holds the account, so its first creation, its tries and its sessions are decided in one place. */
 export class OwnerObject extends DurableObject<Env> {
@@ -117,6 +120,7 @@ export class OwnerObject extends DurableObject<Env> {
   async requestCode(use: CodeUse, email: string, code: string, client: string, session: string): Promise<{ state: 'exists' } | { state: 'signed-out' } | { state: 'wait'; seconds: number } | { state: 'ok'; send: boolean }> {
     const salt = crypto.randomUUID();
     const hash = await codeHash(salt, use, email, code);
+    const who = await nameless(email);
     // Nothing from here on waits, so two requests cannot both pass a limit, and a session that ended is seen.
     if (use === 'add' && !this.owner.isSignedIn(session)) return { state: 'signed-out' };
     const account = this.owner.account;
@@ -125,7 +129,7 @@ export class OwnerObject extends DurableObject<Env> {
     if (seconds) return { state: 'wait', seconds };
     const secret = use === 'signin' || use === 'recover';
     const room = this.codes.room(use);
-    const send = room && (!secret || account?.email === email) && !this.codes.onItsWay(use, email, session);
+    const send = room && (!secret || (account?.email === email && !this.codes.blocked(who))) && !this.codes.onItsWay(use, email, session);
     if (send) {
       this.codes.keep(use, email, salt, hash, session);
       this.codes.spendEmail();
@@ -136,7 +140,10 @@ export class OwnerObject extends DurableObject<Env> {
   /** Makes the hash of a given code first. What it returns uses the code up, inside the caller's synchronous part. */
   private async proof(use: CodeUse, email: string, code: string, session?: string): Promise<() => boolean> {
     const hash = await codeHash(this.codes.salt(use, email) ?? '', use, email, code);
-    return () => this.codes.check(use, email, hash, session);
+    const check = () => this.codes.check(use, email, hash, session);
+    if (use !== 'signin' && use !== 'recover') return check;
+    const who = await nameless(email);
+    return () => this.codes.guess(who, use, email, check);
   }
 
   /** A code for an account not made yet, changed for a ticket. */
@@ -178,6 +185,14 @@ export class OwnerObject extends DurableObject<Env> {
   newDevice(): string | null {
     const email = this.owner.account?.email;
     return email && this.codes.spendNotice() ? email : null;
+  }
+
+  /** Where to say that codes are off for the day, once, with that email counted. null: they are not, or it was said. */
+  async codesOff(): Promise<string | null> {
+    const email = this.owner.account?.email;
+    if (!email) return null;
+    const who = await nameless(email);
+    return this.codes.blocked(who) && this.codes.spendBlockedNotice() ? email : null;
   }
 
   /** A recovery ends every session, and every code and ticket still waiting. */
@@ -334,7 +349,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (byEmail && !email) return unread();
     let outcome: Outcome;
     let recovery: string | undefined;
-    let wrong = 'That username and password do not match.';
+    let wrong = 'That name and passphrase do not match.';
     if (path === '/api/session') {
       if (byEmail) {
         if (!mode) return noEmail();
@@ -368,7 +383,16 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
         outcome = await owner.recover(await sha256(plainCode(String(sent.code ?? ''))), key, id, address);
       }
     }
-    if (!outcome.ok) return problem(outcome, wrong);
+    if (!outcome.ok) {
+      // Asked whoever's address was tried: only the owner's can have used up the day. Not waited for.
+      if (byEmail) {
+        ctx.waitUntil((async () => {
+          const to = await owner.codesOff();
+          if (to && mode === 'live') await sendMail(env, to, codesOffMail());
+        })().catch(() => undefined));
+      }
+      return problem(outcome, wrong);
+    }
     // Never for the device that makes the account. Not waited for, and nothing is said when it fails.
     if (path !== '/api/account') {
       const kind = readKind(sent.device);
@@ -397,8 +421,9 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (!mode) return noEmail();
     const outcome = await owner.setEmail(session, email, sent.code, await sha256(sent.key), address);
     if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That code or passphrase is not right.');
-    if ('old' in outcome && mode === 'live') ctx.waitUntil(sendMail(env, outcome.old, changedMail(new Date())));
-    return json({});
+    // Waited for, so that the app does not say the old address was told when it was not.
+    const told = 'old' in outcome && (mode === 'mock' || (await sendMail(env, outcome.old, changedMail(new Date()))));
+    return json({ told });
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));
@@ -453,11 +478,14 @@ export default {
       if (bearer && !app) return refuse(403, 'That request did not come from Memoria.');
       const plain = app && !request.headers.has('Cookie');
       const desktop = plain && request.headers.get('X-Memoria-Client') === 'desktop';
-      return api(request, env, ctx, path, owner, {
+      const answer = api(request, env, ctx, path, owner, {
         session: bearer ? (matches(bearer[1], KEY) ? await sha256(bearer[1]) : null) : session,
         trusted: origin === url.origin || desktop || (plain && !!bearer),
         desktop,
       });
+      // A write is kept running to its end though the client has gone, so that the notice it owes still goes out.
+      if (request.method !== 'GET' && request.method !== 'HEAD') ctx.waitUntil(answer.catch(() => undefined));
+      return answer;
     }
     if (path === '/mcp' || path.startsWith('/mcp/')) return refuse(404, 'There is nothing here.');
     if (request.method !== 'GET' && request.method !== 'HEAD') return refuse(405, 'That is not allowed.');

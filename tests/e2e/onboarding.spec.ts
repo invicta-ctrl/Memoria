@@ -46,7 +46,12 @@ async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fak
       case 'POST /api/account': enter(); return { json: { recovery: 'ABCD-EFGH-JKLM-NPQR-STUV' } };
       case 'POST /api/session': if (body.code && body.code !== MOCK_CODE) return wrong; enter(); return { json: {} };
       case 'POST /api/recover': if (body.email && body.code !== MOCK_CODE) return wrong; enter(); return { json: { recovery: 'WXYZ-2345-6789-ABCD-EFGH' } };
-      case 'PUT /api/email': if (body.code !== MOCK_CODE || !body.key) return { status: 401, json: { message: 'The code or the passphrase is not right.' } }; fake.state.email = String(body.email); return { json: {} };
+      case 'PUT /api/email': {
+        if (body.code !== MOCK_CODE || !body.key) return { status: 401, json: { message: 'The code or the passphrase is not right.' } };
+        const told = !!fake.state.email && fake.state.email !== body.email;
+        fake.state.email = String(body.email);
+        return { json: { told } };
+      }
       case 'GET /api/profile': return { json: fake.profile };
       case 'PUT /api/profile': fake.profile = body as unknown as Fake['profile']; return { json: {} };
       default: return { status: 404, json: { message: 'There is nothing here.' } };
@@ -128,7 +133,13 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await page.getByLabel('New passphrase').fill(PASSPHRASE);
   await press(page, 'Create my account');
 
-  // No recovery code to write down: the address is verified.
+  // The way back without email, shown this once.
+  await expect(title(page, 'Save your recovery code')).toBeFocused();
+  await expect(page.locator('.setup-code')).toHaveText('ABCD-EFGH-JKLM-NPQR-STUV');
+  await expect(page.getByText('It is your way back in if you forget your passphrase and cannot get email')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
+  await look(page, '04b-recovery-code-email');
+  await press(page, 'I saved it');
   await expect(title(page, 'About you')).toBeVisible();
   const made = fake.calls.find((c) => c.route === 'POST /api/account')!.body;
   expect(made).toMatchObject({ email: ADDRESS, ticket: 'made-up-ticket', device: { kind: 'pc' } });
@@ -319,6 +330,11 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await page.getByLabel('6-digit code').fill(MOCK_CODE);
   await press(page, 'Continue');
   await press(page, 'Save and sign in');
+  // The older recovery code is gone with the reset, so the new one is shown.
+  await expect(title(page, 'Save your recovery code')).toBeFocused();
+  await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
+  await press(page, 'I saved it');
   await expect(title(page, 'This device is linked')).toBeVisible();
 
   Object.assign(fake.state, { signedIn: false });
@@ -334,6 +350,59 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await expect(title(page, 'This device is linked')).toBeVisible();
   forget(errors);
 });
+
+test('with email off, an owner with an address is led to the recovery code, and gets the new one', async ({ page, errors }) => {
+  const fake = await serve(page, { setUp: true, emailOn: false });
+  await page.goto('/signin');
+  await press(page, 'I Already Have an Account');
+  await page.getByLabel('Email or username').fill(ADDRESS);
+  await press(page, 'Continue');
+  await expect(page.getByRole('button', { name: 'Email me a code' })).toHaveCount(0);
+  await press(page, 'I forgot my passphrase');
+  await expect(page.getByText('Email codes are off here, so use the recovery code you saved.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: /code by email|Email me/ })).toHaveCount(0);
+  await look(page, '14b-forgot-email-off');
+  await page.getByLabel('Recovery code').fill('abcd efgh');
+  await page.getByLabel('New passphrase').fill(`${PASSPHRASE} again`);
+  await press(page, 'Save and sign in');
+  await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
+  await press(page, 'I saved it');
+  await expect(title(page, 'This device is linked')).toBeVisible();
+  expect(fake.calls.find((c) => c.route === 'POST /api/recover')!.body).toMatchObject({ code: 'abcd efgh' });
+  forget(errors);
+});
+
+test('a server that stops sending email while signing in leads back to the passphrase, not to a blank start', async ({ page, errors }) => {
+  const fake = await serve(page, { setUp: true });
+  fake.answers['POST /api/email/code'] = { status: 501, json: { message: 'Email is not set up here.' } };
+  await page.goto('/signin');
+  await press(page, 'I Already Have an Account');
+  await page.getByLabel('Email or username').fill(ADDRESS);
+  await press(page, 'Continue');
+  await press(page, 'Email me a code');
+  await expect(title(page, 'Your passphrase')).toBeVisible();
+  await press(page, 'I forgot my passphrase');
+  await expect(title(page, 'Set a new passphrase')).toBeVisible();
+  forget(errors);
+});
+
+for (const told of [true, false]) {
+  test(`changing the address says the old one was told only when it was (${told})`, async ({ page }) => {
+    const fake = await serve(page, { setUp: true, signedIn: true, email: 'old@example.com' });
+    fake.profile = { profile: null, confirmed: true };
+    fake.answers['PUT /api/email'] = { json: { told } };
+    await page.goto('/#/?core');
+    const sheet = page.getByRole('dialog', { name: 'Core' });
+    await sheet.getByRole('button', { name: 'Change email' }).click();
+    await sheet.getByLabel('Email').fill(ADDRESS);
+    await sheet.getByRole('button', { name: 'Send code' }).click();
+    await sheet.getByLabel('6-digit code').fill(MOCK_CODE);
+    await sheet.getByLabel('Passphrase').fill(PASSPHRASE);
+    await sheet.getByRole('button', { name: 'Save email' }).click();
+    await expect(sheet.getByText(told ? 'Email saved. Your old address was told.' : 'Email saved. Your old address could not be told.')).toBeVisible();
+    await expect(sheet.getByText('Your old address was told.', { exact: false })).toHaveCount(told ? 1 : 0);
+  });
+}
 
 test('a new Memoria has no account to sign in to, and a reload starts the journey over', async ({ page }) => {
   await serve(page);

@@ -60,5 +60,8 @@ const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 's
 export const changedMail = (now: Date): Mail =>
   written('Your Memoria email address was changed', [`The email address of your Memoria was changed on ${when.format(now)} (UTC). Codes no longer come here.`, 'If that was not you, sign in with your passphrase or your recovery code and set a new passphrase.']);
 
+export const codesOffMail = (): Mail =>
+  written('Memoria codes are off until tomorrow', ['Too many wrong codes were tried for your Memoria, so codes are off until tomorrow (UTC).', 'Sign in with your passphrase. Your recovery code works too.']);
+
 export const deviceMail = (kind: DeviceKind | null, now: Date): Mail =>
-  written('A new sign-in to Memoria', [`${kind ? DEVICES[kind] : 'A device'} signed in to your Memoria on ${when.format(now)} (UTC).`, 'If that was not you, reset your password now. That signs every other device out.']);
+  written('A new sign-in to Memoria', [`${kind ? DEVICES[kind] : 'A device'} signed in to your Memoria on ${when.format(now)} (UTC).`, 'If that was not you, set a new passphrase now. That signs every other device out.']);
