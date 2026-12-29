@@ -1,10 +1,14 @@
 // Plain-TypeScript Cloudflare Worker routes for Memoria Windows Desktop auto-updates (private R2)
-// and PC-ready heartbeat. Zero external dependencies (no Hono, no D1, run_worker_first preserved).
+// PC-ready heartbeat and live telemetry. Zero external dependencies (no Hono, no D1, run_worker_first preserved).
 // Mount BEFORE the browser Origin guard in worker/index.ts because Tauri desktop and GitHub Actions
 // do not send a browser Origin header.
 
+import { MAX_SNAPSHOT_BYTES, readSnapshot } from '../src/core/telemetry-types';
+import { record } from './telemetry';
+
 export interface R2ObjectMetaLike {
   key: string;
+  etag?: string;
   size?: number;
   customMetadata?: Record<string, string>;
 }
@@ -30,6 +34,8 @@ export interface R2BucketLike {
     options?: {
       httpMetadata?: { contentType?: string };
       customMetadata?: Record<string, string>;
+      /** A put whose condition fails writes nothing and answers null. */
+      onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };
     },
   ): Promise<unknown>;
   list(options?: { prefix?: string; cursor?: string }): Promise<R2ListResultLike>;
@@ -39,6 +45,8 @@ export interface R2BucketLike {
 export interface DesktopEnv {
   MEMORIA_R2?: R2BucketLike;
   DESKTOP_PUBLISH_TOKEN?: string;
+  /** A secret for the PC's telemetry alone. Shorter than 32 characters, it lets no one in. */
+  ASTRAL_TELEMETRY_TOKEN?: string;
 }
 
 export interface DesktopAuth {
@@ -518,6 +526,23 @@ export async function handleDesktopRequest(
       appVersion: saved.appVersion,
       cortexReady: saved.cortexReady,
     });
+  }
+
+  // 7. POST /api/desktop/telemetry
+  if (request.method === 'POST' && sub === 'telemetry' && segments.length === 3) {
+    // Who asks is settled before a byte of the body is read.
+    const secret = env.ASTRAL_TELEMETRY_TOKEN;
+    const keyed = !!secret && secret.length >= 32 && (await verifyPublishToken(request.headers.get('X-Telemetry-Token'), secret));
+    if (!keyed && !(await requireClientAuth(request, auth))) return errorResponse(401, 'Sign in first.');
+    if (!env.MEMORIA_R2) return errorResponse(503, 'Telemetry storage is not configured.');
+
+    const snapshot = readSnapshot(await readJsonBody(request, MAX_SNAPSHOT_BYTES));
+    if (!snapshot) return errorResponse(400, 'That telemetry could not be read.');
+    try {
+      return jsonResponse({ ok: true, ...(await record(env.MEMORIA_R2, snapshot, now())) });
+    } catch {
+      return errorResponse(503, 'Telemetry could not be saved. Try again.');
+    }
   }
 
   return errorResponse(404, 'There is nothing here.');

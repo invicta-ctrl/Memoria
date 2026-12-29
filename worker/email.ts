@@ -65,3 +65,14 @@ export const codesOffMail = (): Mail =>
 
 export const deviceMail = (kind: DeviceKind | null, now: Date): Mail =>
   written('A new sign-in to Memoria', [`${kind ? DEVICES[kind] : 'A device'} signed in to your Memoria on ${when.format(now)} (UTC).`, 'If that was not you, set a new passphrase now. That signs every other device out.']);
+
+
+/** An alert says what stopped and when, and nothing of the PC itself. */
+export const outageMail = (silent: boolean, now: Date): Mail =>
+  written(silent ? 'Memoria: your PC has stopped reporting' : 'Memoria: your PC Bridge is down', [
+    silent ? `Memoria has not heard from your PC for over 3 minutes, as of ${when.format(now)} (UTC). It may be off or without internet.` : `Your PC reports that its PC Bridge is down, as of ${when.format(now)} (UTC).`,
+    'Open Memoria, then Core, to see how it stands.',
+  ]);
+
+export const recoveryMail = (now: Date): Mail =>
+  written('Memoria: your PC is back', [`Your PC is reporting again and its PC Bridge is up, as of ${when.format(now)} (UTC).`]);

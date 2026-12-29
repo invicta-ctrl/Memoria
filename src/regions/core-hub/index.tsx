@@ -9,6 +9,7 @@ import { AppControls } from './AppControls';
 import { Copies } from './Copies';
 import { Status } from './Status';
 import { Sync } from './Sync';
+import { PcBanner } from './Telemetry';
 import './core-hub.css';
 
 export interface CoreSheetProps {
@@ -35,6 +36,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Core" description="Your settings and your data">
       <p className="core-hub-error" role="alert">{error || (status.state === 'volatile' ? 'Changes are not being saved on this device and will be lost when the app closes.' : '')}</p>
+      <PcBanner />
       {access ? (
         <>
           <section className="hero core-hub-hero" aria-label="Agents can">
