@@ -135,4 +135,49 @@ for g in wanted:
     print(g, 'skin points', int((mask > .5).sum()), '(sculpted', int((F_['m_' + g] > .5).sum()), ')')
     F_['m_' + g] = mask
 F_['fib'] = np.where(covered, fib, F_['fib']); F_['alo'] = np.where(covered, alo, F_['alo'])
+
+# --- the shoulder: the outline is our own, drawn on the standing body so that it rides with the arm in every pose.
+# Z-Anatomy's deltoid, carried over onto our raised or lowered arm, landed inwards of the shoulder's bulge; only the way
+# its three heads run is taken from it: from the collarbone, the acromion and the blade's ridge down to one end.
+END = .46     # the deltoid's end, as a share of the upper arm from the shoulder joint
+delt = np.zeros(N)
+# its own fibre coordinates, used only when the shoulders are lit, so that no other muscle's picture changes
+fs, als = F_['fib'].copy(), F_['alo'].copy()
+for s_ in (1, -1):
+    m = np.array([s_, 1, 1])
+    a, b = (J['shoulder'] - [0, 0, floor]) * m, (J['elbow'] - [0, 0, floor]) * m
+    L = np.linalg.norm(b - a); u = (b - a) / L
+    front = np.array([0, -1.0, 0]); front -= (front @ u) * u; front /= np.linalg.norm(front)
+    out = np.cross(u, front); out *= np.sign(out[0] * s_)
+    r = P - a; t = r @ u / L; side = r - np.outer(r @ u, u)
+    rho = np.linalg.norm(side, axis=1)
+    phi = np.degrees(np.arctan2(side @ out, side @ front))          # 0 the front, 90 the outer side, 180 the back
+    from_out = np.abs((phi - 90 + 180) % 360 - 180)
+    # the lower edge: longest down the outer side and still broad over the cap, short before and behind, none on the armpit's side
+    low = np.interp(from_out, [0, 40, 70, 95, 125, 180], [END + .04, END + .03, .44, .35, .12, -.05])
+    edge = np.clip((low - t) / .05 + .5, 0, 1)
+    # inwards it starts at the outer third of the collarbone in front, further in along the blade's ridge behind
+    # in front, its edge is the groove beside the chest: from the collarbone down and outwards
+    inner = np.where(P[:, 1] < a[1], np.interp(P[:, 2], [a[2] - .09, a[2] - .03, a[2] + .045], [.225, .185, .142]), np.interp(P[:, 2], [a[2] - .06, a[2], a[2] + .045], [.185, .14, .105]))
+    edge *= np.clip((s_ * P[:, 0] - inner) / .012 + .5, 0, 1)
+    edge *= np.clip((a[2] + .058 - P[:, 2]) / .012, 0, 1) * (rho < .10) * (t > -.45) * (s_ * P[:, 0] > 0)
+    # not the side of the chest or back under the arm
+    edge *= np.clip((P[:, 2] - (a[2] - .045 - .9 * np.clip(s_ * P[:, 0] - a[0], 0, .2))) / .02 + .5, 0, 1)
+    delt = np.maximum(delt, edge)
+    # three heads, their fibres closing on the end; a grey seam between them
+    end = a + u * L * END + out * .05
+    before, behind = a[1] - .032, a[1] + .03
+    head = np.where(P[:, 1] < before, 0, np.where(P[:, 1] > behind, 2, 1))
+    for k in range(3):
+        sel = (edge > .02) & (head == k)
+        if not sel.any(): continue
+        d = P[sel] - end; far = np.linalg.norm(d, axis=1); c = d.mean(0); c /= np.linalg.norm(c)
+        across = np.cross(c, nn[sel].mean(0)); across /= np.linalg.norm(across)
+        fs[sel] = np.arctan2(d @ across, d @ c) * 4.5; als[sel] = far * 10
+    for at_ in (before, behind):
+        line = np.exp(-((P[:, 1] - at_) / .0032) ** 2) * ((t > -.05) & (t < END - .06) & (s_ * P[:, 0] > a[0] - .02))
+        delt *= 1 - .7 * line * (edge > 0)
+F_['m_shoulders'] = smooth(delt, 3)
+F_['fib_shoulders'], F_['alo_shoulders'] = fs, als
+print('shoulders (our outline) skin points', int((F_['m_shoulders'] > .5).sum()))
 np.savez_compressed('fig.npz', **F_)

@@ -234,6 +234,17 @@ class Rig:
         else:
             for j in (1, 2, 3): self.over[f'finger1-{j}.{s}'] = hand
 
+    def smooth_tips(self, radius=.085, times=80):
+        """With an arm overhead the skin at each shoulder's tip stays with the collarbone and stands out as a stud: smoothed there."""
+        w = np.zeros(len(self.rest))
+        for x in (.19, -.19):
+            d = np.linalg.norm(self.rest - np.array((x, -.02, self.floor + 1.42)), axis=1)
+            w = np.maximum(w, np.clip((radius - d) / (radius * .5), 0, 1))
+        g = self.body.vertex_groups.new(name='tips'); q = np.round(w, 2)
+        for v in np.unique(q):
+            if v > 0: g.add(np.nonzero(q == v)[0].tolist(), float(v), 'REPLACE')
+        m = self.body.modifiers.new('tips', 'SMOOTH'); m.vertex_group = 'tips'; m.iterations = times; m.factor = .6
+
     def flat_hand(self, s, spread=9):
         """An open hand in one plane, the fingers apart: every segment along the palm, none curled."""
         _, k, d, a, palm = self._hand(s)

@@ -35,6 +35,7 @@ def load():
         c=o.modifiers.new('c','CORRECTIVE_SMOOTH'); c.iterations=8; c.use_only_smooth=False; c.factor=.5
     body=make('body',C,F); skin(body,W); attr(body,'fib',Z['fib']); attr(body,'alo',Z['alo'])
     masks={g:Z['m_'+g] for g in GROUPS}
+    masks.update({k:Z[k] for k in ('fib','alo','fib_shoulders','alo_shoulders') if k in Z.files})
     return body,R,masks,Z,names,J
 def soften_hips(body,R,C):
     """Volume-preserving skinning swells a deeply bent hip into a ball; around the hips, most of the plain kind is mixed in."""
@@ -76,6 +77,12 @@ def shorts(P,Z,J,names,masks):
 def turn(R,bone,axis,deg):
     pb=R.pose.bones[bone]; bpy.context.view_layer.update(); h=pb.matrix.translation.copy(); pb.matrix=Matrix.Translation(h)@Matrix.Rotation(math.radians(deg),4,Vector(axis))@Matrix.Translation(-h)@pb.matrix; bpy.context.view_layer.update()
 def skin_mat(o,masks,on,col=((.85,.10,.006),(1.0,.33,.03)),grey=.16,power=.85,rough=.40):
+    if 'fib_shoulders' in masks and len(o.data.vertices)==len(masks['fib']):
+        # the shoulder's own fibres while it is lit (anatomy.py)
+        for k in ('fib','alo'):
+            v=np.where((masks['shoulders']>.05)&bool(on.get('shoulders')),masks[k+'_shoulders'],masks[k]).astype(np.float32)
+            o.data.attributes[k].data.foreach_set('value',v)
+        o.data.update()
     g=np.zeros(len(o.data.vertices))
     for k,v in on.items(): g=np.maximum(g,masks[k]*v)
     if 'glow' in o.data.attributes: o.data.attributes.remove(o.data.attributes['glow'])

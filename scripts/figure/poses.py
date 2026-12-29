@@ -64,10 +64,12 @@ def bench(p, k):
     k.bench(y=hip.y + .36, top=.43)
 
 def press(p, k):
+    p.smooth_tips()
     p.trunk((0, .005, .929), neck=4, head=2)
+    # the arm is turned outwards on its own axis, as in a real lockout, so that the deltoid faces out
     legs(p, 1.0 * W, toes=6)
     bar = p.V(0, -.02, 1.985)
-    both(lambda s, sg: p.arm(s, (sg, -.55, -.2), grip=(sg * .63 * W, bar.y, bar.z), thumb=(-sg, 0, 0), fingers=(0, .15, 1), lift=24, forward=-2, roll=0))
+    both(lambda s, sg: p.arm(s, (sg, -.55, -.2), grip=(sg * .63 * W, bar.y, bar.z), thumb=(-sg, 0, 0), fingers=(0, .15, 1), lift=18, forward=-2, roll=32 * sg))
     k.barbell(bar, plate=.175)
 
 def pullup(p, k):
@@ -162,11 +164,21 @@ def bjj(p, k):
     # the propping arm, nearly straight under the shoulder's weight; its hand flat, fingers out and back
     p.clavicle('R', 10)
     S = p.joint('upperarm01.R')
+    # the hips no higher than lets the hand reach the floor with the arm nearly straight
+    high = S.z - p.floor - .51
+    if high > 0:
+        p.trunk((0, 0, .27 - high), pitch=-34, roll=-30, spine=30, twist=-10)
+        p.over['neck01'] = p.over['neck02'] = rz(-6) @ ry(-10) @ rx(2)
+        p.over['head'] = rz(-6) @ rx(6)
+        p.leg('L', (.20, -.46), knee=(.2, -.2, 1), yaw=8)
+        p.leg('R', (-.06, -.76, .085), knee=(-.7, -.1, 1), pitch=-30)
+        p.clavicle('R', 10)
+        S = p.joint('upperarm01.R')
     height = .03
     for _ in range(3):
         reach = math.sqrt(max(.512 ** 2 - (S.z - p.floor - height) ** 2, .0036))
         wrist = p.V(S.x - reach * .75, S.y + reach * .66, height)
-        p.arm('R', (.3, -1, 0), wrist=wrist, thumb=(.62, .78, 0), fingers=(-.78, .62, 0), lift=10, roll=0)
+        p.arm('R', (.3, -1, 0), wrist=wrist, thumb=(-.62, -.78, 0), fingers=(-.78, .62, 0), lift=10, roll=0)
         p.flat_hand('R')
         p.apply()
         palm = p.over['wrist.R'] @ p._hand('R')[4]
