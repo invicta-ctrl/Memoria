@@ -167,7 +167,7 @@ class Rig:
         base = self.solve()[0]['spine01']
         self.over[f'clavicle.{s}'] = base @ ry(-sg * lift) @ rz(-sg * forward)
 
-    def arm(self, s, elbow, grip=None, wrist=None, thumb=None, fingers=None, curl=None, extend=0, lift=0, forward=0):
+    def arm(self, s, elbow, grip=None, wrist=None, thumb=None, fingers=None, curl=None, extend=0, lift=0, forward=0, roll=None):
         """elbow: the way the elbow points. Give where the middle of the grip is (grip), or the wrist (wrist).
         thumb: the way the thumb side of the hand points (along a held bar). fingers: the way the knuckles point."""
         self.clavicle(s, lift, forward)
@@ -201,6 +201,13 @@ class Rig:
         upper = frame(mid - shoulder, n) @ frame(e0 - h0, rest_n(None)).transposed()
         inherited = self.solve()[0][self.parent[up]]
         least = swing(inherited @ (e0 - h0), mid - shoulder) @ inherited
+        if roll is not None:
+            # A nearly straight arm does not say how its bone is rolled: the elbow hint would choose by chance, and a roll
+            # turns the deltoid away from the shoulder's cap. Then the roll is the least one from rest, plus `roll`.
+            least = Matrix.Rotation(math.radians(roll), 3, (mid - shoulder).normalized()) @ least
+            upper = least
+            fore = swing(upper @ (w0 - e0), got - mid) @ upper
+            if thumb is None: hand = fore
         self.over[up] = mix(least, upper, .5); self.over[f'upperarm02.{s}'] = upper
         turned = swing(hand @ (w0 - e0), got - mid) @ hand
         self.over[low] = mix(fore, turned, .3); self.over[f'lowerarm02.{s}'] = mix(fore, turned, .75)
@@ -226,3 +233,15 @@ class Rig:
                 self.over[n] = hand @ swing(self.t0[n] - self.h0[n], unit(w))
         else:
             for j in (1, 2, 3): self.over[f'finger1-{j}.{s}'] = hand
+
+    def flat_hand(self, s, spread=9):
+        """An open hand in one plane, the fingers apart: every segment along the palm, none curled."""
+        _, k, d, a, palm = self._hand(s)
+        hand = self.over[f'wrist.{s}']
+        def lay(n, way):
+            seg = self.t0[n] - self.h0[n]
+            self.over[n] = hand @ swing(seg, way)
+        for i in range(2, 6):
+            way = (d + a * math.tan(math.radians((3.4 - i) * spread))).normalized()
+            for j in (1, 2, 3): lay(f'finger{i}-{j}.{s}', way)
+        for j in (1, 2, 3): lay(f'finger1-{j}.{s}', (d * .72 + a * .69).normalized())

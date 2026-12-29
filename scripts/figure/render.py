@@ -17,6 +17,8 @@ from equipment import Kit
 
 S = 600                       # pixels for each metre, in every picture
 MARGIN = 36
+# Poses whose shorts stay plain: a weak light through the cloth read as a stain there.
+BARE_SHORTS = {'bjj'}
 # The standing front and back are kept as this part of their canvas (left, top, width, height), which is the framing the
 # screens were made for. Clipping empty canvas changes no size.
 STANDING = (233, 107, 494, 1066)
@@ -168,7 +170,7 @@ def build(name, dark):
 
 def lit(b, on):
     skin_mat(b['body'], b['masks'], on)
-    if 'glutes' in on: skin_mat(b['sh'], {'g': b['masks']['shorts']}, {'g': 1}, grey=.012, rough=.72)
+    if 'glutes' in on and b['info']['name'] not in BARE_SHORTS: skin_mat(b['sh'], {'g': b['masks']['shorts']}, {'g': 1}, grey=.012, rough=.72)
     else:
         b['sh'].data.materials.clear(); cloth(b['sh'])
 

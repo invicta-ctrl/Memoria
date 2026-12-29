@@ -67,7 +67,7 @@ def press(p, k):
     p.trunk((0, .005, .929), neck=4, head=2)
     legs(p, 1.0 * W, toes=6)
     bar = p.V(0, -.02, 1.985)
-    both(lambda s, sg: p.arm(s, (sg, -.55, -.2), grip=(sg * .63 * W, bar.y, bar.z), thumb=(-sg, 0, 0), fingers=(0, .15, 1), lift=24, forward=-2))
+    both(lambda s, sg: p.arm(s, (sg, -.55, -.2), grip=(sg * .63 * W, bar.y, bar.z), thumb=(-sg, 0, 0), fingers=(0, .15, 1), lift=24, forward=-2, roll=0))
     k.barbell(bar, plate=.175)
 
 def pullup(p, k):
@@ -159,14 +159,23 @@ def bjj(p, k):
     p.over['head'] = rz(-6) @ rx(6)
     p.leg('L', (.20, -.46), knee=(.2, -.2, 1), yaw=8)
     p.leg('R', (-.06, -.76, .085), knee=(-.7, -.1, 1), pitch=-30)
-    p.clavicle('R', 8)
+    # the propping arm, nearly straight under the shoulder's weight; its hand flat, fingers out and back
+    p.clavicle('R', 10)
     S = p.joint('upperarm01.R')
-    reach = math.sqrt(max(.515 ** 2 - (S.z - p.floor - .045) ** 2, .0025))
-    wrist = p.V(S.x - reach * .72, S.y + reach * .68, .045)
-    p.arm('R', (0, 1, .1), wrist=wrist, thumb=(.6, -.8, 0), fingers=(-.8, .6, -.12), curl=(2, 4, 3), lift=8)
+    height = .03
+    for _ in range(3):
+        reach = math.sqrt(max(.512 ** 2 - (S.z - p.floor - height) ** 2, .0036))
+        wrist = p.V(S.x - reach * .75, S.y + reach * .66, height)
+        p.arm('R', (.3, -1, 0), wrist=wrist, thumb=(.62, .78, 0), fingers=(-.78, .62, 0), lift=10, roll=0)
+        p.flat_hand('R')
+        p.apply()
+        palm = p.over['wrist.R'] @ p._hand('R')[4]
+        # the lowest point of the hand on the floor
+        height -= float(p.verts()[p.has('wrist', 'finger', 'metacarpal', side='R'), 2].min() - p.floor)
+    print('bjj palm faces', [round(x, 2) for x in palm], 'shoulder height', round(S.z - p.floor, 3), 'hand low', round(float(p.verts()[p.has('wrist', 'finger', 'metacarpal', side='R'), 2].min() - p.floor), 4),
+          'foot low', round(float(p.verts()[p.has('foot', 'toe', side='L'), 2].min() - p.floor), 4))
     S = p.joint('upperarm01.L')
     p.arm('L', (.5, .2, -1), wrist=S + Vector((.02, -.43, -.06)), thumb=(0, 0, 1), fingers=(0, -1, .35), curl=(6, 10, 6))
-    p.settle(np.ones(len(p.rest), bool), 0)
 
 def pushdown(p, k):
     p.trunk((0, .045, .915), pitch=9, spine=4, neck=2)
@@ -190,13 +199,13 @@ def lateral(p, k):
     p.trunk((0, .02, .925), pitch=3, spine=6, neck=-4)
     legs(p, .9 * W, toes=8)
     def one(s, sg):
+        p.clavicle(s, 13)
         S = p.joint(f'upperarm01.{s}')
-        way = aim(0, 0, sg); way = Vector((sg * .875, -.42, -.22)).normalized()
-        e = S + way * .2546
-        way2 = Vector((sg * .82, -.55, -.17)).normalized()
-        g = e + way2 * .335
-        p.arm(s, (sg * -.1, .4, 1), grip=g, thumb=(0, -1, -.3), fingers=way2, lift=9)
-        k.dumbbell(p, s, (sg * -.45, -.9, 0))
+        # in the plane of the shoulder blade, the hands at the height of the shoulders, the elbows a little bent
+        e = S + Vector((sg * .885, -.45, .0)).normalized() * .2546
+        g = e + Vector((sg * .83, -.555, -.035)).normalized() * .335
+        p.arm(s, (sg * -.1, .5, 1), grip=g, thumb=(0, -1, -.3), fingers=g - e, lift=13, roll=0)
+        k.dumbbell(p, s, (sg * -.5, -.87, 0))
     both(one)
 
 POSES = {'squat': squat, 'bench': bench, 'press': press, 'pullup': pullup, 'deadlift': deadlift, 'curl': curl, 'lunge': lunge,
