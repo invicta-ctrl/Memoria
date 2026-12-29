@@ -208,6 +208,7 @@ def pushdown(p, k):
     k.cable(bar, bar + Vector((0, -.09, 2.0)))
 
 def lateral(p, k):
+    p.smooth_pits(.13, 350)
     p.trunk((0, .02, .925), pitch=3, spine=6, neck=-4)
     legs(p, .9 * W, toes=8)
     def one(s, sg):

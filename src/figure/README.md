@@ -24,7 +24,7 @@ The middle of each group in the still figures, as a share of the width and heigh
 |---|---|---|
 | chest | 0.39, 0.24 | |
 | back | | 0.41, 0.28 |
-| shoulders | 0.23, 0.21 | 0.24, 0.21 |
+| shoulders | 0.23, 0.22 | 0.24, 0.22 |
 | biceps | 0.22, 0.30 | |
 | triceps | | 0.23, 0.28 |
 | forearms | 0.19, 0.37 | 0.18, 0.39 |
@@ -40,7 +40,7 @@ The body starts from the MakeHuman base mesh and its shape targets, public domai
 
 ## Credit and licence of the lit muscles
 
-The outlines of the lit chest, shoulders, back, quads, hamstrings and calves, and the fibre directions of the lit muscles, are taken from Z-Anatomy and changed to fit this body. The files that hold something made from it, and their licence (CC BY-SA 4.0), are listed in [still/LICENSE.md](still/LICENSE.md):
+The outlines of the lit chest, back, quads, hamstrings and calves, and the fibre directions of the lit muscles, are taken from Z-Anatomy and changed to fit this body. The outline of the lit **shoulders is our own** (Z-Anatomy's deltoid, carried onto a raised arm, fell inwards of the shoulder); its three heads and the way their fibres close on the deltoid's end are Z-Anatomy's. The files that hold something made from it, and their licence (CC BY-SA 4.0), are listed in [still/LICENSE.md](still/LICENSE.md):
 
 > "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan" mixed and modified by 'Z-anatomy.com' (<https://www.z-anatomy.com>). Changed for Memoria.
 

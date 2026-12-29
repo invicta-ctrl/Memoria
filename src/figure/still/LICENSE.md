@@ -6,7 +6,7 @@ Credit, as the model asks for it:
 
 > "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan" mixed and modified by 'Z-anatomy.com'
 
-Changed for Memoria: only surface outlines and fibre directions of some muscles, mapped onto another body (from the CC0 MakeHuman base), then rendered. Z-Anatomy: <https://www.z-anatomy.com>. BodyParts3D licence: <https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html>.
+The shoulder's outline is Memoria's own; its fibre directions follow Z-Anatomy's deltoid. Changed for Memoria: only surface outlines and fibre directions of some muscles, mapped onto another body (from the CC0 MakeHuman base), then rendered. Z-Anatomy: <https://www.z-anatomy.com>. BodyParts3D licence: <https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html>.
 
 Under this licence:
 

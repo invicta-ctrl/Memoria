@@ -61,6 +61,9 @@ The table above holds the starting values; `scripts/figure/poses.py` holds what 
 - `bjj`: a trunk 20° from vertical leaves the post hand far off the floor with a 0.52 m arm. The trunk now leans about 45° back and to the side, the hips stay just clear, and the head is kept level.
 - `pullup`: with knees at 90° the shins pointed at the camera and read as stumps; they hang nearly straight down, a little back.
 - `pushdown`: at 40° the lit triceps was a sliver; 68° shows it.
+- `press`, `lateral`: a nearly straight arm does not say how its bone is rolled, and the elbow hint chose by chance (99.5° off in the press), which turned the deltoid away. The roll is now set: the least one from rest, and 32° outwards in the press, as a lockout turns the arm. The press also smooths the skin at each shoulder's tip; the lateral raise, the armpit.
+- `lateral`: the hands are at the height of the shoulders (abduction about 90°, not 80°).
+- `bjj`: the propping hand is flat on the floor, palm down and fingers apart, the arm nearly straight; the hips are as low as that needs, and the shorts stay plain.
 - `run`: the old turn splayed the fingers; they are loose fists.
 - `plank`: the plate tilts to rest on the back ahead of and behind its middle.
 - Hips: volume-preserving skinning swelled a deeply bent hip into a ball, so ordinary skinning is mixed in there.

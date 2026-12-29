@@ -9,8 +9,9 @@ Work in an ignored folder such as `test-results/figure/`, with `ANNY_DATA` set t
     R=../../scripts/figure
     python $R/build.py                  # plain body: base mesh, targets, plain head, bone weights -> rest.npz
     python $R/sculpt.py                 # muscles, one mask per group, fibre direction -> fig.npz
-    python $R/anatomy.py <parts.npz> chest shoulders back quads hamstrings calves
-                                        # Z-Anatomy's outlines for these, its fibre directions for all -> fig.npz
+    python $R/anatomy.py <parts.npz> chest back quads hamstrings calves
+                                        # Z-Anatomy's outlines for these, its fibre directions for all, and our
+                                        # own shoulder outline with its own fibre coordinates -> fig.npz
     python $R/render.py proof           # every pose small and plain -> proof/*.png: look before the long run
     python $R/render.py final light     # then dark: src/figure/still and src/figure/poses (about 25 minutes each)
     python $R/render.py data            # src/figure/poses.json, and the weights

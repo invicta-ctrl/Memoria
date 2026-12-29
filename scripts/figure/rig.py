@@ -245,6 +245,17 @@ class Rig:
             if v > 0: g.add(np.nonzero(q == v)[0].tolist(), float(v), 'REPLACE')
         m = self.body.modifiers.new('tips', 'SMOOTH'); m.vertex_group = 'tips'; m.iterations = times; m.factor = .6
 
+    def smooth_pits(self, radius, times):
+        """A raised arm stretches the skin of the armpit into a web from the chest to the arm: drawn in there."""
+        w = np.zeros(len(self.rest))
+        for x in (.19, -.19):
+            d = np.linalg.norm((self.rest - np.array((x, -.015, self.floor + 1.29))) * np.array((1, .7, 1)), axis=1)
+            w = np.maximum(w, np.clip((radius - d) / (radius * .5), 0, 1))
+        g = self.body.vertex_groups.new(name='pits'); q = np.round(w, 2)
+        for v in np.unique(q):
+            if v > 0: g.add(np.nonzero(q == v)[0].tolist(), float(v), 'REPLACE')
+        m = self.body.modifiers.new('pits', 'SMOOTH'); m.vertex_group = 'pits'; m.iterations = times; m.factor = .6
+
     def flat_hand(self, s, spread=9):
         """An open hand in one plane, the fingers apart: every segment along the palm, none curled."""
         _, k, d, a, palm = self._hand(s)
