@@ -44,6 +44,8 @@ const shape3d = async (page: Page) => {
 const workoutRow = (page: Page, name: string) => page.getByRole('region', { name: 'Workouts' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test('four tabs that have links, and Train holds the workouts and the rest of the week', async ({ page }) => {
+  // A Monday noon: a day's own workout says "today" in place of its weekday, and the two named below are still ahead.
+  await page.clock.setFixedTime(new Date(2026, 2, 9, 12));
   await openApp(page, '/#/body');
   await expect(heading(page, 'Body')).toBeVisible();
   await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');

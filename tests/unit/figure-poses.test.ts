@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MuscleGroup } from '../../src/core/types';
 import { SIZE } from '../../src/figure/layers';
-import { PICTURES, poseFile, poseFor, poseWords, sessionPose, type PictureId, type PoseId } from '../../src/figure/poses';
+import { PICTURES, poseFile, poseFor, poseWords, sessionPose, workoutPose, type PictureId, type PoseId } from '../../src/figure/poses';
 
 // The app's types leave Node out, so fs is typed by hand, as in board.test.ts.
 const { readFileSync } = await vi.importActual<{ readFileSync(path: string): { length: number; toString(encoding: 'latin1', from: number, to: number): string; readUIntLE(at: number, bytes: number): number } }>('node:fs');
@@ -87,6 +87,20 @@ describe('which picture an exercise gets', () => {
     expect(sessionPose('bjj')).toBe('bjj');
     expect(sessionPose('lift', { id: 'curl', name: 'Dumbbell curl', primary: ['biceps'] })).toBe('curl');
     expect(sessionPose('lift')).toBeNull();
+  });
+
+  it("gives a workout the picture of the muscle its card is tagged with, not merely of its first exercise", () => {
+    const bench = { id: 'bench', name: 'Bench press', primary: ['chest'] as MuscleGroup[] };
+    const curl = { id: 'curl', name: 'Dumbbell curl', primary: ['biceps'] as MuscleGroup[] };
+    const extension = { id: 'mine', name: 'Leg extension', primary: ['quads'] as MuscleGroup[] };
+    // Tagged biceps: the curl, though the bench press comes first.
+    expect(workoutPose([bench, curl], 'biceps')).toEqual({ exercise: curl, pose: 'curl' });
+    expect(workoutPose([bench, curl], 'chest')).toEqual({ exercise: bench, pose: 'bench' });
+    // No picture lights the tag in full: the first exercise that has a picture.
+    expect(workoutPose([extension, curl, bench], 'forearms')).toEqual({ exercise: curl, pose: 'curl' });
+    // No picture at all: the standing figure, described by the first exercise.
+    expect(workoutPose([extension], 'quads')).toEqual({ exercise: extension, pose: null });
+    expect(workoutPose([undefined], undefined)).toEqual({ exercise: undefined, pose: null });
   });
 
   it('says in words what is drawn and what it works', () => {

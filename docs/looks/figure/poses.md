@@ -197,7 +197,7 @@ The light is baked in, so a pose may only be used when it tells the truth about 
 3. Else, by muscles: among poses whose full-light muscles are **all** in the exercise's primary list and include its first primary, take the one that shares the most primary muscles, then the earlier in section 1. `run` and `bjj` are never used this way.
 4. Else the standing figure, front or back by `bestView`, lit by layers. An exercise with no muscles gets the plain standing figure.
 
-Sessions: a run uses `run`, a class uses `bjj`. A workout card and Home use the pose of the workout's first exercise; a screen that reports **all** the muscles of a workout (the detail, with its Front and Back switch) keeps the standing figure. [J]: the owner may prefer otherwise.
+Sessions: a run uses `run`, a class uses `bjj`. A workout card and Home use the pose of the first exercise whose picture lights the workout's tagged muscle (its most worked one) in full, else of the first exercise that has a pose; a screen that reports **all** the muscles of a workout (the detail, with its Front and Back switch) keeps the standing figure. [J]: the owner may prefer otherwise.
 
 ## Sources
 

@@ -5,7 +5,7 @@ import { PlayIcon, TimerIcon } from '../../components/icons';
 import type { AppData, Exercise, MuscleGroup, SplitSession, Workout } from '../../core/types';
 import { Figure, Posed } from '../../figure/Figure';
 import { bestView, type Lit } from '../../figure/layers';
-import { poseFor, poseWords, type PoseId } from '../../figure/poses';
+import { poseWords, workoutPose, type PoseId } from '../../figure/poses';
 import { minutesLabel, MUSCLE_LABELS, SPOT, worked } from './logic';
 
 /** What a card shows of the thing it stands for. */
@@ -13,7 +13,7 @@ export interface CardFace {
   tag?: string;
   lit: Lit;
   view: 'front' | 'back';
-  /** The picture of its first exercise, or of its kind of session; the standing figure without one. */
+  /** The picture of the exercise that shows its tag, or of its kind of session; the standing figure without one. */
   pose: PoseId | null;
   /** What the picture shows, for a screen reader. */
   alt: string;
@@ -23,9 +23,8 @@ export interface CardFace {
 
 export function workoutFace(data: AppData, workout: Workout): CardFace {
   const { muscles, primary, lit } = worked(data, workout.items);
-  const first = data.body.exercises.find((e) => e.id === workout.items[0]?.exerciseId);
-  const pose = poseFor(first);
-  return { tag: muscles[0] && MUSCLE_LABELS[muscles[0]], lit, view: bestView(primary), pose, alt: poseWords(pose, pose ? (first?.primary ?? []) : muscles), time: minutesLabel(workout) };
+  const { exercise, pose } = workoutPose(workout.items.map((item) => data.body.exercises.find((e) => e.id === item.exerciseId)), muscles[0]);
+  return { tag: muscles[0] && MUSCLE_LABELS[muscles[0]], lit, view: bestView(primary), pose, alt: poseWords(pose, pose ? (exercise?.primary ?? []) : muscles), time: minutesLabel(workout) };
 }
 
 /** A run or a class of the weekly plan: neither names a muscle of its own, so no figure of theirs is lit. */

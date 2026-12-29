@@ -84,6 +84,18 @@ export function poseFor(exercise?: Pick<Exercise, 'id' | 'name' | 'primary'>): P
 /** A run or a class has a picture of its own; a lift takes its first exercise's. */
 export const sessionPose = (type: SessionType, first?: Parameters<typeof poseFor>[0]): PoseId | null => (type === 'lift' ? poseFor(first) : type);
 
+/**
+ * The picture of a whole workout, on its card and on Home: of the first exercise whose pose lights the tagged muscle
+ * in full, else of the first that has a pose. Without either, the standing figure, described by the first exercise.
+ */
+export function workoutPose<E extends Pick<Exercise, 'id' | 'name' | 'primary'>>(exercises: readonly (E | undefined)[], tag?: MuscleGroup): { exercise: E | undefined; pose: PoseId | null } {
+  const posed = exercises.flatMap((exercise) => {
+    const pose = poseFor(exercise);
+    return pose ? [{ exercise, pose }] : [];
+  });
+  return posed.find(({ pose }) => tag && PICTURES[pose].full?.includes(tag)) ?? posed[0] ?? { exercise: exercises[0], pose: null };
+}
+
 // ?no-inline as for the layers. Only the theme on screen is ever asked for.
 const FILES = import.meta.glob<string>('./poses/{light,dark}-*.webp', { eager: true, query: '?no-inline', import: 'default' });
 export const poseFile = (theme: Theme, id: PoseId): string => FILES[`./poses/${theme}-${id}.webp`]!;

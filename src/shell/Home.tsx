@@ -14,7 +14,7 @@ import { useToday } from '../core/use-today';
 import { timeLabel } from '../core/workouts';
 import { Figure, Posed } from '../figure/Figure';
 import { bestView } from '../figure/layers';
-import { poseWords, sessionPose } from '../figure/poses';
+import { poseWords, workoutPose } from '../figure/poses';
 import { onFigure } from '../me/muscles';
 import { Portrait } from '../me/Portrait';
 import { Stats } from '../me/Stats';
@@ -109,11 +109,14 @@ function Hero({ data, next, done, trained, planned }: { data: AppData; next?: Sp
   const view = bestView(worked);
   const { lit, labels } = onFigure(sets, view);
   const workout = data.body.workouts.find((w) => w.id === next?.workoutId);
-  // The next session in its pose; when the day is done, the standing figure with all of it, unless it was one run or class.
-  const firstId = workout?.items[0]?.exerciseId ?? next?.exercises[0]?.exerciseId;
-  const first = data.body.exercises.find((e) => e.id === firstId);
+  // The next session in its pose, chosen as its card on Train does; when the day is done, the standing figure with all of
+  // it, unless it was one run or class.
+  const items = workout?.items ?? next?.exercises ?? [];
+  const ahead = next ? plannedSets(data, next) : {};
+  const tag = MUSCLE_GROUPS.filter((m) => ahead[m]).sort((a, b) => ahead[b]! - ahead[a]!)[0];
+  const picked = workoutPose(items.map((item) => data.body.exercises.find((e) => e.id === item.exerciseId)), tag);
   const kind = next?.type ?? (done.every((s) => s.type === done[0]?.type) && done[0]?.type !== 'lift' ? done[0]?.type : undefined);
-  const pose = kind ? sessionPose(kind, first) : null;
+  const pose = kind === 'lift' ? picked.pose : (kind ?? null);
   // The card's edge would cut leg work off, so on a phone the figure moves up to show the legs.
   const legs = !wide && (['glutes', 'quads', 'hamstrings', 'calves'] as const).reduce((total, m) => total + (sets[m] ?? 0), 0) > worked.reduce((total, m) => total + sets[m]!, 0) / 2;
   const words = worked.length ? ` ${next ? 'Planned' : 'Worked'} today: ${worked.join(', ')}.` : '';
@@ -125,7 +128,7 @@ function Hero({ data, next, done, trained, planned }: { data: AppData; next?: Sp
     <section className="home-hero" aria-label="Today's workout">
       <div className={pose ? 'home-hero-figure posed-place' : 'home-hero-figure'} data-legs={legs && !pose ? '' : undefined}>
         {pose
-          ? <Posed pose={pose} alt={poseWords(pose, next?.type === 'lift' ? (first?.primary ?? []) : [])} />
+          ? <Posed pose={pose} alt={poseWords(pose, next?.type === 'lift' ? (picked.exercise?.primary ?? []) : [])} />
           : <Figure view={view} lit={lit} labels={wide && next?.type === 'lift' ? labels : []} alt={`Body figure.${words}`} />}
       </div>
       <div className="home-hero-text">
