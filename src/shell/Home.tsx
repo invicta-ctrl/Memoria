@@ -9,14 +9,12 @@ import { card } from '../core/me';
 import { REGIONS } from '../core/regions.manifest';
 import { href, ME, openCore } from '../core/router';
 import { bestStreak, CARDIO_MUSCLES, fuelTotals, habitsDoneOn, LOW_SLEEP_HOURS, memoryNodes, mindIsEmpty, muscleSets, splitFor } from '../core/rules';
-import { useThemeName } from '../core/theme';
 import { MUSCLE_GROUPS, type AppData, type MuscleSets, type RegionId, type SplitSession, type WorkoutSession } from '../core/types';
 import { useToday } from '../core/use-today';
 import { timeLabel } from '../core/workouts';
-import { Figure } from '../figure/Figure';
+import { Figure, Posed } from '../figure/Figure';
 import { bestView } from '../figure/layers';
-import runDark from '../figure/still/run-dark.webp';
-import runLight from '../figure/still/run-light.webp';
+import { poseWords, workoutPose } from '../figure/poses';
 import { onFigure } from '../me/muscles';
 import { Portrait } from '../me/Portrait';
 import { Stats } from '../me/Stats';
@@ -104,27 +102,33 @@ const plannedSets = (data: AppData, { type, exercises }: SplitSession): Partial<
 
 /** Today's workout with its muscles lit: the next one not done, or a quiet word when there is none. */
 function Hero({ data, next, done, trained, planned }: { data: AppData; next?: SplitSession; done: WorkoutSession[]; trained: boolean; planned: boolean }) {
-  const theme = useThemeName();
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches);
   const sets: Partial<MuscleSets> = next ? { ...plannedSets(data, next) } : {};
   for (const session of done) for (const m of MUSCLE_GROUPS) if (session.muscles[m]) sets[m] = (sets[m] ?? 0) + session.muscles[m];
   const worked = MUSCLE_GROUPS.filter((m) => sets[m]);
   const view = bestView(worked);
   const { lit, labels } = onFigure(sets, view);
-  const running = next ? next.type === 'run' : done.length > 0 && done.every((s) => s.type === 'run');
+  const workout = data.body.workouts.find((w) => w.id === next?.workoutId);
+  // The next session in its pose, chosen as its card on Train does; when the day is done, the standing figure with all of
+  // it, unless it was one run or class.
+  const items = workout?.items ?? next?.exercises ?? [];
+  const ahead = next ? plannedSets(data, next) : {};
+  const tag = MUSCLE_GROUPS.filter((m) => ahead[m]).sort((a, b) => ahead[b]! - ahead[a]!)[0];
+  const picked = workoutPose(items.map((item) => data.body.exercises.find((e) => e.id === item.exerciseId)), tag);
+  const kind = next?.type ?? (done.every((s) => s.type === done[0]?.type) && done[0]?.type !== 'lift' ? done[0]?.type : undefined);
+  const pose = kind === 'lift' ? picked.pose : (kind ?? null);
   // The card's edge would cut leg work off, so on a phone the figure moves up to show the legs.
   const legs = !wide && (['glutes', 'quads', 'hamstrings', 'calves'] as const).reduce((total, m) => total + (sets[m] ?? 0), 0) > worked.reduce((total, m) => total + sets[m]!, 0) / 2;
   const words = worked.length ? ` ${next ? 'Planned' : 'Worked'} today: ${worked.join(', ')}.` : '';
-  const workout = data.body.workouts.find((w) => w.id === next?.workoutId);
   const line = !planned ? 'Your workouts show here.' : next
     ? (next.run ? `${next.run.distanceKm} km at ${next.time}` : (workout && timeLabel(workout)) || `At ${next.time}`)
     : done.map((s) => s.title).join(', ');
 
   return (
     <section className="home-hero" aria-label="Today's workout">
-      <div className="home-hero-figure" data-legs={legs && !running ? '' : undefined}>
-        {running
-          ? <img className="home-run" src={theme === 'dark' ? runDark : runLight} alt="Running figure." width={760} height={980} decoding="async" />
+      <div className={pose ? 'home-hero-figure posed-place' : 'home-hero-figure'} data-legs={legs && !pose ? '' : undefined}>
+        {pose
+          ? <Posed pose={pose} alt={poseWords(pose, next?.type === 'lift' ? (picked.exercise?.primary ?? []) : [])} />
           : <Figure view={view} lit={lit} labels={wide && next?.type === 'lift' ? labels : []} alt={`Body figure.${words}`} />}
       </div>
       <div className="home-hero-text">

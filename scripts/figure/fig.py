@@ -1,7 +1,7 @@
 """Loads the sculpted figure into Blender with its armature, shorts and materials."""
 import bpy, json, math, numpy as np
 from mathutils import Matrix, Vector
-exec(open('scene.py').read())
+exec(open(HERE+'/scene.py').read())
 GROUPS=['chest','back','shoulders','biceps','triceps','forearms','core','glutes','quads','hamstrings','calves']
 def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def make(name,C,F):
@@ -12,6 +12,7 @@ def attr(o,n,v): a=o.data.attributes.new(n,'FLOAT','POINT'); a.data.foreach_set(
 def nodes(name):
     m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; return m,t,t.nodes['Principled BSDF']
 from mathutils import Quaternion
+from mathutils.kdtree import KDTree
 def load():
     Z=np.load('fig.npz',allow_pickle=True); C,F,W,names=Z['C'],Z['F'],Z['W'],list(Z['names'])
     J={k:np.array(v) for k,v in json.load(open('joints.json')).items()}
@@ -34,15 +35,27 @@ def load():
         c=o.modifiers.new('c','CORRECTIVE_SMOOTH'); c.iterations=8; c.use_only_smooth=False; c.factor=.5
     body=make('body',C,F); skin(body,W); attr(body,'fib',Z['fib']); attr(body,'alo',Z['alo'])
     masks={g:Z['m_'+g] for g in GROUPS}
-    # shorts: the skin of the hips and upper thighs, let out and smoothed into cloth
+    masks.update({k:Z[k] for k in ('fib','alo','fib_shoulders','alo_shoulders') if k in Z.files})
+    return body,R,masks,Z,names,J
+def soften_hips(body,R,C):
+    """Volume-preserving skinning swells a deeply bent hip into a ball; around the hips, most of the plain kind is mixed in."""
+    hip=C[:,2].min()+.93; w=np.clip(1-(np.abs(C[:,2]-hip)-.05)/.13,0,1)*(np.abs(C[:,0])<.24); w=w*w*(3-2*w)*.92
+    g=body.vertex_groups.new(name='plain_hips'); q=np.round(w,2)
+    for x in np.unique(q):
+        if x>0: g.add(np.nonzero(q==x)[0].tolist(),float(x),'REPLACE')
+    m=body.modifiers.new('b','ARMATURE'); m.object=R; m.use_deform_preserve_volume=False; m.use_multi_modifier=True; m.vertex_group='plain_hips'
+    body.modifiers.move(body.modifiers.find('b'),body.modifiers.find('a')+1)
+    body.modifiers['c'].iterations=18
+def shorts(P,Z,J,names,masks):
+    """The shorts, made from the skin as it is posed now (P), so that they follow the thighs and nothing pokes through."""
+    C,F,W=Z['C'],Z['F'],Z['W']
+    # which skin they cover is chosen on the standing body
     X=np.abs(C[:,0]); u=J['knee']-J['upper-leg']; L=np.linalg.norm(u); q=np.stack([X,C[:,1],C[:,2]],1); t=(q-J['upper-leg'])@(u/L)/L
     arm=sum(W[:,i] for i,n in enumerate(names) if any(n.startswith(k) for k in('upperarm','lowerarm','wrist','finger','metacarpal')))
-    sel=(C[:,2]<.178+.10*np.clip(C[:,1],-.1,.1))&(t<.40)&(arm<.3); f=F[sel[F].all(1)]; used=np.unique(f); re=-np.ones(len(C),int); re[used]=np.arange(len(used)); f=re[f]; S=C[used].copy(); n=len(S)
+    sel=(C[:,2]<.178+.10*np.clip(C[:,1],-.1,.1))&(t<.40)&(arm<.3); f=F[sel[F].all(1)]; used=np.unique(f); re=-np.ones(len(C),int); re[used]=np.arange(len(used)); f=re[f]; S=P[used].copy(); n=len(S)
     e=np.concatenate([np.stack([f[:,a],f[:,(a+1)%4]],1) for a in range(4)]); s_=np.sort(e,1); un,ct=np.unique(s_,axis=0,return_counts=True); bd=np.zeros(n,bool); be=un[ct==1]; bd[be.ravel()]=True
-    a=np.concatenate([un[:,0],un[:,1]]); b=np.concatenate([un[:,1],un[:,0]]); same=(~bd[a])|(bd[b]); 
-    keepb=np.zeros(len(a),bool); bs=set(map(tuple,be)); 
+    a=np.concatenate([un[:,0],un[:,1]]); b=np.concatenate([un[:,1],un[:,0]]); bs=set(map(tuple,be))
     isb=np.array([ (x,y) in bs or (y,x) in bs if bd[x] and bd[y] else False for x,y in zip(a,b)]); ok=np.where(bd[a],isb,True); a,b=a[ok],b[ok]; d=np.bincount(a,minlength=n).clip(1)
-    WS=W[used]
     def sm_(v,it,w=.5):
         for _ in range(it): v=v+(np.stack([np.bincount(a,v[b,k],minlength=n) for k in range(v.shape[1])],1)/d[:,None]-v)*w
         return v
@@ -51,11 +64,25 @@ def load():
         for c in range(3): nn[:,c]+=np.bincount(f[:,k],fn[:,c],minlength=n)
     nn/=np.linalg.norm(nn,axis=1,keepdims=True).clip(1e-9); nn=sm_(nn,20)
     tt=t[used]; S=S+nn*(.0095+.004*np.clip(tt/.4,0,1))[:,None]
-    sh=make('shorts',S,f); sh['x']=1; attr(sh,'fib',Z['fib'][used]); attr(sh,'alo',Z['alo'][used]); masks['shorts']=masks['glutes'][used]; skin(sh,sm_(WS,10)); m=sh.modifiers.new('s','SOLIDIFY'); m.thickness=.0035; m.offset=0
-    return body,sh,R,masks
+    # cloth never goes under the skin, however deep the joint folds
+    pn=np.cross(P[F[:,2]]-P[F[:,0]],P[F[:,3]]-P[F[:,1]]); bn=np.zeros((len(P),3))
+    for k in range(4):
+        for c in range(3): bn[:,c]+=np.bincount(F[:,k],pn[:,c],minlength=len(P))
+    bn/=np.linalg.norm(bn,axis=1,keepdims=True).clip(1e-9)
+    kd=KDTree(len(used)); [kd.insert(Vector(P[i]),k) for k,i in enumerate(used)]; kd.balance()
+    for _ in range(2):
+        near=used[[kd.find(Vector(p))[1] for p in S]]; gap=((S-P[near])*bn[near]).sum(1); S=S+bn[near]*np.clip(.0055-gap,0,.05)[:,None]
+    sh=make('shorts',S,f); attr(sh,'fib',Z['fib'][used]); attr(sh,'alo',Z['alo'][used]); masks['shorts']=masks['glutes'][used]; m=sh.modifiers.new('s','SOLIDIFY'); m.thickness=.0035; m.offset=0
+    return sh
 def turn(R,bone,axis,deg):
     pb=R.pose.bones[bone]; bpy.context.view_layer.update(); h=pb.matrix.translation.copy(); pb.matrix=Matrix.Translation(h)@Matrix.Rotation(math.radians(deg),4,Vector(axis))@Matrix.Translation(-h)@pb.matrix; bpy.context.view_layer.update()
 def skin_mat(o,masks,on,col=((.85,.10,.006),(1.0,.33,.03)),grey=.16,power=.85,rough=.40):
+    if 'fib_shoulders' in masks and len(o.data.vertices)==len(masks['fib']):
+        # the shoulder's own fibres while it is lit (anatomy.py)
+        for k in ('fib','alo'):
+            v=np.where((masks['shoulders']>.05)&bool(on.get('shoulders')),masks[k+'_shoulders'],masks[k]).astype(np.float32)
+            o.data.attributes[k].data.foreach_set('value',v)
+        o.data.update()
     g=np.zeros(len(o.data.vertices))
     for k,v in on.items(): g=np.maximum(g,masks[k]*v)
     if 'glow' in o.data.attributes: o.data.attributes.remove(o.data.attributes['glow'])

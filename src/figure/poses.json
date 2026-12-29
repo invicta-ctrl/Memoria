@@ -1,0 +1,18 @@
+{
+  "front": {"w": 494, "h": 1066, "ppm": 600, "floorRow": 1057},
+  "back": {"w": 494, "h": 1066, "ppm": 600, "floorRow": 1057},
+  "run": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["quads", "hamstrings", "calves"]},
+  "squat": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1163, "full": ["quads", "glutes"]},
+  "bench": {"w": 1200, "h": 1080, "ppm": 600, "floorRow": 896, "full": ["chest"]},
+  "press": {"w": 1200, "h": 1440, "ppm": 600, "floorRow": 1404, "full": ["shoulders"]},
+  "pullup": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["back", "biceps"]},
+  "deadlift": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["back", "hamstrings"]},
+  "curl": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["biceps"]},
+  "lunge": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["quads", "glutes"]},
+  "plank": {"w": 1200, "h": 900, "ppm": 600, "floorRow": 864, "full": ["core"]},
+  "row": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["back"]},
+  "rdl": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["hamstrings", "glutes"]},
+  "bjj": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["core"]},
+  "pushdown": {"w": 960, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["triceps"]},
+  "lateral": {"w": 1080, "h": 1200, "ppm": 600, "floorRow": 1164, "full": ["shoulders"]}
+}

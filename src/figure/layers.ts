@@ -12,7 +12,8 @@ export interface Label {
   text: string;
 }
 
-export const SIZE = { width: 760, height: 1640 };
+/** The standing front and back: 600 pixels for each metre, as every pose (poses.json has the same numbers). */
+export const SIZE = { width: 494, height: 1066 };
 /**
  * The band of the picture each crop keeps, from top to bottom as shares of its height. A crop keeps the whole width,
  * so no picture is ever wider than its box.
@@ -49,8 +50,8 @@ export function bestView(muscles: readonly MuscleGroup[]): View {
 
 /** The middle of each muscle on the figure's left side of the picture, from README.md. */
 const SPOTS: Record<View, Partial<Record<MuscleGroup, [number, number]>>> = {
-  front: { chest: [0.38, 0.24], back: [0.3, 0.3], shoulders: [0.21, 0.22], biceps: [0.23, 0.3], forearms: [0.21, 0.37], core: [0.4, 0.36], quads: [0.38, 0.61], calves: [0.36, 0.78] },
-  back: { back: [0.4, 0.27], shoulders: [0.2, 0.22], triceps: [0.24, 0.28], forearms: [0.21, 0.39], core: [0.31, 0.36], glutes: [0.39, 0.47], quads: [0.3, 0.6], hamstrings: [0.39, 0.61], calves: [0.37, 0.77] },
+  front: { chest: [0.39, 0.24], shoulders: [0.23, 0.22], biceps: [0.22, 0.3], forearms: [0.19, 0.37], core: [0.4, 0.36], quads: [0.38, 0.63], calves: [0.42, 0.79] },
+  back: { back: [0.41, 0.28], shoulders: [0.24, 0.22], triceps: [0.23, 0.28], forearms: [0.18, 0.39], core: [0.34, 0.36], glutes: [0.4, 0.47], quads: [0.3, 0.6], hamstrings: [0.4, 0.62], calves: [0.37, 0.78] },
 };
 
 /** The picture's share of the width when it has labels; the rest is theirs. */

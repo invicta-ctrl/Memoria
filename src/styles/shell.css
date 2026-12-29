@@ -265,5 +265,5 @@ main:focus { outline: none; }
   .topbar .round { pointer-events: auto; }
   .search-button { grid-column: 4; }
   .fab { top: var(--space-4); right: var(--space-8); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
-  :is(.headline, .screen-header), .page-bar { padding-right: calc(2 * var(--tap) + var(--space-6)); }
+  :is(.headline, .screen-header), .page-bar, .banner { padding-right: calc(2 * var(--tap) + var(--space-6)); }
 }

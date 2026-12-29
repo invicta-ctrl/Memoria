@@ -44,6 +44,8 @@ const shape3d = async (page: Page) => {
 const workoutRow = (page: Page, name: string) => page.getByRole('region', { name: 'Workouts' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test('four tabs that have links, and Train holds the workouts and the rest of the week', async ({ page }) => {
+  // A Monday noon: a day's own workout says "today" in place of its weekday, and the two named below are still ahead.
+  await page.clock.setFixedTime(new Date(2026, 2, 9, 12));
   await openApp(page, '/#/body');
   await expect(heading(page, 'Body')).toBeVisible();
   await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');
@@ -799,6 +801,45 @@ test('the 3D tab scrubs weeks and saves this month', async ({ page }) => {
   await checkAll(page);
   await tab(page, 'Train').click();
   await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('every body on the cards of Train is drawn at one size, on one floor line, in the theme on screen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page, '/#/body/train');
+  for (const [card, name] of [['Upper A', 'Figure pressing a bar from a flat bench. Works chest.'], ['Lower A', 'Figure at the bottom of a squat. Works quads and glutes.'], ['Easy run', 'Figure mid-stride in a run.']] as const) {
+    await expect(workoutRow(page, card).getByRole('img', { name })).toHaveCount(1);
+  }
+  const images = page.locator('.wcard .posed img');
+  await expect(images.first()).toBeAttached();
+  const drawn = () => images.evaluateAll((all) => all.map((img) => {
+    const posed = img.closest<HTMLElement>('.posed')!;
+    const width = Number(img.getAttribute('width'));
+    // CSS pixels for each metre, and where the floor is above the bottom of the card's picture, in metres.
+    const p = img.getBoundingClientRect().width / (width / 600);
+    const floor = posed.parentElement!.getBoundingClientRect().bottom - posed.getBoundingClientRect().bottom + Number(posed.style.getPropertyValue('--under')) * p;
+    return { p, floor: floor / p, src: img.getAttribute('src')! };
+  }));
+  const all = await drawn();
+  expect(all.length).toBeGreaterThanOrEqual(9);
+  for (const one of all) {
+    expect(Math.abs(one.p / all[0]!.p - 1)).toBeLessThan(0.005);
+    expect(one.floor).toBeCloseTo(0.26, 1);
+    expect(one.src).toContain('/assets/light-');
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await drawn()).every((one) => one.src.includes('/assets/dark-'))).toBe(true);
+});
+
+test('the set screen shows the whole pose of the exercise on screen, inside its stage', async ({ page }) => {
+  await openApp(page, '/#/body/train/upper-a');
+  const picture = page.locator('.body-stage img[data-pose="bench"]');
+  await expect(picture).toBeAttached();
+  await expect.poll(async () => {
+    const [img, stage] = [(await picture.boundingBox())!, (await page.locator('.body-stage').boundingBox())!];
+    // The canvas is 1200 x 1080 (2 m wide) and keeps that shape. Its scale fits the stage both ways: 2 m across, 2.46 m up.
+    const p = img.width / 2;
+    return Math.abs(img.width / img.height - 1200 / 1080) < 0.01 && p <= stage.width / 2 + 0.5 && p <= stage.height / 2.46 + 0.5;
+  }).toBe(true);
 });
 
 test('shows still pictures without WebGL', async ({ page }) => {

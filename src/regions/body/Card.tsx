@@ -2,34 +2,36 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { buttonVariants } from '../../components';
 import { PlayIcon, TimerIcon } from '../../components/icons';
-import { useThemeName } from '../../core/theme';
 import type { AppData, Exercise, MuscleGroup, SplitSession, Workout } from '../../core/types';
-import { Figure } from '../../figure/Figure';
+import { Figure, Posed } from '../../figure/Figure';
 import { bestView, type Lit } from '../../figure/layers';
-import runDark from '../../figure/still/run-dark.webp?no-inline';
-import runLight from '../../figure/still/run-light.webp?no-inline';
-import { groupOf, minutesLabel, MUSCLE_LABELS, SPOT, worked } from './logic';
+import { poseWords, workoutPose, type PoseId } from '../../figure/poses';
+import { minutesLabel, MUSCLE_LABELS, SPOT, worked } from './logic';
 
 /** What a card shows of the thing it stands for. */
 export interface CardFace {
   tag?: string;
   lit: Lit;
   view: 'front' | 'back';
-  /** Only the lower body works, so the figure is shown from head to shins rather than to the waist. */
-  legs?: boolean;
-  run?: boolean;
+  /** The picture of the exercise that shows its tag, or of its kind of session; the standing figure without one. */
+  pose: PoseId | null;
+  /** What the picture shows, for a screen reader. */
+  alt: string;
   time?: string;
   note?: string;
 }
 
 export function workoutFace(data: AppData, workout: Workout): CardFace {
-  const { sets, muscles, primary, lit } = worked(data, workout.items);
-  return { tag: muscles[0] && MUSCLE_LABELS[muscles[0]], lit, view: bestView(primary), legs: groupOf(sets) === 'Lower body', time: minutesLabel(workout) };
+  const { muscles, primary, lit } = worked(data, workout.items);
+  const { exercise, pose } = workoutPose(workout.items.map((item) => data.body.exercises.find((e) => e.id === item.exerciseId)), muscles[0]);
+  return { tag: muscles[0] && MUSCLE_LABELS[muscles[0]], lit, view: bestView(primary), pose, alt: poseWords(pose, pose ? (exercise?.primary ?? []) : muscles), time: minutesLabel(workout) };
 }
 
 /** A run or a class of the weekly plan: neither names a muscle of its own, so no figure of theirs is lit. */
-export const planFace = (split: SplitSession): CardFace =>
-  split.run ? { tag: 'Run', lit: {}, view: 'front', run: true, note: `${split.run.distanceKm} km` } : { tag: split.type === 'bjj' ? 'BJJ' : undefined, lit: {}, view: 'front' };
+export const planFace = (split: SplitSession): CardFace => {
+  const pose = split.type === 'lift' ? null : split.type;
+  return { tag: split.run ? 'Run' : pose ? 'BJJ' : undefined, lit: {}, view: 'front', pose, alt: poseWords(pose, []), note: split.run && `${split.run.distanceKm} km` };
+};
 
 /**
  * The card itself opens href, and Start stands beside that link, never inside it. `main` is the screen's one next
@@ -47,13 +49,10 @@ export function WorkoutCard({ face, title, href, start, main, quiet, mark, lifts
   lifts?: string[];
   children?: ReactNode;
 }) {
-  const theme = useThemeName();
   return (
     <article className="wcard" data-main={main || undefined}>
-      <div className="wcard-art" data-legs={face.legs || undefined} aria-hidden>
-        {face.run
-          ? <img src={theme === 'light' ? runLight : runDark} alt="" width={760} height={980} loading="lazy" decoding="async" />
-          : <Figure view={face.view} lit={face.lit} alt="Body figure." />}
+      <div className="wcard-art posed-place">
+        <Posed pose={face.pose} view={face.view} lit={face.lit} alt={face.alt} />
       </div>
       <div className="wcard-text">
         <div className="wcard-words">

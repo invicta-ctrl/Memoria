@@ -56,19 +56,24 @@ test('the nickname, line and birthday are saved and kept, and the life bar follo
   await expect(page.getByRole('link', { name: 'Kit , your profile' }).or(page.getByRole('link', { name: 'Kit, your profile' }))).toBeVisible();
 });
 
-test('Home and the profile show the still figure in the theme on screen, with no 3D', async ({ page }) => {
+test('Home shows a pose and the profile the still figure, in the theme on screen, with no 3D', async ({ page }) => {
   // A Wednesday noon: the sample plans Upper B and BJJ.
   await page.clock.setFixedTime(new Date(2026, 2, 11, 12));
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    for (const [path, name] of [['/#/', /^Body figure\. Planned today: .*back.*\./], ['/#/me', /^Body figure\. Worked in the last 7 days: .*back.*\./]] as const) {
-      await openApp(page, path);
-      await expect(page.getByRole('img', { name })).toBeVisible();
-      await checkFigures(page, 1);
-      for (const src of await page.locator('.figure img').evaluateAll((images) => images.map((img) => img.getAttribute('src')))) expect(src).toContain(`/assets/${theme}-front-`);
-      await expect(page.locator('.figure img[data-part="back"]')).toHaveCount(1);
-      await expect(page.locator('canvas')).toHaveCount(0);
-    }
+    // Home shows the next workout's first exercise in its pose.
+    await openApp(page, '/#/');
+    await expect(page.getByRole('img', { name: 'Figure holding a bar overhead. Works shoulders.' })).toBeVisible();
+    const pose = page.locator('main .figure img');
+    await expect(pose).toHaveAttribute('src', new RegExp(`/assets/${theme}-press`));
+    await expect.poll(() => pose.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth === 1200)).toBe(true);
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await openApp(page, '/#/me');
+    await expect(page.getByRole('img', { name: /^Body figure\. Worked in the last 7 days: .*back.*\./ })).toBeVisible();
+    await checkFigures(page, 1);
+    for (const src of await page.locator('.figure img').evaluateAll((images) => images.map((img) => img.getAttribute('src')))) expect(src).toContain(`/assets/${theme}-front-`);
+    await expect(page.locator('.figure img[data-part="back"]')).toHaveCount(1);
+    await expect(page.locator('canvas')).toHaveCount(0);
   }
   await checkAll(page);
 });

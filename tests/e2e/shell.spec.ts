@@ -409,7 +409,7 @@ test('Home links a due run and a task to their own screens, and a finished task 
   const hero = page.getByRole('region', { name: "Today's workout" });
   await expect(hero.getByRole('link', { name: 'Start Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
   await expect(hero).toContainText('6 km at 06:00');
-  await expect(hero.getByRole('img', { name: 'Running figure.' })).toBeVisible();
+  await expect(hero.getByRole('img', { name: 'Figure mid-stride in a run.' })).toBeVisible();
   await expect(attention.getByText('Interval run')).toHaveCount(0);
 
   const check = attention.getByRole('button', { name: /^Mark done: / }).first();

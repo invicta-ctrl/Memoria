@@ -7,8 +7,7 @@ import { hasQuickWebGL } from '../core/webgl';
 import { Figure } from './Figure';
 import type { Lit } from './layers';
 import type { Moving } from './moving';
-import runDark from './still/run-dark.webp?no-inline';
-import runLight from './still/run-light.webp?no-inline';
+import { PICTURES, poseFile } from './poses';
 import './figure.css';
 
 interface Props {
@@ -75,7 +74,7 @@ export function Bodies({ motion, lit = {}, alt, chip, paused = false }: Props) {
     <div ref={host} className="bodies" data-motion={motion} role="img" aria-label={alt}>
       <div className="bodies-still" aria-hidden>
         {motion === 'run'
-          ? <img src={theme === 'light' ? runLight : runDark} alt="" width={760} height={980} decoding="async" />
+          ? <img src={poseFile(theme, 'run')} alt="" width={PICTURES.run.w} height={PICTURES.run.h} decoding="async" />
           : <><Figure view="front" lit={lit} alt="" /><Figure view="back" lit={lit} alt="" /></>}
       </div>
       {motion === 'pair' && <span ref={tag} className="bodies-chip" data-on={chip ? '' : undefined} style={{ '--dot-x': '50%' } as CSSProperties} aria-hidden>{chip?.text}</span>}

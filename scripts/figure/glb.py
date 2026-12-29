@@ -1,6 +1,7 @@
+import os; HERE=os.path.dirname(os.path.abspath(__file__))
 """One light 3D body for the browser: same sculpt, muscle groups as a vertex attribute, monthly shape as morph targets."""
 import os
-exec(open('fig.py').read())
+exec(open(HERE+'/fig.py').read())
 import gzip
 D=os.environ['ANNY_DATA'].rstrip('/')+'/'  # the package's data/mpfb2 folder
 from mathutils.kdtree import KDTree
@@ -26,7 +27,7 @@ V=[]
 for l in open(D+'3dobjs/base.obj'):
     if l.startswith('v '): V.append([float(x) for x in l.split()[1:4]])
 """)
-src=open('body.py').read().split("P=np.stack")[0].split("def target")[1]; V=np.array(V); exec("def target"+src); P=np.stack([V[:,0],-V[:,2],V[:,1]],1)*.1
+src=open(HERE+'/body.py').read().split("P=np.stack")[0].split("def target")[1]; V=np.array(V); exec("def target"+src); P=np.stack([V[:,0],-V[:,2],V[:,1]],1)*.1
 kb=KDTree(13380); [kb.insert(Vector(P[i]),i) for i in range(13380)]; kb.balance()
 q=[kb.find_n(Vector(R0[i]),4) for i in near]; I=np.array([[x[1] for x in z] for z in q]); W=1/(np.array([[x[2] for x in z] for z in q])+.003)**2; W/=W.sum(1,keepdims=True)
 b=bpy.data.objects.new('figure',me); bpy.data.objects.remove(o); bpy.context.scene.collection.objects.link(b)
