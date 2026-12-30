@@ -1103,12 +1103,14 @@ async function send(exchange: Exchange, request: SyncRequest, rows: WireRow[], s
   const id = parts.length > 1 ? crypto.randomUUID() : null;
   let answer!: SyncAnswer;
   const left: [string, number][] = [];
+  let missed = 0;
   for (const [index, part] of parts.entries()) {
     answer = await exchange({ ...request, push: { seq, rows: part, ...(id ? { part: { id, index, last: index === parts.length - 1 } } : {}) } });
     if (answer.state !== 'ok') break;
     left.push(...(answer.refusedRows ?? []));
+    missed += answer.refused ?? 0;
   }
-  return answer.state === 'ok' && left.length ? { ...answer, refusedRows: left } : answer;
+  return answer.state === 'ok' && missed ? { ...answer, refused: missed, refusedRows: left } : answer;
 }
 
 /** The server could not read what was sent. */
@@ -1138,9 +1140,12 @@ async function offer(exchange: Exchange, request: SyncRequest, rows: WireRow[], 
   let parts = holdBack(rows, base, before, new Set(), counted);
   const sendParts = async () => {
     const answer = await send(exchange, request, parts.send, seq);
-    // The server took the rest. What it left out waits here, like any record it will not take.
-    const left = answer.state === 'ok' ? answer.refusedRows : undefined;
-    return { ...(left?.length ? holdBack(rows, base, before, new Set(left.map(([c, p]) => key(c, p))), counted) : parts), answer };
+    if (answer.state !== 'ok' || !answer.refused) return { ...parts, answer };
+    // The server took the rest. What it left out waits here, like any record it will not take. Where it does not name
+    // them all, any row may be one of them: the whole push waits as unsent, so that none is taken for sent.
+    const named = (answer.refusedRows ?? []).map(([c, p]) => key(c, p));
+    const left = named.length < answer.refused ? parts.send.map(({ c, p }) => key(c, p)) : named;
+    return { ...holdBack(rows, base, before, new Set(left), counted), answer };
   };
   try {
     return await sendParts();

@@ -113,13 +113,12 @@ describe('records from the PC’s Cortex', () => {
     expect(pulled.body.refused).toBeUndefined();
   });
 
-  it('names the rows it left out, at most 100 of them, and counts them all', async () => {
+  it('names every row it left out: a record left out unnamed would be taken as sent', async () => {
     const hub = server();
-    const theirs = Array.from({ length: 120 }, (_, i) => ({ ...row({ ...record, author_role: 'other' }), p: i + 1 }));
+    const theirs = Array.from({ length: 150 }, (_, i) => ({ ...row({ ...record, author_role: 'other' }), p: i + 1 }));
     const { body } = await hub.send(push([note('made up'), ...theirs]));
-    expect(body.refused).toBe(120);
-    expect(body.refusedRows).toHaveLength(100);
-    expect((body.refusedRows as unknown[])[0]).toEqual(['notes', 1]);
+    expect(body.refused).toBe(150);
+    expect(body.refusedRows).toEqual(theirs.map(({ c, p }) => [c, p]));
   });
 
   it('completes a push sent in parts when a whole part of it is refused', async () => {

@@ -60,7 +60,7 @@ Answer, status 200:
 - `fresh: true`: this is another copy than the one you had. Throw your rows away, keep your unsent ones, and use this answer's rows (it starts from 0).
 - `applied`: your push was taken; `head` includes it. `rows` is then empty.
 - `seen`: the highest `seq` the server ever took from your `device`.
-- `refused` (only when above 0): that many pushed rows were left out and the rest was taken: rows that may not leave the PC, removals of notes (section 3), and rows at a place whose record the server cannot read. `refusedRows` names them as `[[c, p], …]`, at most 100. They count as seen: take them out of your outbox, show them to the person, and do not send them again unchanged.
+- `refused` (only when above 0): that many pushed rows were left out and the rest was taken: rows that may not leave the PC, removals of notes (section 3), and rows at a place whose record the server cannot read. `refusedRows` names every one of them as `[[c, p], …]`. They count as seen: take them out of your outbox, show them to the person, and do not send them again unchanged. If `refused` is ever larger than the number of names, keep the whole push as unsent and say so.
 - `places`: the smallest and largest `p` in use in each list a hub writes, `null` for an empty one, **counting rows you cannot see**. Use it to pick a free place.
 - `{"state": "newer"}`: the copy was written by a newer app. Stop and ask for an update.
 - `{"state": "full"}`: the day's write limit. Keep your changes, try again after midnight UTC.

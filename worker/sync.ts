@@ -44,8 +44,6 @@ function kept(before: unknown, after: unknown): boolean {
 
 /** A request as it was read: with the rows its own checks left out. */
 type Read = SyncRequest & { refused?: number; refusedRows?: [string, number][] };
-/** How many left-out rows an answer names. */
-const NAMED = 100;
 
 /** A hub asked to write what it may not. The whole push is refused. */
 class Refused extends Error {}
@@ -115,8 +113,8 @@ export class Shared {
     const ok = (applied: boolean, rows: (WireRow & { at: number })[], cursor: number, more: boolean): SyncAnswer => ({
       state: 'ok', epoch, head, version: Number(this.get('version') ?? 0), applied, fresh, rows, cursor, more,
       seen: Number(this.sql.all('SELECT seq FROM shared_devices WHERE id = ?', device)[0]?.seq ?? 0),
-      // shortcut: the first NAMED are named; a device takes any beyond them as sent until they are edited.
-      ...(missed ? { refused: missed, refusedRows: left.slice(0, NAMED) } : {}),
+      // Every one is named: a row left out and not named would be taken for sent. A push holds MAX_PUSH_ROWS at most.
+      ...(missed ? { refused: missed, refusedRows: left } : {}),
       // A hub does not see every row, so it is told where each list ends and begins, to pick a free place.
       ...(hub ? { places: this.places() } : {}),
     });

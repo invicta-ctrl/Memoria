@@ -2070,4 +2070,61 @@ describe('a row the server leaves out', () => {
     const sends = hub.requests.filter((r) => r.push?.rows.some((row) => row.v?.includes('note-open'))).length;
     expect(sends).toBe(1);
   });
+
+  it('holds every one of 150 left out of one push', async () => {
+    const hub = server();
+    const notes = Array.from({ length: 150 }, (_, i) => ({ ...hubNote(`note-marked-${i}`, `marked ${i}`), private: true }));
+    const phone = device(hub, { seed: () => ({ ...blankData(NOW), notes: [...notes, hubNote('note-open', 'made-up open words')] as Note[] }) });
+    for (let round = 0; round < 2; round += 1) expect(await phone.sync()).toMatchObject({ ok: true });
+    expect((await paused(phone)).map((w) => w.id).sort()).toEqual(notes.map((n) => n.id).sort());
+    expect(words(hub.data())).toEqual(['made-up open words']);
+    expect(words(await phone.data())).toHaveLength(151);
+  });
+
+  /** A server that gives only how many it left out, as one before the names would. */
+  const unnamed = (hub: Hub): Exchange => async (request) => {
+    const answer = await hub.exchange(request);
+    if (answer.state !== 'ok') return answer;
+    const { refusedRows: _, ...old } = answer;
+    return old;
+  };
+
+  it('keeps the whole push as unsent where the server only counts them, and says so', async () => {
+    const hub = server();
+    const phone = device(hub, { seed: marked });
+    expect(await phone.sync(unnamed(hub))).toMatchObject({ ok: true });
+    const held = (await paused(phone)).filter((w) => w.c === 'notes');
+    expect(held.map((w) => [w.id, w.why]).sort()).toEqual([['note-marked', 'refused'], ['note-open', 'refused']]);
+    expect(words(await phone.data()).sort()).toEqual(['made-up diary', 'made-up open words']);
+    // A server that names them lets the rest go.
+    expect(await phone.sync()).toMatchObject({ ok: true });
+    expect((await paused(phone)).filter((w) => w.c === 'notes').map((w) => w.id)).toEqual(['note-marked']);
+    expect(words(hub.data())).toEqual(['made-up open words']);
+  });
+
+  it.each([['names them', false], ['only counts them', true]])('loses nothing when the answer is lost and the server %s', async (_, only) => {
+    const hub = server();
+    const phone = device(hub, { seed: () => blankData(NOW) });
+    await phone.sync();
+    await phone.run(note('made up, never to leave'));
+    await phone.run(note('made up, open'));
+    // Stands for a rule of the server's: the one record is left out of whatever is pushed.
+    let lose = true;
+    const refusing: Exchange = async (request) => {
+      const rows = request.push?.rows ?? [];
+      const out = rows.filter((r) => r.v?.includes('never to leave'));
+      const answer = await hub.exchange(request.push ? { ...request, push: { ...request.push, rows: rows.filter((r) => !out.includes(r)) } } : request);
+      if (answer.state !== 'ok') return answer;
+      if (lose && answer.applied) {
+        lose = false;
+        throw new Error('lost');
+      }
+      return out.length ? { ...answer, refused: out.length, ...(only ? {} : { refusedRows: out.map((r): [string, number] => [r.c, r.p]) }) } : answer;
+    };
+    await expect(phone.sync(refusing)).rejects.toThrow('lost');
+    for (let round = 0; round < 3; round += 1) expect(await phone.sync(refusing)).toMatchObject({ ok: true });
+    expect(words(await phone.data()).sort()).toEqual(['made up, never to leave', 'made up, open']);
+    expect(words(hub.data())).toEqual(['made up, open']);
+    expect((await paused(phone)).map((w) => w.c)).toContain('notes');
+  });
 });
