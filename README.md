@@ -19,7 +19,7 @@ See the [specification](SPEC.md), the [plan](docs/PLAN.md), the [current state](
    | Astral Router   |--->| Astral Cortex       |   | Astral Bridge      |
    | (skills + proxy)|    | (3-way ledger, FTS5)|   | (PRIVATE PC mesh)  |
    +-----------------+    +----------+----------+   +--------------------+
-                                     | governed by Astral-Contracts (v1.2.0)
+                                     | governed by Astral-Contracts (v1.2.1)
                                      | Desktop: cortex ipc (stdio, 0 TCP ports)
                                      v
                           +---------------------+
