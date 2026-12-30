@@ -7,14 +7,32 @@ import { pathToFileURL } from 'node:url';
 
 const REQUIRED = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/CURRENT.md', 'docs/PLAN.md', '.github/pull_request_template.md', '.github/workflows/ci.yml', '.github/workflows/prune-branches.yml'];
 const MAX_BYTES = 5 * 1024 * 1024;
-const SECRET_FILE = /(^|\/)(\.env(?!\.example$)(\..+)?|\.dev\.vars|id_(rsa|ed25519)|[^/]+\.(pem|p12|pfx|key))$/;
-const SECRETS = [
+export const SECRET_FILE = /(^|\/)(\.env(?!\.example$)(\..+)?|\.dev\.vars|cloudflared[^/]*\.ya?ml|id_(rsa|ed25519)|[^/]+\.(pem|p12|pfx|key))$/;
+export const SECRETS = [
   ['private key', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/],
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})/],
   ['Anthropic or OpenAI key', /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}/],
   ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
   ['Google API key', /\bAIza[0-9A-Za-z_-]{35}/],
+  ['Resend key', /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/],
+  ['Cloudflare token', /\bcf(?:ut|at)_[A-Za-z0-9_-]{30,}/],
+  ['signing key', /untrusted comment: (?:rsign|minisign) (?:encrypted )?secret key/],
+  // This project's own secrets written out. A reference to one ($NAME, ${{ }}, <...>) is not its value, and neither is
+  // a value that says it is made up.
+  ['named secret with its value', /\b(?:ASTRAL_TELEMETRY_TOKEN|RESEND_API_KEY|CLOUDFLARE_API_TOKEN|TAURI_SIGNING_PRIVATE_KEY(?:_PASSWORD)?)["']?\s*[=:]\s*["']?(?![A-Za-z0-9+/_-]*(?:made-up|mock|fake|dummy|example))[A-Za-z0-9+/_-]{16,}/],
 ];
+
+/** The lines, counted from 1, on which `pattern` starts to match in `text`: the first few. */
+export function linesOf(text, pattern, most = 5) {
+  const every = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+  const lines = [];
+  for (const { index } of text.matchAll(every)) {
+    const line = text.slice(0, index).split('\n').length;
+    if (lines.at(-1) !== line) lines.push(line);
+    if (lines.length === most) break;
+  }
+  return lines;
+}
 const APP_MANIFEST = /(^|\/)(package\.json|Cargo\.toml|pyproject\.toml|requirements\.txt|go\.mod|pubspec\.yaml|build\.gradle(\.kts)?|CMakeLists\.txt|[^/]+\.(csproj|sln))$/;
 
 /** `files` maps each tracked path to its text, or to { bytes } when it is too big or binary. */
@@ -29,16 +47,17 @@ export function problems(files, changed = null) {
       if (body.bytes > MAX_BYTES) found.push(`${p}: larger than 5 MB`);
       continue;
     }
-    for (const [kind, pattern] of SECRETS) if (pattern.test(body)) found.push(`${p}: looks like it contains a ${kind}`);
-    if (/^(<{7}|>{7}) /m.test(body)) found.push(`${p}: unresolved merge conflict`);
+    for (const [kind, pattern] of SECRETS) for (const line of linesOf(body, pattern)) found.push(`${p}:${line}: looks like it contains a ${kind}`);
+    for (const line of linesOf(body, /^(<{7}|>{7}) /m)) found.push(`${p}:${line}: unresolved merge conflict`);
 
     if (p.endsWith('.md')) {
-      const prose = body.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
-      for (const [, raw] of prose.matchAll(/\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g)) {
+      // A fenced block leaves its line breaks behind, so that a hit still says the right line.
+      const prose = body.replace(/^```[\s\S]*?^```/gm, (block) => block.replace(/[^\n]/g, '')).replace(/`[^`\n]*`/g, '');
+      for (const { 1: raw, index } of prose.matchAll(/\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g)) {
         const target = raw.split('#')[0];
         if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
         const path = posix.normalize(target.startsWith('/') ? target.slice(1) : posix.join(posix.dirname(p), decodeURIComponent(target))).replace(/\/$/, '');
-        if (path !== '.' && !files.has(path) && ![...files.keys()].some((f) => f.startsWith(`${path}/`))) found.push(`${p}: broken link to ${raw}`);
+        if (path !== '.' && !files.has(path) && ![...files.keys()].some((f) => f.startsWith(`${path}/`))) found.push(`${p}:${prose.slice(0, index).split('\n').length}: broken link`);
       }
     }
     if (/^\.github\/workflows\/.+\.ya?ml$/.test(p)) {

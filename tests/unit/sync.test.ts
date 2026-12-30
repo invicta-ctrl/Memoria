@@ -1,6 +1,6 @@
 // Devices are real DeviceAdapters over MemoryStore, the server a real Shared over node:sqlite, and what passes
 // between them is copied through JSON both ways, as a network would.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Command } from '../../src/core/commands';
 import { DeviceAdapter, isAppData, LISTS, SCHEMA_VERSION } from '../../src/core/data-adapter';
 import type { DeviceStore } from '../../src/core/device-store';
@@ -11,8 +11,9 @@ import { kawingActiveCount } from '../../src/core/rules';
 import { readBackup } from '../../src/core/backup';
 import { blankData } from '../../src/core/blank';
 import { createSeed } from '../fixtures/sample';
-import { isLocal, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
-import { advance, dataOf, holdBack, join, outgoing, round, type Exchange } from '../../src/core/sync';
+import { describe as describeCopy } from '../../src/core/replaced';
+import { isLocal, knowledgeOf, travel, type SyncAnswer, type SyncRequest, type WireRow } from '../../src/core/shared';
+import { advance, dataOf, holdBack, join, outgoing, rebase, round, type Exchange } from '../../src/core/sync';
 import type { AppData, Note, Person } from '../../src/core/types';
 import { readRequest, Shared } from '../../worker/sync';
 import { MemoryStore, NOW, sqlite } from './helpers';
@@ -175,6 +176,14 @@ async function pair(options: Options = {}) {
 }
 
 describe('joining', () => {
+  it('makes an empty PC that turns on sync ready for the phone', async () => {
+    const hub = server();
+    const pc = device(hub, { seed: () => blankData(NOW) });
+    expect(hub.shared.pcReady).toBe(false);
+    await pc.sync((request) => hub.exchange({ ...request, kind: 'pc' }));
+    expect(hub.shared.pcReady).toBe(true);
+  });
+
   it('joins two blank devices into one blank copy', async () => {
     const hub = server();
     const [one, two] = [device(hub, { seed: () => blankData(NOW) }), device(hub, { seed: () => blankData(new Date(NOW.getTime() - 3 * DAY)) })];
@@ -1373,13 +1382,692 @@ async function play(seed: number, steps: number) {
   expect(kawingActiveCount(shared)).toBeLessThanOrEqual(4);
   // What was added is there, once, unless someone took it away.
   const ids = [...shared.focus.tasks, ...shared.body.meals, ...shared.body.sessions].map((r) => r.id);
+  // A hub looking on at the end is given knowledge alone.
+  const given: WireRow[] = [];
+  for (let since = 0, more = true; more;) {
+    const answer = hub.shared.exchange({ device: 'a-hub-looking', epoch: null, since, version: 99 }, hub.now, 'knowledge');
+    if (answer.state !== 'ok') throw new Error(answer.state);
+    given.push(...answer.rows);
+    ({ cursor: since, more } = answer);
+  }
+  expect(given.filter((r) => r.v !== null && !knowledgeOf(r.c, JSON.parse(r.v)))).toEqual([]);
+  expect(given.filter((r) => r.v !== null && r.c === 'notes')).toHaveLength(shared.notes.length);
+  for (const id of ids) expect(JSON.stringify(given)).not.toContain(id);
   // What was added and then grew too large before it was ever sent is on its own device only.
   for (const id of added) if (!removed.has(id) && !(heldBack.has(id) && !ids.includes(id))) expect({ id, found: ids.filter((i) => i === id).length }).toEqual({ id, found: 1 });
   for (const id of removed) expect(ids).not.toContain(id);
 }
 
+// SYNC_SEEDS="21-200" runs others: a range can be split over several processes side by side.
+// Read this way because the tests are typed for a browser, which has no `process`.
+const asked = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SYNC_SEEDS;
+const [firstSeed, lastSeed = firstSeed] = (asked ?? '1-20').split('-').map(Number) as [number, number?];
+
 describe('three devices at random', () => {
-  it.each(Array.from({ length: 20 }, (_, i) => i + 1))('end level with every word once, seed %i', async (seed) => {
+  it.each(Array.from({ length: lastSeed - firstSeed + 1 }, (_, i) => firstSeed + i))('end level with every word once, seed %i', async (seed) => {
     await play(seed, 300);
   }, 30_000);
+});
+
+describe('one device links two notes while the other says they are not related', () => {
+  // Each made before the other has synced, on one side of the pair and on the other.
+  for (const [first, second] of [['link.accept', 'link.dismiss'], ['link.dismiss', 'link.accept']] as const) {
+    for (const reversed of [false, true]) {
+      it(`keeps what arrives first and sets the later aside: ${first}, then ${second}${reversed ? ' from the other note' : ''}`, async () => {
+        const { hub, one, two } = await pair();
+        const a = await one.run(note('the first of two made-up notes'));
+        const b = await one.run(note('the second of them'));
+        await level(hub, one, two);
+        const [noteId, to] = reversed ? [b, `note:${a}`] : [a, `note:${b}`];
+        await one.run({ type: first, noteId: a, to: `note:${b}`, why: 'x' });
+        await two.run({ type: second, noteId, to, why: 'x' });
+        await one.sync();
+        expect(await two.sync()).toMatchObject({ ok: true, lost: 1 });
+        const shared = await level(hub, one, two);
+        const between = shared.noteLinks.filter((l) => [l.noteId, l.to].join(' ').includes(a));
+        expect(between.map((l) => l.state)).toEqual([first === 'link.accept' ? 'linked' : 'dismissed']);
+      });
+    }
+  }
+});
+
+describe('the day of a note', () => {
+  it('is the device’s own date just after midnight east of Greenwich, and stays it on every device', async () => {
+    const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process!.env;
+    const zone = env.TZ;
+    env.TZ = 'Asia/Manila';
+    try {
+      const { hub, one, two } = await pair();
+      // 00:05 on 11 March in UTC+8 is still 10 March in UTC.
+      hub.now = Date.parse('2026-03-10T16:05:00Z') - 1000;
+      expect(new Date(hub.now + 1000).getDate()).toBe(11);
+      const id = await one.run(note('just after midnight'));
+      const shared = await level(hub, one, two);
+      for (const data of [await one.data(), await two.data(), shared]) {
+        const made = data.notes.find((n) => n.id === id)!;
+        expect([made.date, made.createdAt]).toEqual(['2026-03-11', '2026-03-10T16:05:00.000Z']);
+        expect(data.events.find((e) => e.refId === id)!.day).toBe('2026-03-11');
+      }
+    } finally {
+      env.TZ = zone;
+      if (zone === undefined) delete env.TZ;
+    }
+  });
+});
+
+describe('a change still waiting when the device moves to another time zone', () => {
+  it('keeps the day the person had when they made it', async () => {
+    const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process!.env;
+    const zone = env.TZ;
+    env.TZ = 'Asia/Manila';
+    try {
+      const { hub, one, two } = await pair();
+      hub.now = Date.parse('2026-03-10T16:05:00Z') - 1000;
+      const id = await one.run(note('written just after midnight'));
+      // Another device's change means the waiting one is run again on top of it.
+      await two.run(note('from the other device'));
+      await two.sync();
+      env.TZ = 'Europe/London';
+      expect(await one.sync()).toMatchObject({ ok: true });
+      const shared = await level(hub, one, two);
+      for (const data of [await one.data(), await two.data(), shared]) {
+        expect(data.notes.find((n) => n.id === id)!.date).toBe('2026-03-11');
+        expect(data.events.find((e) => e.refId === id)!.day).toBe('2026-03-11');
+      }
+    } finally {
+      env.TZ = zone;
+      if (zone === undefined) delete env.TZ;
+    }
+  });
+});
+
+describe('a change that was waiting before changes kept their day', () => {
+  it('is dated where the device is when it is sent', async () => {
+    const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process!.env;
+    const zone = env.TZ;
+    env.TZ = 'Asia/Manila';
+    try {
+      const { hub, one, two } = await pair();
+      hub.now = Date.parse('2026-03-10T16:05:00Z') - 1000;
+      const id = await one.run(note('written just after midnight'));
+      // As an older release wrote it: no day with the change.
+      for (const waiting of one.store.sync!.outbox) delete waiting.day;
+      one.reopen();
+      await two.run(note('from the other device'));
+      await two.sync();
+      env.TZ = 'Europe/London';
+      expect(await one.sync()).toMatchObject({ ok: true });
+      const shared = await level(hub, one, two);
+      expect(shared.notes.find((n) => n.id === id)!.date).toBe('2026-03-10');
+      expect(shared.events.find((e) => e.refId === id)!.day).toBe('2026-03-10');
+    } finally {
+      env.TZ = zone;
+      if (zone === undefined) delete env.TZ;
+    }
+  });
+});
+
+describe('a record the server will not take, or that cannot be read here', () => {
+  /** A server that refuses any push holding these words, and counts how often it was asked to take them. */
+  const picky = (hub: Hub, words: string) => {
+    const asked = { count: 0 };
+    const exchange = (async (request) => {
+      // The note's own row: what happened is saved beside it under the same words.
+      if (request.push?.rows.some((r) => r.c === 'notes' && r.v?.includes(words))) {
+        asked.count += 1;
+        throw Object.assign(new Error('400'), { unreadable: true });
+      }
+      return hub.exchange(request);
+    }) as Exchange;
+    return { exchange, asked };
+  };
+  const held = async (d: Device) => (await d.held()).record!.paused ?? [];
+
+  it('is tried once a round, set aside after five, and never dropped while the rest goes on', async () => {
+    const { hub, one, two } = await pair();
+    const { exchange, asked } = picky(hub, 'cannot take this');
+    await one.run(note('we cannot take this'));
+    for (let round = 1; round <= 5; round += 1) {
+      await one.run(note(`other ${round}`));
+      expect(await one.sync(exchange)).toMatchObject({ ok: true, held: [{ why: 'refused', tries: round, name: 'we cannot take this' }] });
+    }
+    // Set aside: it is not sent again, whatever else is.
+    const before = asked.count;
+    await one.run(note('other 6'));
+    await one.sync(exchange);
+    expect(asked.count).toBe(before);
+    await two.sync();
+    expect(words(await two.data())).toEqual(expect.arrayContaining(['other 1', 'other 6']));
+    expect(words(await two.data())).not.toContain('we cannot take this');
+    expect(words(await one.data())).toContain('we cannot take this');
+
+    // Try again, against a server that takes it now.
+    const [item] = await held(one);
+    await one.adapter.sync.retry(item!.c, item!.id);
+    expect(await one.sync()).toEqual({ ok: true, waiting: 0, lost: 0 });
+    await two.sync();
+    expect(counted(await two.data(), 'we cannot take this')).toBe(1);
+  });
+
+  it('starts counting again when the record changes', async () => {
+    const { hub, one } = await pair();
+    const { exchange } = picky(hub, 'cannot take this');
+    const id = await one.run(note('we cannot take this'));
+    for (let round = 0; round < 3; round += 1) await one.sync(exchange);
+    expect((await held(one))[0]).toMatchObject({ tries: 3 });
+    await one.run({ type: 'note.addThought', noteId: id, text: 'changed since' });
+    await one.sync(exchange);
+    expect((await held(one))[0]).toMatchObject({ tries: 1 });
+  });
+
+  it('counts nothing for being offline, a server in trouble, a limit or an ended sign-in', async () => {
+    const { one } = await pair();
+    await one.run(note('waits for the server'));
+    // What the connection throws for these: none says that a row could not be read.
+    for (const failure of ['offline', '503', '429', '401']) {
+      const down = (async () => { throw new Error(failure); }) as Exchange;
+      for (let round = 0; round < 6; round += 1) await expect(one.sync(down)).rejects.toThrow(failure);
+    }
+    expect(await held(one)).toEqual([]);
+    expect((await one.held()).record!.outbox).toHaveLength(1);
+  });
+
+  /** Puts a row on the server as a faulty device would: the server takes it, and no app can read it. */
+  const spoil = (hub: Hub, row: WireRow) => {
+    const look = hub.shared.exchange({ device: 'faulty-device', epoch: null, since: 0, version: SCHEMA_VERSION }, hub.now);
+    if (look.state !== 'ok') throw new Error(look.state);
+    hub.shared.exchange({ device: 'faulty-device', epoch: look.epoch, since: look.head, version: SCHEMA_VERSION, push: { seq: 1, rows: [row] } }, hub.now);
+  };
+
+  it('from another device is left out, shown, tried five times and never sent back, while the rest arrives', async () => {
+    const { hub, one, two } = await pair();
+    spoil(hub, { c: 'notes', p: 5000, v: JSON.stringify({ id: 'note-broken' }) });
+    await two.run(note('after the broken one'));
+    await two.sync();
+    for (let round = 1; round <= 6; round += 1) {
+      expect(await one.sync()).toMatchObject({ ok: true, held: [{ why: 'unreadable', tries: Math.min(round, 5) }] });
+    }
+    expect(words(await one.data())).toContain('after the broken one');
+    expect((await one.data()).notes.map((n) => n.id)).not.toContain('note-broken');
+    // It is kept as it came, to be saved as a file, and nothing was sent in its place.
+    expect((await one.held()).record!.unread).toMatchObject([{ c: 'notes', v: JSON.stringify({ id: 'note-broken' }), tries: 5 }]);
+    expect(hub.rows().find((r) => r.p === 5000 && r.c === 'notes')!.v).toBe(JSON.stringify({ id: 'note-broken' }));
+    // A later good version of the same record takes its place.
+    spoil(hub, { c: 'notes', p: 5000, v: null });
+    await one.sync();
+    expect((await one.held()).record!.unread ?? []).toEqual([]);
+  });
+
+  it('keeps its place in the shared copy, so that nothing new here is sent over it', async () => {
+    const { hub, one, two } = await pair();
+    await one.run(note('already there'));
+    await level(hub, one, two);
+    // Where the next note made here would go.
+    const places = hub.rows().filter((r) => r.c === 'notes').map((r) => r.p);
+    const broken = JSON.stringify({ id: 'note-broken' });
+    const taken = [Math.min(...places) - 1, Math.max(...places) + 1];
+    for (const p of taken) spoil(hub, { c: 'notes', p, v: broken });
+    await one.sync();
+    await one.run(note('made after it'));
+    await one.sync();
+    for (const p of taken) expect(hub.rows().find((r) => r.c === 'notes' && r.p === p)!.v).toBe(broken);
+    expect(hub.rows().some((r) => r.c === 'notes' && r.v?.includes('made after it'))).toBe(true);
+  });
+
+  it('never carries a person, or a link to one, to the server', async () => {
+    const { hub, one } = await pair();
+    const { exchange } = picky(hub, 'cannot take this');
+    await one.run({ type: 'person.save', person: { type: 'person', tags: ['person'], name: 'Zed Made-Up', groups: [], private: true, ring: 'friend', facts: [] } });
+    await one.run(note('we cannot take this about Zed Made-Up'));
+    for (let round = 0; round < 6; round += 1) await one.sync(exchange);
+    const sent = hub.requests.flatMap((r) => r.push?.rows ?? []);
+    expect(sent.filter((r) => r.c === 'people' || (r.v !== null && isLocal(r.c, JSON.parse(r.v))))).toEqual([]);
+  });
+});
+
+describe('decisions about two notes, made and taken back apart', () => {
+  const pairOfNotes = async () => {
+    const all = await pair();
+    const a = await all.one.run(note('the first of two made-up notes'));
+    const b = await all.one.run(note('the second of them'));
+    await level(all.hub, all.one, all.two);
+    return { ...all, a, b };
+  };
+  const decide = (type: 'link.accept' | 'link.dismiss', noteId: string, other: string): Command => ({ type, noteId, to: `note:${other}`, why: 'x' });
+  const between = (data: AppData, a: string, b: string) => data.noteLinks.filter((l) => [`${a} note:${b}`, `${b} note:${a}`].includes(`${l.noteId} ${l.to}`));
+
+  it('both pushed at the same moment end as the one that got there first', async () => {
+    for (const [first, second] of [['link.accept', 'link.dismiss'], ['link.dismiss', 'link.accept']] as const) {
+      const { hub, one, two, a, b } = await pairOfNotes();
+      await one.run(decide(first, a, b));
+      await two.run(decide(second, b, a));
+      let raced = false;
+      // The other device's push lands while this one's is on its way.
+      const racing = (async (request) => {
+        if (request.push && !raced) {
+          raced = true;
+          await one.sync();
+        }
+        return hub.exchange(request);
+      }) as Exchange;
+      expect(await two.sync(racing)).toMatchObject({ ok: true });
+      const shared = await level(hub, one, two);
+      expect(between(shared, a, b).map((l) => l.state)).toEqual([first === 'link.accept' ? 'linked' : 'dismissed']);
+    }
+  });
+
+  it('end the same on three devices, whichever of them syncs first', async () => {
+    for (const order of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {
+      const { hub, one, two, a, b } = await pairOfNotes();
+      const three = device(hub);
+      expect(await three.sync()).toMatchObject({ ok: true });
+      const devices = [one, two, three];
+      await one.run(decide('link.accept', a, b));
+      await two.run(decide('link.dismiss', a, b));
+      await three.run(decide('link.accept', b, a));
+      for (const i of order) expect(await devices[i]!.sync()).toMatchObject({ ok: true });
+      const shared = await level(hub, one, two, three);
+      expect(between(shared, a, b).map((l) => l.state)).toEqual([order[0] === 1 ? 'dismissed' : 'linked']);
+    }
+  });
+
+  it('are not doubled by restoring a copy that decided the other way, from either note', async () => {
+    for (const mirrored of [false, true]) {
+      const { hub, one, two, a, b } = await pairOfNotes();
+      const link = await one.run(decide('link.accept', a, b));
+      const copy = await one.adapter.backup();
+      await one.run({ type: 'link.undo', linkId: link });
+      await one.run(mirrored ? decide('link.dismiss', b, a) : decide('link.dismiss', a, b));
+      await level(hub, one, two);
+      await one.adapter.restore(copy);
+      expect(between(await one.data(), a, b).map((l) => l.state)).toEqual(['linked']);
+      await one.sync();
+      const shared = await level(hub, one, two);
+      expect(between(shared, a, b).map((l) => l.state)).toEqual(['dismissed']);
+    }
+  });
+
+  it('an unlink made apart does not take a later Not related with it', async () => {
+    const { hub, one, two, a, b } = await pairOfNotes();
+    const link = await one.run(decide('link.accept', a, b));
+    await level(hub, one, two);
+    await one.run({ type: 'link.undo', linkId: link, was: 'linked' });
+    await two.run({ type: 'link.undo', linkId: link, was: 'linked' });
+    await two.run(decide('link.dismiss', a, b));
+    await two.sync();
+    expect(await one.sync()).toMatchObject({ ok: true, lost: 0 });
+    const shared = await level(hub, one, two);
+    expect(between(shared, a, b).map((l) => l.state)).toEqual(['dismissed']);
+  });
+
+  it('can be applied again from Replaced copies, which names both notes and what was decided', async () => {
+    const { hub, one, two, a, b } = await pairOfNotes();
+    await one.run(decide('link.accept', a, b));
+    await two.run(decide('link.dismiss', b, a));
+    await one.sync();
+    expect(await two.sync()).toMatchObject({ ok: true, lost: 1 });
+    const dispatch = (command: Command) => two.adapter.dispatch(command);
+    const shown = async () => describeCopy((await two.adapter.copies()).filter((c) => c.reason === 'conflict').at(-1)!, await two.data(), dispatch).changes[0]!;
+    const change = await shown();
+    expect(change.name).toBe('Not related: “the second of them” and “the first of two made-up notes”');
+    expect(change.text).toContain('are linked');
+    expect(change.label).toBe('Apply this again');
+    expect(await change.putBack!()).toMatchObject({ ok: true });
+    const shared = await level(hub, one, two);
+    expect(between(shared, a, b).map((l) => l.state)).toEqual(['dismissed']);
+    // It stands now, so there is nothing left to apply.
+    expect((await shown()).putBack).toBeUndefined();
+  });
+});
+
+describe('people, switched on', () => {
+  beforeEach(() => {
+    travel.people = true;
+  });
+  afterEach(() => {
+    travel.people = false;
+  });
+
+  const blank = () => blankData(NOW);
+  const person = (name: string, more: Partial<Omit<Person, 'id'>> = {}): Command => ({ type: 'person.save', person: { type: 'person', tags: [], name, groups: [], private: true, ring: 'friend', facts: [], ...more } });
+  const fact = (id: string, text: string) => ({ id, text, origin: 'own' as const });
+  const others = (data: AppData) => data.people.filter((p) => !p.is_self);
+  const names = (data: AppData) => others(data).map((p) => p.name).sort();
+  const factsOf = (data: AppData, name: string) => others(data).find((p) => p.name === name)?.facts.map((f) => f.text).sort();
+  const idOf = async (d: Device, name: string) => (await d.data()).people.find((p) => p.name === name)!.id;
+  const sent = (hub: Hub) => JSON.stringify(hub.requests.flatMap((r) => r.push?.rows ?? []));
+  // Made up, and built from pieces so that no file holds one.
+  const KEY = `${'gh' + 'p_'}a1B2c3D4e5F6g7H8j9K0a1B2c3D4e5F6g7H8`;
+
+  const devices = () => {
+    const hub = server();
+    return { hub, one: device(hub, { seed: blank }), two: device(hub, { seed: blank }) };
+  };
+  /** Two blank devices that have joined one shared copy. */
+  async function joined() {
+    const made = devices();
+    await made.one.sync();
+    await made.two.sync();
+    return made;
+  }
+
+  it('reach the other device with the links from notes, and never the owner’s own card', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up', { facts: [fact('f1', 'likes tea')] }));
+    const id = await idOf(one, 'Ana Made-Up');
+    const written = await one.run(note('saw her'));
+    await one.run({ type: 'link.accept', noteId: written, to: `person:${id}`, why: 'named' });
+    await level(hub, one, two);
+    expect(factsOf(await two.data(), 'Ana Made-Up')).toEqual(['likes tea']);
+    expect((await two.data()).noteLinks).toMatchObject([{ noteId: written, to: `person:${id}`, state: 'linked' }]);
+    expect((await two.data()).mind.edges.some((e) => e.target === `person:${id}`)).toBe(true);
+    expect(sent(hub)).not.toContain('is_self');
+  });
+
+  it('are sent without their keys, and stay as typed on their own device', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up', { facts: [fact('f1', `door code ${KEY}`)] }));
+    await level(hub, one, two);
+    expect(sent(hub)).not.toContain(KEY.slice(4, 24));
+    expect(factsOf(await two.data(), 'Ana Made-Up')![0]).toContain('[key removed');
+    await two.run(note('something else'));
+    await level(hub, two, one);
+    expect(factsOf(await one.data(), 'Ana Made-Up')).toEqual([`door code ${KEY}`]);
+  });
+
+  it('with what may be a key stay on their device and are listed, and the others keep what they had', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up', { facts: [fact('f1', 'likes tea')] }));
+    await level(hub, one, two);
+    const id = await idOf(one, 'Ana Made-Up');
+    await one.run({ type: 'person.save', person: { ...(await one.data()).people.find((p) => p.id === id)!, facts: [fact('f1', 'password: Tr0ub4dor!')] } });
+    expect(await one.sync()).toMatchObject({ ok: true, held: [{ c: 'people', id, why: 'key' }] });
+    await two.run(note('something else'));
+    await level(hub, two, one);
+    expect(sent(hub)).not.toContain('Tr0ub4dor');
+    expect(factsOf(await two.data(), 'Ana Made-Up')).toEqual(['likes tea']);
+    expect(factsOf(await one.data(), 'Ana Made-Up')).toEqual(['password: Tr0ub4dor!']);
+  });
+
+  it('join as one when two devices already know the same person, and as two when they do not', async () => {
+    const { hub, one, two } = devices();
+    await one.run(person('Ana Made-Up', { groups: ['g1'], facts: [fact('f1', 'likes tea')] }));
+    await two.run(person('ana made-up', { handle: 'ana', groups: ['g2'], facts: [fact('f2', 'climbs')] }));
+    await two.run(person('Ben Made-Up'));
+    const written = await two.run(note('saw her'));
+    await two.run({ type: 'link.accept', noteId: written, to: `person:${await idOf(two, 'ana made-up')}`, why: 'named' });
+    await one.sync();
+    await two.sync();
+    await level(hub, one, two);
+    for (const data of [await one.data(), await two.data()]) {
+      expect(names(data)).toEqual(['Ana Made-Up', 'Ben Made-Up']);
+      expect(factsOf(data, 'Ana Made-Up')).toEqual(['climbs', 'likes tea']);
+      const ana = others(data).find((p) => p.name === 'Ana Made-Up')!;
+      expect([ana.handle, [...ana.groups].sort()]).toEqual(['ana', ['g1', 'g2']]);
+      expect(data.noteLinks.map((l) => l.to)).toEqual([`person:${ana.id}`]);
+    }
+  });
+
+  it('are not lost when both devices held their own before the switch', async () => {
+    travel.people = false;
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up'));
+    await two.run(person('Ben Made-Up'));
+    await level(hub, one, two);
+    travel.people = true;
+    await one.run(note('one'));
+    await two.run(note('two'));
+    await level(hub, one, two);
+    expect(names(await one.data())).toEqual(['Ana Made-Up', 'Ben Made-Up']);
+    expect(names(await two.data())).toEqual(['Ana Made-Up', 'Ben Made-Up']);
+  });
+
+  it('stay on every device that had them when the switch is turned off again', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up'));
+    await level(hub, one, two);
+    travel.people = false;
+    await one.run(note('one'));
+    await two.run(note('two'));
+    await level(hub, one, two);
+    expect(names(await one.data())).toEqual(['Ana Made-Up']);
+    expect(names(await two.data())).toEqual(['Ana Made-Up']);
+  });
+
+  it('keep the later save of one person, and copy the other aside', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up'));
+    await level(hub, one, two);
+    const [a, b] = [(await one.data()).people.find((p) => !p.is_self)!, (await two.data()).people.find((p) => !p.is_self)!];
+    await one.run({ type: 'person.save', person: { ...a, facts: [fact('f1', 'earlier')] } });
+    await two.run({ type: 'person.save', person: { ...b, facts: [fact('f2', 'later')] } });
+    await two.sync();
+    expect(await one.sync()).toMatchObject({ ok: true, lost: 1 });
+    await level(hub, one, two);
+    expect(factsOf(await one.data(), 'Ana Made-Up')).toEqual(['later']);
+  });
+
+  it('are removed everywhere, over an edit made elsewhere, with the links to them', async () => {
+    const { hub, one, two } = await joined();
+    await one.run(person('Ana Made-Up'));
+    const id = await idOf(one, 'Ana Made-Up');
+    const written = await one.run(note('saw her'));
+    await one.run({ type: 'link.accept', noteId: written, to: `person:${id}`, why: 'named' });
+    await level(hub, one, two);
+    await two.run({ type: 'person.save', person: { ...(await two.data()).people.find((p) => p.id === id)!, facts: [fact('f1', 'edited')] } });
+    await one.run({ type: 'person.remove', personId: id });
+    await one.sync();
+    await level(hub, two, one);
+    for (const data of [await one.data(), await two.data()]) {
+      expect(names(data)).toEqual([]);
+      expect(data.noteLinks).toEqual([]);
+      expect(data.mind.nodes.some((n) => n.id === `person:${id}`)).toBe(false);
+    }
+  });
+
+  it('reach a hub with their fields, and not one by one past a switch that is off', async () => {
+    const { hub, one } = await joined();
+    await one.run(person('Ana Made-Up', { facts: [fact('f1', 'likes tea')] }));
+    await one.sync();
+    const read = () => {
+      const answer = hub.shared.exchange({ device: 'brain-on-the-pc', epoch: null, since: 0, version: 99 }, hub.now, 'knowledge');
+      return JSON.stringify(answer.state === 'ok' ? answer.rows.filter((r) => r.c === 'people' && r.v?.includes('Ana Made-Up')) : []);
+    };
+    expect(read()).toContain('likes tea');
+    travel.people = false;
+    expect(read()).not.toContain('likes tea');
+  });
+
+  it('are refused by the server with a key or as the owner’s card, and all of them while the switch is off', () => {
+    const body = (v: object) => ({ device: 'device-one', epoch: null, since: 0, version: SCHEMA_VERSION, push: { seq: 0, rows: [{ c: 'people', p: 0, v: JSON.stringify(v) }] } });
+    const ana = { id: 'person-1', type: 'person', tags: [], name: 'Ana Made-Up', groups: [], private: true, ring: 'friend', facts: [] };
+    expect(readRequest(body(ana))).not.toBeNull();
+    expect(readRequest(body({ ...ana, is_self: true }))).toBeNull();
+    for (const text of [`code ${KEY}`, 'password: Tr0ub4dor!']) {
+      const read = readRequest(body({ ...ana, facts: [fact('f1', text)] }));
+      expect([read?.push?.rows, read?.refused]).toEqual([[], 1]);
+    }
+    travel.people = false;
+    expect(readRequest(body(ana))).toBeNull();
+  });
+});
+
+/*
+ * The brain app as a hub, speaking docs/sync/hub.md to the same server the devices use. It keeps rows by list and
+ * place, sends what it has not had taken, and drops what the server says it has seen.
+ */
+function brainApp(hub: Hub, id: string) {
+  const app = {
+    rows: new Map<string, WireRow>(),
+    epoch: null as string | null,
+    since: 0,
+    version: SCHEMA_VERSION,
+    places: {} as Record<string, [number, number] | null>,
+    seq: 0,
+    outbox: [] as { seq: number; row: WireRow }[],
+    /** True loses the next answer to a push the server took. */
+    deaf: false,
+    send(push?: SyncRequest['push']): Extract<SyncAnswer, { state: 'ok' }> {
+      const read = readRequest(plain({ device: id, epoch: app.epoch, since: app.since, version: app.version, ...(push ? { push } : {}) }));
+      if (!read) throw new Error('refused');
+      const answer = plain(hub.shared.exchange(read, hub.now, 'knowledge'));
+      if (answer.state !== 'ok') throw new Error(answer.state);
+      return answer;
+    },
+    pull(): void {
+      for (;;) {
+        const answer = app.send();
+        for (const row of answer.rows) {
+          if (row.v === null) app.rows.delete(`${row.c} ${row.p}`);
+          else app.rows.set(`${row.c} ${row.p}`, row);
+        }
+        [app.epoch, app.since, app.version, app.places] = [answer.epoch, answer.cursor, answer.version, answer.places!];
+        app.outbox = app.outbox.filter((w) => w.seq > answer.seen);
+        if (!answer.more) return;
+      }
+    },
+    /** A place nobody holds: newest first, one less than the smallest, its own unsent rows counted. */
+    place: (c: string): number => Math.min(app.places[c]?.[0] ?? 0, ...app.outbox.filter((w) => w.row.c === c).map((w) => w.row.p)) - 1,
+    write(c: string, value: object, p: number = app.place(c)): void {
+      app.outbox.push({ seq: (app.seq += 1), row: { c, p, v: JSON.stringify(value) } });
+    },
+    push(): boolean {
+      const answer = app.send({ seq: app.seq, rows: app.outbox.map((w) => w.row) });
+      if (answer.applied && app.deaf) {
+        app.deaf = false;
+        throw new Error('lost');
+      }
+      if (answer.applied) {
+        for (const { row } of app.outbox) app.rows.set(`${row.c} ${row.p}`, row);
+        [app.since, app.outbox, app.places] = [answer.head, [], answer.places!];
+      }
+      return answer.applied;
+    },
+    /** Pull, then push. */
+    round(): void {
+      app.pull();
+      if (app.outbox.length) expect(app.push()).toBe(true);
+    },
+    said: (): string[] => [...app.rows.values()].filter((r) => r.c === 'notes').flatMap((r) => (JSON.parse(r.v!).blocks as { text: string }[]).map((b) => b.text)),
+  };
+  return app;
+}
+const hubNote = (id: string, text: string) => ({ id, createdAt: NOW.toISOString(), date: '2026-03-11', source: 'text', blocks: [{ id: `${id}-1`, kind: 'original', by: 'me', text, at: NOW.toISOString() }], tags: [], links: [], handles: [] });
+
+describe('a hub beside the devices', () => {
+  const started = async () => {
+    const hub = server();
+    const phone = device(hub, { seed: () => blankData(NOW) });
+    await phone.run(note('a note from the phone'));
+    await phone.sync();
+    return { hub, phone, brain: brainApp(hub, 'brain-app-01') };
+  };
+
+  it('takes a phone’s note and gives the phone its own, each once', async () => {
+    const { hub, phone, brain } = await started();
+    brain.round();
+    expect(brain.said()).toEqual(['a note from the phone']);
+    brain.write('notes', hubNote('note-brain-1', 'a note from the brain'));
+    brain.round();
+    const shared = await level(hub, phone);
+    expect([counted(shared, 'a note from the phone'), counted(shared, 'a note from the brain')]).toEqual([1, 1]);
+    expect(counted(await phone.data(), 'a note from the brain')).toBe(1);
+    // The phone maps it like any other note.
+    expect((await phone.data()).mind.nodes.filter((n) => n.id === 'note:note-brain-1')).toHaveLength(1);
+    brain.pull();
+    expect(brain.said().sort()).toEqual(['a note from the brain', 'a note from the phone']);
+  });
+
+  it('leaves one record after a lost answer, and after the same rows are pushed again', async () => {
+    const { hub, phone, brain } = await started();
+    brain.pull();
+    brain.write('notes', hubNote('note-brain-1', 'sent twice'));
+    const same = brain.outbox[0]!.row;
+    brain.deaf = true;
+    expect(() => brain.push()).toThrow('lost');
+    // The server saw it, and says so: nothing is left to send.
+    brain.pull();
+    expect(brain.outbox).toEqual([]);
+    // And sent again regardless, at the same place, it is still one record.
+    brain.outbox.push({ seq: (brain.seq += 1), row: same });
+    brain.round();
+    expect(counted(await level(hub, phone), 'sent twice')).toBe(1);
+  });
+
+  it('keeps two hubs’ notes apart, and each hears the other', async () => {
+    const { hub, phone, brain } = await started();
+    const other = brainApp(hub, 'brain-app-02');
+    brain.pull();
+    other.pull();
+    brain.write('notes', hubNote('note-a', 'from the first'));
+    other.write('notes', hubNote('note-b', 'from the second'));
+    expect(brain.push()).toBe(true);
+    // Behind now: not taken, and not refused, until it has seen the first and picks another place.
+    expect(other.push()).toBe(false);
+    const waiting = other.outbox.splice(0);
+    other.pull();
+    for (const { row } of waiting) other.write('notes', JSON.parse(row.v!) as object);
+    other.round();
+    brain.pull();
+    expect(brain.said().sort()).toEqual(['a note from the phone', 'from the first', 'from the second']);
+    const shared = await level(hub, phone);
+    expect([counted(shared, 'from the first'), counted(shared, 'from the second')]).toEqual([1, 1]);
+  });
+
+  it('is given no pocket record and no byte of a person, and may write none', async () => {
+    const hub = server();
+    const phone = device(hub);
+    await phone.sync();
+    const brain = brainApp(hub, 'brain-app-01');
+    brain.pull();
+    expect([...new Set([...brain.rows.values()].map((r) => r.c))].sort()).toEqual(['notes', 'topics']);
+    expect(createSeed(NOW).people.length).toBeGreaterThan(1);
+    // Not a byte of a person has reached the shared copy, so none can reach a hub.
+    expect(hub.rows().filter((r) => r.c === 'people').reduce((size, r) => size + (r.v?.length ?? 0), 0)).toBe(0);
+    expect(() => brain.send({ seq: 1, rows: [{ c: 'people', p: 1, v: JSON.stringify(createSeed(NOW).people[1]) }] })).toThrow('refused');
+  });
+});
+
+describe('a held record changed on two devices', () => {
+  const at = NOW.toISOString();
+  const block = (id: string) => ({ id, kind: 'original' as const, by: 'me' as const, text: id, at });
+  const note = (tags: string[], links: string[], blocks: string[]): Note => ({ id: 'note-both', createdAt: at, date: '2026-03-11', source: 'text', blocks: blocks.map(block), tags, links, handles: tags.map((t) => `@${t}`) });
+  const habit = (data: AppData, history: string[]) => ({ ...data.rhythm.habits[0]!, history });
+  const having = (n: Note, history: string[]): AppData => {
+    const data = createSeed(NOW);
+    return { ...data, notes: [n], rhythm: { ...data.rhythm, habits: [habit(data, history)] } };
+  };
+
+  it('keeps what either added, and leaves out what either removed, save blocks, which only add up', () => {
+    const was = having(note(['kept', 'gone-there', 'gone-here'], ['Kept', 'Gone there', 'Gone here'], ['b1']), ['2026-03-01', '2026-03-02', '2026-03-03']);
+    const theirs = having(note(['kept', 'gone-here', 'new-there'], ['Kept', 'Gone here', 'New there'], ['b1', 'b2']), ['2026-03-01', '2026-03-03', '2026-03-04']);
+    const mine = having(note(['kept', 'gone-there', 'new-here'], ['Kept', 'Gone there', 'New here'], ['b3']), ['2026-03-01', '2026-03-02', '2026-03-05']);
+    const paused = [['notes', 'note-both'], ['rhythm.habits', was.rhythm.habits[0]!.id]].map(([c, id]) => ({ c: c!, id: id!, size: 1, at: NOW.getTime() }));
+    const { data } = rebase({ was, base: theirs, changes: [], mine, outbox: [], paused, before: was });
+    const [got] = data.notes;
+    expect(got!.tags).toEqual(['kept', 'new-there', 'new-here']);
+    expect(got!.links).toEqual(['Kept', 'New there', 'New here']);
+    expect(got!.handles).toEqual(['@kept', '@new-there', '@new-here']);
+    expect(data.rhythm.habits[0]!.history).toEqual(['2026-03-01', '2026-03-04', '2026-03-05']);
+    // A block is never taken away, not even one the other side no longer has.
+    expect(got!.blocks.map((b) => b.id).sort()).toEqual(['b1', 'b2', 'b3']);
+  });
+});
+
+describe('a row the server leaves out', () => {
+  const marked = () => ({ ...blankData(NOW), notes: [{ ...hubNote('note-marked', 'made-up diary'), private: true }, hubNote('note-open', 'made-up open words')] as Note[] });
+
+  it('is held on the device and listed, while the rest is sent, and is set aside after five tries', async () => {
+    const hub = server();
+    const phone = device(hub, { seed: marked });
+    for (let round = 1; round <= 7; round += 1) {
+      expect(await phone.sync()).toMatchObject({ ok: true });
+      expect(await paused(phone)).toMatchObject([{ c: 'notes', id: 'note-marked', why: 'refused', tries: Math.min(round, 5) }]);
+    }
+    expect(words(hub.data())).toEqual(['made-up open words']);
+    // Still the device's own, to the letter.
+    expect(words(await phone.data()).sort()).toEqual(['made-up diary', 'made-up open words']);
+    const sends = hub.requests.filter((r) => r.push?.rows.some((row) => row.v?.includes('note-open'))).length;
+    expect(sends).toBe(1);
+  });
 });

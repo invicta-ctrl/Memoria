@@ -23,7 +23,10 @@ test('merge conflicts and big files', () => {
   assert.match(withFile('a.bin', { bytes: 6 * 1024 * 1024 }), /5 MB/);
 });
 test('Markdown links', () => {
-  assert.match(withFile('docs/a.md', '[x](missing.md)'), /broken link/);
+  // The file and the line only: the target could be someone's name.
+  const broken = withFile('docs/a.md', 'one\n```\ncode\n```\n[x](zed-made-up.md)');
+  assert.match(broken, /^docs\/a\.md:5: broken link/m);
+  assert.doesNotMatch(broken, /zed/);
   assert.equal(withFile('docs/a.md', '[x](../README.md#top) [y](https://example.com) [z](/docs/) `[c](no.md)`'), '');
 });
 test('workflow hardening', () => {
@@ -39,4 +42,14 @@ test('changelog', () => {
   assert.match(problems(good(), ['scripts/a.mjs']).join(), /CHANGELOG/);
   assert.deepEqual(problems(good(), ['scripts/a.mjs', 'CHANGELOG.md']), []);
   assert.deepEqual(problems(good(), ['README.md']), []);
+});
+
+test('tunnel settings and the project’s own secrets are caught, by file and line', () => {
+  assert.match(withFile('x/cloudflared.yml', 'tunnel: a'), /secrets/);
+  assert.match(withFile('cloudflared-home.yaml', 'tunnel: a'), /secrets/);
+  assert.match(withFile('a.txt', `one\nre_${'a'.repeat(8)}_${'b'.repeat(22)}`), /a\.txt:2: .*Resend/);
+  assert.match(withFile('a.txt', `cfut_${'a'.repeat(40)}`), /Cloudflare/);
+  assert.match(withFile('a.txt', `untrusted comment: rsign encrypted ${'secret'} key`), /signing/);
+  assert.match(withFile('a.txt', `ASTRAL_TELEMETRY_TOKEN=${'a1'.repeat(16)}`), /named secret/);
+  assert.equal(withFile('a.yml', 'RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}\nTAURI_SIGNING_PRIVATE_KEY=$KEY\nCLOUDFLARE_API_TOKEN=<your token>\nASTRAL_TELEMETRY_TOKEN:made-up-token-for-the-tests\n'), '');
 });

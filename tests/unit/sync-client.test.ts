@@ -83,7 +83,7 @@ function world() {
         if (self.reply === 'redirect') return { type: 'opaqueredirect', status: 0, ok: false };
         if (self.reply !== 'serve') return new Response('{}', { status: self.reply });
         const request = new Request('https://memoria.test/api/sync', { method: 'POST', body: init.body as string, headers: { [SESSION_HEADER]: 'session' } });
-        const response = await serveExchange(request, { signedIn: () => true, shared: self.shared, taken: () => undefined });
+        const response = await serveExchange(request, { scopeOf: () => 'pocket', shared: self.shared, taken: () => undefined });
         await self.after;
         if (self.hangs === 'after') await never();
         aborted();

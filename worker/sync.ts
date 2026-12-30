@@ -1,6 +1,8 @@
-// The shared copy: one table of rows with one order of changes. The server never merges and never reads a record.
+// The shared copy: one table of rows with one order of changes. The server never merges, and reads a record only to refuse it.
 // Kept apart from the Durable Object, over a tiny interface to SQLite, so it is tested without Cloudflare.
-import { isLocal, MAX_DAY, MAX_PUSH_ROWS, MAX_ROW, STAGED_COST, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
+import { removeSecrets } from '../src/core/secrets';
+import { hubIdOf } from './hub-id';
+import { isLocal, KNOWLEDGE_FIELDS, knowledgeOf, MAX_DAY, MAX_PUSH_ROWS, MAX_ROW, PRIVATE_STAYS, STAGED_COST, travel, type Scope, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
 
 export interface Sql {
   all(query: string, ...values: (string | number | null)[]): Record<string, unknown>[];
@@ -26,41 +28,116 @@ const CHANGE = 'ON CONFLICT (c, p) DO UPDATE SET v = excluded.v, at = MAX(at, ex
 
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
 
+/** The lists a hub may write while people do not travel. */
+const HUB_LISTS = Object.keys(KNOWLEDGE_FIELDS).filter((c) => c !== 'people');
+
+/** Whether every block that was there is there still, to the letter: blocks are only ever added. */
+function kept(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before)) return true;
+  if (!Array.isArray(after)) return false;
+  const written = new Map(after.filter(isObject).map((block) => [block.id, block]));
+  return before.filter(isObject).every((block) => {
+    const now = written.get(block.id);
+    return !!now && Object.keys({ ...block, ...now }).every((field) => JSON.stringify(block[field]) === JSON.stringify(now[field]));
+  });
+}
+
+/** A request as it was read: with the rows its own checks left out. */
+type Read = SyncRequest & { refused?: number; refusedRows?: [string, number][] };
+/** How many left-out rows an answer names. */
+const NAMED = 100;
+
+/** A hub asked to write what it may not. The whole push is refused. */
+class Refused extends Error {}
+
+function parsed(v: string): object | null {
+  try {
+    const value: unknown = JSON.parse(v);
+    return isObject(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The fields of a record that a hub is shown, or those it is not, in the order they were written. */
+const fields = (c: string, value: object, shown: boolean) => Object.fromEntries(Object.entries(value).filter(([name]) => KNOWLEDGE_FIELDS[c]!.includes(name) === shown));
+/** A link with no reason is given an empty one, which is what an app expects to read. */
+const noReason = (c: string) => (c === 'noteLinks' ? { why: '' } : {});
+
+/**
+ * A row as a hub is given it: none of a pocket list, and only that it is gone for one that is, or is no longer, knowledge,
+ * and for another device's row.
+ */
+function forHub(row: WireRow & { at: number }, hubId: string): (WireRow & { at: number })[] {
+  if (!Object.hasOwn(KNOWLEDGE_FIELDS, row.c)) return [];
+  const value = row.v === null ? null : (parsed(row.v) as Record<string, unknown> | null);
+  const shown = value && knowledgeOf(row.c, value) && (row.c !== 'core.devices' || value.id === hubId);
+  return [{ ...row, v: shown ? JSON.stringify({ ...fields(row.c, value, true), ...noReason(row.c) }) : null }];
+}
+
 export class Shared {
   constructor(private readonly sql: Sql, epoch: string = crypto.randomUUID()) {
     for (const table of TABLES) sql.all(table);
     sql.all('INSERT OR IGNORE INTO shared_state (key, value) VALUES (?, ?)', 'epoch', epoch);
   }
 
-  /** A PC has completed an exchange: it took the copy, or has all that was in it. */
+  /** A PC has completed an exchange (it took the copy, or has all that was in it), or its app has said it is on. */
   get pcReady(): boolean {
     return this.get('pc') === '1';
   }
 
-  exchange(request: SyncRequest, now: number = Date.now()): SyncAnswer {
+  pcSeen(): void {
+    if (!this.pcReady) this.set('pc', '1');
+  }
+
+  /** `scope` is what the server knows of the sender's session, never what the request says. */
+  /** `hubId`: a hub's own name, from its token, for the one device row it may write. */
+  exchange(request: Read, now: number = Date.now(), scope: Scope = 'pocket', hubId = ''): SyncAnswer {
     return this.sql.atomic(() => {
-      const result = this.answer(request, now);
-      if (request.kind === 'pc' && result.state === 'ok' && (result.applied || (result.head > 0 && !result.more)) && !this.pcReady) this.set('pc', '1');
+      const result = this.answer(request, now, scope, hubId);
+      // A hub is not the PC app, whatever it calls itself.
+      if (scope === 'pocket' && request.kind === 'pc' && result.state === 'ok' && (result.applied || (result.head > 0 && !result.more))) this.pcSeen();
       return result;
     });
   }
 
-  private answer({ device, epoch: known, since: seenUpTo, version, push }: SyncRequest, now: number): SyncAnswer {
+  private answer({ device, epoch: known, since: seenUpTo, version, push, refused = 0, refusedRows = [] }: Read, now: number, scope: Scope, hubId: string): SyncAnswer {
+    const hub = scope !== 'pocket';
     const epoch = this.get('epoch')!;
     let head = Number(this.sql.all('SELECT IFNULL(MAX(n), 0) AS n FROM shared')[0]!.n);
     // An older app neither reads nor writes a newer copy.
     if (head && version < Number(this.get('version') ?? 0)) return { state: 'newer' };
     const fresh = (known !== null && known !== epoch) || seenUpTo > head;
     const since = fresh ? 0 : seenUpTo;
+    /** Rows left out of this push: by the request's own checks, and of a hub's rows by those of a hub. */
+    let missed = refused;
+    const left = [...refusedRows];
     const ok = (applied: boolean, rows: (WireRow & { at: number })[], cursor: number, more: boolean): SyncAnswer => ({
       state: 'ok', epoch, head, version: Number(this.get('version') ?? 0), applied, fresh, rows, cursor, more,
       seen: Number(this.sql.all('SELECT seq FROM shared_devices WHERE id = ?', device)[0]?.seq ?? 0),
+      // shortcut: the first NAMED are named; a device takes any beyond them as sent until they are edited.
+      ...(missed ? { refused: missed, refusedRows: left.slice(0, NAMED) } : {}),
+      // A hub does not see every row, so it is told where each list ends and begins, to pick a free place.
+      ...(hub ? { places: this.places() } : {}),
     });
 
     let applied = false;
     if (push) {
-      const takes = !fresh && seenUpTo === head && (known === epoch || head === 0);
-      const { part, rows, seq } = push;
+      const { part, seq } = push;
+      // Parts are checked when they come and written later, over what may have changed, so a hub sends none.
+      if (hub && part) throw new Refused();
+      // A hub writes only into a copy that is there, in that copy's own version, so that it can lock no device out.
+      const takes = !fresh && seenUpTo === head && (known === epoch || head === 0) && (!hub || version === Number(this.get('version')));
+      // A hub's rows are judged only when they would be taken: one that is merely behind is not refused for it.
+      let rows = push.rows;
+      if (hub) {
+        rows = takes ? this.fromHub(push.rows, hubId) : [];
+        if (takes) {
+          const kept = new Set(rows.map((row) => `${row.c} ${row.p}`));
+          for (const { c, p } of push.rows) if (!kept.has(`${c} ${p}`)) left.push([c, p]);
+          missed += push.rows.length - rows.length;
+        }
+      }
       if (part && !part.last) {
         if (!this.spend(rows.length * STAGED_COST, now)) return { state: 'full' };
         this.stage(device, part.id, part.index, rows, now);
@@ -72,7 +149,7 @@ export class Shared {
         if (!this.spend(rows.length * (part ? STAGED_COST : DIRECT), now)) return { state: 'full' };
         if (part) {
           this.stage(device, part.id, part.index, rows, now);
-          this.sql.all(`INSERT INTO shared (c, p, v, at, n) SELECT c, p, v, at, ? + ROW_NUMBER() OVER (ORDER BY part, rowid) FROM shared_staged WHERE device = ? AND id = ? ${CHANGE}`, head, device, part.id);
+          this.sql.all(`INSERT INTO shared (c, p, v, at, n) SELECT c, p, v, at, ? + ROW_NUMBER() OVER (ORDER BY part, rowid) FROM shared_staged WHERE device = ? AND id = ? AND c IS NOT NULL ${CHANGE}`, head, device, part.id);
           head = Number(this.sql.all('SELECT MAX(n) AS n FROM shared')[0]!.n);
         } else {
           for (const { c, p, v, at } of rows) this.sql.all(`INSERT INTO shared (c, p, v, at, n) VALUES (?, ?, ?, ?, ?) ${CHANGE}`, c, p, v, Math.min(at ?? now, now), (head += 1));
@@ -94,12 +171,60 @@ export class Shared {
     }
     const cursor = count ? Number(next[count - 1]!.n) : head;
     const rows = count ? (this.sql.all('SELECT c, p, v, at FROM shared WHERE n > ? AND n <= ? ORDER BY n', since, cursor) as unknown as (WireRow & { at: number })[]) : [];
-    return ok(false, rows, cursor, next.length > count);
+    return ok(false, hub ? rows.flatMap((row) => forHub(row, hubId)) : rows, cursor, next.length > count);
+  }
+
+  /**
+   * A hub's rows as they may be stored: knowledge only, never over or instead of a row it cannot see, and what it was not
+   * shown of a row stays as it was. No record is put in another's place or given a taken id, a note keeps every block it
+   * had, and a hub removes no note: that row is left out, to be counted.
+   */
+  private fromHub(rows: WireRow[], hubId: string): WireRow[] {
+    // Looked up once a list, not once a row: the ids that are taken, and those this push takes.
+    const taken = new Map<string, Set<unknown>>();
+    const idsOf = (c: string) => {
+      let ids = taken.get(c);
+      if (!ids) taken.set(c, (ids = new Set(this.sql.all("SELECT CASE WHEN json_valid(v) THEN json_extract(v, '$.id') END AS id FROM shared WHERE c = ?", c).map((held) => held.id))));
+      return ids;
+    };
+    return rows.flatMap((row) => {
+      if (!Object.hasOwn(KNOWLEDGE_FIELDS, row.c)) throw new Refused();
+      const held = this.sql.all('SELECT v FROM shared WHERE c = ? AND p = ?', row.c, row.p)[0]?.v as string | null | undefined;
+      const old = (held ? parsed(held) : null) as Record<string, unknown> | null;
+      // A row nobody can read is not a free place: it is left as it is, and the hub's row is named.
+      if (held && !old) return [];
+      if (held && !knowledgeOf(row.c, old)) throw new Refused();
+      // A device row is its device's own.
+      if (row.c === 'core.devices' && old && old.id !== hubId) throw new Refused();
+      if (row.v === null) return row.c === 'notes' ? [] : [row];
+      const value = parsed(row.v) as Record<string, unknown> | null;
+      if (!value || !knowledgeOf(row.c, value) || typeof value.id !== 'string') throw new Refused();
+      if (row.c === 'core.devices' && value.id !== hubId) throw new Refused();
+      // A hub is another program: whatever it sends is looked through for marks and for keys, whatever its fields.
+      if (marked(value) || holdsKey(value)) return [];
+      if (old) {
+        if (old.id !== value.id || (row.c === 'notes' && !kept(old.blocks, value.blocks))) throw new Refused();
+      } else {
+        if (idsOf(row.c).has(value.id)) throw new Refused();
+        idsOf(row.c).add(value.id);
+      }
+      return [{ ...row, v: JSON.stringify({ ...noReason(row.c), ...(old ? fields(row.c, old, false) : {}), ...fields(row.c, value, true) }) }];
+    });
+  }
+
+  private places(): Record<string, [number, number] | null> {
+    return Object.fromEntries(HUB_LISTS.map((c) => {
+      // Two lookups in the index, not a walk of the list: a hub asks twice a minute.
+      const { low, high } = this.sql.all('SELECT (SELECT MIN(p) FROM shared WHERE c = ?) AS low, (SELECT MAX(p) FROM shared WHERE c = ?) AS high', c, c)[0] as { low: number | null; high: number | null };
+      return [c, low === null || high === null ? null : [low, high]];
+    }));
   }
 
   /** Puts one part aside until the last one. Parts left over by an earlier try or an earlier day go. */
   private stage(device: string, id: string, part: number, rows: WireRow[], now: number): void {
     this.sql.all('DELETE FROM shared_staged WHERE (device = ? AND (id <> ? OR part = ?)) OR day < ?', device, id, part, dayOf(now));
+    // A part whose every row was left out has still come, or the push would never be whole.
+    if (!rows.length) this.sql.all('INSERT INTO shared_staged (device, id, part, day) VALUES (?, ?, ?, ?)', device, id, part, dayOf(now));
     for (const { c, p, v, at } of rows) this.sql.all('INSERT INTO shared_staged (device, id, part, day, c, p, v, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', device, id, part, dayOf(now), c, p, v, Math.min(at ?? now, now));
   }
 
@@ -127,38 +252,97 @@ const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numb
 const matches = (v: unknown, pattern: RegExp): v is string => typeof v === 'string' && pattern.test(v);
 export const DEVICE = /^[A-Za-z0-9-]{8,64}$/;
 const LIST = /^[a-z][A-Za-z.]{0,40}$/;
-/** Only the values of these say whether they may be sent. */
+/** Only the values of these, and of a Cortex record, say whether they may be sent. */
 const READ = ['mind.nodes', 'mind.edges', 'noteLinks'];
 
-function readRow(value: unknown): WireRow | null {
+// A record from the PC's Cortex says whose words it is. What may not leave the PC is refused here too, by the same rule
+// as its own (Cortex, src/sync/outbound.ts): only the owner's and AI records, private ones too, not redacted, not about
+// a person and holding no key.
+// Such a row is left out and counted by itself, so that the rest of the push goes through and no device keeps trying.
+const HELD = 'held';
+const PEOPLE = new Set('person persons people peoples contact contacts aboutpeople tao kontak'.split(' '));
+const aboutPeople = (text: string) => text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => PEOPLE.has(word));
+/** A row the PC should have cleaned or kept: anything the key rule would change or doubts. */
+const mayHoldKey = (text: string) => {
+  const found = removeSecrets(text);
+  return found.removed.length + found.unsure.length > 0;
+};
+
+/** Any text in it that the key rule would change or doubts. */
+const holdsKey = (value: unknown): boolean => (typeof value === 'string' ? mayHoldKey(value) : !!value && typeof value === 'object' && Object.values(value).some(holdsKey));
+
+function staysOnPc(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(staysOnPc);
+  if (!isObject(value)) return false;
+  if ('author_role' in value || 'engram_id' in value) {
+    const { author_role, redacted, tags, project_slug, content, title } = value;
+    if ((author_role !== 'self' && author_role !== 'ai') || redacted !== false || typeof content !== 'string' || !Array.isArray(tags)) return true;
+    const labels: unknown[] = [...tags, project_slug ?? ''];
+    if (!labels.every((label) => typeof label === 'string')) return true;
+    const frontMatter = /^\s*---[ \t]*\r?\n([\s\S]*?)(\r?\n---|$)/.exec(content)?.[1] ?? '';
+    if (PRIVATE_STAYS && /^\s*private\s*:\s*true\s*$/im.test(frontMatter)) return true;
+    if ([...(labels as string[]), frontMatter].some(aboutPeople)) return true;
+    if ([typeof title === 'string' ? title : '', content, ...(labels as string[])].some(mayHoldKey)) return true;
+  }
+  return Object.values(value).some(staysOnPc);
+}
+
+/** A mark that keeps a record on the PC, wherever in it the mark stands and whatever else the record holds. */
+function marked(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(marked);
+  if (!isObject(value)) return false;
+  const theirs = 'author_role' in value && value.author_role !== 'self' && value.author_role !== 'ai';
+  return theirs || value.redacted === true || (PRIVATE_STAYS && value.private === true) || Object.values(value).some(marked);
+}
+
+/** A row's own checks. The record is parsed once, so that no spelling of a field name gets it past them. */
+function readRow(value: unknown): WireRow | typeof HELD | null {
   if (!isObject(value)) return null;
   const { c, p, v, at } = value;
   if (!matches(c, LIST) || typeof p !== 'number' || !Number.isFinite(p) || (at !== undefined && !whole(at))) return null;
   // Also in bytes: a database row holds only so many, and three characters in four may be three bytes each.
   if (v !== null && !(typeof v === 'string' && v.length <= MAX_ROW && (v.length * 3 <= MAX_ROW || new TextEncoder().encode(v).length <= MAX_ROW))) return null;
-  if (c === 'people') return null;
-  if (v !== null && READ.includes(c)) {
-    try {
-      if (isLocal(c, JSON.parse(v))) return null;
-    } catch {
-      return null;
-    }
+  const row = { c, p, v, ...(at === undefined ? {} : { at }) };
+  if (c === 'people' && !travel.people) return null;
+  if (v === null) return row;
+  let record: unknown;
+  try {
+    record = JSON.parse(v);
+  } catch {
+    // Nothing can read it, here or on a device. One that says it is Cortex's stays all the same.
+    return c === 'people' || READ.includes(c) ? null : /author_role|engram_id/.test(v) ? HELD : row;
   }
-  return { c, p, v, ...(at === undefined ? {} : { at }) };
+  if (c === 'people') {
+    if (!isObject(record) || isLocal(c, record)) return null;
+    // The device takes keys out before it sends, and keeps what it cannot tell. Anything else is left out here.
+    if (holdsKey(record)) return HELD;
+  }
+  if (staysOnPc(record)) return HELD;
+  if (READ.includes(c) && isLocal(c, record)) return null;
+  // A person the owner marked private is theirs to carry between their own devices.
+  return c !== 'people' && marked(record) ? HELD : row;
 }
 
-/** A request's body as it may be trusted, or null. A row that must stay on its device refuses the whole request. */
-export function readRequest(value: unknown): SyncRequest | null {
+/**
+ * A request's body as it may be trusted, or null. A row that must stay on its device refuses the whole request; a Cortex
+ * row that must stay on the PC is left out alone, and `refused` counts those.
+ */
+export function readRequest(value: unknown): Read | null {
   if (!isObject(value)) return null;
   const { device, epoch, since, version, kind, push } = value;
   if (!matches(device, DEVICE) || !(epoch === null || matches(epoch, DEVICE)) || !whole(since) || !whole(version)) return null;
   if (!(kind === undefined || kind === 'pc' || kind === 'phone' || kind === 'tablet')) return null;
-  const request: SyncRequest = { device, epoch, since, version, ...(kind ? { kind } : {}) };
+  const request: Read = { device, epoch, since, version, ...(kind ? { kind } : {}) };
   if (push === undefined) return request;
   if (!isObject(push) || !whole(push.seq) || !Array.isArray(push.rows) || push.rows.length > MAX_PUSH_ROWS) return null;
   const rows = push.rows.map(readRow);
   if (rows.includes(null)) return null;
-  request.push = { seq: push.seq, rows: rows as WireRow[] };
+  const read = rows.filter((row) => row !== HELD) as WireRow[];
+  if (read.length < rows.length) {
+    request.refused = rows.length - read.length;
+    request.refusedRows = (push.rows as WireRow[]).flatMap(({ c, p }, i): [string, number][] => (rows[i] === HELD ? [[c, p]] : []));
+  }
+  request.push = { seq: push.seq, rows: read };
   if (push.part === undefined) return request;
   if (!isObject(push.part)) return null;
   const { id, index, last } = push.part;
@@ -176,14 +360,15 @@ export const MAX_BODY = 4 * 1024 * 1024;
 export const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 
 export interface Serving {
-  signedIn: (session: string) => boolean;
+  /** What the sender's session may sync, or null where it is not signed in. */
+  scopeOf: (session: string) => Scope | null;
   shared: Shared;
   /** After a push was taken: the new head, and the device that sent it. */
   taken: (head: number, device: string) => void;
 }
 
 /** `POST /api/sync`. The session is looked at once the body is here, in the same turn as the exchange. */
-export async function serveExchange(request: Request, { signedIn, shared, taken }: Serving): Promise<Response> {
+export async function serveExchange(request: Request, { scopeOf, shared, taken }: Serving): Promise<Response> {
   const refuse = (status: number, message: string) => answer({ message }, status);
   const tooLarge = 'That is too much to sync at once.';
   try {
@@ -194,7 +379,9 @@ export async function serveExchange(request: Request, { signedIn, shared, taken 
     }
     const sent = await request.arrayBuffer();
     if (sent.byteLength > MAX_BODY) return refuse(400, tooLarge);
-    if (!signedIn(request.headers.get(SESSION_HEADER) ?? '')) return refuse(401, 'Sign in first.');
+    const session = request.headers.get(SESSION_HEADER) ?? '';
+    const scope = scopeOf(session);
+    if (!scope) return refuse(401, 'Sign in first.');
     let value: unknown = null;
     try {
       value = JSON.parse(new TextDecoder().decode(sent));
@@ -203,10 +390,11 @@ export async function serveExchange(request: Request, { signedIn, shared, taken 
     }
     const read = readRequest(value);
     if (!read) return refuse(400, 'That could not be read. A record may be too large to sync.');
-    const result = shared.exchange(read);
+    const result = shared.exchange(read, Date.now(), scope, hubIdOf(session));
     if (result.state === 'ok' && result.applied) taken(result.head, read.device);
     return answer(result);
-  } catch {
+  } catch (error) {
+    if (error instanceof Refused) return refuse(403, 'A hub may write only knowledge.');
     // The error's own words may quote what was sent, so none of it is logged.
     console.error('Sync failed.');
     return refuse(500, 'Sync did not work. Try again.');
