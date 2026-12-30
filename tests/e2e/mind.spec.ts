@@ -114,7 +114,7 @@ test('the brain says the node count, draws the field and lists every node', asyn
 test('a pillar shows one count in the clusters legend and in All nodes', async ({ page }) => {
   await openApp(page, '/#/mind/brain');
   await pick(page, 'Shape', 'By area');
-  const legend = await page.getByRole('list', { name: 'Areas' }).getByRole('listitem').locator('.num').allInnerTexts();
+  const legend = await page.getByRole('list', { name: 'By area', exact: true }).getByRole('listitem').locator('.num').allInnerTexts();
   const all = await page.locator('.mind-all summary .mind-count').allInnerTexts();
   expect(all.map((text) => /^\d+/.exec(text)![0])).toEqual(legend);
 });
@@ -129,7 +129,7 @@ test('every quality and both shapes draw one canvas', async ({ page }) => {
   await pick(page, 'Quality', 'Full');
   await pick(page, 'Shape', 'By area');
   // One per area that holds something, as the list below has.
-  await expect(page.getByRole('list', { name: 'Areas' }).getByRole('listitem')).toHaveCount(await page.locator('.mind-all summary').count());
+  await expect(page.getByRole('list', { name: 'By area', exact: true }).getByRole('listitem')).toHaveCount(await page.locator('.mind-all summary').count());
   await checkScreen(page);
 });
 

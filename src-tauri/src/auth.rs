@@ -1,39 +1,65 @@
+//! Where the session token rests. No command gives it to the page.
+
 use keyring::Entry;
 
-const SERVICE: &str = "org.astral.memoria.desktop";
-const ACCOUNT: &str = "session-token";
-
-fn entry() -> Result<Entry, String> {
-    Entry::new(SERVICE, ACCOUNT).map_err(|e| format!("Credential Manager unavailable: {e}"))
+pub trait Vault: Send + Sync {
+    fn get(&self) -> Option<String>;
+    fn set(&self, token: &str) -> Result<(), String>;
+    fn clear(&self) -> Result<(), String>;
 }
 
-#[tauri::command]
-pub fn auth_get_token() -> Result<Option<String>, String> {
-    let e = entry()?;
-    match e.get_password() {
-        Ok(token) if !token.trim().is_empty() => Ok(Some(token)),
-        Ok(_) => Ok(None),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(err) => Err(format!("Failed to read session token: {err}")),
+/// Windows Credential Manager. The service carries the app's identifier, so a development build under another
+/// identifier never touches the real sign-in.
+pub struct CredentialManager(pub String);
+
+impl CredentialManager {
+    fn entry(&self) -> Result<Entry, String> {
+        Entry::new(&self.0, "session-token")
+            .map_err(|e| format!("Credential Manager unavailable: {e}"))
     }
 }
 
-#[tauri::command]
-pub fn auth_set_token(token: String) -> Result<(), String> {
-    let trimmed = token.trim();
-    if trimmed.is_empty() {
-        return Err("Session token must not be empty".to_string());
+impl Vault for CredentialManager {
+    fn get(&self) -> Option<String> {
+        self.entry()
+            .ok()?
+            .get_password()
+            .ok()
+            .filter(|token| crate::net::is_token(token))
     }
-    entry()?
-        .set_password(trimmed)
-        .map_err(|e| format!("Failed to save session token: {e}"))
+
+    fn set(&self, token: &str) -> Result<(), String> {
+        self.entry()?
+            .set_password(token)
+            .map_err(|e| format!("Failed to save the sign-in: {e}"))
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        match self.entry()?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("Failed to clear the sign-in: {e}")),
+        }
+    }
 }
 
-#[tauri::command]
-pub fn auth_clear_token() -> Result<(), String> {
-    let e = entry()?;
-    match e.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(err) => Err(format!("Failed to clear session token: {err}")),
+#[cfg(test)]
+pub mod tests {
+    use super::Vault;
+    use std::sync::Mutex;
+
+    pub struct Memory(pub Mutex<Option<String>>);
+
+    impl Vault for Memory {
+        fn get(&self) -> Option<String> {
+            self.0.lock().unwrap().clone()
+        }
+        fn set(&self, token: &str) -> Result<(), String> {
+            *self.0.lock().unwrap() = Some(token.to_string());
+            Ok(())
+        }
+        fn clear(&self) -> Result<(), String> {
+            *self.0.lock().unwrap() = None;
+            Ok(())
+        }
     }
 }

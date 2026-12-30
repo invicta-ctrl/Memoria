@@ -2,6 +2,8 @@
 // No model and no network. Pure and repeatable: it starts from the notes most like many others, never at random, so the
 // same notes always give the same groups. Astral Cortex uses the same method for the records on the PC.
 
+import { GLUE } from './text';
+
 export interface Group {
   /** Its most telling words, best first. */
   words: string[];
@@ -14,19 +16,18 @@ const MIN_MEMBERS = 3;
 const ROUNDS = 25;
 const TINY = 1e-9;
 
-/** Words that say nothing about a text's subject, in English and Tagalog. */
-const COMMON = new Set(
-  (
-    'about above after again against all also although always and another any anything are around ask away back because been before being below best better between both but came can cannot ' +
-    'come could did does doing done down during each either else even ever every everything few first for found from further gave get gets getting give given goes going gone good got had has ' +
-    'have having her here him his how however into isn its itself just keep know last least less let like made make makes making many may maybe might mine more most much must need needs never ' +
-    'new next not nothing now off often one only onto other our out over own perhaps please put quite rather really same say says see seen several she should since some something still such ' +
-    'take than thank that the their them then there these they thing things think this those though through too try two under until use used using very want was way well were what when where ' +
-    'whether which while who whole whose why will with within without work would yes yet you your ' +
-    'akin ako amin ang aking alin atin ating ayaw ayon bakit bago bawat dahil dapat dati dito diyan doon gusto habang hanggang hindi iba ikaw inyo isa ito iyan iyon kami kanila kanya kapag kasi ' +
-    'kaya kayo kung lahat lamang lang man marami may mayroon meron mga mismo muna naman namin nang nasa natin nila ninyo nito niya noon para pero pwede rin sabi saan siya sila talaga tapos tayo una wala yung'
+/** Words that say nothing about a text's subject: those that hold a sentence together, and these. */
+const COMMON = new Set([
+  ...GLUE,
+  ...(
+    'above after again against also although always another anything around ask away back because before being below best better between both came can cannot come could doing done down during '
+    + 'each either else even ever every everything few first found further gave get gets getting give given goes going gone good got having here however isn itself just keep know last least less '
+    + 'let like made make makes making many may maybe might mine more most much must need needs never new next not nothing now off often one only onto other over own perhaps please put quite '
+    + 'rather really same say says see seen several she should since some something still such take thank thing things think though through try two under until use used using very want way well '
+    + 'whether while whole whose will within without work yes yet akin amin aking alin atin ating ayaw ayon bakit bago bawat dahil dapat dati gusto habang hanggang hindi iba ikaw inyo isa kanila '
+    + 'kanya kaya lahat man marami mayroon meron mga mismo noon pwede sabi saan tapos tayo una wala'
   ).split(' '),
-);
+]);
 
 /** Whether a word, without capitals or accents, can say what a text is about. */
 export const isTelling = (word: string): boolean => word.length > 2 && word.length < 30 && !/^\d/.test(word) && !COMMON.has(word);

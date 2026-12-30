@@ -46,12 +46,33 @@
 }
 
 .mind-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mind-view { position: relative; }
+/* A lost context draws nothing: its canvas is put away and the card says so. */
+.mind-view[data-lost] canvas { visibility: hidden; }
+.mind-lost { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: var(--box-pad); color: var(--text-2); text-align: center; pointer-events: none; }
+.mind-lost:empty { padding: 0; }
+.mind-tip {
+  position: absolute;
+  z-index: 1;
+  max-width: min(14rem, 100%);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
 .mind-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-top: var(--hairline-width) solid var(--hairline); }
 
 .mind-legend {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: var(--space-2) var(--box-pad) var(--box-pad);
   color: var(--text);
@@ -61,11 +82,21 @@
 
 .mind-legend li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .mind-swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.mind-only { margin: 0; padding: var(--space-2) var(--box-pad) 0; color: var(--text-2); font-size: var(--text-sm); }
+/* The states, each by the shape its dots take: a disc, a disc in a ring, a hollow ring and a diamond. */
+.mind-states { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: var(--space-2) var(--box-pad); border-top: var(--hairline-width) solid var(--hairline); color: var(--text); list-style: none; font-size: var(--text-sm); }
+.mind-states li { display: flex; align-items: center; gap: var(--space-2); }
+.mind-mark { flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; }
+.mind-mark[data-mark="settled"] { border: 6px solid var(--text); }
+.mind-mark[data-mark="organising"] { border: 2px solid var(--text); background: radial-gradient(circle, var(--text) 0 2px, transparent 2.5px); }
+.mind-mark[data-mark="orphan"] { border: 2px solid var(--text-3); }
+.mind-mark[data-mark="ai"] { width: 9px; height: 9px; margin-inline: 1.5px; border: 4.5px solid var(--ai-words); border-radius: 0; transform: rotate(45deg); }
 .mind-count { color: var(--text-3); }
 
 .mind-all details + details { margin-top: var(--space-2); }
 
-.mind-all summary {
+.mind-all summary,
+.mind-regions summary {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -80,8 +111,11 @@
 
 .mind-all summary .mind-count { margin-inline-start: auto; }
 .mind-all-caret { flex: none; color: var(--text-3); }
-.mind-all details[open] .mind-all-caret { rotate: 90deg; }
-.mind-all details[open] summary { margin-bottom: var(--space-2); }
+.mind-all details[open] .mind-all-caret,
+.mind-regions[open] .mind-all-caret { rotate: 90deg; }
+.mind-regions .mind-all-caret { margin-inline-start: auto; }
+.mind-all details[open] summary,
+.mind-regions[open] summary { margin-bottom: var(--space-2); }
 
 .mind-treemap { position: relative; max-width: 40rem; height: 20rem; }
 

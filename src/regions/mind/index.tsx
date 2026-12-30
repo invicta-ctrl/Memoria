@@ -8,6 +8,7 @@ import { href, navigate } from '../../core/router';
 import { memoryNodes, mindIsEmpty, openLoops } from '../../core/rules';
 import { unlinkedNotes } from '../../core/topics';
 import { useToday } from '../../core/use-today';
+import { aiRecords, brainPlaces } from './brain';
 import { Brainfield } from './Brainfield';
 import { EmptyMind } from './Empty';
 import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
@@ -31,6 +32,9 @@ export default function MindRegion({ path }: RegionProps) {
     if (box && box.getBoundingClientRect().top < parseFloat(getComputedStyle(box).scrollMarginTop)) box.scrollIntoView();
   };
   useLayoutEffect(reveal, [query]);
+  const brain = isBrain(path);
+  // From everything saved, whatever is filtered out of the drawing: a filter must not change how a record stands.
+  const places = useMemo(() => (data && brain ? brainPlaces(data.mind, today, aiRecords(data.notes)) : undefined), [data, brain, today]);
   const count = data && memoryNodes(data.mind).length;
   const header = <ScreenHeader title="Mind" say={data && !mindIsEmpty(data) && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
@@ -48,8 +52,6 @@ export default function MindRegion({ path }: RegionProps) {
   };
   const tags = mind.nodes.filter((n) => n.kind === 'tag').slice(0, 3);
   const lit = searching ? new Set(found.map((n) => n.id)) : null;
-  const brain = isBrain(path);
-  const Field = brain ? Brainfield : MindGraph;
 
   return (
     <div className="screen mind-screen" data-area="mind">
@@ -62,7 +64,7 @@ export default function MindRegion({ path }: RegionProps) {
         <div className="mind-results" ref={results}>
           {found.length ? (
             <GroupedList header={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}>
-              {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={tag} />)}
+              {found.map((node) => <NodeRow key={node.id} node={node} mind={mind} state={places?.get(node.id)?.standing} onTag={tag} />)}
             </GroupedList>
           ) : (
             <EmptyState
@@ -90,8 +92,8 @@ export default function MindRegion({ path }: RegionProps) {
               {loose.size > 0 && (
                 <div><Button className="mind-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{loose.size}</span></Button></div>
               )}
-              <Field mind={mapped!} lit={lit} onTag={tag} />
-              <AllNodes mind={mapped!} onTag={tag} />
+              {places ? <Brainfield mind={mapped!} places={places} events={data.events} partly={mapped !== data.mind} lit={lit} onTag={tag} /> : <MindGraph mind={mapped!} lit={lit} onTag={tag} />}
+              <AllNodes mind={mapped!} places={places} onTag={tag} />
             </div>
           ) },
           { value: 'loops', label: 'Open Loops', content: <OpenLoops data={data} today={today} /> },

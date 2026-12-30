@@ -1,6 +1,6 @@
 // One note: the person's own words first, what it is joined to, what was added, and the box that appends more.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Button, buttonVariants, GroupedList, GroupedRow, Pill, SegmentedControl, TextArea } from '../../components';
+import { Button, buttonVariants, Pill, SegmentedControl, TextArea } from '../../components';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
@@ -9,7 +9,8 @@ import { authorLabel, derivedVersion, lead, originals, thoughts as thoughtsOf } 
 import { relatedNotes } from '../../core/recall';
 import { href } from '../../core/router';
 import { suggestionsFor } from '../../core/suggest';
-import { noteKeys } from '../../core/topics';
+import { noteKeys, toldApart } from '../../core/topics';
+import { Decided } from './decided';
 import type { Note } from '../../core/types';
 import { Decide } from './decide';
 import { formatWhen, noteMarks, subjectHref } from './logic';
@@ -27,13 +28,20 @@ export function NoteDetail({ note }: { note: Note }) {
   const marks = useMemo(() => noteMarks(note, all), [note, all]);
   const suggested = useMemo(() => suggestionsFor(all, note), [all, note]);
   // A note already linked or suggested above is not listed a second time.
+  // The visit is counted after the first drawing, so the list is read again once it has been.
+  const [visited, setVisited] = useState('');
   const related = useMemo(() => {
-    const shown = new Set([...noteKeys(all).get(note.id)!, ...suggested.map((s) => s.to)]);
-    const often = openedWith(note.id).flatMap((id) => all.notes.find((n) => n.id === id) ?? []).slice(0, 3).map((other) => ({ note: other, why: 'Often opened together' }));
+    // Nor is one the person has said is not related.
+    const shown = new Set([...noteKeys(all).get(note.id)!, ...suggested.map((s) => s.to), ...[...toldApart(all, note.id)].map((id) => `note:${id}`)]);
+    // What is already shown or hidden is left out before the top three are taken, not after.
+    const often = openedWith(note.id).filter((id) => !shown.has(`note:${id}`)).flatMap((id) => all.notes.find((n) => n.id === id) ?? []).slice(0, 3).map((other) => ({ note: other, why: 'Often opened together' }));
     const alike = relatedNotes(all.notes, note).map((r) => ({ note: r.note, why: `Shares ${r.shares.join(', ')}` }));
     return [...often, ...alike].filter((r) => !shown.has(`note:${r.note.id}`) && shown.add(`note:${r.note.id}`)).slice(0, 4);
-  }, [all, note, suggested]);
-  useEffect(() => noteOpened(note.id), [note.id]);
+  }, [all, note, suggested, visited]);
+  useEffect(() => {
+    noteOpened(note.id);
+    setVisited(note.id);
+  }, [note.id]);
   const thoughts = thoughtsOf(note);
   const machine = derivedVersion(note);
   // A recording starts with no words of the person's, and may have only the machine's.
@@ -124,13 +132,11 @@ export function NoteDetail({ note }: { note: Note }) {
         }))}
       />
       {/* Nothing in common, nothing shown. */}
-      {related.length > 0 && (
-        <GroupedList header="Related notes">
-          {related.map(({ note: other, why }) => (
-            <GroupedRow key={other.id} href={href('notes', other.id)} title={<span className="notes-clamp">{lead(other).text}</span>} subtitle={<span className="num">{`${why} · ${formatWhen(other.createdAt)}`}</span>} />
-          ))}
-        </GroupedList>
-      )}
+      <Decide
+        heading="Related notes"
+        items={related.map(({ note: other, why }) => ({ noteId: note.id, to: `note:${other.id}`, why, title: lead(other).text, subtitle: `${why} · ${formatWhen(other.createdAt)}`, href: href('notes', other.id) }))}
+      />
+      <Decided noteId={note.id} />
     </div>
   );
 }

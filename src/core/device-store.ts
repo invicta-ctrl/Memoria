@@ -24,10 +24,15 @@ export interface Waiting {
   seq: number;
   command: Command;
   now: string;
+  /** The device's own date when it was done: run again after a move to another time zone, it stays that day. */
+  day?: string;
   ids: string[];
 }
 
-/** A record too large for the shared copy. It stays here, and is sent once it is small enough. */
+/**
+ * A record held back from the shared copy. It stays here. One that is too large is sent once it is small enough; one
+ * the server refuses is tried once a round, and set aside after a few until the person asks or the record changes.
+ */
 export interface Paused {
   c: string;
   /** Empty for a single value. */
@@ -35,6 +40,20 @@ export interface Paused {
   /** When it last changed, so that the later change can win, and how long it was then. */
   at: number;
   size: number;
+  /** Left out for one that is too large. */
+  why?: 'refused' | 'key';
+  /** Rounds in which the server refused it, and a mark of what was refused: another record starts again. */
+  tries?: number;
+  hash?: number;
+}
+
+/** A record from the shared copy that this device could not read, as it came. What the device had stays as it was. */
+export interface Unread {
+  c: string;
+  p: number;
+  v: string;
+  at: number;
+  tries: number;
 }
 
 /** What a synced device keeps beside its data. */
@@ -49,10 +68,14 @@ export interface SyncRecord {
   outbox: Waiting[];
   /** The shared copy's value of each row that differs from it here; no `v` where it has no such row. */
   undo: { c: string; p: number; v?: unknown }[];
-  /** What waits for being too large. The shared copy still has its older version, if any. */
+  /** What is held back. The shared copy still has its older version, if any. */
   paused?: Paused[];
+  /** What came from the shared copy and could not be read. */
+  unread?: Unread[];
   /** The data was upgraded and the base is not known: everything is taken again, and the outbox runs on it. */
   stale?: boolean;
+  /** People travelled when the base was taken. When that changes, the base says nothing about them. */
+  people?: true;
 }
 
 export interface Save extends Change {

@@ -1,8 +1,10 @@
 // The owner's other devices: how sync stands, and the choice to have it on this one.
 import { useState, useSyncExternalStore } from 'react';
-import { GroupedList, GroupedRow, Switch } from '../../components';
+import { Button, GroupedList, GroupedRow, Switch } from '../../components';
+import { dayKey } from '../../core/dates';
+import { saveFile } from '../../core/save-file';
 import { onSyncChoice, setSync, syncChosen } from '../../core/sync-choice';
-import { useSync, type SyncStatus } from '../../core/sync-client';
+import { retryHeld, textOfHeld, useSync, type SyncStatus } from '../../core/sync-client';
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -32,6 +34,51 @@ function pausedLine(names: string[]): string {
     : `${names.length} items are over 1.5 MB and were paused${named ? `: ${named}` : ''}. Other changes still sync.`;
 }
 
+type Item = SyncStatus['held'][number];
+/** As the sync rules count before setting a record aside (TRIES in sync.ts, which this screen does not load). */
+const TRIES = 5;
+const KINDS: Record<string, string> = { notes: 'A note', 'focus.tasks': 'A task', events: 'An entry of what you did' };
+const nameOfItem = ({ name, c }: Item) => name || (KINDS[c] ?? 'An item');
+
+function why({ why, tries }: Item): string {
+  if (why === 'key') return 'It may hold a password or a key, so it stays on this device. Edit it and it syncs.';
+  const aside = tries >= TRIES;
+  if (why === 'refused') return aside ? 'The server did not accept it 5 times, so it is set aside. Everything else still syncs.' : `The server did not accept it. Tried ${tries} of ${TRIES}.`;
+  return aside ? 'It came from another device and could not be read, so it is set aside. What this device had stays as it was.' : `It came from another device and could not be read. Tried ${tries} of ${TRIES}.`;
+}
+
+/** The records held back for a reason the person can act on, each with another try and a copy to keep. */
+function SetAside({ items }: { items: Item[] }) {
+  const [said, setSaid] = useState('');
+  if (!items.length) return null;
+  const save = async (item: Item) => {
+    const text = await textOfHeld(item);
+    if (text === null) return setSaid('That is no longer here.');
+    setSaid((await saveFile(`memoria-set-aside-${dayKey(new Date())}.json`, text, 'application/json')) ? 'Saved as a file.' : '');
+  };
+  return (
+    <>
+      <GroupedList header="Not syncing yet" footer="Nothing is lost. Each stays on this device as it is. A saved file is not locked: anyone who gets it can read it.">
+        {items.map((item) => (
+          <li key={`${item.c} ${item.id}`} className="row-item core-hub-held">
+            <div className="row">
+              <span className="row-text">
+                <span className="row-title">{nameOfItem(item)}</span>
+                <span className="row-subtitle">{why(item)}</span>
+              </span>
+            </div>
+            <div className="core-hub-actions">
+              <Button aria-label={`Try again: ${nameOfItem(item)}`} onClick={() => void retryHeld(item).then(() => setSaid('Trying again.'), () => setSaid('That could not be tried. Try once more.'))}>Try again</Button>
+              <Button variant="plain" aria-label={`Save as a file: ${nameOfItem(item)}`} onClick={() => void save(item).catch(() => setSaid('That could not be saved.'))}>Save as a file</Button>
+            </div>
+          </li>
+        ))}
+      </GroupedList>
+      <p className="core-hub-text" role="status">{said}</p>
+    </>
+  );
+}
+
 export function Sync() {
   const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
   const held = useSync();
@@ -46,12 +93,13 @@ export function Sync() {
 
   return (
     <div className="core-hub-section">
-      <GroupedList header="Sync" footer={<>People stay on each device.<span className="core-hub-lost" role="status">{lostLine(status.lost)}</span><span className="core-hub-lost" role="status">{pausedLine(status.paused)}</span></>}>
+      <GroupedList header="Sync" footer={<>People stay on each device.<span className="core-hub-lost" role="status">{lostLine(status.lost)}</span><span className="core-hub-lost" role="status">{pausedLine(status.held.flatMap((item) => (item.why === 'big' ? [item.name] : [])))}</span></>}>
         <GroupedRow title="Your devices" subtitle={<span className="num">{text}</span>} />
         <li className="row-item core-hub-switch">
           <Switch label="Automatic sync" description="Same notes, tasks and logs on every device where this is on" checked={chosen} onCheckedChange={setSync} />
         </li>
       </GroupedList>
+      <SetAside items={status.held.filter((item) => item.why !== 'big')} />
       <p className="visually-hidden" role="status">{said}</p>
     </div>
   );

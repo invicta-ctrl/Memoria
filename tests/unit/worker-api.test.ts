@@ -379,6 +379,21 @@ describe('the desktop app', () => {
     return answer.body.token as string;
   };
 
+  it('opens the PC gate by its heartbeat, which no cookie, made-up token or website can send', async () => {
+    const app = memoria();
+    const { cookie } = await app.own('phone');
+    const sent = await token(app);
+    const ready = async () => (await app.ask('/api/account')).body.pcReady;
+    const beat = (more: Ask) => app.ask('/api/desktop/heartbeat', { origin: null, body: { platform: 'windows', appVersion: '0.1.0' }, ...more });
+    // A browser's cookie is not the app's token, and a website cannot bring a token along.
+    expect((await beat({ origin: HERE, cookie })).status).toBe(401);
+    expect((await beat({ headers: { Authorization: `Bearer ${'a'.repeat(43)}` } })).status).toBe(401);
+    expect((await beat({ origin: 'https://elsewhere.example.com', headers: { Authorization: `Bearer ${sent}` } })).status).toBe(403);
+    expect(await ready()).toBe(false);
+    expect((await beat({ headers: { Authorization: `Bearer ${sent}` } })).status).toBe(200);
+    expect(await ready()).toBe(true);
+  });
+
   it('is given a token and no cookie, and no website is', async () => {
     const app = memoria();
     await app.own();
@@ -422,6 +437,16 @@ describe('the desktop app', () => {
 });
 
 describe('the PC', () => {
+  // The gate guides setup and is no lock: a PC is often only a browser, which has a cookie and no app's token.
+  it('is ready after a sync from a browser on a PC, signed in by its cookie alone', async () => {
+    const app = memoria();
+    const { cookie } = await app.own('phone');
+    const rows = { seq: 0, rows: [{ c: 'notes', p: 0, v: JSON.stringify({ id: 'note-1' }) }] };
+    const sent = await app.ask('/api/sync', { cookie, body: { device: 'browser-one', epoch: null, since: 0, version: 8, kind: 'pc', push: rows } });
+    expect(sent.status).toBe(200);
+    expect((await app.ask('/api/account')).body.pcReady).toBe(true);
+  });
+
   it('is ready once it has synced, and a phone’s sync does not count', async () => {
     const app = memoria();
     const { cookie } = await app.own('phone');

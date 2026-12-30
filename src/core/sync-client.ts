@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { DataAdapter } from './data-adapter';
 import { deviceKind } from './device-kind';
 import type { SyncAnswer } from './shared';
-import { pushOf, round, type Exchange, type LocalSync } from './sync';
+import { heldText, pushOf, round, type Exchange, type HeldBack, type LocalSync } from './sync';
 import { onSyncChoice, syncChosen } from './sync-choice';
 
 /** 'full' is the server's day limit; 'too-big' is more than one day can ever take. */
@@ -17,8 +17,8 @@ export interface SyncStatus {
   waiting: number;
   /** Changes that did not last since the app opened. Each is copied aside. */
   lost: number;
-  /** What is too large to send, by name; empty for one without a name. */
-  paused: string[];
+  /** What is held back from syncing: too large, refused by the server, or unreadable here. */
+  held: HeldBack[];
 }
 
 const DEBOUNCE = 300;
@@ -35,7 +35,21 @@ const KEEPALIVE = 60 * 1024;
  */
 const REQUEST_LIMIT = 2 * 60_000;
 
-let status: SyncStatus = { state: 'off', at: null, waiting: 0, lost: 0, paused: [] };
+let status: SyncStatus = { state: 'off', at: null, waiting: 0, lost: 0, held: [] };
+/** The running connection, for what the person asks of a record that is held back. */
+let connection: { local: LocalSync; again: () => void } | null = null;
+
+/** Tries a record that was set aside once more, from a fresh count. */
+export async function retryHeld({ c, id }: HeldBack): Promise<void> {
+  await connection?.local.retry(c, id);
+  connection?.again();
+}
+
+/** A held record as text for a file; null when it is no longer there. */
+export async function textOfHeld(item: HeldBack): Promise<string | null> {
+  const now = await connection?.local.peek();
+  return now ? heldText(now, item) : null;
+}
 const listeners = new Set<() => void>();
 
 function show(next: Partial<SyncStatus>): void {
@@ -182,8 +196,8 @@ export function startSync(adapter: DataAdapter): () => void {
         clearTimeout(retry);
         retry = undefined;
         wait = FIRST_WAIT;
-        const paused = result.paused ?? [];
-        if (JSON.stringify(paused) !== JSON.stringify(status.paused)) show({ paused });
+        const held = result.held ?? [];
+        if (JSON.stringify(held) !== JSON.stringify(status.held)) show({ held });
         await settle('ok');
         connect();
       } else if (result.reason === 'newer') {
@@ -300,7 +314,7 @@ export function startSync(adapter: DataAdapter): () => void {
     device = head = null;
     clearTimers();
     disconnect();
-    show({ state: 'off', waiting: 0, paused: [] });
+    show({ state: 'off', waiting: 0, held: [] });
   }
 
   const shown = () => {
@@ -325,6 +339,7 @@ export function startSync(adapter: DataAdapter): () => void {
   window.addEventListener('offline', offline);
   const unchoose = onSyncChoice(choose);
   const unsubscribe = adapter.subscribe(() => void changed());
+  connection = { local, again: resume };
   choose();
 
   return () => {
@@ -338,6 +353,7 @@ export function startSync(adapter: DataAdapter): () => void {
     abort.abort();
     clearTimers();
     disconnect();
-    status = { state: 'off', at: null, waiting: 0, lost: 0, paused: [] };
+    connection = null;
+    status = { state: 'off', at: null, waiting: 0, lost: 0, held: [] };
   };
 }

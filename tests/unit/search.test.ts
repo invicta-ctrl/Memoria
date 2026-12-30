@@ -120,6 +120,44 @@ describe('one search for everything', () => {
     expect(pieces('the Señor line', ['senor'])).toEqual([{ text: 'the ', hit: false }, { text: 'Señor', hit: true }, { text: ' line', hit: false }]);
   });
 
+  it('does not read a date that is not in the calendar', () => {
+    for (const none of ['feb 31', '30 february', 'april 31', 'dec 0', 'june 99']) {
+      const asked = readQuery(`steel ${none}`, NOW);
+      expect(asked.from, none).toBeUndefined();
+      expect(asked.words, none).toContain('steel');
+    }
+    // The 29th of February is the last one there was.
+    expect(readQuery('feb 29', NOW).from).toEqual(new Date(2024, 1, 29));
+    expect(readQuery('feb 28', NOW).from).toEqual(new Date(2026, 1, 28));
+  });
+
+  it('shows the right line where folding changes a text’s length', () => {
+    // Korean syllables fold into two or three letters each, so a place in the folded text is further on.
+    const hangul = '한글'.repeat(30);
+    expect(lineWith(`${hangul}\nfiller line here\nthe needle is here\nlast one`, ['needle'])).toBe('the needle is here');
+    const long = lineWith(`${hangul} ${'before '.repeat(20)}needle ${'after '.repeat(30)}`, ['needle']);
+    expect(long).toContain('needle');
+    expect(long.length).toBeLessThan(150);
+  });
+
+  it('keeps the match in the line where there are no spaces to cut at', () => {
+    for (const line of [
+      // A long link, or writing with no spaces: none before or after the match.
+      `${'a'.repeat(300)}needle${'b'.repeat(300)}`,
+      // The next space lies past the match.
+      `${'a'.repeat(300)}needle${'b'.repeat(20)} and then some more words here`,
+      // The only space before it is far back, and there is none after.
+      `see this ${'x'.repeat(200)}needle${'y'.repeat(200)}`,
+      `${'漢字'.repeat(150)}needle${'漢字'.repeat(150)}`,
+    ]) {
+      const shown = lineWith(line, ['needle']);
+      expect(shown, line.slice(0, 12)).toContain('needle');
+      expect(shown.length).toBeLessThan(150);
+    }
+    // Where there are spaces it still starts and ends on a word.
+    expect(lineWith(`${'before '.repeat(60)}needle ${'after '.repeat(60)}`, ['needle'])).toMatch(/^…before .*needle .* after…$/);
+  });
+
   it('stays quick over ten thousand notes and a thousand long conversations', () => {
     const data = seed();
     const words = 'steel beam curing slab notes about the pour and what to check next time '.repeat(5);
@@ -133,5 +171,41 @@ describe('one search for everything', () => {
     const third = performance.now();
     console.info(`search: first ${Math.round(second - first)} ms, a misspelled one ${Math.round(third - second)} ms`);
     expect(second - first).toBeLessThan(3000);
+  });
+});
+
+describe('a question put in Taglish', () => {
+  const notes = () => ['nag-deploy na ako ng worker sa CF', 'the sync fix is in', 'Bought a magnet and a page of stickers'].reduce((data, text) => apply(data, { type: 'note.capture', text, source: 'text' }, NOW), seed());
+
+  it('is read by its telling words, without the Tagalog that holds it together', () => {
+    expect(readQuery('yung nag-sync naman dito kasi', NOW)).toMatchObject({ words: ['nag-sync'], small: ['yung', 'naman', 'dito', 'kasi'] });
+    expect(readQuery('nag-deploy na ako ng worker', NOW).words).toEqual(['nag-deploy', 'worker']);
+    expect(readQuery('magnet page', NOW).words).toEqual(['magnet', 'page']);
+  });
+
+  it('never throws a word out: the small ones only weigh less', () => {
+    const data = ['Kay Ben ang susi', 'Ben was late', 'US visa interview', 'Visa card arrived'].reduce((all, text) => apply(all, { type: 'note.capture', text, source: 'text' }, NOW), seed());
+    // The notes among what is found: a made-up person called Ben is found too, as before.
+    const titles = (query: string) => searchAll(data, query, NOW).found.flatMap((f) => (f.kind === 'note' ? [f.title] : []));
+    expect(titles('Kay Ben')[0]).toBe('Kay Ben ang susi');
+    expect(titles('Kay Ben')).toContain('Ben was late');
+    expect(titles('US visa')[0]).toBe('US visa interview');
+    expect(titles('US visa')).toContain('Visa card arrived');
+    expect(readQuery('US visa', NOW)).toMatchObject({ words: ['visa'], small: ['us'] });
+  });
+
+  it('puts an exact match first and adds by a stem only whole words', () => {
+    const data = ['page-end totals', 'weekend with a friend', 'end of the sync', 'nag-sync na ako'].reduce((all, text) => apply(all, { type: 'note.capture', text, source: 'text' }, NOW), seed());
+    const titles = (query: string) => searchAll(data, query, NOW).found.map((f) => f.title);
+    expect(titles('page-end')).toEqual(['page-end totals']);
+    expect(titles('nag-sync')).toEqual(['nag-sync na ako', 'end of the sync']);
+  });
+
+  it('finds the note whichever way either side wrote the verb', () => {
+    const data = notes();
+    const first = (query: string) => searchAll(data, query, NOW).found[0]?.title;
+    expect(first('deploy worker')).toBe('nag-deploy na ako ng worker sa CF');
+    expect(first('nag-sync')).toBe('the sync fix is in');
+    expect(first('nagsync pero')).toBe('the sync fix is in');
   });
 });

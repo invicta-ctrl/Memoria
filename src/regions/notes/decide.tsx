@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components';
 import { useAppData } from '../../core/data-context';
+import { linkId } from '../../core/topics';
 
 export interface Candidate {
   noteId: string;
@@ -14,8 +15,9 @@ export interface Candidate {
   href: string;
 }
 
-/** What an answer did, with the way back; or a string that says why it could not. */
-export type Answered = { said: string; undo: () => Promise<string | undefined> } | string;
+/** What an answer did, with the way back; or why it could not, with what would clear the way where something would. */
+export type Answered = { said: string; undo: () => Promise<string | undefined> } | { problem: string; fix: { label: string; answer: () => Promise<Answered> } } | string;
+type Done = Extract<Answered, { said: string }>;
 
 export interface Question {
   key: string;
@@ -27,8 +29,9 @@ export interface Question {
 }
 
 export function Questions({ heading, items }: { heading: string; items: Question[] }) {
-  const [last, setLast] = useState<Exclude<Answered, string> | null>(null);
+  const [last, setLast] = useState<Done | null>(null);
   const [error, setError] = useState('');
+  const [fix, setFix] = useState<Extract<Answered, { fix: object }>['fix'] | null>(null);
   const headingId = useId();
   const undo = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
@@ -41,7 +44,12 @@ export function Questions({ heading, items }: { heading: string; items: Question
 
   const take = async (answer: () => Promise<Answered>) => {
     const result = await answer();
+    setFix(null);
     if (typeof result === 'string') return setError(result);
+    if ('problem' in result) {
+      setFix(result.fix);
+      return setError(result.problem);
+    }
     setError('');
     setLast(result);
   };
@@ -61,6 +69,7 @@ export function Questions({ heading, items }: { heading: string; items: Question
         {last && <Button ref={undo} onClick={() => void takeBack()}>Undo</Button>}
       </div>
       <p className="notes-problem" role="alert">{error}</p>
+      {fix && <Button onClick={() => void take(fix.answer)}>{fix.label}</Button>}
       <ul className="group-list">
         {items.map(({ key, title, subtitle, href, yes, no }) => {
           const text = (
@@ -86,13 +95,29 @@ export function Questions({ heading, items }: { heading: string; items: Question
 
 export function Decide({ heading, items }: { heading: string; items: Candidate[] }) {
   const { dispatch } = useAppData();
-  const decide = async ({ noteId, to, why }: Candidate, type: 'link.accept' | 'link.dismiss'): Promise<Answered> => {
-    const result = await dispatch({ type, noteId, to, why });
+  /** The link that stands in the way of "Not related", taken away; Undo makes it again. */
+  const unlink = async ({ noteId, to, why }: Candidate): Promise<Answered> => {
+    const result = await dispatch({ type: 'link.undo', linkId: linkId(noteId, to), was: 'linked' });
     if (!result.ok) return result.error.message;
+    return {
+      said: 'Unlinked.',
+      undo: async () => {
+        const back = await dispatch({ type: 'link.accept', noteId, to, why });
+        return back.ok ? undefined : back.error.message;
+      },
+    };
+  };
+  const decide = async (item: Candidate, type: 'link.accept' | 'link.dismiss'): Promise<Answered> => {
+    const { noteId, to, why } = item;
+    const result = await dispatch({ type, noteId, to, why });
+    if (!result.ok) {
+      const { message } = result.error;
+      return message.startsWith('These two are already linked') ? { problem: message, fix: { label: 'Unlink them', answer: () => unlink(item) } } : message;
+    }
     return {
       said: type === 'link.accept' ? 'Linked.' : 'Hidden.',
       undo: async () => {
-        const back = await dispatch({ type: 'link.undo', linkId: result.id! });
+        const back = await dispatch({ type: 'link.undo', linkId: result.id!, was: type === 'link.accept' ? 'linked' : 'dismissed' });
         return back.ok ? undefined : back.error.message;
       },
     };

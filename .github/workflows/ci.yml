@@ -99,6 +99,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Scan for personal data
         run: node scripts/privacy-scan.mjs
+      - name: Scan the commits of the branch
+        if: ${{ github.event_name == 'pull_request' }}
+        # The branch's own head: the merge commit GitHub makes for a pull request is signed by GitHub, not by us.
+        run: node scripts/privacy-scan.mjs --commits "$BASE_SHA..$HEAD_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       - name: Lint GitHub Actions workflows with zizmor
         run: |
           python3 -m pip install --quiet --user zizmor==1.5.2

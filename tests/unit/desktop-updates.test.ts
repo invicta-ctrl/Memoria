@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   compareSemver,
   handleDesktopRequest,
@@ -85,6 +85,9 @@ async function createAuth(): Promise<DesktopAuth> {
   const validHash = await sha256Base64Url(VALID_SESSION_TOKEN);
   return {
     isSignedIn: (hash) => hash === validHash,
+    pcSeen: () => {},
+    isHub: () => false,
+    hubSeen: () => {},
   };
 }
 
@@ -367,8 +370,8 @@ describe('src/desktop/cortex-client.ts (Cortex v1.2.0 contract)', () => {
     };
 
     const transport: CortexTransport = {
-      status: async () => ({ available: true, running: true, cliPath: 'cortex' }),
-      setCliPath: async (cliPath) => ({ available: true, running: false, cliPath }),
+      status: async () => ({ available: true, running: true, cliName: 'cortex.exe' }),
+      chooseCli: async () => ({ available: true, running: false, cliName: 'cortex.exe' }),
       async send<T>(request: JsonRpcRequest) {
         sent.push(request);
         if (request.method === 'spine_snapshot') {
@@ -447,7 +450,6 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
 
     let checkCount = 0;
     const updater = createDesktopUpdater({
-      getToken: async () => VALID_SESSION_TOKEN,
       isOnline: () => true,
       checkForUpdate: async () => {
         checkCount += 1;
@@ -477,15 +479,38 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
     expect(updater.getState().progressPercent).toBe(100);
   });
 
-  it('sends authenticated PC heartbeat using Credential Manager token and updates tray', async () => {
+  it('shows nothing downloading until it has begun, and a No in the Windows box leaves the offer', async () => {
+    let answer = (_: unknown) => {};
+    const downloadAndInstall = vi.fn(() => new Promise<void>((_, reject) => { answer = reject; }));
+    const updater = createDesktopUpdater({ isOnline: () => true, checkForUpdate: async () => ({ version: '0.2.0', downloadAndInstall, close: async () => {} }) });
+    await updater.checkSilently();
+
+    const asked = updater.downloadAndInstall();
+    // Rust is asking: a second press asks nothing again.
+    await updater.downloadAndInstall();
+    expect(updater.getState().status).toBe('available');
+    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+    answer('CANCELLED');
+    await asked;
+    expect(updater.getState()).toMatchObject({ status: 'available', version: '0.2.0', errorMessage: null });
+  });
+
+  it('says in the person’s words why the box did not open', async () => {
+    const why = 'Another question has just closed. Wait a moment, then try again.';
+    // Tauri rejects with the plain string Rust gave.
+    const updater = createDesktopUpdater({ isOnline: () => true, checkForUpdate: async () => ({ version: '0.2.0', downloadAndInstall: () => Promise.reject(why), close: async () => {} }) });
+    await updater.checkSilently();
+    await updater.downloadAndInstall();
+    expect(updater.getState()).toMatchObject({ status: 'error', errorMessage: why });
+  });
+
+  it('sends the PC heartbeat with no token of its own and updates the tray', async () => {
     const trayUpdates: string[] = [];
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ lastSeenAt: '2026-12-27T12:00:00Z' }), { status: 200 }));
 
     const result = await sendPcHeartbeat({
-      workerOrigin: 'https://memoria.example',
       appVersion: '0.1.0',
       cortexAvailable: async () => true,
-      getToken: async () => VALID_SESSION_TOKEN,
       fetchImpl: fetchMock as unknown as typeof fetch,
       onTrayStatus: (label) => {
         trayUpdates.push(label);
@@ -495,5 +520,70 @@ describe('src/desktop/updater.ts & pc-heartbeat.ts', () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe('connected');
     expect(trayUpdates).toEqual(['PC: Connected (Cortex ready)']);
+    // Rust adds the token on the way out.
+    expect(fetchMock.mock.calls[0]).toEqual(['/api/desktop/heartbeat', expect.objectContaining({ headers: { 'Content-Type': 'application/json' } })]);
+  });
+});
+
+describe('an uploaded installer', () => {
+  it('is cut off at the largest size while it is read, when no length is stated', async () => {
+    const env: DesktopEnv = { MEMORIA_R2: createMemoryR2(), DESKTOP_PUBLISH_TOKEN: 'made-up-publish-token' };
+    let sent = 0;
+    const piece = new Uint8Array(1024 * 1024);
+    // Endless: only a reader that stops by itself ever finishes.
+    const body = new ReadableStream<Uint8Array>({ pull(controller) { sent += 1; controller.enqueue(piece); if (sent > 200) controller.close(); } });
+    const request = new Request('https://memoria.example/api/desktop/publish/windows/x86_64/0.1.0/abcdef0/Memoria.exe', {
+      method: 'PUT',
+      headers: { 'X-Publish-Token': 'made-up-publish-token', 'X-Content-Sha256': 'a'.repeat(64) },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect((await handleDesktopRequest(request, env, await createAuth())).status).toBe(413);
+    expect(sent).toBeLessThan(80);
+  });
+
+  it('has a largest size, told apart before it is read', async () => {
+    const env: DesktopEnv = { MEMORIA_R2: createMemoryR2(), DESKTOP_PUBLISH_TOKEN: 'made-up-publish-token' };
+    const res = await handleDesktopRequest(
+      new Request(`https://memoria.example/api/desktop/publish/windows/x86_64/0.1.0/abcdef0/Memoria.exe`, {
+        method: 'PUT',
+        headers: { 'X-Publish-Token': 'made-up-publish-token', 'X-Content-Sha256': 'a'.repeat(64), 'Content-Length': String(65 * 1024 * 1024) },
+        body: 'x',
+      }),
+      env,
+      await createAuth(),
+    );
+    expect(res.status).toBe(413);
+  });
+});
+
+describe('a JSON body with no stated length', () => {
+  it('is left unread past its limit', async () => {
+    const env: DesktopEnv = { MEMORIA_R2: createMemoryR2(), DESKTOP_PUBLISH_TOKEN: 'made-up-publish-token' };
+    let sent = 0;
+    const piece = new Uint8Array(16 * 1024).fill(32);
+    // Ends only after far more than the limit, so that a reader that takes it all shows it.
+    const body = new ReadableStream<Uint8Array>({ pull(controller) { sent += 1; controller.enqueue(piece); if (sent > 200) controller.close(); } });
+    const request = new Request('https://memoria.example/api/desktop/publish/activate', {
+      method: 'POST',
+      headers: { 'X-Publish-Token': 'made-up-publish-token', 'Content-Type': 'application/json' },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect((await handleDesktopRequest(request, env, await createAuth())).status).toBe(400);
+    expect(sent).toBeLessThan(20);
+  });
+});
+
+describe('installing from the page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('names the version the banner showed, so that no other is installed', async () => {
+    const invoke = vi.fn(async (command: string) => (command === 'update_check' ? { version: '0.3.0', body: null } : null));
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke, transformCallback: () => 7 } });
+    const updater = createDesktopUpdater({ isOnline: () => true });
+    await updater.checkSilently();
+    await updater.downloadAndInstall();
+    expect(invoke).toHaveBeenLastCalledWith('update_install', { version: '0.3.0', onEvent: '__CHANNEL__:7' });
   });
 });

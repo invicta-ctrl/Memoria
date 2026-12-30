@@ -109,6 +109,8 @@
   --accent-focus: oklch(0.49 0.12 255);
   --accent-mind: oklch(0.49 0.13 302);
   --accent-network: oklch(0.51 0.13 350);
+  /* An AI's words in the brain: a hue that no area, signal or warning uses. */
+  --ai-words: oklch(0.53 0.13 118);
 
   /* Life pillars (Mind clusters) */
   --pillar-academic: var(--accent-focus);
@@ -322,6 +324,7 @@
   --accent-focus: oklch(0.77 0.09 253);
   --accent-mind: oklch(0.77 0.1 303);
   --accent-network: oklch(0.77 0.11 350);
+  --ai-words: oklch(0.82 0.15 118);
 
   --heat-0: oklch(0.38 0.005 60);
   --heat-1: oklch(0.55 0.08 75);

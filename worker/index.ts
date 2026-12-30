@@ -7,7 +7,8 @@ import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
 import { changedMail, codeMail, codesOffMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
 import { handleDesktopRequest } from './desktop';
-import { addressOf, Owner, SESSION_DAYS, type NewKey, type Outcome } from './owner';
+import { hubIdOf } from './hub-id';
+import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { serveTelemetry, watch } from './telemetry';
 import { transcribe } from './transcribe';
@@ -63,7 +64,7 @@ export class OwnerObject extends DurableObject<Env> {
   /** What the Worker passes on unread, after its own checks of who sends it. */
   override fetch(request: Request) {
     const path = new URL(request.url).pathname;
-    if (path === '/api/sync') return serveExchange(request, { signedIn: (session) => this.owner.isSignedIn(session), shared: this.shared, taken: (head, device) => this.tell(head, device) });
+    if (path === '/api/sync') return serveExchange(request, { scopeOf: (session) => this.owner.scopeOf(session), shared: this.shared, taken: (head, device) => this.tell(head, device) });
     if (path === '/api/sync/live') return this.live(request);
     return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance);
   }
@@ -115,10 +116,27 @@ export class OwnerObject extends DurableObject<Env> {
       salt: account?.salt ?? null,
       username: signedIn ? account?.username || null : null,
       email: signedIn ? account?.email ?? null : null,
-      pcReady: this.shared.pcReady,
+      pcReady: this.shared.pcReady || this.owner.hubOn,
     };
   }
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
+  isHub(token: string) { return this.owner.isHub(token); }
+  hubSeen(token: string, ready: boolean) { this.owner.hubSeen(token, ready); }
+  pairHub(...args: Parameters<Owner['pair']>) { return this.owner.pair(...args); }
+  /** False when the session has ended since the Worker looked. */
+  pairCode(session: string, codeHash: string) {
+    if (!this.owner.isSignedIn(session)) return false;
+    this.owner.pairCode(codeHash);
+    return true;
+  }
+  hubs(session: string) { return this.owner.isSignedIn(session) ? this.owner.hubs : null; }
+  removeHub(session: string, id: string) {
+    if (!this.owner.isSignedIn(session)) return false;
+    this.owner.removeHub(id);
+    return true;
+  }
+  /** The PC app's heartbeat, for a session that still holds. */
+  pcSeen(session: string) { if (this.owner.isSignedIn(session)) this.shared.pcSeen(); }
   /** False when there is no room for this alert email in the day or the month. */
   spendAlertEmail(allClear: boolean) { return this.codes.spendAlert(allClear); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
@@ -284,6 +302,22 @@ function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Respon
   return refuse(401, wrong);
 }
 
+/** A pairing code: three groups of four, in the recovery code's letters. */
+const newPairingCode = () => [...random(12)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + ALPHABET[b % 32]).join('');
+const HUB_NAME = /^[^\p{C}]{1,40}$/u;
+
+/** Trades a pairing code for a hub's own token. Only its hash is kept here. No cookie is set. */
+async function pairHub(sent: Record<string, unknown>, owner: DurableObjectStub<OwnerObject>, address: string): Promise<{ response: Response; paired: boolean }> {
+  const name = typeof sent.name === 'string' ? sent.name.trim() : '';
+  if (typeof sent.pair !== 'string' || sent.pair.length > 40 || !HUB_NAME.test(name)) return { response: unread(), paired: false };
+  const token = base64url(random(32));
+  const id = await sha256(token);
+  const outcome = await owner.pairHub(await sha256(plainCode(sent.pair)), id, name, address);
+  if (outcome.ok) return { response: json({ token, id: hubIdOf(id) }), paired: true };
+  const response = outcome.reason === 'full' ? refuse(409, 'Five hubs are paired already. Remove one in Core first.') : problem(outcome, 'That code is not right or has run out.');
+  return { response, paired: false };
+}
+
 /** Who sends a request: which session it carries, and whether it may change anything. */
 interface Caller {
   /** The hash of the token in the cookie, or in the desktop app's Authorization header. */
@@ -292,6 +326,8 @@ interface Caller {
   trusted: boolean;
   /** The desktop app, which is given its token in the answer instead of a cookie. */
   desktop: boolean;
+  /** A program that says it is a hub, with no cookie and no page's Origin: all that pairing asks of where it comes from. */
+  hub: boolean;
 }
 
 const readEmail = (value: unknown): string | null => {
@@ -328,7 +364,7 @@ async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owne
 
 const WRONG_CODE = 'That code is not right or has run out.';
 
-async function api(request: Request, env: Env, ctx: ExecutionContext, path: string, owner: DurableObjectStub<OwnerObject>, { session, trusted, desktop }: Caller): Promise<Response> {
+async function api(request: Request, env: Env, ctx: ExecutionContext, path: string, owner: DurableObjectStub<OwnerObject>, { session, trusted, desktop, hub }: Caller): Promise<Response> {
   const route = `${request.method} ${path}`;
   const url = new URL(request.url);
   // Only ever read, by the signed-in owner. It has its own headers, so it answers before the rules below.
@@ -354,6 +390,18 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   if (route === 'POST /api/account' || route === 'POST /api/session' || route === 'POST /api/recover') {
     const sent = await body(request);
     if (!sent) return unread();
+    if (path === '/api/session' && sent.pair !== undefined) {
+      if (!hub) return refuse(403, 'That request did not come from a hub.');
+      const { response, paired } = await pairHub(sent, owner, address);
+      // Said like a new sign-in: something new can reach the owner's notes.
+      if (paired) {
+        ctx.waitUntil((async () => {
+          const to = await owner.newDevice();
+          if (to && mode === 'live') await sendMail(env, to, deviceMail('pc', new Date()));
+        })().catch(() => undefined));
+      }
+      return response;
+    }
     const token = base64url(random(32));
     const id = await sha256(token);
     const username = typeof sent.username === 'string' ? sent.username.trim().toLowerCase() : '';
@@ -423,7 +471,23 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     return response;
   }
 
+  // Before the lock below, which only a session passes: the object decides what this token may sync, if anything.
+  if (route === 'POST /api/sync' && session) return owner.fetch(withSession(request, session));
+
   if (!session || !(await owner.isSignedIn(session))) return refuse(401, 'Sign in first.');
+
+  if (route === 'POST /api/hubs') {
+    const code = newPairingCode();
+    if (!(await owner.pairCode(session, await sha256(plainCode(code))))) return refuse(401, 'Sign in first.');
+    return json({ code, expiresAt: Date.now() + PAIR_MINUTES * 60_000 });
+  }
+  if (route === 'GET /api/hubs') {
+    const hubs = await owner.hubs(session);
+    return hubs ? json({ hubs }) : refuse(401, 'Sign in first.');
+  }
+  if (request.method === 'DELETE' && path.startsWith('/api/hubs/')) {
+    return (await owner.removeHub(session, path.slice('/api/hubs/'.length))) ? json({}) : refuse(401, 'Sign in first.');
+  }
 
   // The app asks with HEAD whether its sign-in still holds.
   if (route === 'HEAD /api/session' || route === 'GET /api/session') return json({});
@@ -440,7 +504,6 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     return json({ told });
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
-  if (route === 'POST /api/sync') return owner.fetch(withSession(request, session));
   if (route === 'GET /api/sync/live') {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'This address is for a live connection.');
     // A WebSocket opens with a GET, so the Origin rule for writes above does not reach it.
@@ -493,10 +556,13 @@ export default {
       if (path.startsWith('/api/desktop/')) return handleDesktopRequest(request, env, owner);
       const plain = app && !request.headers.has('Cookie');
       const desktop = plain && request.headers.get('X-Memoria-Client') === 'desktop';
+      // A hub sends no Origin at all. A browser cannot send this header to another site without asking first.
+      const hub = origin === null && !request.headers.has('Cookie') && request.headers.get('X-Memoria-Client') === 'hub';
       const answer = api(request, env, ctx, path, owner, {
         session: bearer ? (matches(bearer[1], KEY) ? await sha256(bearer[1]) : null) : session,
-        trusted: origin === url.origin || desktop || (plain && !!bearer),
+        trusted: origin === url.origin || desktop || hub || (plain && !!bearer),
         desktop,
+        hub,
       });
       // A write is kept running to its end though the client has gone, so that the notice it owes still goes out.
       if (request.method !== 'GET' && request.method !== 'HEAD') ctx.waitUntil(answer.catch(() => undefined));

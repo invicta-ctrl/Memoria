@@ -49,22 +49,36 @@ export function cortexPoint(u: number, v: number): Vec {
   return [1.55 * x * fold, (y < 0 ? 0.72 : 1.05) * y * fold + 0.1, 0.8 * z * fold + (z < 0 ? -0.07 : 0.07)];
 }
 
-/** The silhouette dust: the cortex, then the cerebellum and the stem below its back. */
-export function silhouette(count: number): Vec[] {
-  return Array.from({ length: count }, (_, i): Vec => {
-    const u = hash(`u${i}`);
-    const v = hash(`v${i}`);
-    if (i % 10 === 0) return [0.85 + 0.45 * Math.cos(v * 6.283), -0.72 + 0.24 * Math.sin(v * 6.283) * u, (u - 0.5) * 0.9];
-    if (i % 17 === 0) return [0.3 + 0.25 * u + 0.1 * Math.cos(v * 6.283), -0.6 - 0.6 * u, 0.1 * Math.sin(v * 6.283)];
-    return cortexPoint(u, v);
-  });
-}
-
 /** Cluster centres, three across and two down, in PILLARS order so a three column legend matches. The last one, not sorted, sits in front of the middle. */
 export const clusterCentre = (index: number): Vec => (index === 6 ? [0, 0, 0.9] : [((index % 3) - 1) * 1.3, index < 3 ? 0.62 : -0.62, 0]);
 
-export function positions(nodes: MindNode[], layout: Layout): Map<string, Vec> {
-  if (layout === 'cortex') return new Map(nodes.map((n) => [n.id, cortexPoint(hash(n.id, 1), hash(n.id, 2))]));
+/** How a record stands (brain.ts), or that its words are an AI's. */
+export type Shown = 'settled' | 'organising' | 'orphan' | 'ai';
+export interface Place {
+  standing: Shown;
+  /** Where it sits in the whole brain. */
+  at: Vec;
+}
+
+/** How large dots are drawn for this many, against the size at 500: fewer are larger, so that their shapes read. */
+export const dotShare = (count: number): number => Math.min(1.3, Math.max(0.4, (500 / Math.max(1, count)) ** 0.35));
+/** The least a dot is drawn across, in the page's pixels: a ring still reads where there is room for one. */
+export const leastDot = (count: number): number => (count <= 200 ? 9 : count <= 1000 ? 6 : 4);
+/** Searching lights matches. So many at most show their lines: more would bring the wall of lines back. */
+const LINED = 8;
+/**
+ * The lines that are drawn. None at rest, where they crossed empty space and hid the shape: only those of the record
+ * that was picked or flown to, of a few search matches and of a live signal's path.
+ */
+export function ownLines(edges: MindEdge[], selected: string | null, lit: ReadonlySet<string> | null, signal: ReadonlySet<string> | null): MindEdge[] {
+  const ids = new Set(signal);
+  if (selected) ids.add(selected);
+  if (lit && lit.size <= LINED) for (const id of lit) ids.add(id);
+  return ids.size ? edges.filter((edge) => ids.has(edge.source) || ids.has(edge.target)) : [];
+}
+
+export function positions(nodes: MindNode[], layout: Layout, places: Map<string, Place>): Map<string, Vec> {
+  if (layout === 'cortex') return new Map(nodes.map((n) => [n.id, places.get(n.id)!.at]));
   const out = new Map<string, Vec>();
   PILLARS.forEach((pillar, index) => {
     const members = nodes.filter((n) => n.pillar === pillar);
@@ -98,13 +112,49 @@ export function nearest(dots: Dot[], x: number, y: number, reach = 22): string |
   return best;
 }
 
+/** A dot's number as a colour for picking: its place plus one, because black is the background. Holds 16 million. */
+export const encodeId = (index: number): Vec => {
+  const n = index + 1;
+  return [n & 255, (n >> 8) & 255, (n >> 16) & 255];
+};
+
+/** The dot's number back from its colour, or -1 for the background. */
+export const decodeId = (r: number, g: number, b: number): number => r + g * 256 + b * 65536 - 1;
+
+/** The dot nearest the middle of a square RGBA patch of picking colours, within reach, or -1. */
+export function nearestId(pixels: Uint8Array, reach: number): number {
+  const size = Math.sqrt(pixels.length / 4);
+  const middle = (size - 1) / 2;
+  let best = -1;
+  let distance = reach;
+  for (let i = 0; i < size * size; i += 1) {
+    const id = decodeId(pixels[i * 4]!, pixels[i * 4 + 1]!, pixels[i * 4 + 2]!);
+    if (id < 0) continue;
+    const d = Math.hypot((i % size) - middle, Math.floor(i / size) - middle);
+    if (d <= distance) [best, distance] = [id, d];
+  }
+  return best;
+}
+
+/** How a field turns around its upright axis to bring a node to the front, and where the node then is. */
+export function flightTo([x, y, z]: Vec, turned: number): { turn: number; y: number; near: number } {
+  const full = Math.PI * 2;
+  // The shorter way round, from minus half a turn to half a turn.
+  const turn = ((((-Math.atan2(x, z) - turned + Math.PI) % full) + full) % full) - Math.PI;
+  return { turn, y, near: Math.hypot(x, z) };
+}
+
 export interface Frame {
   nodes: MindNode[];
   edges: MindEdge[];
   layout: Layout;
+  /** How each node stands and where it sits. */
+  places: Map<string, Place>;
   /** Search matches. The other nodes are dimmed. null dims nothing. */
   lit: Set<string> | null;
   selected: string | null;
+  /** The records a live signal is passing, for a moment. */
+  signal?: ReadonlySet<string> | null;
   /** Jump to a new layout instead of moving there. */
   still: boolean;
 }
@@ -116,6 +166,13 @@ export interface View {
   sway(on: boolean): void;
   /** Where the nodes are on screen, in CSS pixels from the host's corner. */
   dots(): Dot[];
+  /** The node under a point, in CSS pixels from the host's corner: null where there is none, undefined when no answer
+   * could be had, for one with a lost context. */
+  pick(x: number, y: number): Promise<string | null | undefined>;
+  /** Looks for the node under the mouse, at most once a frame. null says that the mouse has left. */
+  hover(at: { x: number; y: number } | null, found?: (id: string | null) => void): void;
+  /** Brings a node to the middle of the view and closer. false when it cannot. */
+  fly(id: string): boolean;
   dispose(): void;
 }
 

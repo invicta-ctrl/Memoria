@@ -8,6 +8,7 @@ import { href } from '../../core/router';
 import { PILLARS, type AppData, type DayKey, type MindState, type Pillar } from '../../core/types';
 import { treemap } from './logic';
 import { writeNote } from './Empty';
+import type { Place } from './logic';
 import { NodeRow } from './NodeRow';
 
 const dayName = (day: DayKey) => fromDayKey(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -15,7 +16,7 @@ const dayName = (day: DayKey) => fromDayKey(day).toLocaleDateString('en-US', { w
 type TagHandler = (label: string) => void;
 
 /** The list equivalent of the canvas: every node but the region hubs, one disclosure for each pillar. */
-export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }) {
+export function AllNodes({ mind, places, onTag }: { mind: MindState; places?: Map<string, Place>; onTag: TagHandler }) {
   const [open, setOpen] = useState<Pillar[]>([]);
   const groups = mindByPillar(mind);
   return (
@@ -36,7 +37,7 @@ export function AllNodes({ mind, onTag }: { mind: MindState; onTag: TagHandler }
               <CaretRightIcon className="mind-all-caret" size={18} />
             </summary>
             {shown && (
-              <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} onTag={onTag} />)}</GroupedList>
+              <GroupedList>{nodes.map((node) => <NodeRow key={node.id} node={node} mind={mind} state={places?.get(node.id)?.standing} onTag={onTag} />)}</GroupedList>
             )}
           </details>
         );

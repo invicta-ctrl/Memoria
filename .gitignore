@@ -11,3 +11,5 @@ Thumbs.db
 .wrangler/
 playwright-report/
 .vite/
+# Words private to one person, for scripts/privacy-scan.mjs. Never committed.
+.privacy-local.txt

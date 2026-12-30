@@ -1,7 +1,10 @@
 // The rules for the one account, its sessions, its wrong tries and its profile. Kept apart from the Durable Object
 // that stores it all, so it can be tested without one. Nothing here is asynchronous: hashes are made by the caller,
 // so two requests can never interleave between a check and the write that depends on it.
+import type { HubInfo } from '../src/core/account-api';
+import { hubIdOf } from './hub-id';
 import type { Profile } from '../src/core/profile';
+import type { Scope } from '../src/core/shared';
 
 export interface Store {
   get<T>(key: string): T | undefined;
@@ -28,10 +31,29 @@ export interface SavedProfile {
   confirmed: boolean;
 }
 
+/** A program on the PC that exchanges knowledge. Kept under the hash of its token, which the server never has. */
+interface Hub {
+  name: string;
+  createdAt: number;
+  /** When it last synced or said it is on. */
+  lastSeenAt: number | null;
+  /** When it last said Cortex is ready, or null where the last it said is that it is not. */
+  readyAt: number | null;
+}
+/** A hub not seen for this long ends, so that a token taken and left unused does not stay good for ever. */
+export const HUB_IDLE_DAYS = 30;
+/** A heartbeat readies the PC for this long. A hub sends one every two minutes. */
+export const HUB_READY_MINUTES = 10;
+export const PAIR_MINUTES = 10;
+export const MAX_HUBS = 5;
+/** A hub is named in Core, and removed, by the start of its token's hash: enough to tell five apart, useless alone. */
+
 export interface NewKey { salt: string; keyHash: string; recoveryHash: string }
 export type Outcome = { ok: true } | { ok: false; reason: 'exists' | 'none' | 'wrong' } | { ok: false; reason: 'wait'; seconds: number };
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 export const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * MINUTE;
 /** Wrong tries from one address, and from everywhere, before the next one has to wait. */
@@ -98,6 +120,80 @@ export class Owner {
     return (this.store.get<number>(`session:${session}`) ?? 0) > this.now();
   }
 
+  /**
+   * What a token may sync: everything for a session of the owner's devices, knowledge for a paired hub. It is decided
+   * by where the token's hash is kept, never by anything a request says.
+   */
+  scopeOf(session: string): Scope | null {
+    if (this.isSignedIn(session)) return 'pocket';
+    const hub = this.hub(session);
+    if (!hub) return null;
+    // Written once an hour at most: it syncs twice a minute, and only the days count.
+    if (this.now() - (hub.lastSeenAt ?? 0) >= HOUR) this.store.put<Hub>(`hub:${session}`, { ...hub, lastSeenAt: this.now() });
+    return 'knowledge';
+  }
+
+  isHub(token: string): boolean {
+    return this.hub(token) !== undefined;
+  }
+
+  private hub(token: string): Hub | undefined {
+    const hub = this.store.get<Hub>(`hub:${token}`);
+    if (!hub || !this.idle(hub)) return hub;
+    this.store.delete(`hub:${token}`);
+    return undefined;
+  }
+
+  private idle(hub: Hub): boolean {
+    return this.now() - (hub.lastSeenAt ?? hub.createdAt) >= HUB_IDLE_DAYS * DAY;
+  }
+
+  /** The hubs still paired, by the key each is kept under. Those gone idle are dropped on the way. */
+  private paired(): [string, Hub][] {
+    return [...this.store.list<Hub>({ prefix: 'hub:' })].filter(([key, hub]) => !this.idle(hub) || (this.store.delete(key), false));
+  }
+
+  /** A new pairing code, which ends the one before. Only its hash is kept. */
+  pairCode(codeHash: string): void {
+    this.store.put('pair', { hash: codeHash, until: this.now() + PAIR_MINUTES * MINUTE });
+  }
+
+  /** Trades a pairing code, once, for a hub's token. Wrong codes count with the sign-in's wrong tries. */
+  pair(codeHash: string, token: string, name: string, address: string): Outcome | { ok: false; reason: 'full' } {
+    if (!this.store.get('account')) return { ok: false, reason: 'none' };
+    const right = () => {
+      const code = this.store.get<{ hash: string; until: number }>('pair');
+      return !!code && code.until > this.now() && code.hash === codeHash;
+    };
+    let full = false;
+    const outcome = this.attempt(right, address, () => {
+      // Kept for another try, once one of the others is removed.
+      if ((full = this.hubs.length >= MAX_HUBS)) return;
+      this.store.delete('pair');
+      this.store.put<Hub>(`hub:${token}`, { name, createdAt: this.now(), lastSeenAt: null, readyAt: null });
+    }, 'pairwrong');
+    return full ? { ok: false, reason: 'full' } : outcome;
+  }
+
+  get hubs(): HubInfo[] {
+    return this.paired().map(([key, { readyAt: _, ...hub }]) => ({ id: hubIdOf(key.slice(4)), ...hub })).sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /** The hub's heartbeat. */
+  hubSeen(token: string, ready: boolean): void {
+    const hub = this.hub(token);
+    if (hub) this.store.put<Hub>(`hub:${token}`, { ...hub, lastSeenAt: this.now(), readyAt: ready ? this.now() : null });
+  }
+
+  /** A paired hub has lately said that Cortex is ready. One that was removed no longer counts. */
+  get hubOn(): boolean {
+    return this.paired().some(([, hub]) => hub.readyAt !== null && this.now() - hub.readyAt < HUB_READY_MINUTES * MINUTE);
+  }
+
+  removeHub(id: string): void {
+    for (const [key] of [...this.store.list({ prefix: 'hub:' })]) if (hubIdOf(key.slice(4)) === id) this.store.delete(key);
+  }
+
   signOut(session: string): void {
     this.store.delete(`session:${session}`);
   }
@@ -116,28 +212,31 @@ export class Owner {
   }
 
   private replaceKey(account: Account, key: NewKey, session: string): void {
-    for (const [id] of [...this.store.list({ prefix: 'session:' })]) this.store.delete(id);
+    // Every device signs in again, and every hub pairs again.
+    for (const prefix of ['session:', 'hub:']) for (const [id] of [...this.store.list({ prefix })]) this.store.delete(id);
+    this.store.delete('pair');
     this.store.put<Account>('account', { ...account, ...key });
     this.open(session);
   }
 
-  private attempt(right: () => boolean, address: string, enter: () => void): Outcome {
-    const mine = this.recent(`wrong:${address}`, LIMITS.address.window);
-    const all = this.recent('wrong-all', LIMITS.all.window);
+  /** `count`: which tries these are counted with. Pairing's own, so that no one is locked out of signing in by it. */
+  private attempt(right: () => boolean, address: string, enter: () => void, count: 'wrong' | 'pairwrong' = 'wrong'): Outcome {
+    const mine = this.recent(`${count}:${address}`, LIMITS.address.window);
+    const all = this.recent(`${count}-all`, LIMITS.all.window);
     // A right password also waits, or the wait would tell a guesser which one was right.
     const wait = Math.max(this.waitFor(mine, LIMITS.address), this.waitFor(all, LIMITS.all));
     if (wait > 0) return { ok: false, reason: 'wait', seconds: Math.ceil(wait / 1000) };
     if (right()) {
-      this.store.delete(`wrong:${address}`);
+      this.store.delete(`${count}:${address}`);
       enter();
       return { ok: true };
     }
     // Old rows go with the first wrong try of a day, not with every one. The limit for all holds how many a day makes.
-    if (dayOf(this.store.get<number[]>('wrong-all')?.at(-1)) !== dayOf(this.now())) {
-      for (const [id, times] of [...this.store.list<number[]>({ prefix: 'wrong:' })]) if ((times.at(-1) ?? 0) + LIMITS.address.window <= this.now()) this.store.delete(id);
+    if (dayOf(this.store.get<number[]>(`${count}-all`)?.at(-1)) !== dayOf(this.now())) {
+      for (const [id, times] of [...this.store.list<number[]>({ prefix: `${count}:` })]) if ((times.at(-1) ?? 0) + LIMITS.address.window <= this.now()) this.store.delete(id);
     }
-    this.store.put(`wrong:${address}`, [...mine, this.now()]);
-    this.store.put('wrong-all', [...all, this.now()]);
+    this.store.put(`${count}:${address}`, [...mine, this.now()]);
+    this.store.put(`${count}-all`, [...all, this.now()]);
     return { ok: false, reason: 'wrong' };
   }
 

@@ -25,10 +25,12 @@ const AddSheet = lazy(loadAdd);
 const SearchSheet = lazy(() => import('./shell/SearchSheet'));
 const MoreSheet = lazy(() => import('./shell/MoreSheet'));
 const Setup = lazy(() => import('./setup/Setup'));
+// Only the desktop app's build has it: the web build drops the whole import.
+const DesktopHost = import.meta.env.DESKTOP_VERSION ? lazy(() => import('./desktop/DesktopHost')) : null;
 
 const loading = <p className="loading" role="status">Loading</p>;
 
-function Banners() {
+function Banners({ onCapture }: { onCapture: () => void }) {
   const { status, failed, damaged } = useAppData();
   const update = useUpdateReady();
   const signedOut = useSignedOut();
@@ -47,6 +49,7 @@ function Banners() {
         : null;
   return (
     <>
+      {DesktopHost && <Suspense fallback={null}><DesktopHost onCapture={onCapture} /></Suspense>}
       {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}{status.state === 'recovered' && <Button onClick={() => void saveKept().catch(() => undefined)}>Save the copy</Button>}</div>}
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
       {signedOut && (
@@ -159,7 +162,8 @@ export function App() {
       <div className="column">
         <TopBar onSearch={() => open('search')} />
         <main id="main" ref={main} tabIndex={-1}>
-          <Banners />
+          {/* A sheet that is open keeps its place and its unsaved words, as with the search shortcut. */}
+          <Banners onCapture={() => { if (!document.querySelector('[role="dialog"]')) open('add'); }} />
           <ErrorBoundary key={route.me ? 'me' : route.region ?? 'home'}>
             <Suspense fallback={loading}>
               {route.notFound ? (

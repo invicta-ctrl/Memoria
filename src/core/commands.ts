@@ -68,12 +68,13 @@ export type Command =
   | { type: 'task.remove'; taskId: string }
   | { type: 'matrix.update'; cellId: string; status: MatrixCell['status']; strengthMpa?: number }
   | { type: 'person.save'; person: Omit<Person, 'id'> & { id?: string } }
+  | { type: 'person.remove'; personId: string }
   | { type: 'agents.setAccess'; read?: boolean; write?: boolean };
 
 export type MealFields = Pick<MealEntry, 'name' | 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'slot'>;
 export type KitchenPatch = { id: string } & { [K in Exclude<keyof KitchenItem, 'id'>]?: KitchenItem[K] | null };
 
-export type CommandErrorCode = 'invalid' | 'not_found' | 'task_limit';
+export type CommandErrorCode = 'invalid' | 'not_found' | 'task_limit' | 'done';
 
 export interface CommandError {
   code: CommandErrorCode;
@@ -83,6 +84,8 @@ export interface CommandError {
 
 export interface CommandContext {
   now: Date;
+  /** The day it was done, where that is no longer the day `now` falls on here. */
+  today?: DayKey;
   /** A new unique id that starts with the prefix. */
   newId: (prefix: string) => string;
   /** The command runs again, on data that other devices changed: what was done is kept, not refused. */
@@ -178,7 +181,7 @@ function sentAgain(data: AppData, saved: WorkoutSession, sent: Extract<Command, 
 
 export function applyCommand(data: AppData, command: Command, ctx: CommandContext): CommandResult {
   const at = ctx.now.toISOString();
-  const today = dayKey(ctx.now);
+  const today = ctx.today ?? dayKey(ctx.now);
   const event = (fields: Omit<MemoryEvent, 'id' | 'at' | 'day'> & { day?: DayKey }): MemoryEvent => ({ id: ctx.newId('evt'), at, day: today, ...fields });
   const tasks = (next: Task[]): AppData => ({ ...data, focus: { ...data.focus, tasks: next } });
   const findTask = (id: string) => data.focus.tasks.find((t) => t.id === id);
@@ -566,7 +569,7 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
     }
 
     case 'me.save': {
-      const problem = meProblem(command.me, dayKey(ctx.now));
+      const problem = meProblem(command.me, today);
       return problem ? fail('invalid', problem) : done({ ...data, settings: { ...data.settings, me: command.me } });
     }
 
@@ -593,6 +596,8 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       else delete person.handle;
 
       const before = data.people.find((p) => p.id === id);
+      // Run again after another device removed them: a removal wins over a change.
+      if (ctx.replay && command.person.id && !command.person.is_self && !before) return fail('not_found', 'That person was removed.');
       // A topic with the person's name was this person all along.
       const same = data.topics.find((t) => topicNames(t).some((n) => foldName(n) === foldName(name)));
       const also = [...new Set([...(before?.also ?? []), ...(before ? [before.name] : [])])].filter((n) => foldName(n) !== foldName(name));
@@ -614,6 +619,14 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const edges = known ? data.mind.edges : [...data.mind.edges, { id: `${node.id}>hub:network`, source: node.id, target: 'hub:network', kind: 'belongs' as const }];
       const next = { ...data, people, mind: { nodes, edges } };
       return done(withMap(same ? foldTopic(next, person, same) : next), [], id);
+    }
+    case 'person.remove': {
+      const person = data.people.find((p) => p.id === command.personId);
+      if (!person || person.is_self) return fail('not_found', 'That person does not exist.');
+      const node = `person:${person.id}`;
+      const mind = { nodes: data.mind.nodes.filter((n) => n.id !== node), edges: data.mind.edges.filter((e) => e.source !== node && e.target !== node) };
+      // Relations that name them stay as words.
+      return done(withMap({ ...data, people: data.people.filter((p) => p !== person), noteLinks: data.noteLinks.filter((l) => l.to !== node), mind }));
     }
     case 'agents.setAccess': {
       const access = { read: command.read ?? data.core.access.read, write: command.write ?? data.core.access.write };

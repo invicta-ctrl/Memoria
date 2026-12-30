@@ -7,6 +7,7 @@ import type { ThemePreference } from '../../core/types';
 import { AccountPanel } from '../../setup/AccountPanel';
 import { AppControls } from './AppControls';
 import { Copies } from './Copies';
+import { Hubs } from './Hubs';
 import { Status } from './Status';
 import { Sync } from './Sync';
 import { PcBanner } from './Telemetry';
@@ -65,6 +66,7 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
       </section>
       <AccountPanel />
       <Sync />
+      <Hubs />
       <Copies />
       <AppControls />
       {/* What can be acted on comes first; these lists are only to read. */}

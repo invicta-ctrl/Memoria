@@ -4,8 +4,9 @@ import { forgetLearned, hideGroup, isHidden, LEARNED_KEY, noteOpened, openedWith
 import { withMap } from '../../src/core/mind-map';
 import { textWords } from '../../src/core/names';
 import { parseInput } from '../../src/core/parse-input';
+import { searchAll } from '../../src/core/search';
 import { possibleTopics, suggestionsFor } from '../../src/core/suggest';
-import { linkId, notesIn } from '../../src/core/topics';
+import { linkId, notesIn, toldApart } from '../../src/core/topics';
 import type { AppData, Note } from '../../src/core/types';
 import { alikeNotes, vocabularyOf } from '../../src/core/vocabulary';
 import { apply, MemoryStorage, NOW, run, seed } from './helpers';
@@ -75,14 +76,55 @@ describe('the vocabulary', () => {
 
 describe('notes opened together', () => {
   const at = NOW.getTime();
-  it('show from the second time, from both sides, and fade without use', () => {
-    noteOpened('a', at);
-    noteOpened('b', at + 1000);
-    expect(openedWith('a', at + 1000)).toEqual([]);
-    noteOpened('a', at + 2000);
-    expect(openedWith('a', at + 2000)).toEqual(['b']);
-    expect(openedWith('b', at + 2000)).toEqual(['a']);
+  /** Both notes opened in one sitting. */
+  const together = (a: string, b: string, when: number) => {
+    noteOpened(a, when);
+    noteOpened(b, when + 1000);
+  };
+
+  const later = (minutes: number) => at + minutes * 60_000;
+
+  it('show from the second time together, the same day included, from both sides, and fade without use', () => {
+    together('a', 'b', at);
+    expect(openedWith('a', later(1))).toEqual([]);
+    // Back and forth in the same moment is one visit.
+    together('a', 'b', at + 2000);
+    together('a', 'b', at + 90_000);
+    expect(openedWith('a', later(2))).toEqual([]);
+    together('a', 'b', later(40));
+    expect(openedWith('a', later(41))).toEqual(['b']);
+    expect(openedWith('b', later(41))).toEqual(['a']);
     expect(openedWith('a', at + 60 * DAY)).toEqual([]);
+  });
+
+  it('grow each time they are opened again, several times a day', () => {
+    const weight = () => (JSON.parse(localStorage.getItem(LEARNED_KEY)!) as { bonds: [string, string, number][] }).bonds[0]![2];
+    const seen = [0, 10, 20, 90].map((minutes) => {
+      together('a', 'b', later(minutes));
+      return weight();
+    });
+    expect(seen).toEqual([...seen].sort((x, y) => x - y));
+    expect(new Set(seen).size).toBe(4);
+  });
+
+  const stored = () => JSON.parse(localStorage.getItem(LEARNED_KEY)!) as { bonds: [string, string, number, number][] };
+  const of = (id: string) => stored().bonds.filter(([a, b]) => a === id || b === id);
+
+  it('are at most 32 for one note, the weakest going first', () => {
+    for (let i = 0; i < 50; i += 1) together('hub', `n${i}`, at + i * 45 * 60_000);
+    expect(of('hub')).toHaveLength(32);
+    // The newest is never the one dropped.
+    expect(of('hub').some(([a, b]) => a === 'n49' || b === 'n49')).toBe(true);
+  });
+
+  it('add up to a bounded total for one note, a new habit trimming the old ones', () => {
+    const bonds = Array.from({ length: 8 }, (_, i) => ['hub', `n${i}`, 0.5, at]);
+    localStorage.setItem(LEARNED_KEY, JSON.stringify({ bonds, hidden: [] }));
+    together('hub', 'new', at + 1000);
+    const total = of('hub').reduce((sum, [, , weight]) => sum + weight, 0);
+    expect(total).toBeLessThanOrEqual(4.001);
+    expect(of('hub').find(([a, b]) => a === 'new' || b === 'new')![2]).toBeCloseTo(0.15);
+    for (const [a, , weight] of of('hub')) if (a !== 'new') expect(weight).toBeLessThan(0.5);
   });
 
   it('are not tied across sittings, nor by opening one note twice', () => {
@@ -97,8 +139,11 @@ describe('notes opened together', () => {
   it('can still begin when the list is full of stronger ones', () => {
     const strong = Array.from({ length: 300 }, (_, i) => [`s${i}`, `t${i}`, 0.9, at]);
     localStorage.setItem(LEARNED_KEY, JSON.stringify({ bonds: strong, hidden: [] }));
-    for (let i = 0; i < 4; i += 1) noteOpened(i % 2 ? 'a' : 'b', at + i * 1000);
-    expect(openedWith('a', at + 5000)).toEqual(['b']);
+    for (const minutes of [0, 10]) {
+      noteOpened('b', later(minutes));
+      noteOpened('a', later(minutes) + 1000);
+    }
+    expect(openedWith('a', later(11))).toEqual(['b']);
   });
 
   it('take little room however many there are, and a damaged value is only forgotten', () => {
@@ -163,7 +208,9 @@ describe('possible topics', () => {
 it('stays quick with 10,000 notes', () => {
   let state = 7;
   const next = () => (state = (state * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
-  const words = Array.from({ length: 5000 }, (_, i) => `w${i.toString(36)}q`);
+  const roots = Array.from({ length: 5000 }, (_, i) => `w${i.toString(36)}q`);
+  // Every seventh word as Taglish writes it.
+  const words = roots.map((word, i) => (i % 7 ? word : i % 2 ? `nag-${word}` : `mag${word}`));
   const text = () => Array.from({ length: 30 }, () => words[Math.floor(5000 * next() ** 3)]).join(' ');
   const notes = Array.from({ length: 10_000 }, (_, i) => note(`q${i}`, text()));
   const time = (work: () => void) => { const from = performance.now(); work(); return performance.now() - from; };
@@ -173,9 +220,121 @@ it('stays quick with 10,000 notes', () => {
   const one = time(() => vocabularyOf(more));
   const alike = time(() => { for (let i = 0; i < 20; i += 1) alikeNotes(more, more[i]!); }) / 20;
   const groups = time(() => findGroups(more.slice(0, 250).map((n) => textWords(n.blocks[0]!.text).flat().filter(isTelling))));
-  console.log(`10,000 notes: first count ${first.toFixed(0)} ms, one more ${one.toFixed(1)} ms, alike ${alike.toFixed(1)} ms, topics from 250 ${groups.toFixed(0)} ms`);
+  // A full store of bonds, and one note opened on top of it.
+  localStorage.setItem(LEARNED_KEY, JSON.stringify({ bonds: Array.from({ length: 300 }, (_, i) => [`q${i % 40}`, `q${i + 50}`, 0.3, NOW.getTime()]), hidden: [] }));
+  noteOpened('q1', NOW.getTime());
+  const opened = time(() => noteOpened('q2', NOW.getTime() + 1000));
+  const data = { ...seed(), notes: more };
+  const asked = time(() => searchAll(data, `nag-${roots[1]} yung ${roots[2]}`, NOW));
+  console.log(`10,000 notes: first count ${first.toFixed(0)} ms, one more ${one.toFixed(1)} ms, alike ${alike.toFixed(1)} ms, topics from 250 ${groups.toFixed(0)} ms, one opened ${opened.toFixed(1)} ms, first search ${asked.toFixed(0)} ms`);
   expect(first).toBeLessThan(4000);
   expect(one).toBeLessThan(200);
   expect(alike).toBeLessThan(200);
   expect(groups).toBeLessThan(2000);
+  expect(opened).toBeLessThan(50);
+  expect(asked).toBeLessThan(2000);
+});
+
+describe('not related', () => {
+  const apart = (data: AppData, a: string, b: string) => apply(data, { type: 'link.dismiss', noteId: a, to: `note:${b}`, why: 'test' });
+
+  it('holds from both sides, for the words two notes share and for a suggested topic', () => {
+    const data = apart(having(...BEAMS.slice(0, 2), ...REST), 'n0', 'n1');
+    expect([...toldApart(data, 'n0'), ...toldApart(data, 'n1')]).toEqual(['n1', 'n0']);
+    expect(suggestionsFor(data, data.notes[0]!)).toEqual([]);
+    expect(suggestionsFor(data, data.notes[1]!)).toEqual([]);
+  });
+
+  it('is never undone by a topic that would put the two together again', () => {
+    const plain = having(...BEAMS, ...REST);
+    expect(possibleTopics(plain)[0]!.noteIds).toContain('n1');
+    const data = apart(plain, 'n1', 'n0');
+    for (const topic of possibleTopics(data)) expect(topic.noteIds.includes('n0') && topic.noteIds.includes('n1')).toBe(false);
+  });
+});
+
+describe('Taglish notes', () => {
+  it('that say the same are suggested to each other, however short', () => {
+    const data = having('nag-deploy na ako ng worker sa CF', 'deploy worker', ...REST);
+    expect(suggestionsFor(data, data.notes[0]!).map((s) => s.to)).toEqual(['note:n1']);
+    expect(suggestionsFor(data, data.notes[1]!).map((s) => s.to)).toEqual(['note:n0']);
+  });
+});
+
+describe('a decision that stands', () => {
+  const two = () => having('the first made-up note', 'the second of them');
+  const decide = (data: AppData, type: 'link.accept' | 'link.dismiss', noteId: string, other: string) => run(data, { type, noteId, to: `note:${other}`, why: 'x' });
+
+  it('is never written over by the opposite one, from either note, and Undo puts back what was there', () => {
+    for (const [first, second] of [['link.accept', 'link.dismiss'], ['link.dismiss', 'link.accept']] as const) {
+      const made = decide(two(), first, 'n0', 'n1');
+      if (!made.ok) throw new Error(made.error.message);
+      for (const [a, b] of [['n0', 'n1'], ['n1', 'n0']] as const) {
+        const stale = decide(made.data, second, a, b);
+        expect(stale.ok).toBe(false);
+        expect(!stale.ok && stale.error.message).toMatch(/already linked|not related/);
+      }
+      expect(apply(made.data, { type: 'link.undo', linkId: made.id! }).noteLinks).toEqual([]);
+    }
+  });
+
+  it('is not made twice either, so that Undo never removes an earlier one', () => {
+    const made = decide(two(), 'link.accept', 'n0', 'n1');
+    if (!made.ok) throw new Error(made.error.message);
+    expect(decide(made.data, 'link.accept', 'n1', 'n0')).toMatchObject({ ok: false, error: { code: 'done' } });
+  });
+});
+
+describe('what is shown on a busy note', () => {
+  const at = NOW.getTime();
+
+  it('is still its strongest few, with twenty partners', () => {
+    for (let day = 0; day < 2; day += 1) {
+      for (let i = 0; i < 20; i += 1) {
+        const when = at + day * DAY + i * 45 * 60_000;
+        noteOpened('hub', when);
+        noteOpened(`n${i}`, when + 1000);
+      }
+    }
+    const shown = openedWith('hub', at + 3 * DAY);
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    expect(shown[0]).toBe('n19');
+  });
+
+  it('is not raised again when the clock is set back, nor tied to a sitting from later', () => {
+    noteOpened('a', at + 2 * DAY);
+    noteOpened('b', at + 2 * DAY + 1000);
+    noteOpened('a', at);
+    noteOpened('b', at + 1000);
+    const [bond] = (JSON.parse(localStorage.getItem(LEARNED_KEY)!) as { bonds: [string, string, number, number][] }).bonds;
+    expect(bond![2]).toBeCloseTo(0.15);
+    expect(bond![3]).toBe(at + 2 * DAY + 1000);
+  });
+
+  it('is trimmed the same whichever order the sitting was in', () => {
+    const full = () => Array.from({ length: 8 }, (_, i) => ['x', `n${i}`, 0.5, at]).concat(Array.from({ length: 8 }, (_, i) => ['y', `n${i}`, 0.5, at]));
+    const after = (order: string[]) => {
+      forgetLearned();
+      localStorage.setItem(LEARNED_KEY, JSON.stringify({ bonds: full(), hidden: [] }));
+      order.forEach((id, i) => noteOpened(id, at + 1000 + i));
+      noteOpened('z', at + 2000);
+      const { bonds } = JSON.parse(localStorage.getItem(LEARNED_KEY)!) as { bonds: [string, string, number, number][] };
+      return bonds.filter(([a, b]) => b.startsWith('n') && a !== 'z').map(([a, b, w]) => `${a}${b}:${w.toFixed(4)}`).sort();
+    };
+    expect(after(['x', 'y'])).toEqual(after(['y', 'x']));
+  });
+});
+
+describe('names and reasons', () => {
+  it('finds a person called Kay or Pa where the name is written as one', () => {
+    const data = having('Ask Kay about the permit', 'kay Ben ang susi', 'Lunch with Pa on Sunday', 'kumain pa ako', 'Kay Ben ang susi');
+    const named: AppData = { ...data, people: [{ id: 'p1', type: 'person', tags: ['person'], name: 'Kay', groups: [], private: false, ring: 'friend', facts: [] }, { id: 'p2', type: 'person', tags: ['person'], name: 'Pa', groups: [], private: false, ring: 'friend', facts: [] }] as AppData['people'] };
+    const who = (i: number) => suggestionsFor(named, named.notes[i]!).map((s) => s.title).filter((t) => t === 'Kay' || t === 'Pa');
+    expect([who(0), who(1), who(2), who(3), who(4)]).toEqual([['Kay'], [], ['Pa'], [], []]);
+  });
+
+  it('show each word as it was written, not its stem', () => {
+    const data = having('nagdeploy ng worker sa staging cluster', 'nagdeploy ng worker sa staging server', ...REST);
+    expect(suggestionsFor(data, data.notes[0]!)[0]!.why).toContain('nagdeploy');
+  });
 });

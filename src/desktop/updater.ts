@@ -1,8 +1,7 @@
-// Prompt-before-download Tauri v2 updater controller.
-// Checks silently on launch/reconnect with Bearer auth from Windows Credential Manager,
-// downloads only when the owner clicks "Download & Install", and recovers cleanly from 410 Gone.
+// Prompt-before-download updater. Checks silently on launch and reconnect, downloads only when the owner presses
+// "Install…" and says yes in Windows' own box, and recovers from 410 Gone. Rust does the work and keeps the token.
 
-import { authGetToken, invokeDesktop, isDesktopRuntime } from './runtime';
+import { invokeDesktop, isDesktopRuntime } from './runtime';
 
 export interface UpdateDownloadEvent {
   event: 'Started' | 'Progress' | 'Finished';
@@ -29,44 +28,26 @@ export interface UpdaterState {
   errorMessage: string | null;
 }
 
-export type CheckForUpdateFn = (options: { headers: Record<string, string> }) => Promise<UpdateHandle | null>;
+export type CheckForUpdateFn = () => Promise<UpdateHandle | null>;
 
-interface RawTauriUpdateMetadata {
-  rid: number;
-  currentVersion: string;
-  version: string;
-  date?: string;
-  body?: string;
-}
-
-async function defaultCheckForUpdate(options: { headers: Record<string, string> }): Promise<UpdateHandle | null> {
+async function defaultCheckForUpdate(): Promise<UpdateHandle | null> {
   if (!isDesktopRuntime()) return null;
-  const meta = await invokeDesktop<RawTauriUpdateMetadata | null>('plugin:updater|check', {
-    headers: options.headers,
-  });
-  if (!meta) return null;
+  const found = await invokeDesktop<{ version: string; body: string | null } | null>('update_check');
+  if (!found) return null;
 
   return {
-    version: meta.version,
-    currentVersion: meta.currentVersion,
-    date: meta.date,
-    body: meta.body,
+    version: found.version,
+    body: found.body ?? undefined,
     async downloadAndInstall(onEvent) {
-      let channelId: number | undefined;
-      if (onEvent && window.__TAURI_INTERNALS__?.transformCallback) {
-        channelId = window.__TAURI_INTERNALS__.transformCallback((payload) => {
-          onEvent(payload as UpdateDownloadEvent);
-        });
-      }
-      await invokeDesktop<void>('plugin:updater|download_and_install', {
-        rid: meta.rid,
-        headers: options.headers,
-        ...(channelId !== undefined ? { onEvent: `__CHANNEL__:${channelId}` } : {}),
+      // A Tauri channel: each message arrives wrapped, with its place in the order.
+      const id = window.__TAURI_INTERNALS__?.transformCallback?.((raw) => {
+        const { message } = raw as { message?: UpdateDownloadEvent };
+        if (message) onEvent?.(message);
       });
+      // The version shown: Rust installs no other.
+      await invokeDesktop<void>('update_install', { version: found.version, onEvent: `__CHANNEL__:${id}` });
     },
-    async close() {
-      await invokeDesktop<void>('plugin:resources|close', { rid: meta.rid }).catch(() => undefined);
-    },
+    async close() {},
   };
 }
 
@@ -76,13 +57,11 @@ function isSupersededError(error: unknown): boolean {
 }
 
 export interface UpdaterControllerOptions {
-  getToken?: () => Promise<string | null>;
   checkForUpdate?: CheckForUpdateFn;
   isOnline?: () => boolean;
 }
 
 export function createDesktopUpdater(options: UpdaterControllerOptions = {}) {
-  const getToken = options.getToken ?? authGetToken;
   const checkForUpdate = options.checkForUpdate ?? defaultCheckForUpdate;
   const isOnline = options.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine));
 
@@ -111,11 +90,9 @@ export function createDesktopUpdater(options: UpdaterControllerOptions = {}) {
 
   async function checkSilently(force = false): Promise<UpdaterState> {
     if (!isOnline()) return state;
-    const token = await getToken();
-    if (!token) return state;
 
     try {
-      const next = await checkForUpdate({ headers: { Authorization: `Bearer ${token}` } });
+      const next = await checkForUpdate();
       if (!next) {
         await releaseHandle();
         emit({ status: 'idle', version: null, notes: null, progressPercent: null, errorMessage: null });
@@ -147,19 +124,17 @@ export function createDesktopUpdater(options: UpdaterControllerOptions = {}) {
     emit({ status: 'idle', version: null, notes: null, progressPercent: null, errorMessage: null });
   }
 
+  let asking = false;
+
   async function downloadAndInstall(): Promise<void> {
     const handle = activeHandle;
-    if (!handle) return;
+    if (!handle || asking) return;
+    asking = true;
 
     let totalBytes = 0;
     let downloadedBytes = 0;
-    emit({
-      status: 'downloading',
-      version: handle.version,
-      notes: handle.body ?? null,
-      progressPercent: 0,
-      errorMessage: null,
-    });
+    // Rust asks first, in Windows' own box: nothing shows as downloading until it has begun.
+    const offered = state;
 
     try {
       await handle.downloadAndInstall((event) => {
@@ -177,6 +152,10 @@ export function createDesktopUpdater(options: UpdaterControllerOptions = {}) {
       });
       emit({ ...state, status: 'installing', progressPercent: 100 });
     } catch (error) {
+      if (String(error).includes('CANCELLED')) {
+        emit(offered);
+        return;
+      }
       if (isSupersededError(error)) {
         // Release was superseded (410 Gone): close stale handle and re-check automatically.
         deferredVersion = null;
@@ -189,8 +168,10 @@ export function createDesktopUpdater(options: UpdaterControllerOptions = {}) {
         version: handle.version,
         notes: handle.body ?? null,
         progressPercent: null,
-        errorMessage: error instanceof Error ? error.message : 'Update download failed.',
+        errorMessage: error instanceof Error ? error.message : typeof error === 'string' && error ? error : 'Update download failed.',
       });
+    } finally {
+      asking = false;
     }
   }
 

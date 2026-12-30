@@ -59,7 +59,11 @@ function serviceWorker(): Plugin {
   };
 }
 
+// Set by the Tauri CLI while it builds the desktop app, and empty for the web.
+const desktopVersion = process.env.TAURI_ENV_PLATFORM ? (JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as { version: string }).version : '';
+
 export default defineConfig({
+  define: { 'import.meta.env.DESKTOP_VERSION': JSON.stringify(desktopVersion) },
   plugins: [react(), tailwindcss(), serviceWorker()],
   resolve: { alias: { 'three/webgpu': resolve('src/regions/network/no-webgpu.ts') } },
   // The sign-in page is a page of its own: the Worker serves it, and the files it names, to someone not signed in.

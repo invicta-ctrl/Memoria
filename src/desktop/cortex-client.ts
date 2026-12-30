@@ -1,5 +1,6 @@
-// Typed Astral Cortex v1.2.0 Desktop IPC client over Tauri stdio child-process bridge.
-// Conforms verbatim to D:\Documents\Projects\Astral\contracts\schemas\ipc.schema.json (v1.2.0 FROZEN).
+// Typed Astral Cortex Desktop IPC client over Tauri stdio child-process bridge.
+// Follows the IPC commands of the Cortex contract 1.2.0: newline-delimited JSON-RPC 2.0 over stdio. What 1.2.1 adds
+// (subscribe_synapses, synapse_fired) is not used: see docs/DESKTOP.md.
 // Zero open localhost TCP ports; owner-only proposal_approve / proposal_reject.
 
 import { invokeDesktop } from './runtime';
@@ -119,7 +120,8 @@ export interface KillSwitchState {
 export interface CortexStatus {
   available: boolean;
   running: boolean;
-  cliPath: string | null;
+  /** The program's file name, without its folder. */
+  cliName: string | null;
   reason?: string | null;
 }
 
@@ -139,7 +141,8 @@ export interface JsonRpcResponse<T = unknown> {
 
 export interface CortexTransport {
   status(): Promise<CortexStatus>;
-  setCliPath(path: string): Promise<CortexStatus>;
+  /** Opens Windows' own file dialog. The page cannot name a program. */
+  chooseCli(): Promise<CortexStatus>;
   send<T = unknown>(request: JsonRpcRequest): Promise<JsonRpcResponse<T>>;
 }
 
@@ -185,9 +188,13 @@ export function assertSpineSnapshotResponse(value: unknown): SpineSnapshotRespon
 
 const defaultTransport: CortexTransport = {
   status: () => invokeDesktop<CortexStatus>('cortex_status'),
-  setCliPath: (path) => invokeDesktop<CortexStatus>('cortex_set_cli_path', { path }),
-  send: <T>(request: JsonRpcRequest) => invokeDesktop<JsonRpcResponse<T>>('cortex_request', { request }),
+  chooseCli: () => invokeDesktop<CortexStatus>('cortex_choose_cli'),
+  send: <T>({ id, method, params }: JsonRpcRequest) =>
+    // What changes Cortex goes the way on which the person is asked in Windows' own box; Rust refuses it on the other.
+    invokeDesktop<JsonRpcResponse<T>>(DECIDED.has(method) ? 'cortex_decide' : 'cortex_request', { id, method, params }),
 };
+
+const DECIDED = new Set<CortexIpcCommand>(['proposal_approve', 'proposal_reject', 'toggle_reading_off']);
 
 let seq = 0;
 const nextRequestId = () => `mem_${Date.now().toString(36)}_${(++seq).toString(36)}`;
@@ -204,12 +211,15 @@ export function createCortexClient(transport: CortexTransport = defaultTransport
     if (resp.error) {
       throw new Error(`Cortex IPC error (${resp.error.code}): ${resp.error.message}`);
     }
+    // Fail closed: a refusal such as READING_OFF may come as the result itself.
+    const refused = (resp.result as { error?: unknown } | undefined)?.error;
+    if (typeof refused === 'string') throw new Error(`Cortex refused: ${refused}`);
     return resp.result as T;
   }
 
   return {
     status: () => transport.status(),
-    setCliPath: (path: string) => transport.setCliPath(path),
+    chooseCli: () => transport.chooseCli(),
 
     /** Owner-only Desktop IPC approval of a staged Cortex Proposal. */
     proposalApprove(payload: ProposalApprovePayload): Promise<ProposalDecisionResult> {

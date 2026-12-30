@@ -53,11 +53,12 @@ export default function Replaced({ copies, onChanged, onRestore }: { copies: Kep
       onChanged();
     }, 'Kept again.', 'That could not be undone. Try again.');
 
-  const putBack = (change: Change) =>
-    void tried(async () => {
-      const result = await change.putBack!();
-      if (!result.ok) throw new Error(result.error.message);
-    }, 'Put back as a new change.', 'That could not be put back. Copy its text instead.');
+  const putBack = async (change: Change) => {
+    setSaid('');
+    const result = await change.putBack!().catch(() => null);
+    // Why it failed is said: it may be that what stood before is gone.
+    setSaid(result?.ok ? 'Put back as a new change.' : `${result?.error.message ?? 'That could not be put back.'} Copy its text instead.`);
+  };
 
   return (
     <div className="core-hub-panel">
@@ -78,10 +79,11 @@ export default function Replaced({ copies, onChanged, onRestore }: { copies: Kep
                     <div key={i}>
                       <p className="core-hub-text">{change.name}</p>
                       <pre tabIndex={0}>{change.text.slice(0, SHOWN)}</pre>
-                      {change.putBack && <Button onClick={() => putBack(change)}>Put it back</Button>}
+                      {change.putBack && <Button onClick={() => void putBack(change)}>{change.label ?? 'Put it back'}</Button>}
                     </div>
                   ))
                 ) : <pre tabIndex={0}>{item.text.slice(0, SHOWN)}</pre>}
+                {(item.restore || item.unreadable !== undefined) && <p className="core-hub-text">A saved file is not locked: anyone who gets it can read it.</p>}
                 <div className="core-hub-actions">
                   <Button onClick={() => void tried(() => navigator.clipboard.writeText(item.text), 'Copied.', 'The text could not be copied.')}>Copy text</Button>
                   {item.restore && <Button onClick={() => onRestore(item.restore!)}>Restore this copy…</Button>}

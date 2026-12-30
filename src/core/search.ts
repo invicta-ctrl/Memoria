@@ -4,6 +4,7 @@ import { addDays, dayKey, daysBetween, fromDayKey, isDayKey, weekday, weekStart 
 import { lead } from './notes';
 import { fold, ORIGINS, originOf, type Origin } from './recall';
 import { href } from './router';
+import { GLUE, stem } from './text';
 import type { AppData, IsoDateTime, Note } from './types';
 
 export type FoundKind = 'note' | 'task' | 'person' | 'workout';
@@ -23,6 +24,8 @@ export interface Found {
 
 export interface Asked {
   words: string[];
+  /** Words that hold a sentence together: they count a little and are never required. */
+  small?: string[];
   /** From and up to, but not including. */
   from?: Date;
   to?: Date;
@@ -36,9 +39,7 @@ const MONTH = MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join('|');
 
 /** Words that say how a question is put and not what it is about, in English and Tagalog. */
 const FILLER = new Set(
-  ('a about all an and any anything are at been blurted capture captured did do find for from had have i idea ideas in into is it last me mention mentioned my note noted notes of on or out '
-    + 'said say show some something tell that the there thing things think thought thoughts to was we were what when where which who whom why with write wrote you '
-    + 'ang ano ba ko kong mga na ng ni nga po sa si sino yung').split(' '),
+  ('anything blurted capture captured find i idea ideas last mention mentioned note noted notes said say show some something tell thing things think thought thoughts whom write wrote kong mga sino').split(' '),
 );
 
 const start = (day: string, hour = 0) => {
@@ -67,10 +68,13 @@ function readTime(query: string, now: Date): { from: Date; to: Date; when: strin
     [/\b(\d{4}-\d{2}-\d{2})\b/, (m) => (isDayKey(m[1]!) ? days(m[1]!, 1) : null)],
     [new RegExp(`\\b(${MONTH})\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b|\\b(\\d{1,2})(?:st|nd|rd|th)? (${MONTH})\\b`), (m) => {
       const month = MONTHS.findIndex((name) => name.startsWith((m[1] ?? m[4])!.slice(0, 3)));
-      const on = (year: number) => dayKey(new Date(year, month, Number(m[2] ?? m[3]), 12));
-      // A date without a year is the last one there was.
-      const day = on(now.getFullYear()) <= today ? on(now.getFullYear()) : on(now.getFullYear() - 1);
-      return days(day, 1);
+      // A date without a year is the last one there was: the 29th of February may be years back. A date that no year
+      // has, the 31st of February, is no date.
+      for (let year = now.getFullYear(); year >= now.getFullYear() - 8; year -= 1) {
+        const date = new Date(year, month, Number(m[2] ?? m[3]), 12);
+        if (date.getMonth() === month && dayKey(date) <= today) return days(dayKey(date), 1);
+      }
+      return null;
     }],
     [new RegExp(`\\b(?:last |on )?(${DAYS.join('|')})\\b`), (m) => {
       const back = (weekday(today) - DAYS.indexOf(m[1]!) + 7) % 7 || 7;
@@ -89,9 +93,11 @@ export function readQuery(query: string, now: Date): Asked {
   const folded = fold(query).replace(/[’']s\b/g, '').replace(/[?!"“”(),;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   const time = readTime(folded, now);
   const rest = (time ? folded.replace(time.when, ' ') : folded).split(' ').map((w) => w.replace(/^[.'’[\]]+|[.'’[\]]+$/g, '')).filter(Boolean);
-  const words = rest.filter((w) => !FILLER.has(w));
+  const words = rest.filter((w) => !FILLER.has(w) && !GLUE.has(w));
   // A search for only such words, "what if" for one, still means them.
-  return { words: words.length || time ? words : rest, ...(time ?? {}) };
+  const only = !words.length && !time;
+  const small = only || !words.length ? [] : rest.filter((w) => GLUE.has(w));
+  return { words: only ? rest : words, ...(small.length ? { small } : {}), ...(time ?? {}) };
 }
 
 /** Folded texts of a record, kept while the record itself is. */
@@ -193,16 +199,34 @@ const LINE = 140;
 
 /** The line that holds the first of these words, cut around it when it is long. */
 export function lineWith(text: string, words: string[]): string {
-  const plain = fold(text);
-  const at = Math.min(...words.map((w) => plain.indexOf(w)).filter((i) => i >= 0), text.length);
-  // Folding keeps the length for all but a few rare letters, and then the line is only cut elsewhere.
-  const first = at === text.length ? 0 : text.lastIndexOf('\n', at - 1) + 1;
-  const last = text.indexOf('\n', at === text.length ? 0 : at);
-  const line = text.slice(first, last < 0 ? undefined : last).trim();
+  // Line by line: folding can change a text's length, so a place in the folded text is not one in the text.
+  const lines = text.split('\n');
+  let line = lines[0]!;
+  let at = 0;
+  let length = 0;
+  for (const one of lines) {
+    const plain = fold(one.trim());
+    const found = words.map((w) => plain.indexOf(w)).filter((i) => i >= 0);
+    if (!found.length) continue;
+    line = one.trim();
+    at = Math.min(...found);
+    length = Math.max(...words.filter((w) => plain.indexOf(w) === at).map((w) => w.length));
+    break;
+  }
+  line = line.trim();
   if (line.length <= LINE) return line;
-  const from = Math.max(0, Math.min((at === text.length ? 0 : at - first) - 50, line.length - LINE));
-  const cut = from ? line.indexOf(' ', from) + 1 : 0;
-  return `${cut ? '…' : ''}${line.slice(cut, cut + LINE).replace(/\s\S*$/, '')}…`;
+  // Where that is in the line as written.
+  let written = 0;
+  for (let plain = 0; written < line.length && plain < at; written += 1) plain += fold(line[written]!).length;
+  const from = Math.max(0, Math.min(written - 50, line.length - LINE));
+  // On a word where one starts before the match. A long link, or Chinese or Thai, has none: cut where the match asks.
+  const space = from ? line.indexOf(' ', from) : -1;
+  const cut = space >= 0 && space < written ? space + 1 : from;
+  let shown = line.slice(cut, cut + LINE);
+  // The part of a word left at the end goes, unless the match is in it.
+  const end = shown.search(/\s\S*$/);
+  if (end >= written - cut + length) shown = shown.slice(0, end);
+  return `${cut ? '…' : ''}${shown}…`;
 }
 
 export interface Results {
@@ -217,47 +241,61 @@ export interface Results {
 
 export function searchAll(data: AppData, query: string, now: Date, limit = 40): Results {
   const asked = readQuery(query, now);
-  const { words, from, to, when } = asked;
+  const { words, small = [], from, to, when } = asked;
   const none = { found: [], total: 0, words, close: false };
   if (!words.length && !from) return none;
 
   const all = [...entries(data)].filter(({ found: { at } }) => !from || (at !== undefined && new Date(at) >= from && new Date(at) < to!));
   const textsOf = (entry: Entry) => folded(entry.record, () => entry.texts.map((t) => t.text()));
-  const missing = words.filter((word) => !all.some((entry) => textsOf(entry).some((text) => quality(text, word) > 0)));
+  // The word a Tagalog verb was made from also finds it, where it stands as a whole word and after every exact match.
+  const roots = new Map(words.flatMap((word) => (stem(word) === word ? [] : [[word, stem(word)] as const])));
+  const found_as = (text: string, word: string) => quality(text, word) > 0 || (roots.has(word) && quality(text, roots.get(word)!) === 3);
+  const missing = words.filter((word) => !all.some((entry) => textsOf(entry).some((text) => found_as(text, word))));
   const spelled = new Map(missing.map((word) => [word, spelledLike(word, (function* () { for (const entry of all) yield* textsOf(entry); })())]));
 
   const scored = all.flatMap((entry) => {
     const texts = textsOf(entry);
     let score = 0;
     let hits = 0;
+    let exact = 0;
     const lines = texts.map(() => 0);
     for (const word of words) {
       let best = 0;
+      let asWritten = false;
       texts.forEach((text, index) => {
         const { weight } = entry.texts[index]!;
         const like = spelled.get(word)?.length ? Math.max(...spelled.get(word)!.map((w) => quality(text, w))) * 0.6 : 0;
-        const gain = Math.max(quality(text, word), like) * weight;
+        const own = quality(text, word);
+        if (own > 0) asWritten = true;
+        const root = !own && roots.has(word) && quality(text, roots.get(word)!) === 3 ? 1.5 : 0;
+        const gain = Math.max(own, like, root) * weight;
         best = Math.max(best, gain);
         lines[index]! += gain;
       });
       if (best > 0) hits += 1;
+      if (asWritten) exact += 1;
       score += best;
+    }
+    for (const word of small) {
+      const gains = texts.map((text, index) => (quality(text, word) === 3 ? 0.6 * entry.texts[index]!.weight : 0));
+      gains.forEach((gain, index) => (lines[index]! += gain / 10));
+      score += Math.max(0, ...gains);
     }
     // The text to show is the one that holds most of what was asked.
     const index = lines.reduce((top, gain, i) => (entry.texts[i]!.line && gain > (lines[top] ?? 0) ? i : top), -1);
     const { at } = entry.found;
     // Between equal matches the newer comes first. It never outweighs a better match.
     const age = at ? Math.max(0, daysBetween(dayKey(new Date(at)), dayKey(now))) : 365;
-    return [{ entry, hits, index, score: score + 0.5 / (1 + age / 30) }];
+    return [{ entry, hits, exact, index, score: score + 0.5 / (1 + age / 30) }];
   });
 
   const whole = scored.filter((s) => s.hits === words.length);
   // Nothing has every word: show what has most of them, and say so.
   const most = Math.max(0, ...scored.map((s) => s.hits));
   const matches = whole.length ? whole : most * 2 >= words.length && most > 0 ? scored.filter((s) => s.hits === most) : [];
-  matches.sort((a, b) => (words.length ? b.score - a.score : 0) || (b.entry.found.at ?? '').localeCompare(a.entry.found.at ?? ''));
+  matches.sort((a, b) => (words.length ? b.exact - a.exact || b.score - a.score : 0) || (b.entry.found.at ?? '').localeCompare(a.entry.found.at ?? ''));
 
-  const marked = [...words, ...[...spelled.values()].flat()];
+  const marked = [...words, ...roots.values(), ...[...spelled.values()].flat()];
   const found = matches.slice(0, limit).map(({ entry, index }): Found => {
     const at = index >= 0 ? entry.texts[index]! : entry.texts[0]!;
     const isNote = entry.found.kind === 'note';

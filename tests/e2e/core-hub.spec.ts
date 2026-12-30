@@ -97,6 +97,7 @@ test('a saved copy brings everything back, and a restore can be undone', async (
   await expect(sheet.getByText('None saved yet')).toBeVisible();
   const saving = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Save a copy', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Save without a lock' }).click();
   const copy = await saving;
   expect(copy.suggestedFilename()).toMatch(/^memoria-copy-\d{4}-\d{2}-\d{2}\.json$/);
   await expect(sheet.getByText('Copy saved.')).toBeVisible();
@@ -115,6 +116,7 @@ test('a saved copy brings everything back, and a restore can be undone', async (
   await expect(sheet.getByText('Copy restored.')).toBeVisible();
   await expect(read).toBeChecked();
   await sheet.getByRole('button', { name: 'Undo the restore' }).click();
+  await expect(sheet.getByText('What was here before is back. Sync is off on this device, and stays off until you turn it on.', { exact: true })).toBeVisible();
   await expect(read).not.toBeChecked();
 
   await page.reload();

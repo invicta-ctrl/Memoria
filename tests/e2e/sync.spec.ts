@@ -318,6 +318,19 @@ test('6: a restore leaves the other device as it was, and turning sync on brings
   await openCore(a.page);
   // A copy from before anything was written here: restoring it is the one way left to replace what a device holds.
   const copy = JSON.stringify({ version: SCHEMA_VERSION, data: createSeed(new Date()) });
+  // A restore that cannot keep a copy of what is here changes nothing, sync included.
+  await a.page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
+      if (this.name !== 'asides') return add.call(this, value, key);
+      IDBObjectStore.prototype.add = add;
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+  });
+  await core(a.page).getByLabel('Copy to restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(copy) });
+  await core(a.page).getByRole('button', { name: 'Restore this copy' }).click();
+  await expect(core(a.page).getByText('A copy of what is here now could not be kept, so nothing was changed.', { exact: true })).toBeVisible();
+  await expect(toggle(a.page)).toBeChecked();
   await core(a.page).getByLabel('Copy to restore').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(copy) });
   await expect(core(a.page).getByText('Sync turns off on this device, and your other devices keep what they have.', { exact: false })).toBeVisible();
   await core(a.page).getByRole('button', { name: 'Restore this copy' }).click();
@@ -501,6 +514,59 @@ test('10: Core with the sync row fits, is reachable by touch and passes WCAG 2.2
   await a.page.waitForTimeout(300);
   await checkNoOverflow(a.page);
   await checkTapTargets(a.page);
+});
+
+test('10b: a record the server will not take is set aside in plain words, saved as a file and tried again', async () => {
+  const words = 'a made up line the server will not take';
+  // The case before this one leaves Core up.
+  await closeCore(a.page);
+  await a.page.setViewportSize({ width: 390, height: 844 });
+  await a.context.route('**/api/sync', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as SyncRequest;
+    if (body.push?.rows.some((r) => r.c === 'notes' && r.v?.includes(words))) return route.fulfill({ status: 400, contentType: 'application/json', body: '{}' });
+    return route.fallback();
+  });
+  await writeNote(a.page, words);
+  await openCore(a.page);
+  const held = core(a.page).locator('.core-hub-held').filter({ hasText: words.slice(0, 30) });
+  await expect(held).toContainText('The server did not accept it. Tried 1 of 5.');
+  await closeCore(a.page);
+  // Each change brings a round, and each round tries the record once. The rest goes through.
+  for (let round = 2; round <= 5; round += 1) {
+    await writeNote(a.page, `another made up line ${round}`);
+    await sent(a.page);
+    await openCore(a.page);
+    await expect(held).toContainText(round < 5 ? `Tried ${round} of 5.` : 'set aside. Everything else still syncs.');
+    await closeCore(a.page);
+  }
+  await expect.poll(() => notes(b.page), { timeout: 15_000 }).toContain('another made up line 5');
+  expect(await notes(b.page)).not.toContain(words);
+
+  await openCore(a.page);
+  for (const [width, height] of [[320, 640], [1440, 900], [390, 844]] as const) {
+    await a.page.setViewportSize({ width, height });
+    for (const theme of ['light', 'dark'] as const) {
+      await core(a.page).getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true }).click();
+      await expect(a.page.locator('html')).toHaveAttribute('data-theme', theme);
+      await held.scrollIntoViewIfNeeded();
+      await a.page.waitForTimeout(300);
+      await checkNoOverflow(a.page);
+      await checkTapTargets(a.page);
+      await checkAccessibility(a.page);
+    }
+  }
+  await a.page.screenshot({ path: 'test-results/screens/set-aside-iphone.png' });
+  const download = a.page.waitForEvent('download');
+  await held.getByRole('button', { name: /^Save as a file/ }).click();
+  expect(readFileSync(await (await download).path(), 'utf8')).toContain(words);
+  await expect(core(a.page).getByText('Saved as a file.')).toBeVisible();
+
+  await a.context.unroute('**/api/sync');
+  await held.getByRole('button', { name: /^Try again/ }).click();
+  await expect(held).toHaveCount(0);
+  await closeCore(a.page);
+  await expect.poll(() => notes(b.page), { timeout: 15_000 }).toContain(words);
+  expected(a, /status of 400/);
 });
 
 test('11: a second device signs in by emailed code and gets the shared data, and the PC counts as ready', async ({ browser, playwright }) => {
