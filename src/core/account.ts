@@ -1,6 +1,6 @@
 // The owner's sign-in. Like unsent words (drafts.ts) it is not app data, so it does not go through DataAdapter; screens
 // call these functions and never the network. The password itself never leaves the device: only a slow hash of it does.
-import type { AccountState, CodeSent, CodeUse, DeviceInfo, Ticket } from './account-api';
+import type { AccountState, CodeSent, CodeUse, DeviceInfo, HubInfo, Ticket } from './account-api';
 import type { Profile } from './profile';
 import { mark } from './signed-out';
 
@@ -34,6 +34,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<An
 }
 
 export const getAccount = () => call<AccountState>('GET', '/api/account');
+export const getHubs = () => call<{ hubs: HubInfo[] }>('GET', '/api/hubs');
+export const makePairCode = () => call<{ code: string; expiresAt: number }>('POST', '/api/hubs');
+export const removeHub = (id: string) => call<object>('DELETE', `/api/hubs/${id}`);
 export const getProfile = () => call<{ profile: Profile | null; confirmed: boolean }>('GET', '/api/profile');
 export const saveProfile = (profile: Profile, confirmed: boolean) => call<object>('PUT', '/api/profile', { profile, confirmed });
 

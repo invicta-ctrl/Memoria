@@ -1,7 +1,7 @@
 // The first-time setup, signing in and out, and the lock, on a server that starts without an owner. In order, on one page.
 import { MOCK_CODE } from '../../src/core/account-api';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, homeHeading, test } from './support';
-import type { Page } from '@playwright/test';
+import { request as api, type Page } from '@playwright/test';
 
 const PASSPHRASE = 'made up words for a test';
 const EMAIL = 'tester@example.com';
@@ -26,6 +26,81 @@ async function look(page: Page) {
     await page.emulateMedia({ colorScheme: scheme });
     await checkAccessibility(page);
   }
+}
+
+/**
+ * The brain app on the PC, speaking docs/sync/hub.md to the real Worker with no cookie and no Origin: it pairs with a
+ * code the signed-in owner made, reaches knowledge and nothing else, makes the PC ready by its heartbeat, and no
+ * longer counts once removed.
+ */
+async function hubRound(owner: Page) {
+  const base = new URL(owner.url()).origin;
+  const hub = await api.newContext({ baseURL: base });
+  const make = () => owner.evaluate(async () => (await fetch('/api/hubs', { method: 'POST' })).json() as Promise<{ code: string; expiresAt: number }>);
+  const listed = () => owner.evaluate(async () => (await (await fetch('/api/hubs')).json() as { hubs: { id: string; name: string; lastSeenAt: number | null }[] }).hubs);
+  const ready = async () => ((await (await hub.get('/api/account')).json()) as { pcReady: boolean }).pcReady;
+  const pairing = (code: string, headers: Record<string, string> = { 'X-Memoria-Client': 'hub' }) => hub.post('/api/session', { headers, data: { pair: code, name: 'Made-up Brain' } });
+  expect(await ready()).toBe(false);
+
+  const { code, expiresAt } = await make();
+  expect(code).toMatch(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+  expect(expiresAt - Date.now()).toBeLessThanOrEqual(10 * 60_000);
+  // Not from a web page, whatever it says it is.
+  expect((await pairing(code, { Origin: base, 'X-Memoria-Client': 'hub' })).status()).toBe(403);
+  expect((await pairing(code, {})).status()).toBe(403);
+  expect((await pairing('2222-2222-2222')).status()).toBe(401);
+  const paired = await pairing(code.toLowerCase().replaceAll('-', ''));
+  expect(paired.status(), await paired.text()).toBe(200);
+  expect(paired.headers()['set-cookie']).toBeUndefined();
+  const { token, id } = (await paired.json()) as { token: string; id: string };
+  expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect((await pairing(code)).status()).toBe(401);
+  expect(await listed()).toEqual([expect.objectContaining({ id, name: 'Made-up Brain', lastSeenAt: null })]);
+  expect(JSON.stringify(await listed())).not.toContain(token);
+
+  const as = { Authorization: `Bearer ${token}`, 'X-Memoria-Client': 'hub' };
+  const exchange = await hub.post('/api/sync', { headers: as, data: { device: 'made-up-brain-1', epoch: null, since: 0, version: 10, kind: 'pc' } });
+  expect(exchange.status(), await exchange.text()).toBe(200);
+  expect(await exchange.json()).toMatchObject({ state: 'ok', places: { notes: null } });
+  // Nothing else opens to it: not the account, the profile, the telemetry, the live line, the updates or other hubs.
+  for (const [method, path] of [['get', '/api/session'], ['get', '/api/profile'], ['put', '/api/profile'], ['get', '/api/telemetry'], ['get', '/api/sync/live?device=made-up-brain-1'], ['post', '/api/transcribe'], ['get', '/api/hubs'], ['post', '/api/hubs'], ['delete', `/api/hubs/${id}`], ['delete', '/api/session'], ['get', '/api/desktop/status'], ['get', '/api/desktop/update/windows/x86_64/0.1.0']] as const) {
+    expect((await hub[method](path, { headers: as })).status(), `${method} ${path}`).toBe(401);
+  }
+  expect((await hub.post('/api/sync', { headers: { ...as, Origin: 'https://elsewhere.example' }, data: {} })).status()).toBe(403);
+
+  expect(await ready()).toBe(false);
+  for (const data of [{ appVersion: 'latest', cortexReady: true }, { cortexReady: true }]) expect((await hub.post('/api/desktop/heartbeat', { headers: as, data })).status()).toBe(400);
+  // On, but Cortex is not: not ready yet.
+  expect((await hub.post('/api/desktop/heartbeat', { headers: as, data: { appVersion: '0.1.0', cortexReady: false } })).status()).toBe(200);
+  expect(await ready()).toBe(false);
+  const beat = await hub.post('/api/desktop/heartbeat', { headers: as, data: { platform: 'windows', appVersion: '0.1.0', cortexReady: true } });
+  expect(beat.status(), await beat.text()).toBe(200);
+  expect(await beat.json()).toMatchObject({ connected: true, cortexReady: true });
+  expect(await ready()).toBe(true);
+  expect((await listed())[0]!.lastSeenAt).not.toBeNull();
+
+  await owner.evaluate((hubId) => fetch(`/api/hubs/${hubId}`, { method: 'DELETE' }), id);
+  expect(await listed()).toEqual([]);
+  expect(await ready()).toBe(false);
+  expect((await hub.post('/api/sync', { headers: as, data: { device: 'made-up-brain-1', epoch: null, since: 0, version: 10 } })).status()).toBe(401);
+  expect((await hub.post('/api/desktop/heartbeat', { headers: as, data: {} })).status()).toBe(401);
+  await hub.dispose();
+}
+
+/** The owner's side in Core: a code to type into the PC program, the program listed once it pairs, and removed. */
+async function pairInCore(page: Page) {
+  const programs = page.getByRole('region', { name: 'PC programs' });
+  await programs.getByRole('button', { name: 'Pair a PC program' }).click();
+  const code = await programs.getByText(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/).innerText();
+  const hub = await api.newContext({ baseURL: new URL(page.url()).origin });
+  expect((await hub.post('/api/session', { headers: { 'X-Memoria-Client': 'hub' }, data: { pair: code, name: 'Made-up Brain' } })).status()).toBe(200);
+  await hub.dispose();
+  // The list catches up by itself, and the used code goes.
+  await expect(programs.getByText('Made-up Brain')).toBeVisible();
+  await expect(programs.getByText(code)).toHaveCount(0);
+  await look(page);
+  await programs.getByRole('button', { name: 'Remove Made-up Brain' }).click();
+  await expect(programs.getByText('Made-up Brain')).toHaveCount(0);
 }
 
 test('nothing but the sign-in page is served to someone who is not signed in', async ({ request }) => {
@@ -104,6 +179,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(step(phone, 'Set up your PC first')).toBeVisible();
   await expect(phone.getByRole('status').filter({ hasText: 'Now turn on sync on your PC.' })).toBeVisible();
 
+  await hubRound(page);
+
   await next(page, 'Turn on sync');
   await expect(page.getByRole('status').filter({ hasText: 'Sync is done.' })).toBeVisible();
 
@@ -151,6 +228,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   // Signing out locks the saved app too, and reaches the screen that was open after signing in again.
   await page.goto('/#/focus?core');
   await expect(page.getByText(`Signed in as ${EMAIL}.`)).toBeVisible();
+  await pairInCore(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(step(page, 'Welcome to Memoria')).toBeVisible();
   await page.goto('/#/focus');

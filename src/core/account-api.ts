@@ -66,3 +66,12 @@ export const LIMITS = {
 } as const;
 /** The only code of mock mode, which works on this machine alone and never where a Resend key is set. */
 export const MOCK_CODE = '424242';
+
+/** A paired hub, as Core lists it. */
+export interface HubInfo {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** When its last heartbeat came, or null before the first. */
+  lastSeenAt: number | null;
+}

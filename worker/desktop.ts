@@ -51,6 +51,12 @@ export interface DesktopEnv {
 
 export interface DesktopAuth {
   isSignedIn(sessionHash: string): Promise<boolean> | boolean;
+  /** A paired hub's token, which opens the heartbeat and nothing else here. */
+  isHub(tokenHash: string): Promise<boolean> | boolean;
+  /** Notes that a paired hub is on, and whether it says Cortex is ready. */
+  hubSeen(tokenHash: string, cortexReady: boolean): Promise<void> | void;
+  /** Notes that the signed-in PC app is on. */
+  pcSeen(sessionHash: string): Promise<void> | void;
 }
 
 export interface DesktopReleaseManifest {
@@ -82,6 +88,8 @@ const SEMVER_RE =
 
 const MAX_ACTIVATE_BYTES = 64 * 1024;
 const MAX_HEARTBEAT_BYTES = 8 * 1024;
+/** Several times the installer's size. */
+const MAX_INSTALLER_BYTES = 64 * 1024 * 1024;
 const PC_STATUS_KEY = 'desktop-state/pc-status.json';
 const PC_STALE_MS = 5 * 60 * 1000;
 
@@ -254,15 +262,35 @@ async function requireClientAuth(request: Request, auth: DesktopAuth): Promise<b
   return Boolean(await auth.isSignedIn(hash));
 }
 
+/** The body's bytes, or null as soon as there are more than `max`, whatever length was stated or left out. */
+async function readAtMost(request: Request, max: number): Promise<Uint8Array | null> {
+  if (Number(request.headers.get('Content-Length')) > max) return null;
+  const reader = request.body?.getReader();
+  const pieces: Uint8Array[] = [];
+  let length = 0;
+  for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
+    length += part.value.byteLength;
+    if (length > max) {
+      await reader!.cancel();
+      return null;
+    }
+    pieces.push(part.value);
+  }
+  const bytes = new Uint8Array(length);
+  pieces.reduce((at, piece) => {
+    bytes.set(piece, at);
+    return at + piece.byteLength;
+  }, 0);
+  return bytes;
+}
+
 async function readJsonBody(request: Request, maxBytes: number): Promise<Record<string, unknown> | null> {
   const ct = request.headers.get('Content-Type') ?? '';
   if (!ct.toLowerCase().startsWith('application/json')) return null;
-  const lenHeader = request.headers.get('Content-Length');
-  if (lenHeader !== null && Number(lenHeader) > maxBytes) return null;
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > maxBytes) return null;
+  const bytes = await readAtMost(request, maxBytes);
+  if (!bytes) return null;
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
@@ -384,7 +412,8 @@ export async function handleDesktopRequest(
     }
     if (!env.MEMORIA_R2) return errorResponse(503, 'Desktop release storage is not configured.');
 
-    const bytes = await request.arrayBuffer();
+    const bytes = await readAtMost(request, MAX_INSTALLER_BYTES);
+    if (!bytes) return errorResponse(413, 'That installer is too large.');
     if (bytes.byteLength === 0) return errorResponse(400, 'Installer body must not be empty.');
 
     const actualSha = await sha256Hex(bytes);
@@ -484,16 +513,28 @@ export async function handleDesktopRequest(
 
   // 5. POST /api/desktop/heartbeat
   if (request.method === 'POST' && sub === 'heartbeat' && segments.length === 3) {
-    if (!(await requireClientAuth(request, auth))) return errorResponse(401, 'Sign in first.');
+    const token = bearerToken(request);
+    const hash = token ? await sha256Base64Url(token) : null;
+    const hub = hash !== null && (await auth.isHub(hash));
+    if (!hub && !(await requireClientAuth(request, auth))) return errorResponse(401, 'Sign in first.');
     const body = await readJsonBody(request, MAX_HEARTBEAT_BYTES);
     if (!body) return errorResponse(400, 'Invalid JSON body.');
 
     const platform = typeof body.platform === 'string' && body.platform.trim() ? body.platform.trim().slice(0, 32) : 'windows';
-    const appVersion = typeof body.appVersion === 'string' && isValidSemver(body.appVersion) ? body.appVersion : '0.0.0';
-    const cortexReady = Boolean(body.cortexReady);
+    const versioned = typeof body.appVersion === 'string' && isValidSemver(body.appVersion);
+    // A hub is held to docs/sync/hub.md. The PC app's older releases are not turned away.
+    if (hub && !versioned) return errorResponse(400, 'appVersion must be a version, such as 1.2.3.');
+    const appVersion = versioned ? (body.appVersion as string) : '0.0.0';
+    const cortexReady = hub ? body.cortexReady === true : Boolean(body.cortexReady);
     const lastSeenAt = new Date(now()).toISOString();
-
     const record: DesktopPcStatus = { connected: true, platform, appVersion, cortexReady, lastSeenAt };
+    // A hub is counted under its own name, so that removing it takes the count with it. The PC app's status is its own.
+    if (hub) {
+      await auth.hubSeen(hash, cortexReady);
+      return jsonResponse(record);
+    }
+    // Opens the phone's "Set up your PC first", also when this PC has not turned sync on.
+    await auth.pcSeen(hash!);
     if (env.MEMORIA_R2) {
       await env.MEMORIA_R2.put(PC_STATUS_KEY, JSON.stringify(record), {
         httpMetadata: { contentType: 'application/json; charset=utf-8' },
