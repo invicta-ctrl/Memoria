@@ -2,6 +2,7 @@
 // something else. No model and no network, so every match can say why it is there.
 import { searchMind } from './rules';
 import type { AppData, MindNode, Note, TextBlock } from './types';
+import { hasWord, stem } from './text';
 
 /** Where the words were found, best first: the person's note, their added thought, then only in others' or an AI's words. */
 export type Origin = 'own' | 'thought' | 'other' | 'ai' | 'derived';
@@ -29,17 +30,20 @@ export const fold = (text: string) => (/^[\x20-\x7e\n]*$/.test(text) ? text : te
 export function searchNotes(notes: Note[], query: string): NoteHit[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   const hits: Record<Origin, NoteHit[]> = { own: [], thought: [], other: [], ai: [], derived: [] };
+  /** Found only by the word a Tagalog verb was made from, standing whole: these follow every exact match. */
+  const byRoot: NoteHit[] = [];
   for (const note of notes) {
     let text = '';
     for (const origin of ORIGINS) {
       for (const block of note.blocks) if (originOf(block) === origin) text += `
 ${fold(block.text)}`;
-      if (!words.every((word) => text.includes(word))) continue;
-      hits[origin].push({ note, origin });
+      if (words.every((word) => text.includes(word))) hits[origin].push({ note, origin });
+      else if (words.every((word) => text.includes(word) || (stem(word) !== word && hasWord(text, stem(word))))) byRoot.push({ note, origin });
+      else continue;
       break;
     }
   }
-  return ORIGINS.flatMap((origin) => hits[origin]);
+  return [...ORIGINS.flatMap((origin) => hits[origin]), ...byRoot];
 }
 
 /** What a note is filed under by its own words, folded, with the label to show. */

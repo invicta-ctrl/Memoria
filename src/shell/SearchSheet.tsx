@@ -1,8 +1,9 @@
 // One search for everything, from any screen.
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet, TextField } from '../components';
 import { BarbellIcon, CheckSquareIcon, NotePencilIcon, UserIcon, type IconType } from '../components/icons';
 import { useAppData } from '../core/data-context';
+import { flyToDot } from '../core/dots';
 import { noteTitle } from '../core/notes';
 import { lineWith, pieces, searchAll, topMarks, type Found, type FoundKind } from '../core/search';
 import { href } from '../core/router';
@@ -49,6 +50,13 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
   );
   const marks = useMemo(() => (data ? topMarks(data) : []), [data]);
   const left = useRef(false);
+  /** Set when the chosen result was a dot in the view behind, which is then flown to. */
+  const land = useRef<(() => HTMLElement | null) | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    left.current = false;
+    land.current = null;
+  }, [open]);
   const box = useRef<HTMLInputElement>(null);
   const ask = (text: string) => {
     setQuery(text);
@@ -58,8 +66,23 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
   const count = results?.total ?? 0;
   const nothing = !!data && !data.notes.length && !data.focus.tasks.length && data.people.length < 2 && !data.body.sessions.length;
 
+  const choose = (event: MouseEvent) => {
+    const link = (event.target as Element).closest('a');
+    if (!link) return;
+    const to = link.getAttribute('href');
+    const found = (asking ? results?.found : recent)?.find((one) => one.href === to);
+    // A press that opens another tab or window stays a link.
+    const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+    const flight = found && plain ? flyToDot(`${found.kind}:${found.id}`) : null;
+    if (flight) {
+      event.preventDefault();
+      land.current = flight;
+    } else left.current = true;
+    onClose();
+  };
+
   return (
-    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title="Search" returnTo={() => (left.current ? document.getElementById('main') : null)}>
+    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title="Search" returnTo={() => (land.current ? land.current() : left.current ? document.getElementById('main') : null)}>
       <TextField ref={box} data-first-focus label="Search everything" type="search" enterKeyHint="search" autoComplete="off" placeholder="A word, a name, or last night" value={query} onChange={(event) => setQuery(event.target.value)} />
       {!asking && !nothing && (
         <div className="search-chips" role="group" aria-label="Browse">
@@ -69,7 +92,7 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
       <p role="status" className={asking ? 'search-count' : 'visually-hidden'}>
         {!asking ? '' : !count ? 'Nothing found. Try fewer words.' : results?.close ? 'No exact match. These come close.' : `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
-      <div onClick={(event) => { if ((event.target as Element).closest('a')) { left.current = true; onClose(); } }}>
+      <div onClick={choose}>
         {asking
           ? count > 0 && <GroupedList>{results!.found.map((found) => <Row key={`${found.kind}-${found.id}`} found={found} words={results!.words} />)}</GroupedList>
           : recent.length > 0 && <GroupedList header="Recent">{recent.map((found) => <Row key={found.id} found={found} words={[]} />)}</GroupedList>}

@@ -107,6 +107,11 @@ const ROWS: Record<string, string> = {
 
 export const LISTS = Object.keys(ROWS);
 
+const SETTINGS = 'theme:string heatAdjust:boolean heatIndexC:number restSeconds:number proteinTargetG:number';
+const PRIORITY = 'date:string title:string done:boolean';
+const ACCESS = 'read:boolean write:boolean';
+const hasBlocks = ({ blocks }: { blocks: unknown[] }) => blocks.length > 0 && blocks.every((block) => hasFields(block, 'id:string kind:string by:string text:string at:string'));
+
 const hasFields = (row: unknown, fields: string) =>
   isObject(row) &&
   fields.split(' ').every((field) => {
@@ -115,19 +120,37 @@ const hasFields = (row: unknown, fields: string) =>
     return type === 'array' ? Array.isArray(value) : type === 'object' ? isObject(value) : typeof value === type;
   });
 
+/** Whether one shared row can be used, by the same rules as the whole of the data below. */
+export function fitsRow(c: string, v: string): boolean {
+  let row: unknown;
+  try {
+    row = JSON.parse(v);
+  } catch {
+    return false;
+  }
+  if (c === 'settings') return hasFields(row, SETTINGS);
+  if (c === 'priority') return row === null || hasFields(row, PRIORITY);
+  if (c === 'core.access') return hasFields(row, ACCESS);
+  const fields = ROWS[c];
+  // A list this app does not know is not read at all, so nothing in it can spoil anything.
+  if (!fields) return true;
+  if (!hasFields(row, fields)) return false;
+  return c !== 'notes' || hasBlocks(row as { blocks: unknown[] });
+}
+
 /** A shape check, enough to keep a damaged or foreign value away from the UI. */
 export function isAppData(value: unknown): value is AppData {
   if (!isObject(value)) return false;
   const at = (path: string) => path.split('.').reduce<unknown>((object, key) => (isObject(object) ? object[key] : undefined), value);
   return (
-    hasFields(value.settings, 'theme:string heatAdjust:boolean heatIndexC:number restSeconds:number proteinTargetG:number') &&
-    (value.priority === null || hasFields(value.priority, 'date:string title:string done:boolean')) &&
-    hasFields(at('core.access'), 'read:boolean write:boolean') &&
+    hasFields(value.settings, SETTINGS) &&
+    (value.priority === null || hasFields(value.priority, PRIORITY)) &&
+    hasFields(at('core.access'), ACCESS) &&
     Object.entries(ROWS).every(([path, fields]) => {
       const list = at(path);
       return Array.isArray(list) && list.every((row) => hasFields(row, fields));
     }) &&
-    (value.notes as { blocks: unknown[] }[]).every(({ blocks }) => blocks.length > 0 && blocks.every((block) => hasFields(block, 'id:string kind:string by:string text:string at:string')))
+    (value.notes as { blocks: unknown[] }[]).every(hasBlocks)
   );
 }
 
@@ -342,25 +365,39 @@ export class DeviceAdapter implements DataAdapter {
       if (!this.saved || this.unsaved.length) return null;
       const { layout, meta: { rev }, sync } = this.saved;
       const [data, resets] = [this.state!.data, this.resets];
-      if (sync) return { data, layout: layout!, base: sync.stale ? null : this.merge.lay(layout!, sync.undo), record: sync, rev, device: sync.device, resets };
+      if (sync) return { data, layout: layout!, base: this.merge.stale(sync) ? null : this.merge.lay(layout!, sync.undo), record: sync, rev, device: sync.device, resets };
       // Until it is taken, a join is made from the same data, however often it has to be tried.
       if (this.joining?.upto !== rev) this.joining = { data, layout: layout!, rev, upto: rev, ran: [], device: crypto.randomUUID() };
       const join = this.joining;
       return { data: join.data, layout: join.layout, base: null, record: null, rev: join.rev, device: join.device, resets };
     }),
-    confirm: ({ device, seq, epoch, since, base, paused }) => this.run(async () => {
+    retry: (c, id) => this.run(async () => {
+      await this.current();
+      await this.follow();
+      if (!this.saved?.sync || this.unsaved.length) return;
+      const { layout, meta: { rev }, sync } = this.saved;
+      const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
+      const record: SyncRecord = {
+        ...sync,
+        rev: meta.rev,
+        paused: sync.paused?.map((w) => (w.why && w.c === c && w.id === id ? { ...w, tries: 0 } : w)),
+        unread: sync.unread?.map((u) => (u.c === c && String(u.p) === id ? { ...u, tries: 0 } : u)),
+      };
+      if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
+    }),
+    confirm: ({ device, seq, epoch, since, base, paused, unread }) => this.run(async () => {
       await this.current();
       await this.follow();
       if (!this.saved?.sync || this.saved.sync.device !== device || this.unsaved.length) return;
       const { layout, meta: { rev }, sync } = this.saved;
       const meta = { version: SCHEMA_VERSION, rev: rev + 1 };
       // Another tab may have got further meanwhile. Then only what was taken leaves the outbox.
-      const further = !sync.stale && sync.epoch === epoch && sync.since >= since;
+      const further = !this.merge!.stale(sync) && sync.epoch === epoch && sync.since >= since;
       // What waits for its size is kept even so: a round that had nothing else to send ends where it began.
-      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(paused ? { paused } : {}), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
+      const record = { ...sync, rev: meta.rev, outbox: sync.outbox.filter((w) => w.seq > seq), ...(paused ? { paused } : {}), ...(unread ? { unread } : {}), ...(further ? {} : { epoch, since, stale: false, undo: this.merge!.undoOf(base, layout!) }) };
       if (await this.store.save({ puts: [], gone: [], meta, expected: rev, sync: record })) this.saved = { layout, meta, sync: record };
     }),
-    take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, aside }) => this.run(async () => {
+    take: ({ rev, device, data, base, epoch, since, seq, outbox, paused, unread, aside }) => this.run(async () => {
       await this.current();
       await this.follow();
       const merge = this.merge!;
@@ -375,9 +412,9 @@ export class DeviceAdapter implements DataAdapter {
         if (aside?.reason !== 'joined' || !meanwhile) return false;
         next = merge.caughtUp(this.state!.data, base, meanwhile, seq, paused);
       }
-      const { data: placed, layout } = merge.settle(base, next.data, before!, next.paused);
+      const { data: placed, layout } = merge.settle(base, next.data, before!, next.paused, unread);
       const meta = { version: SCHEMA_VERSION, rev: now + 1 };
-      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, paused: next.paused, undo: merge.undoOf(base, layout) };
+      const record: SyncRecord = { device, epoch, since, rev: meta.rev, seq: next.seq, outbox: next.outbox, paused: next.paused, ...(unread ? { unread } : {}), undo: merge.undoOf(base, layout), ...merge.mark() };
       if (!(await this.store.save({ ...merge.between(before!, layout), meta, expected: now, sync: record, ...(aside ? { aside: this.aside(aside.reason, aside.text) } : {}) }))) return false;
       this.saved = { layout, meta, sync: record };
       this.joining = null;

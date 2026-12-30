@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { autoTier, cortexPoint, isBrain, lensOf, nearest, positions, recordHref, silhouette, tierFor, treemap } from '../../src/regions/mind/logic';
+import { autoTier, cortexPoint, dotShare, isBrain, leastDot, lensOf, nearest, ownLines, positions, recordHref, tierFor, treemap } from '../../src/regions/mind/logic';
+import { brainPlaces } from '../../src/regions/mind/brain';
+import { memoryNodes } from '../../src/core/rules';
 import { mindByPillar } from '../../src/core/rules';
 import { PILLARS } from '../../src/core/types';
 import { seed } from './helpers';
@@ -27,22 +29,40 @@ describe('the quality tier', () => {
 describe('the layouts', () => {
   const { mind } = seed();
 
-  it('place every node, inside the drawn area, and keep it there when others arrive', () => {
+  const records = memoryNodes(mind);
+  const whole = brainPlaces(mind, '2026-03-11');
+
+  it('place every record, inside the drawn area: the whole brain by its place, the areas together', () => {
     for (const layout of ['cortex', 'clusters'] as const) {
-      const places = positions(mind.nodes, layout);
-      expect(places.size).toBe(mind.nodes.length);
+      const places = positions(records, layout, whole);
+      expect(places.size).toBe(records.length);
       for (const [x, y] of places.values()) {
         expect(Math.abs(x)).toBeLessThan(1.95);
-        expect(Math.abs(y)).toBeLessThan(1.35);
+        expect(Math.abs(y)).toBeLessThan(1.65);
       }
     }
-    const [first] = mind.nodes;
-    expect(positions(mind.nodes.slice(0, 1), 'cortex').get(first!.id)).toEqual(positions(mind.nodes, 'cortex').get(first!.id));
+    for (const { id } of records) expect(positions(records, 'cortex', whole).get(id)).toEqual(whole.get(id)!.at);
   });
 
-  it('draws the silhouette and cortex points with finite numbers', () => {
-    expect(silhouette(100)).toHaveLength(100);
-    expect([...silhouette(100).flat(), ...cortexPoint(0, 0), ...cortexPoint(1, 1)].every(Number.isFinite)).toBe(true);
+  it('draws fewer records larger, and many lines fainter', () => {
+    expect([1, 500, 5000, 100_000].map((n) => Number(dotShare(n).toFixed(2)))).toEqual([1.3, 1, 0.45, 0.4]);
+    expect([0, 200, 201, 1000, 1001].map(leastDot)).toEqual([9, 9, 6, 6, 4]);
+  });
+
+  it('draws no line at rest, and a picked or found record’s own', () => {
+    const edges = ['a>b', 'b>c', 'c>d'].map((id) => ({ id, source: id[0]!, target: id[2]!, kind: 'links' as const }));
+    const drawn = (selected: string | null, lit: Set<string> | null) => ownLines(edges, selected, lit, null).map((e) => e.id);
+    expect(drawn(null, null)).toEqual([]);
+    expect(drawn('b', null)).toEqual(['a>b', 'b>c']);
+    expect(drawn(null, new Set(['d']))).toEqual(['c>d']);
+    // Many matches would bring the wall of lines back.
+    expect(drawn(null, new Set(['a', 'b', 'c', 'd', '1', '2', '3', '4', '5']))).toEqual([]);
+    // A live signal's path shows too.
+    expect(ownLines(edges, null, null, new Set(['a'])).map((e) => e.id)).toEqual(['a>b']);
+  });
+
+  it('draws cortex points with finite numbers', () => {
+    expect([...cortexPoint(0, 0), ...cortexPoint(1, 1)].every(Number.isFinite)).toBe(true);
   });
 
   it('picks the nearest node within reach of a tap', () => {

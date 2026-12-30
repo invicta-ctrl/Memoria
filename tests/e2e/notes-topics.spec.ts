@@ -291,13 +291,66 @@ test('notes about the same thing suggest a topic, which can be made, taken back 
   await check(page);
 });
 
-test('two notes opened together twice are listed on each other', async ({ page }) => {
-  for (let round = 0; round < 2; round += 1) {
+test('two notes opened together twice in a day are listed on each other, until told they are not related', async ({ page }) => {
+  for (const minute of [0, 10]) {
+    await page.clock.setFixedTime(new Date(2026, 2, 10, 12, minute));
     for (const words of [/Good roll today/, /Tawagan si Lola/]) {
       await openApp(page, '/#/notes');
       await open(page, words);
       await expect(page.locator('.notes-words')).toBeVisible();
     }
   }
-  await expect(group(page, 'Related notes')).toContainText('Often opened together');
+  const related = group(page, 'Related notes');
+  await expect(related).toContainText('Often opened together');
+  await check(page);
+
+  await related.getByRole('button', { name: /^Not related: Good roll today/ }).click();
+  await expect(related.getByRole('status')).toHaveText('Hidden.');
+  await expect(related).not.toContainText('Often opened together');
+  await expect.poll(async () => (await links(page)).map((link) => link.state)).toContain('dismissed');
+  // It lasts, and holds from the other note too, where it was never said.
+  await page.reload();
+  await expect(page.locator('.notes-words')).toBeVisible();
+  await expect(page.getByText('Often opened together')).toHaveCount(0);
+  await openApp(page, '/#/notes');
+  await open(page, /Good roll today/);
+  await expect(page.locator('.notes-words')).toBeVisible();
+  await expect(page.getByText('Often opened together')).toHaveCount(0);
+
+  // The way back, on either note, long after the Undo of the moment.
+  const apart = group(page, 'Not related');
+  await expect(apart.getByRole('link', { name: /Tawagan si Lola/ })).toBeVisible();
+  await check(page);
+  await apart.getByRole('button', { name: /^Undo not related: Tawagan si Lola/ }).click();
+  await expect(apart).toHaveCount(0);
+  await expect(related).toContainText('Often opened together');
+  await expect.poll(async () => (await links(page)).length).toBe(0);
+});
+
+test('a link that was made can be taken away again, with Undo, on either note', async ({ page }) => {
+  for (const minute of [0, 10]) {
+    await page.clock.setFixedTime(new Date(2026, 2, 10, 12, minute));
+    for (const words of [/Good roll today/, /Tawagan si Lola/]) {
+      await openApp(page, '/#/notes');
+      await open(page, words);
+      await expect(page.locator('.notes-words')).toBeVisible();
+    }
+  }
+  await group(page, 'Related notes').getByRole('button', { name: /^Link: Good roll today/ }).click();
+  const linked = group(page, 'Linked');
+  await expect(linked.getByRole('link', { name: /Good roll today/ })).toBeVisible();
+  await check(page);
+
+  await linked.getByRole('button', { name: /^Unlink: Good roll today/ }).click();
+  await expect(linked.getByRole('status')).toHaveText('Unlinked.');
+  await expect(linked.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await expect.poll(() => links(page)).toEqual([]);
+  await linked.getByRole('button', { name: 'Undo' }).click();
+  await expect(linked.getByRole('link', { name: /Good roll today/ })).toBeVisible();
+
+  // The same link, from the other note, where it was never said.
+  await openApp(page, '/#/notes');
+  await open(page, /Good roll today/);
+  await group(page, 'Linked').getByRole('button', { name: /^Unlink: Tawagan si Lola/ }).click();
+  await expect.poll(() => links(page)).toEqual([]);
 });

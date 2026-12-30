@@ -3,7 +3,8 @@ import { CircleIcon, BarbellIcon, HashIcon, CommentIcon, NotePencilIcon, CheckSq
 import { GroupedRow, Pill } from '../../components';
 import { PILLAR_LABELS, pillarToken } from '../../core/rules';
 import type { MindNode, MindNodeKind, MindState } from '../../core/types';
-import { recordHref } from './logic';
+import { SHOWN_LABELS } from './brain';
+import { recordHref, type Shown } from './logic';
 
 const KINDS: Record<MindNodeKind, [IconType, string]> = {
   hub: [CircleIcon, 'Region'],
@@ -17,14 +18,15 @@ const KINDS: Record<MindNodeKind, [IconType, string]> = {
   project: [CrosshairIcon, 'Project'],
 };
 
-export function NodeRow({ node, mind, onTag }: { node: MindNode; mind: MindState; onTag: (label: string) => void }) {
+/** `state` is how it stands in the brain, said where the brain is on screen. */
+export function NodeRow({ node, mind, state, onTag }: { node: MindNode; mind: MindState; state?: Shown; onTag: (label: string) => void }) {
   const [Icon, kind] = KINDS[node.kind];
   const to = recordHref(node, mind);
   return (
     <GroupedRow
       leading={<span style={{ color: `var(${pillarToken(node.pillar)})` }}><Icon size={20} /></span>}
       title={node.label}
-      subtitle={`${kind} · ${PILLAR_LABELS[node.pillar]}`}
+      subtitle={[kind, PILLAR_LABELS[node.pillar], state && SHOWN_LABELS[state]].filter(Boolean).join(' · ')}
       trailing={node.private ? <Pill>Private</Pill> : undefined}
       {...(to ? { href: to } : { onClick: () => onTag(node.label) })}
     />

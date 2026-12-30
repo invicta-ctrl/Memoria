@@ -62,6 +62,48 @@ group('the kept copies', () => {
     expect(data.focus.tasks.map((t) => t.title)).toContain('A task that went');
   });
 
+  it('leave what stood where a decision cannot be applied again', async () => {
+    const { adapter } = open();
+    const [first, second] = (await adapter.load()).data.notes;
+    const pair = { noteId: first!.id, to: `note:${second!.id}`, why: 'made up' };
+    expect(await adapter.dispatch({ type: 'link.dismiss', ...pair })).toMatchObject({ ok: true });
+    // The new decision is refused, after the old one has been taken away.
+    const dispatch: Dispatch = async (command) => (command.type === 'link.accept' ? { ok: false, error: { code: 'unavailable', message: 'Made up.' } } : adapter.dispatch(command));
+    const item = describe(kept('conflict', [lost({ command: { type: 'link.accept', ...pair } })]), (await adapter.load()).data, dispatch);
+    expect(await item.changes[0]!.putBack!()).toMatchObject({ ok: false });
+    expect((await adapter.load()).data.noteLinks).toMatchObject([{ state: 'dismissed', ...pair }]);
+  });
+
+  it('say so where what stood cannot be put back either', async () => {
+    const { adapter } = open();
+    const [first, second] = (await adapter.load()).data.notes;
+    const pair = { noteId: first!.id, to: `note:${second!.id}`, why: 'made up' };
+    expect(await adapter.dispatch({ type: 'link.dismiss', ...pair })).toMatchObject({ ok: true });
+    // Everything after the old decision is taken away is refused: the new one and the old one again.
+    const dispatch: Dispatch = async (command) => (command.type === 'link.undo' ? adapter.dispatch(command) : { ok: false, error: { code: 'unavailable', message: 'Made up.' } });
+    const item = describe(kept('conflict', [lost({ command: { type: 'link.accept', ...pair } })]), (await adapter.load()).data, dispatch);
+    const result = await item.changes[0]!.putBack!();
+    expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('Made up.') } });
+    expect(result).toMatchObject({ error: { message: expect.stringContaining('could not be put back') } });
+  });
+
+  it('list an odd copy to read, rather than fail to draw', () => {
+    for (const text of ['[1]', '[null]', '[{}]']) {
+      for (const reason of ['unreadable', 'conflict'] as const) {
+        const item = describe(kept(reason, text), seed(), none);
+        expect(item, `${reason} ${text}`).toMatchObject({ name: 'As it was', text, changes: [] });
+        expect(item.unreadable).toBe(reason === 'unreadable' ? text : undefined);
+      }
+    }
+  });
+
+  it('read a copy from before notes had blocks', () => {
+    const old = seed();
+    const notes = old.notes.map(({ blocks, ...note }) => ({ ...note, own: blocks[0]!.text, thoughts: [] }));
+    const item = describe(kept('upgraded', { version: 2, data: { ...old, notes } }), null, none);
+    expect(item).toMatchObject({ name: 'Everything that was here', restore: expect.any(String) });
+  });
+
   it('offer the restore for a whole copy, and the file for what could not be read', () => {
     const whole = describe(kept('replaced', { version: 8, savedAt: NOW.toISOString(), data: seed() }), null, none);
     expect(whole).toMatchObject({ title: 'Before a restore', restore: expect.any(String) });

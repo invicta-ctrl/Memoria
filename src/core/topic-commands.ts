@@ -13,7 +13,8 @@ export type TopicCommand =
   /** `to` is a key as in topics.ts, or 'note:<id>'. */
   | { type: 'link.accept'; noteId: string; to: string; why: string }
   | { type: 'link.dismiss'; noteId: string; to: string; why: string }
-  | { type: 'link.undo'; linkId: string }
+  /** `was`: what the person saw there. Where it has since become the opposite, there is nothing of theirs to take back. */
+  | { type: 'link.undo'; linkId: string; was?: NoteLink['state'] }
   /** Makes a topic of notes that belong together, by linking each to it. A topic with that name takes them in. */
   | { type: 'topic.gather'; name: string; noteIds: string[]; why: string }
   /** Takes a gathering back: its links, and the topic when nothing else is in it. */
@@ -21,7 +22,7 @@ export type TopicCommand =
 
 export const NAME_LIMIT = 80;
 
-type Refused = { code: 'invalid' | 'not_found'; message: string };
+type Refused = { code: 'invalid' | 'not_found' | 'done'; message: string };
 const refuse = (message: string, code: Refused['code'] = 'invalid'): Refused => ({ code, message });
 
 const badName = (name: string): string | null => (!name || name.length > NAME_LIMIT || /[[\]|\n]/.test(name) ? `A name is 1 to ${NAME_LIMIT} characters, without [ ] or |.` : null);
@@ -62,7 +63,7 @@ export function foldTopic(data: AppData, person: Person, topic: Topic): AppData 
 
 export function changeTopics(data: AppData, command: TopicCommand, at: string): { data: AppData; id: string } | Refused {
   if (command.type === 'link.undo') {
-    if (!data.noteLinks.some((l) => l.id === command.linkId)) return refuse('There is nothing to undo.', 'not_found');
+    if (!data.noteLinks.some((l) => l.id === command.linkId && (!command.was || l.state === command.was))) return refuse('There is nothing to undo.', 'not_found');
     return { data: { ...data, noteLinks: data.noteLinks.filter((l) => l.id !== command.linkId) }, id: command.linkId };
   }
   if (command.type === 'link.accept' || command.type === 'link.dismiss') {
@@ -71,8 +72,15 @@ export function changeTopics(data: AppData, command: TopicCommand, at: string): 
     if (!has(noteId)) return refuse('That note no longer exists.', 'not_found');
     if (to.startsWith('note:') ? to.slice(5) === noteId || !has(to.slice(5)) : !subject(data, to)) return refuse('There is nothing there to link to.', 'not_found');
     const id = linkId(noteId, to);
+    // Two notes are one pair with one id, whichever of them it was said on. What stands is changed only by undoing it
+    // first, so a screen or a device that has not seen it cannot write over it, and Undo removes no more than was added.
+    const standing = data.noteLinks.find((l) => l.id === id);
+    if (standing) {
+      if ((standing.state === 'linked') === (command.type === 'link.accept')) return refuse('That is already done.', 'done');
+      return refuse(standing.state === 'linked' ? 'These two are already linked. Unlink them first, under Linked.' : 'You said these two are not related. Undo that first, under Not related.');
+    }
     const link: NoteLink = { id, noteId, to, state: command.type === 'link.accept' ? 'linked' : 'dismissed', by: 'rule', why: command.why.trim().slice(0, 120), at };
-    return { data: { ...data, noteLinks: [...data.noteLinks.filter((l) => l.id !== id), link] }, id };
+    return { data: { ...data, noteLinks: [...data.noteLinks, link] }, id };
   }
 
   if (command.type === 'topic.gather') {

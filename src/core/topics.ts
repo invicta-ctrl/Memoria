@@ -130,3 +130,15 @@ export function subjects(data: AppData): Subject[] {
     ...data.focus.projects.map((p) => make('project', p.id, [p.name])),
   ];
 }
+
+/** The notes the person has said are not related to this one, on whichever of the two they said it. Saved with the
+ * other decisions about links, so no later learning or grouping brings a pair back. */
+export function toldApart(data: AppData, noteId: string): Set<string> {
+  const out = new Set<string>();
+  for (const { noteId: from, to, state } of data.noteLinks) {
+    if (state !== 'dismissed' || !to.startsWith('note:')) continue;
+    if (from === noteId) out.add(to.slice(5));
+    else if (to === `note:${noteId}`) out.add(from);
+  }
+  return out;
+}

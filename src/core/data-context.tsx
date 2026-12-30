@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Command } from './commands';
 import type { DataAdapter, DispatchResult, StorageStatus } from './data-adapter';
-import { setSync } from './sync-choice';
+import { setSync, syncChosen } from './sync-choice';
 import type { AppData, MemoryEvent } from './types';
 import { visible } from './visible';
 
@@ -58,8 +58,15 @@ export function DataProvider({ adapter, children }: { adapter: DataAdapter; chil
   );
   // Stable across data changes, so effects that subscribe do not restart on every change.
   const subscribe = useCallback<DataAdapter['subscribe']>((listener) => adapter.subscribe(listener), [adapter]);
-  // A restore is for this device alone, so sync goes off before the data is replaced.
-  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged' | 'copies' | 'dropCopy' | 'keepCopy'>>(() => ({ backup: () => adapter.backup(), restore: (text) => (setSync(false), adapter.restore(text).then((result) => (result.ok ? forget().then(() => result) : result))), space: () => adapter.space(), damaged: () => adapter.damaged(), copies: () => adapter.copies(), dropCopy: (key) => adapter.dropCopy(key), keepCopy: (aside) => adapter.keepCopy(aside) }), [adapter]);
+  // A restore is for this device alone, so sync goes off before the data is replaced, and back as it was if nothing is.
+  const files = useMemo<Pick<DataValue, 'backup' | 'restore' | 'space' | 'damaged' | 'copies' | 'dropCopy' | 'keepCopy'>>(() => ({ backup: () => adapter.backup(), restore: async (text) => {
+    const was = syncChosen();
+    setSync(false);
+    const result = await adapter.restore(text).catch((error: unknown) => { setSync(was); throw error; });
+    if (result.ok) await forget();
+    else setSync(was);
+    return result;
+  }, space: () => adapter.space(), damaged: () => adapter.damaged(), copies: () => adapter.copies(), dropCopy: (key) => adapter.dropCopy(key), keepCopy: (aside) => adapter.keepCopy(aside) }), [adapter]);
   const value = useMemo<DataValue>(() => ({ data: data && visible(data), status, failed, dispatch, subscribe, ...files }), [data, status, failed, dispatch, subscribe, files]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
