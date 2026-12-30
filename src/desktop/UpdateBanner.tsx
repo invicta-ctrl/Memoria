@@ -113,7 +113,7 @@ export function UpdateBanner({ state, onInstall, onLater }: UpdateBannerProps) {
             fontWeight: 600,
           }}
         >
-          {busy ? 'Updating...' : 'Download & Install'}
+          {busy ? 'Updating...' : 'Install…'}
         </button>
       </div>
     </aside>

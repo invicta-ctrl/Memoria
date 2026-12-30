@@ -1,0 +1,4 @@
+/* Only the desktop app loads this. Monitor mode is for a screen that is looked at: no navigation and no add button. */
+:root[data-monitor] :is(.sidebar, .dock, .topbar, .fab) { display: none; }
+:root[data-monitor] .column { margin-left: 0; }
+.monitor-exit { position: fixed; top: var(--space-3); right: var(--space-3); z-index: var(--z-dock); }
