@@ -8,7 +8,9 @@ import { TextField } from '../components/Field';
 import { CLAIM, createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
+import { eraseDevice } from '../core/erase-device';
 import { setSync, syncChosen } from '../core/sync-choice';
+import { mark } from '../core/signed-out';
 import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
@@ -29,7 +31,7 @@ const Scan = lazy<ComponentType<ScanProps>>(() => import('./Scan').catch(() => (
 /** Whether something is saved on this device already, as far as the browser says. */
 const holdsData = async () => (await indexedDB.databases?.().catch(() => []))?.some(({ name }) => name === 'memoria') ?? false;
 
-type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'leftover' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
@@ -116,8 +118,9 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
-  const getStarted = (state = account) => {
-    if (!state.setUp && state.claimNeeded) return go('claim');
+  const getStarted = async (state = account) => {
+    // What was kept here before the erase would go into the new account with the first sync, so it is asked about first.
+    if (!state.setUp && state.claimNeeded) return go((await holdsData()) ? 'leftover' : 'claim');
     start(state.setUp ? 'signin' : 'create', state);
   };
   const welcome = async (choice: 'start' | 'signin') => {
@@ -126,7 +129,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     setBusy(false);
     const state = answer.ok ? answer.value : account;
     if (choice === 'signin') return start('signin', state);
-    getStarted(state);
+    void getStarted(state);
   };
 
   /**
@@ -244,6 +247,20 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         </div>
         <p role="status">{copied}</p>
       </Step>
+    );
+  }
+
+  if (screen === 'leftover') {
+    const empty = async () => {
+      setBusy(true);
+      await eraseDevice();
+      // The saved app stays shut until there is an account, or it would open and keep something here again.
+      mark(true);
+      setBusy(false);
+      go('claim');
+    };
+    return (
+      <Step id="leftover" at={PROGRESS.welcome} title="Start empty on this device?" lead="It still holds what you saved in Memoria before. Erasing that cannot be undone." next="Erase it and start empty" busy={busy} error={error} onNext={() => void empty()} onBack={() => go('welcome')} asides={[{ label: 'Keep it for the new account', onClick: () => go('claim') }]} />
     );
   }
 

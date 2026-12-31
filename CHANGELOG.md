@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An app that was left open while its Memoria was erased goes to the welcome page when you come back to it. Setting up again on a device that still holds the old notes asks first whether to start empty or keep them.
 - Date and time boxes, such as your birthday in the setup, no longer run past the edge of the screen on an iPhone.
 - Link a phone by scanning a code on your PC, or by typing it: it is signed in and in sync at once, with no passphrase to type. Core lists your signed-in devices, and removes any. This takes the place of "Set up your PC first".
 - "Erase everything and start over" in Core makes Memoria new again, after your passphrase and a last yes. Only the claim code it shows can make the next account, so nobody else can take the empty Memoria. A device that still holds the old account sends nothing of it, and asks you what to do.
