@@ -995,6 +995,57 @@ describe('starting over', () => {
     expect((await app.ask('/api/account')).body).toMatchObject({ setUp: true, claimNeeded: false });
   });
 
+  it('lets the claim make the account without an email, and only the claim', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const plain = { username: 'Ana', key: KEY, salt: SALT };
+    // Never where there was no erase: the address is checked first, as before.
+    expect((await app.ask('/api/account', { body: plain })).status).toBe(400);
+    const first = await app.own();
+    expect((await app.ask('/api/account', { body: plain, cookie: first.cookie })).status).toBe(400);
+    const claim = await erase(app, first.cookie);
+    for (const wrong of [undefined, '', 'made-up-claim']) expect((await app.ask('/api/account', { body: { ...plain, claim: wrong } })).status).toBe(401);
+    expect((await app.ask('/api/account', { body: { ...plain, username: 'a b', claim } })).status).toBe(400);
+    const made = await app.ask('/api/account', { body: { ...plain, claim }, ...from(2) });
+    expect(made.status).toBe(200);
+    expect((await app.ask('/api/account', { cookie: made.cookie })).body).toMatchObject({ setUp: true, signedIn: true, username: 'ana', email: null, claimNeeded: false });
+    expect((await app.ask('/api/session', { body: { username: 'ana', key: KEY }, ...from(2) })).status).toBe(200);
+    // The claim is used up.
+    expect((await app.ask('/api/account', { body: { ...plain, claim }, ...from(2) })).status).toBe(409);
+    // The address can be added afterwards.
+    expect((await app.ask('/api/email/code', { body: { email: EMAIL, use: 'add' }, cookie: made.cookie, ...from(2) })).status).toBe(200);
+    expect((await app.ask('/api/email', { method: 'PUT', body: { email: EMAIL, code: app.last(), key: KEY }, cookie: made.cookie, ...from(2) })).status).toBe(200);
+  });
+
+  it('does not count a code that could not be sent against whoever has the claim, and says how long a wait is', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const claim = await erase(app, (await app.own()).cookie);
+    const ask = (more: Ask = {}) => app.ask('/api/email/code', { body: { email: EMAIL, use: 'create', claim }, ...from(9), ...more });
+    const emails = (app.kv.get('mail:day') as { count: number }).count;
+    answers = 403;
+    for (let i = 0; i < LIMITS.codesADayEach + 2; i += 1) {
+      const failed = await ask();
+      expect(failed.status).toBe(503);
+      expect(failed.body.message).toContain('go on without email');
+    }
+    expect([...app.kv.map.keys()].filter((key) => key.startsWith('code:'))).toEqual([]);
+    // The emails stay counted, which ends a run of failures.
+    expect((app.kv.get('mail:day') as { count: number }).count).toBe(emails + LIMITS.codesADayEach + 2);
+    answers = 200;
+    expect((await ask()).status).toBe(200);
+    const soon = await ask();
+    expect([soon.status, soon.body.message]).toEqual([429, 'A code was asked for a moment ago. Try again in 60 seconds. Or go on without email.']);
+    for (let i = 1; i < LIMITS.codesADayEach; i += 1) {
+      later(LIMITS.codeAgain);
+      expect((await ask()).status).toBe(200);
+    }
+    later(LIMITS.codeAgain);
+    const full = await ask();
+    expect(full.status).toBe(429);
+    expect(full.body.message).toBe('No more codes for now. Try again in 14 hours. Or go on without email.');
+    // A stranger without the claim changes nothing of it.
+    expect((await ask({ body: { email: EMAIL, use: 'create' } })).status).toBe(401);
+  });
+
   it('looks at the claim again as the account is made, for an erase that came in between', async () => {
     const off = { ...MOCK_ENV, MEMORIA_EMAIL_MODE: '' };
     const app = memoria(off);

@@ -25,7 +25,7 @@ The passphrase never leaves the PC: send `key`, made from it (below).
 2. `POST /api/email/verify` `{"email", "code": "123456", "use": "create"}` → `{"ticket": "…"}`
 3. `POST /api/account` `{"email", "ticket", "key", "salt", "claim", "device": {"kind": "pc", "name": "Astral Brain"}}` → `{"recovery": "…", "token": "…"}`
 
-Where `emailOn` is false, skip 1 and 2 and send `username` (3 to 32 of `a-z 0-9 . _ -`) instead of `email` and `ticket`.
+Where `emailOn` is false, **or `claimNeeded` is true and the owner goes on without email**, skip 1 and 2 and send `username` (3 to 32 of `a-z 0-9 . _ -`) instead of `email` and `ticket`.
 
 - `claim`: 32 letters and digits, with or without dashes, any case. Leave it out when `claimNeeded` is false.
 - `recovery`: **show it once** and have the owner save it.
@@ -35,7 +35,8 @@ Where `emailOn` is false, skip 1 and 2 and send `username` (3 to 32 of `a-z 0-9 
 |---|---|
 | 401 | Wrong or missing claim, wrong email code, or a ticket too old |
 | 409 | There is an account already: sign in |
-| 429 | Too many tries (`Retry-After` seconds) |
+| 429 | Too many tries (`Retry-After` seconds, and the wait in the message) |
+| 503 | The email service did not take the code. With a claim it does not count, and the way without email is open |
 
 ## 3. Or sign in
 

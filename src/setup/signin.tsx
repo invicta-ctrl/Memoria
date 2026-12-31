@@ -71,6 +71,8 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const [code, setCode] = useState('');
   const [sent, setSent] = useState<Sent | null>(null);
   const [ticket, setTicket] = useState('');
+  /** The claim says enough: the account is made with a username, and an address can be added in Core later. */
+  const [noEmail, setNoEmail] = useState(false);
   const [recovery, setRecovery] = useState('');
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
@@ -113,8 +115,10 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     go('identify', 'This Memoria already has an account. Sign in to it.');
   };
 
+  const byEmail = account.emailOn && !noEmail;
   const start = (kind: Flow, state = account) => {
     setFlow(kind);
+    setNoEmail(false);
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
@@ -171,12 +175,12 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const create = async () => {
     const problem = passwordProblem(passphrase, name.trim());
     if (problem) return setError(problem);
-    const who = account.emailOn ? { email: tidyEmail(name), ticket } : { username: name.trim() };
+    const who = byEmail ? { email: tidyEmail(name), ticket } : { username: name.trim() };
     const answer = await hold(() => createAccount(who, passphrase, device, claim || undefined));
     if (!answer.ok) {
       if (answer.status === 409) return void taken();
       // The proof of the address lasts a quarter of an hour.
-      if (answer.status === 401 && account.emailOn) {
+      if (answer.status === 401 && byEmail) {
         setSent(null);
         go('identify', answer.message);
       } else if (answer.status === 401) go('claim', answer.message);
@@ -289,7 +293,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     const creating = flow === 'create';
     const next = () => {
       const email = tidyEmail(name);
-      if (creating && account.emailOn) return EMAIL.test(email) ? void ask(email, 'create') : setError('Check the email address.');
+      if (creating && byEmail) return EMAIL.test(email) ? void ask(email, 'create') : setError('Check the email address.');
       if (creating) {
         const problem = usernameProblem(name);
         return problem ? setError(problem) : go('passphrase');
@@ -297,20 +301,23 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       const problem = name.includes('@') ? (EMAIL.test(email) ? null : 'Check the email address.') : usernameProblem(name) && 'Type your email or your username.';
       return problem ? setError(problem) : go('passphrase');
     };
-    const byEmail = creating && account.emailOn;
+    const asksEmail = creating && byEmail;
+    /** From the email to a username and back; what was typed for the one is no good for the other. */
+    const swap = () => { setNoEmail(!noEmail); setName(''); setError(''); };
     return (
       <Step
-        id={`identify-${flow}`}
+        id={`identify-${flow}${noEmail ? '-name' : ''}`}
         at={PROGRESS.identify}
-        title={byEmail ? 'What is your email?' : creating ? 'Pick a username' : 'Welcome back'}
-        lead={byEmail ? 'We send a code there to check that it is yours.' : undefined}
+        title={asksEmail ? 'What is your email?' : creating ? 'Pick a username' : 'Welcome back'}
+        lead={asksEmail ? 'We send a code there to check that it is yours.' : creating && noEmail ? 'You sign in with it on your other devices. You can add an email in Core later.' : undefined}
         next="Continue"
         busy={busy}
         error={error}
         onNext={next}
-        onBack={() => go('welcome')}
+        onBack={() => (noEmail ? swap() : go('welcome'))}
+        asides={asksEmail && account.claimNeeded ? [{ label: 'Go on without email', outlined: true, onClick: swap }] : []}
       >
-        {byEmail
+        {asksEmail
           ? <TextField key="email" label="Email" {...emailProps} value={name} onChange={(e) => setName(e.target.value)} />
           : <TextField key="name" label={creating ? 'Username' : 'Email or username'} name="username" autoComplete="username" {...plain} inputMode={creating ? 'text' : 'email'} maxLength={creating ? 32 : 254} value={name} onChange={(e) => setName(e.target.value)} />}
       </Step>

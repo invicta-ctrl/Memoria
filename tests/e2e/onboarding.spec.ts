@@ -689,6 +689,37 @@ test('where Memoria was erased, only the claim code goes on to a new account', a
   forget(errors);
 });
 
+test('with the claim code, the account can be made without an email', async ({ page, errors }) => {
+  test.setTimeout(120_000);
+  const fake = await serve(page, { setUp: false, claimNeeded: true });
+  await page.goto('/signin');
+  await press(page, 'Get Started');
+  await page.getByLabel('Claim code').fill('MADE-UP-CLAIM');
+  await press(page, 'Continue');
+  await page.getByLabel('Email').fill(ADDRESS);
+  fake.answers['POST /api/email/code'] = { status: 503, json: { message: 'No code is on its way. Or go on without email.' } };
+  await press(page, 'Continue');
+  await expect(page.getByRole('alert').filter({ hasText: 'without email' })).toBeVisible();
+  await look(page, '25-email-failed');
+  await press(page, 'Go on without email');
+  await expect(title(page, 'Pick a username')).toBeFocused();
+  await expect(page.getByLabel('Username')).toHaveValue('');
+  // Back to the email, and here again.
+  await press(page, 'Back');
+  await expect(title(page, 'What is your email?')).toBeFocused();
+  await press(page, 'Go on without email');
+  await look(page, '26-username');
+  await page.getByLabel('Username').fill('sam');
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  await press(page, 'Create my account');
+  await expect(page.getByText('ABCD-EFGH-JKLM-NPQR-STUV')).toBeVisible();
+  const made = fake.calls.find((c) => c.route === 'POST /api/account')!.body;
+  expect(made).toMatchObject({ username: 'sam', claim: 'MADE-UP-CLAIM' });
+  expect(made).not.toHaveProperty('ticket');
+  forget(errors);
+});
+
 test('a signed-in owner adds an email address in Core', async ({ page, errors }) => {
   const fake = await serve(page, { setUp: true, signedIn: true, username: 'tester' });
   fake.profile = { profile: null, confirmed: true };
