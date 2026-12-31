@@ -612,7 +612,7 @@ test('a device that still holds what was erased is asked before it goes into a n
   await press(page, 'Get Started');
   await expect(title(page, 'Start empty on this device?')).toBeFocused();
   await look(page, '23-start-empty');
-  await press(page, 'Keep it for the new account');
+  await press(page, 'Keep what is here');
   await expect(title(page, 'Type the claim code')).toBeVisible();
   expect(await held()).toBe(true);
   await press(page, 'Back');
@@ -624,6 +624,24 @@ test('a device that still holds what was erased is asked before it goes into a n
   await press(page, 'Back');
   await press(page, 'Get Started');
   await expect(title(page, 'Type the claim code')).toBeVisible();
+});
+
+test('it is asked as well where no claim is wanted, and where the claim is still here', async ({ page }) => {
+  const hold = () => page.evaluate(() => new Promise<void>((done) => { const r = indexedDB.open('memoria'); r.onsuccess = () => { r.result.close(); done(); }; }));
+  await serve(page, { setUp: false, claimNeeded: false });
+  await page.goto('/signin');
+  await hold();
+  await press(page, 'Get Started');
+  await press(page, 'Erase it and start empty');
+  await expect(title(page, 'What is your email?')).toBeVisible();
+  await serve(page, { setUp: false, claimNeeded: true });
+  await page.evaluate(() => localStorage.setItem('memoria:claim', 'MADE-UP-CLAIM'));
+  await hold();
+  await page.reload();
+  await press(page, 'Set up now');
+  await press(page, 'Erase it and start empty');
+  await expect(title(page, 'What is your email?')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('memoria:claim'))).toBe('MADE-UP-CLAIM');
 });
 
 test('where Memoria was erased, only the claim code goes on to a new account', async ({ page, errors }) => {

@@ -118,11 +118,11 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
-  const getStarted = async (state = account) => {
-    // What was kept here before the erase would go into the new account with the first sync, so it is asked about first.
-    if (!state.setUp && state.claimNeeded) return go((await holdsData()) ? 'leftover' : 'claim');
-    start(state.setUp ? 'signin' : 'create', state);
-  };
+  /** On to a new account: with the claim that is at hand, by typing it, or with none where none is asked for. */
+  const setUp = (state = account) => (state.claimNeeded && !claim ? go('claim') : start('create', state));
+  /** What was kept here before would go into the new account with the first sync, so it is asked about first. */
+  const askLeftover = async (state = account) => ((await holdsData()) ? go('leftover') : setUp(state));
+  const getStarted = (state = account) => (state.setUp ? start('signin', state) : askLeftover(state));
   const welcome = async (choice: 'start' | 'signin') => {
     setBusy(true);
     const answer = await refresh();
@@ -240,7 +240,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claimed') {
     return (
-      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')} asides={[{ label: 'Use another code', onClick: () => go('claim') }]}>
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => void askLeftover()} asides={[{ label: 'Use another code', onClick: () => { setClaim(''); void holdsData().then((holds) => go(holds ? 'leftover' : 'claim')); } }]}>
         <p className="setup-code num">{claim}</p>
         <div className="setup-actions setup-center">
           <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
@@ -257,10 +257,10 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       // The saved app stays shut until there is an account, or it would open and keep something here again.
       mark(true);
       setBusy(false);
-      go('claim');
+      setUp();
     };
     return (
-      <Step id="leftover" at={PROGRESS.welcome} title="Start empty on this device?" lead="It still holds what you saved in Memoria before. Erasing that cannot be undone." next="Erase it and start empty" busy={busy} error={error} onNext={() => void empty()} onBack={() => go('welcome')} asides={[{ label: 'Keep it for the new account', onClick: () => go('claim') }]} />
+      <Step id="leftover" at={PROGRESS.welcome} title="Start empty on this device?" lead="It still holds what you saved in Memoria before. Erasing that cannot be undone." next="Erase it and start empty" busy={busy} error={error} onNext={() => void empty()} onBack={() => go('welcome')} asides={[{ label: 'Keep what is here', onClick: () => setUp() }]} />
     );
   }
 

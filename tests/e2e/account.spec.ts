@@ -319,6 +319,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   expect((await stranger.post('/api/email/code', { data: { email: 'eve@example.com', use: 'create' } })).status()).toBe(401);
   await stranger.dispose();
   await next(page, 'Set up now');
+  // The lost answer left the old copy here.
+  await next(page, 'Keep what is here');
   await page.getByLabel('Email').fill(EMAIL);
   await next(page, 'Continue');
   await page.getByLabel('6-digit code').fill(MOCK_CODE);
