@@ -1,10 +1,10 @@
 # Handoff, 2026-12-31
 
-**Status: ready.** The first section is of 2026-12-31, 15:45 (Asia/Manila); the rest is older. `git log` on a branch wins over this file.
+**Status: ready.** The first section is of 2026-12-31, 15:40 (Asia/Manila); the rest is older. `git log` on a branch wins over this file.
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
-## Checkpoint, 2026-12-31, 15:45 (Asia/Manila): Claude Code goes on from here
+## Checkpoint, 2026-12-31, 15:40 (Asia/Manila): Claude Code goes on from here
 
 This section is newer than everything below it, and wins over it. Earl, 15:34: "Stop all work and update handoff files. Claude code will continue instead". Nothing of the session that stopped is running. Cortex and Astral Brain have handoffs of their own; the private one for all three is `ai-sessions/handoffs/memoria.json` and `cortex-cloud-guard.md`, beside the repositories.
 
