@@ -1,18 +1,20 @@
 // The light cards of what stays on the PC: kept beside the shared copy, never in it, so an app from before them never
 // hears of them. Only a hub writes them; every signed-in device reads them (docs/sync/hub.md, section 6).
 import { CARD_BATCH, CARD_ID, readCard, type Card, type CardGone, type CardsAnswer } from '../src/core/cards';
-import { gate, type Scope } from '../src/core/shared';
+import { gate, MAX_DAY, type Scope } from '../src/core/shared';
 import { aboutPeople, answer, holdsKey, SESSION_HEADER, type Shared, type Sql } from './sync';
 
 const MAX_BODY = 1024 * 1024;
 /** A row and its index entry, as `Shared` counts them. */
 const COST = 2;
+/** Cards stop at half of a day's writes, so that a long list of them never holds up the owner's own notes. */
+const CARDS_DAY = MAX_DAY / 2;
 
 interface Sent { cards: unknown[]; gone: string[] }
 type Taken = { state: 'full' } | { epoch: string; cursor: number; taken: number; refused: string[] };
 
 /** Why a well-formed card may still not be kept: the owner's mark, a person, or words that hold or may hold a key. */
-const mayStay = (card: Card) => !(card.private && gate.privateStays) && ![card.space, ...card.tags].some(aboutPeople) && !holdsKey([card.title, card.space, card.snippet, card.tags]);
+const mayStay = (card: Card) => !(card.private && gate.privateStays) && ![card.space, ...card.tags].some(aboutPeople) && !holdsKey([card.id, card.title, card.space, card.snippet, card.tags, card.links]);
 
 export class Cards {
   constructor(private readonly sql: Sql, private readonly shared: Shared) {
@@ -46,7 +48,9 @@ export class Cards {
         const held = this.sql.all('SELECT v FROM cards WHERE id = ?', id)[0];
         return held ? held.v !== v : v !== null;
       });
-      if (changed.length && !this.shared.spend(changed.length * COST, now)) return { state: 'full' };
+      // What only takes cards away may use the rest of the day too.
+      const most = changed.some(([, v]) => v !== null) ? CARDS_DAY : MAX_DAY;
+      if (changed.length && !this.shared.spend(changed.length * COST, now, most)) return { state: 'full' };
       let head = this.head;
       for (const [id, v] of changed) this.sql.all('INSERT INTO cards (id, v, n) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET v = excluded.v, n = excluded.n', id, v, (head += 1));
       return { epoch: this.shared.epoch, cursor: head, taken: cards.length - refused.length, refused };

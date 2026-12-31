@@ -248,11 +248,11 @@ export class Shared {
     for (const { c, p, v, at } of rows) this.sql.all('INSERT INTO shared_staged (device, id, part, day, c, p, v, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', device, id, part, dayOf(now), c, p, v, Math.min(at ?? now, now));
   }
 
-  /** Counts the writes before making them. False writes nothing. */
-  spend(cost: number, now: number): boolean {
+  /** Counts the writes before making them. False writes nothing. `most`: for a part that may not use the whole day. */
+  spend(cost: number, now: number, most = MAX_DAY): boolean {
     const day = dayOf(now);
     const used = this.get('day') === day ? Number(this.get('writes')) : 0;
-    if (used + cost > MAX_DAY) return false;
+    if (used + cost > most) return false;
     this.set('day', day);
     this.set('writes', String(used + cost));
     return true;
@@ -312,7 +312,7 @@ function marked(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(marked);
   if (!isObject(value)) return false;
   const theirs = 'author_role' in value && value.author_role !== 'self' && value.author_role !== 'ai';
-  return theirs || value.redacted === true || value.private === true || Object.values(value).some(marked);
+  return theirs || value.redacted === true || Boolean(value.private) || Object.values(value).some(marked);
 }
 
 /** The same, for a whole record: once the gate is open, a note's own private mark alone does not hold it, while it is short. */

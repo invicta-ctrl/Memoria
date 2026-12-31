@@ -55,7 +55,6 @@ async function fetchAll(): Promise<void> {
     const request = meta.get('at');
     return () => (request.result as typeof START | undefined) ?? START;
   });
-  let changed = false;
   for (let more = true; more;) {
     const response = await fetch(`/api/cards?since=${at.cursor}&epoch=${encodeURIComponent(at.epoch)}`, { cache: 'no-store', redirect: 'manual' });
     if (!response.ok) break;
@@ -74,11 +73,11 @@ async function fetchAll(): Promise<void> {
       meta.put(next, 'at');
       return () => undefined;
     });
-    changed ||= fresh || answer.cards.length > 0;
     more = answer.more && next.cursor > (fresh ? 0 : at.cursor);
     at = next;
   }
-  if (changed) await show();
+  // Also when nothing came: another tab may have taken it, and moved the place they share.
+  await show();
 }
 
 /** Reads what is here and, where this device syncs, asks for the rest. */

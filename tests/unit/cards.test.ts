@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CARD_BATCH, type Card } from '../../src/core/cards';
 import { cardLine, cardsOf, cardSize, searchCards, withCards } from '../../src/core/card-view';
 import type { MindState } from '../../src/core/types';
-import { gate, PRIVATE_MAX, PRIVATE_STAYS, type Scope, type WireRow } from '../../src/core/shared';
+import { gate, MAX_DAY, PRIVATE_MAX, PRIVATE_STAYS, type Scope, type WireRow } from '../../src/core/shared';
 import { Cards, serveCards } from '../../worker/cards';
 import { serveExchange, SESSION_HEADER, Shared } from '../../worker/sync';
 import { sqlite } from './helpers';
@@ -97,6 +97,23 @@ describe('cards', () => {
     expect(await hub.all()).toContainEqual(card(1, { private: true }));
   });
 
+  it('are refused with a key in an id or a link, and an id as the PC makes them is not one', async () => {
+    const hub = server();
+    const key = `${'gh' + 'p_'}a1B2c3D4e5F6g7H8j9K0a1B2c3D4e5F6g7H8`;
+    const id = 'card-3f2a9c1be07d45aa61c08f1e';
+    const { body } = await hub.put([card(1, { id: `card-${key}` }), card(2, { links: [`topic:${key}`] }), card(3, { id, links: [`card:${id}`] })]);
+    expect([body.refused, body.taken]).toEqual([[`card-${key}`, 'card-2'], 1]);
+  });
+
+  it('stop at half of a day, so that notes still go, and can still be taken away', async () => {
+    const hub = server();
+    await hub.put([card(1)]);
+    expect(hub.shared.spend(MAX_DAY / 2 - 2, Date.now())).toBe(true);
+    expect((await hub.put([card(2)])).body).toEqual({ state: 'full' });
+    expect(hub.shared.spend(100, Date.now())).toBe(true);
+    expect((await hub.put([], ['card-1'])).body.cursor).toBe(2);
+  });
+
   it('come in pages, thousands of them, and no more than a batch at a time', async () => {
     const hub = server();
     expect((await hub.put(Array.from({ length: CARD_BATCH + 1 }, (_, i) => card(i)))).status).toBe(400);
@@ -121,6 +138,7 @@ describe('a private note', () => {
     const shared = new Shared(sqlite(), 'epoch-one');
     await push(shared, 'phone', [row({ id: 'note-0', blocks: [] }, 0)]);
     expect((await push(shared, 'hub', [row(note())])).refused).toBe(1);
+    expect((await push(shared, 'hub', [row(note({ private: 'true' }))])).refused).toBe(1);
     gate.privateStays = false;
     const long = note({ id: 'note-2', blocks: [{ id: 'b1', kind: 'original', by: 'me', text: 'x'.repeat(PRIVATE_MAX), at }] });
     expect((await push(shared, 'hub', [row(note()), row(long, 2)])).refused).toBe(1);

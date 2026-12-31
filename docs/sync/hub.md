@@ -171,7 +171,7 @@ One card is at most 4,096 bytes. Words that hold or may hold a key are refused.
 200: {"epoch": "…", "cursor": 1602, "taken": 499, "refused": ["card-9"]}
 ```
 
-The same card again writes nothing, so a lost answer is repeated as it was. `refused` names **every** card left out. `gone` removes cards (deleted or redacted on the PC). 400 unreadable or too large, 401 not paired, `{"state": "full"}` for the day's write limit.
+The same card again writes nothing, so a lost answer is repeated as it was. `refused` names **every** card left out. `gone` removes cards (deleted or redacted on the PC). 400 unreadable or too large, 401 not paired, `{"state": "full"}` once half of the day's writes are used, so that cards never hold up notes.
 
 **Reading (a signed-in device or a hub):** `GET /api/cards?since=0&epoch=`.
 
@@ -181,5 +181,5 @@ The same card again writes nothing, so a lost answer is repeated as it was. `ref
 
 At most 500 a page, oldest change first. Another `epoch` than yours: drop your cards and start from 0.
 
-**In Memoria:** read-only, kept in a store of its own on the device, fetched and opened only when Notes, search or the map needs it; drawn in the map from that store; shown with "Full text on your PC". The owner links a note to a card with an ordinary `noteLinks` row, `"to": "card:<id>"`, which syncs as today and which a hub is given.
+**In Memoria:** read-only, kept in a store of its own on the device, fetched and opened only when Notes, search or the map needs it; drawn in the map from that store; shown with "Full text on your PC". A note or topic lists the cards whose `links` name it. The app has no way yet to link a note to a card by hand.
 
