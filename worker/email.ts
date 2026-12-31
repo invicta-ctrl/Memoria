@@ -63,6 +63,9 @@ export const changedMail = (now: Date): Mail =>
 export const codesOffMail = (): Mail =>
   written('Memoria codes are off until tomorrow', ['Too many wrong codes were tried for your Memoria, so codes are off until tomorrow (UTC).', 'Sign in with your passphrase. Your recovery code works too.']);
 
+export const erasedMail = (now: Date): Mail =>
+  written('Your Memoria was erased', [`Someone signed in to your Memoria erased it on ${when.format(now)} (UTC): the account and everything on the server.`, 'If that was not you, set it up again with the claim code, or tell whoever looks after it, at once.']);
+
 export const deviceMail = (kind: DeviceKind | null, now: Date): Mail =>
   written('A new sign-in to Memoria', [`${kind ? DEVICES[kind] : 'A device'} signed in to your Memoria on ${when.format(now)} (UTC).`, 'If that was not you, set a new passphrase now. That signs every other device out.']);
 

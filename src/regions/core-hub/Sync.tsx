@@ -17,6 +17,7 @@ function subtitle({ state, at, waiting }: SyncStatus): string {
     case 'offline': return !waiting ? 'Offline. Changes are kept here.' : waiting === 1 ? '1 change waiting. It goes when you are online.' : `${waiting} changes waiting. They go when you are online.`;
     case 'signed-out': return 'Sign in to sync';
     case 'update': return 'Update Memoria to sync';
+    case 'erased': return 'This Memoria was erased. Nothing here is sent.';
     case 'full': return 'Paused until tomorrow. Changes are kept here.';
     case 'too-big': return 'Too much here to sync. Changes are kept here.';
     case 'trouble': return 'Could not sync. Trying again.';

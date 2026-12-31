@@ -19,6 +19,8 @@ export interface AccountState {
   email: string | null;
   /** A PC has signed in and synced once. The phone's first setup waits for it. */
   pcReady: boolean;
+  /** Memoria was erased: only the claim shown then can make the next account. */
+  claimNeeded?: boolean;
   /** Whether this server can send codes at all. Without it, a passphrase and a recovery code do. */
   emailOn: boolean;
 }

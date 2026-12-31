@@ -5,7 +5,7 @@ import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type Code
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
 import { codeHash, Codes, newCode } from './codes';
-import { changedMail, codeMail, codesOffMail, deviceMail, mailMode, sendMail, type EmailEnv } from './email';
+import { changedMail, codeMail, codesOffMail, deviceMail, erasedMail, mailMode, sendMail, type EmailEnv } from './email';
 import { handleDesktopRequest } from './desktop';
 import { hubIdOf } from './hub-id';
 import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type NewKey, type Outcome } from './owner';
@@ -20,6 +20,8 @@ interface Env extends EmailEnv {
   AI?: Ai;
   /** A secret: the text of a prepared profile, shown in the setup until the owner has saved one. Never in the repository. */
   PROFILE_DRAFT?: string;
+  /** A claim the owner sets on the Worker when the one shown at an erase was lost. 32 characters or more. */
+  MEMORIA_CLAIM?: string;
   /** Private R2 bucket holding the single active Windows installer + latest.json. */
   MEMORIA_R2?: R2Bucket;
   /** Shared publish token for GitHub Actions desktop releases. */
@@ -117,6 +119,7 @@ export class OwnerObject extends DurableObject<Env> {
       username: signedIn ? account?.username || null : null,
       email: signedIn ? account?.email ?? null : null,
       pcReady: this.shared.pcReady || this.owner.hubOn,
+      claimNeeded: this.owner.claimNeeded,
     };
   }
   isSignedIn(session: string) { return this.owner.isSignedIn(session); }
@@ -140,6 +143,51 @@ export class OwnerObject extends DurableObject<Env> {
   /** False when there is no room for this alert email in the day or the month. */
   spendAlertEmail(allClear: boolean) { return this.codes.spendAlert(allClear); }
   create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
+
+  /** Whether the next account may be made with this claim: always, unless this Memoria was erased. */
+  async claim(claimHash: string, address: string): Promise<Outcome> {
+    const secret = plainCode(this.env.MEMORIA_CLAIM ?? '');
+    const hashed = secret.length >= 32 ? await sha256(secret) : null;
+    return this.owner.claim(claimHash, hashed, address);
+  }
+
+  /**
+   * Erases the account and everything it holds, all or nothing: one transaction, so that no stop halfway leaves a
+   * Memoria with neither an account nor a claim. Only the claim and the names of the erased copies stay.
+   */
+  reset(session: string, keyHash: string, claimHash: string, address: string): Outcome | { ok: false; reason: 'signed-out' } | { ok: true; email: string | null } {
+    if (!this.owner.isSignedIn(session)) return { ok: false, reason: 'signed-out' };
+    const outcome = this.owner.tried(() => this.owner.keyIs(keyHash), address, () => undefined);
+    if (!outcome.ok) return outcome;
+    const email = this.owner.account?.email ?? null;
+    this.ctx.storage.transactionSync(() => {
+      // Read before anything goes: the list is kept in the copy that is emptied.
+      const erased = [...this.shared.erased, this.shared.epoch].slice(-20);
+      this.owner.erase(claimHash);
+      this.shared.erase(erased);
+    });
+    this.hangUp();
+    return { ok: true, email };
+  }
+
+  /** A prepared profile is for the first account only, never for the one made after an erase. */
+  isPrepared() { return this.shared.erased.length === 0; }
+  describe(...args: Parameters<Owner['describe']>) { this.owner.describe(...args); }
+  useLink(...args: Parameters<Owner['useLink']>) { return this.owner.useLink(...args); }
+  makeLink(session: string, codeHash: string, id: string) { return this.owner.isSignedIn(session) ? this.owner.makeLink(codeHash, id) : null; }
+  linkState(session: string, id: string) { return this.owner.isSignedIn(session) ? this.owner.linkState(id) : null; }
+  devices(session: string) { return this.owner.isSignedIn(session) ? this.owner.devices(session) : null; }
+  removeDevice(session: string, id: string) {
+    if (!this.owner.isSignedIn(session)) return false;
+    this.owner.removeDevice(id);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (!this.ctx.getTags(socket).every((held) => this.owner.isSignedIn(held))) socket.close(4001, 'Signed out');
+    }
+    return true;
+  }
+  addHub(session: string, token: string, name: string) {
+    return this.owner.isSignedIn(session) ? this.owner.addHub(token, name) : null;
+  }
   signIn(...args: Parameters<Owner['signIn']>) { return this.owner.signIn(...args); }
   recover(...args: Parameters<Owner['recover']>) { return this.ended(this.owner.recover(...args)); }
 
@@ -306,6 +354,14 @@ function problem(outcome: Exclude<Outcome, { ok: true }>, wrong: string): Respon
 const newPairingCode = () => [...random(12)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + ALPHABET[b % 32]).join('');
 const HUB_NAME = /^[^\p{C}]{1,40}$/u;
 
+const claimHash = (claim: unknown) => sha256(plainCode(typeof claim === 'string' ? claim.slice(0, 200) : ''));
+const newClaim = () => [...random(32)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + ALPHABET[b % 32]).join('');
+const CLAIM_WRONG = 'That claim code is not right. It was shown when this Memoria was erased.';
+const deviceName = (device: unknown) => {
+  const name = (device as { name?: unknown } | null)?.name;
+  return typeof name === 'string' ? name.replace(/\p{C}/gu, '').slice(0, 40) || 'A device' : 'A device';
+};
+
 /** Trades a pairing code for a hub's own token. Only its hash is kept here. No cookie is set. */
 async function pairHub(sent: Record<string, unknown>, owner: DurableObjectStub<OwnerObject>, address: string): Promise<{ response: Response; paired: boolean }> {
   const name = typeof sent.name === 'string' ? sent.name.trim() : '';
@@ -348,6 +404,10 @@ async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owne
   if (!mode) return noEmail();
   const email = readEmail(sent.email);
   if (!email) return refuse(400, 'That does not look like an email address.');
+  if (use === 'create') {
+    const claimed = await owner.claim(await claimHash(sent.claim), addressOf(request.headers.get('CF-Connecting-IP')));
+    if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
+  }
   const code = mode === 'mock' ? MOCK_CODE : newCode();
   const asked = await owner.requestCode(use, email, code, addressOf(request.headers.get('CF-Connecting-IP')), session ?? '');
   if (asked.state === 'signed-out') return refuse(401, 'Sign in first.');
@@ -413,7 +473,10 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     let recovery: string | undefined;
     let wrong = 'That name and passphrase do not match.';
     if (path === '/api/session') {
-      if (byEmail) {
+      if (sent.link !== undefined) {
+        wrong = 'That code is not right or has run out.';
+        outcome = await owner.useLink(await sha256(plainCode(String(sent.link).slice(0, 40))), id, address);
+      } else if (byEmail) {
         if (!mode) return noEmail();
         if (!matches(sent.code, CODE)) return unread();
         wrong = WRONG_CODE;
@@ -427,6 +490,8 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
       recovery = newRecoveryCode();
       const key = { salt: sent.salt, keyHash: await sha256(sent.key), recoveryHash: await sha256(plainCode(recovery)) };
       if (path === '/api/account') {
+        const claimed = await owner.claim(await claimHash(sent.claim), address);
+        if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
         if (mode) {
           if (!byEmail || typeof sent.ticket !== 'string') return refuse(400, 'Confirm your email address first.');
           wrong = 'That took too long. Ask for a new code.';
@@ -455,6 +520,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
       }
       return problem(outcome, wrong);
     }
+    await owner.describe(id, readKind(sent.device) ?? 'pc', deviceName(sent.device));
     // Never for the device that makes the account. Not waited for, and nothing is said when it fails.
     if (path !== '/api/account') {
       const kind = readKind(sent.device);
@@ -476,6 +542,47 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
 
   if (!session || !(await owner.isSignedIn(session))) return refuse(401, 'Sign in first.');
 
+  if (route === 'POST /api/reset') {
+    const sent = await body(request);
+    if (!sent || !matches(sent.key, KEY)) return unread();
+    const claim = newClaim();
+    const done = await owner.reset(session, await sha256(sent.key), await sha256(plainCode(claim)), address);
+    if (!done.ok) return done.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(done, 'That passphrase is not right.');
+    // What the PC reported is the owner's too. A failure here keeps nobody from starting over.
+    await env.MEMORIA_R2?.delete(['desktop-state/pc-status.json', 'desktop-state/telemetry.json', 'desktop-state/telemetry-incidents.json']).catch(() => undefined);
+    // A warning where email is on, in case it was not the owner.
+    if ('email' in done && done.email && mode === 'live') ctx.waitUntil(sendMail(env, done.email, erasedMail(new Date())).then(() => undefined, () => undefined));
+    return json({ claim }, 200, { 'Set-Cookie': setCookie(SESSION, '', 0) });
+  }
+  if (route === 'POST /api/hubs/self') {
+    // Only native code: a page must never be able to take a token away with it.
+    if (!desktop) return refuse(403, 'That request did not come from the PC.');
+    const sent = await body(request);
+    const name = typeof sent?.name === 'string' ? sent.name.trim() : '';
+    if (!HUB_NAME.test(name)) return unread();
+    const token = base64url(random(32));
+    const hash = await sha256(token);
+    const added = await owner.addHub(session, hash, name);
+    if (!added) return refuse(401, 'Sign in first.');
+    return added.ok ? json({ token, id: hubIdOf(hash) }) : refuse(409, 'Five hubs are paired already. Remove one in Core first.');
+  }
+  if (route === 'POST /api/links') {
+    const code = newPairingCode();
+    const id = hubIdOf(base64url(random(16)));
+    const until = await owner.makeLink(session, await sha256(plainCode(code)), id);
+    return until ? json({ id, code, url: `${url.origin}/signin#link=${plainCode(code)}`, expiresAt: until }) : refuse(401, 'Sign in first.');
+  }
+  if (request.method === 'GET' && path.startsWith('/api/links/')) {
+    const state = await owner.linkState(session, path.slice('/api/links/'.length));
+    return state ? json(state) : refuse(401, 'Sign in first.');
+  }
+  if (route === 'GET /api/devices') {
+    const devices = await owner.devices(session);
+    return devices ? json({ devices }) : refuse(401, 'Sign in first.');
+  }
+  if (request.method === 'DELETE' && path.startsWith('/api/devices/')) {
+    return (await owner.removeDevice(session, path.slice('/api/devices/'.length))) ? json({}) : refuse(401, 'Sign in first.');
+  }
   if (route === 'POST /api/hubs') {
     const code = newPairingCode();
     if (!(await owner.pairCode(session, await sha256(plainCode(code))))) return refuse(401, 'Sign in first.');
@@ -516,7 +623,8 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   }
   if (route === 'GET /api/profile') {
     const saved = await owner.getProfile();
-    return json({ ...saved, profile: saved.profile ?? (env.PROFILE_DRAFT ? parseProfileFile(env.PROFILE_DRAFT) : null) });
+    const draft = env.PROFILE_DRAFT && (await owner.isPrepared()) ? parseProfileFile(env.PROFILE_DRAFT) : null;
+    return json({ ...saved, profile: saved.profile ?? draft });
   }
   if (route === 'PUT /api/profile') {
     const sent = await body(request);

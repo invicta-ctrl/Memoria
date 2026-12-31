@@ -48,6 +48,11 @@ export const PAIR_MINUTES = 10;
 export const MAX_HUBS = 5;
 /** A hub is named in Core, and removed, by the start of its token's hash: enough to tell five apart, useless alone. */
 
+/** A link code for a phone lasts this long. */
+export const LINK_MINUTES = 5;
+/** What a session said it is when it was opened. */
+export interface Device { kind: string; name: string; at: number }
+
 export interface NewKey { salt: string; keyHash: string; recoveryHash: string }
 export type Outcome = { ok: true } | { ok: false; reason: 'exists' | 'none' | 'wrong' } | { ok: false; reason: 'wait'; seconds: number };
 
@@ -71,6 +76,7 @@ export class Owner {
   create(username: string, key: NewKey, session: string, email?: string): Outcome {
     if (this.store.get('account')) return { ok: false, reason: 'exists' };
     this.store.put<Account>('account', { username, ...(email ? { email } : {}), ...key });
+    this.store.delete('claim');
     this.open(session);
     return { ok: true };
   }
@@ -153,6 +159,87 @@ export class Owner {
     return [...this.store.list<Hub>({ prefix: 'hub:' })].filter(([key, hub]) => !this.idle(hub) || (this.store.delete(key), false));
   }
 
+  /* Starting over */
+
+  /** After an erase, the next account is made only with the claim that was shown then. */
+  get claimNeeded(): boolean {
+    return !this.store.get('account') && this.store.get('claim') !== undefined;
+  }
+
+  /** `secret` is the hash of one the owner set on the Worker, for a claim that was lost. */
+  claim(claimHash: string, secret: string | null, address: string): Outcome {
+    if (!this.claimNeeded) return { ok: true };
+    return this.attempt(() => claimHash === this.store.get('claim') || claimHash === secret, address, () => undefined, 'claim');
+  }
+
+  keyIs(keyHash: string): boolean {
+    return this.store.get<Account>('account')?.keyHash === keyHash;
+  }
+
+  /** Forgets everything kept here and leaves the claim. The caller makes it one transaction with the rest. */
+  erase(claimHash: string): void {
+    for (const [key] of [...this.store.list({ prefix: '' })]) this.store.delete(key);
+    this.store.put('claim', claimHash);
+  }
+
+  /* Linking a phone, and the devices that are signed in */
+
+  /** A new link code, which ends the one before. Only its hash is kept. `id` is what its maker asks after. */
+  makeLink(codeHash: string, id: string): number {
+    const until = this.now() + LINK_MINUTES * MINUTE;
+    this.store.put('link', { id, hash: codeHash, until });
+    this.store.delete('linked');
+    return until;
+  }
+
+  /** Signs in with a link code, once. Wrong codes are counted apart from every other kind of try. */
+  useLink(codeHash: string, session: string, address: string): Outcome {
+    if (!this.store.get('account')) return { ok: false, reason: 'none' };
+    const link = this.store.get<{ id: string; hash: string; until: number }>('link');
+    const right = () => !!link && link.until > this.now() && link.hash === codeHash;
+    return this.attempt(right, address, () => {
+      this.open(session);
+      this.store.delete('link');
+      this.store.put('linked', { id: link!.id, session });
+    }, 'linkwrong');
+  }
+
+  linkState(id: string): { state: 'waiting' | 'gone' } | { state: 'linked'; device: { id: string; name: string; kind: string } } {
+    const link = this.store.get<{ id: string; until: number }>('link');
+    if (link?.id === id && link.until > this.now()) return { state: 'waiting' };
+    const linked = this.store.get<{ id: string; session: string }>('linked');
+    const device = linked?.id === id ? this.devices('').find((d) => d.id === hubIdOf(linked.session)) : undefined;
+    return device ? { state: 'linked', device: { id: device.id, name: device.name, kind: device.kind } } : { state: 'gone' };
+  }
+
+  /** Keeps what a new session says it is, for the list in Core. */
+  describe(session: string, kind: string, name: string): void {
+    if (this.isSignedIn(session)) this.store.put<Device>(`device:${session}`, { kind, name, at: this.now() });
+  }
+
+  /** The signed-in devices, newest first. `session` is the one that asks. */
+  devices(session: string): (Device & { id: string; current: boolean })[] {
+    return [...this.store.list<number>({ prefix: 'session:' })]
+      .filter(([, until]) => until > this.now())
+      .map(([key]) => {
+        const token = key.slice('session:'.length);
+        const said = this.store.get<Device>(`device:${token}`) ?? { kind: 'pc', name: 'A device', at: 0 };
+        return { id: hubIdOf(token), ...said, current: token === session };
+      })
+      .sort((a, b) => b.at - a.at);
+  }
+
+  removeDevice(id: string): void {
+    for (const [key] of [...this.store.list({ prefix: 'session:' })]) if (hubIdOf(key.slice('session:'.length)) === id) this.signOut(key.slice('session:'.length));
+  }
+
+  /** A hub for a signed-in session, without a code. */
+  addHub(token: string, name: string): { ok: boolean } {
+    if (this.hubs.length >= MAX_HUBS) return { ok: false };
+    this.store.put<Hub>(`hub:${token}`, { name, createdAt: this.now(), lastSeenAt: null, readyAt: null });
+    return { ok: true };
+  }
+
   /** A new pairing code, which ends the one before. Only its hash is kept. */
   pairCode(codeHash: string): void {
     this.store.put('pair', { hash: codeHash, until: this.now() + PAIR_MINUTES * MINUTE });
@@ -195,6 +282,7 @@ export class Owner {
   }
 
   signOut(session: string): void {
+    this.store.delete(`device:${session}`);
     this.store.delete(`session:${session}`);
   }
 
@@ -207,20 +295,20 @@ export class Owner {
   }
 
   private open(session: string): void {
-    for (const [id, until] of [...this.store.list<number>({ prefix: 'session:' })]) if (until <= this.now()) this.store.delete(id);
+    for (const [id, until] of [...this.store.list<number>({ prefix: 'session:' })]) if (until <= this.now()) this.signOut(id.slice('session:'.length));
     this.store.put(`session:${session}`, this.now() + SESSION_MS);
   }
 
   private replaceKey(account: Account, key: NewKey, session: string): void {
     // Every device signs in again, and every hub pairs again.
-    for (const prefix of ['session:', 'hub:']) for (const [id] of [...this.store.list({ prefix })]) this.store.delete(id);
-    this.store.delete('pair');
+    for (const prefix of ['session:', 'device:', 'hub:']) for (const [id] of [...this.store.list({ prefix })]) this.store.delete(id);
+    for (const waiting of ['pair', 'link', 'linked']) this.store.delete(waiting);
     this.store.put<Account>('account', { ...account, ...key });
     this.open(session);
   }
 
   /** `count`: which tries these are counted with. Pairing's own, so that no one is locked out of signing in by it. */
-  private attempt(right: () => boolean, address: string, enter: () => void, count: 'wrong' | 'pairwrong' = 'wrong'): Outcome {
+  private attempt(right: () => boolean, address: string, enter: () => void, count: 'wrong' | 'pairwrong' | 'linkwrong' | 'claim' = 'wrong'): Outcome {
     const mine = this.recent(`${count}:${address}`, LIMITS.address.window);
     const all = this.recent(`${count}-all`, LIMITS.all.window);
     // A right password also waits, or the wait would tell a guesser which one was right.
