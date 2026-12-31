@@ -5,7 +5,7 @@ import { CLAIM } from './account';
 
 export async function eraseDevice(): Promise<void> {
   // An open connection closes itself when asked to make way (device-store.ts).
-  await Promise.all(['memoria', 'memoria-recordings'].map((name) => new Promise<void>((done) => {
+  await Promise.all(['memoria', 'memoria-recordings', 'memoria-cards'].map((name) => new Promise<void>((done) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = request.onerror = request.onblocked = () => done();
   })));

@@ -10,7 +10,7 @@ export function FromNotes({ data, today }: { data: AppData; today: DayKey }) {
   const next = nextDue(data.focus.tasks, today);
   if (!next) return null;
   const project = data.focus.projects.find((p) => p.id === next.task.projectId)?.name ?? '';
-  const found = notesAbout(data.notes, `${next.task.title} ${project}`);
+  const found = notesAbout(data.notes.filter((n) => !n.private), `${next.task.title} ${project}`);
   if (!found.length) return null;
   return (
     <GroupedList header="From your notes">

@@ -4,12 +4,13 @@ import { DurableObject } from 'cloudflare:workers';
 import { CODE, EMAIL, LIMITS, MOCK_CODE, tidyEmail, type AccountState, type CodeSent, type CodeUse, type DeviceKind } from '../src/core/account-api';
 import { parseProfileFile, readProfile } from '../src/core/profile';
 import { Allowance } from './ai';
+import { Cards, serveCards } from './cards';
 import { codeHash, Codes, newCode } from './codes';
 import { changedMail, codeMail, codesOffMail, deviceMail, erasedMail, mailMode, sendMail, type EmailEnv } from './email';
 import { handleDesktopRequest } from './desktop';
 import { hubIdOf } from './hub-id';
 import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type Claims, type NewKey, type Outcome } from './owner';
-import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
+import { DEVICE, serveExchange, SESSION_HEADER, Shared, type Sql } from './sync';
 import { serveTelemetry, watch } from './telemetry';
 import { transcribe } from './transcribe';
 
@@ -52,13 +53,17 @@ export class OwnerObject extends DurableObject<Env> {
   private readonly allowance = new Allowance(this.ctx.storage.kv);
   /** The copy that the owner's devices share. */
   private readonly shared: Shared;
+  /** What stays on the PC, as light cards. */
+  private readonly cards: Cards;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.shared = new Shared({
+    const sql: Sql = {
       all: (query, ...values) => ctx.storage.sql.exec(query, ...values).toArray(),
       atomic: (work) => ctx.storage.transactionSync(work),
-    });
+    };
+    this.shared = new Shared(sql);
+    this.cards = new Cards(sql, this.shared);
     // Answered without waking the object, so that a phone can tell a dead connection from a quiet one.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -67,6 +72,7 @@ export class OwnerObject extends DurableObject<Env> {
   override fetch(request: Request) {
     const path = new URL(request.url).pathname;
     if (path === '/api/sync') return serveExchange(request, { scopeOf: (session) => this.owner.scopeOf(session), shared: this.shared, taken: (head, device) => this.tell(head, device) });
+    if (path === '/api/cards') return serveCards(request, { scopeOf: (session) => this.owner.scopeOf(session), cards: this.cards });
     if (path === '/api/sync/live') return this.live(request);
     return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance);
   }
@@ -171,6 +177,7 @@ export class OwnerObject extends DurableObject<Env> {
       const erased = [...this.shared.erased, this.shared.epoch].slice(-20);
       this.owner.erase(claimHash);
       this.shared.erase(erased);
+      this.cards.erase();
     });
     this.hangUp();
     return { ok: true, email };
@@ -553,7 +560,7 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   }
 
   // Before the lock below, which only a session passes: the object decides what this token may sync, if anything.
-  if (route === 'POST /api/sync' && session) return owner.fetch(withSession(request, session));
+  if ((route === 'POST /api/sync' || route === 'POST /api/cards' || route === 'GET /api/cards') && session) return owner.fetch(withSession(request, session));
 
   if (!session || !(await owner.isSignedIn(session))) return refuse(401, 'Sign in first.');
 

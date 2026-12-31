@@ -2,7 +2,7 @@
 // Kept apart from the Durable Object, over a tiny interface to SQLite, so it is tested without Cloudflare.
 import { removeSecrets } from '../src/core/secrets';
 import { hubIdOf } from './hub-id';
-import { isLocal, KNOWLEDGE_FIELDS, knowledgeOf, MAX_DAY, MAX_PUSH_ROWS, MAX_ROW, PRIVATE_STAYS, STAGED_COST, travel, type Scope, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
+import { gate, isLocal, KNOWLEDGE_FIELDS, knowledgeOf, MAX_DAY, MAX_PUSH_ROWS, MAX_ROW, PRIVATE_MAX, STAGED_COST, travel, type Scope, type SyncAnswer, type SyncRequest, type WireRow } from '../src/core/shared';
 
 export interface Sql {
   all(query: string, ...values: (string | number | null)[]): Record<string, unknown>[];
@@ -218,14 +218,17 @@ export class Shared {
       if (!value || !knowledgeOf(row.c, value) || typeof value.id !== 'string') throw new Refused();
       if (row.c === 'core.devices' && value.id !== hubId) throw new Refused();
       // A hub is another program: whatever it sends is looked through for marks and for keys, whatever its fields.
-      if (marked(value) || holdsKey(value)) return [];
+      if (heldBack(row.c, value, row.v) || holdsKey(value)) return [];
       if (old) {
         if (old.id !== value.id || (row.c === 'notes' && !kept(old.blocks, value.blocks))) throw new Refused();
       } else {
         if (idsOf(row.c).has(value.id)) throw new Refused();
         idsOf(row.c).add(value.id);
       }
-      return [{ ...row, v: JSON.stringify({ ...noReason(row.c), ...(old ? fields(row.c, old, false) : {}), ...fields(row.c, value, true) }) }];
+      // Only the person takes a mark off, on their own device: a hub that left it out has not.
+      const merged = { ...noReason(row.c), ...(old ? fields(row.c, old, false) : {}), ...fields(row.c, value, true), ...(old?.private === true ? { private: true } : {}) };
+      const v = JSON.stringify(merged);
+      return row.c === 'notes' && merged.private === true && heldBack(row.c, merged, v) ? [] : [{ ...row, v }];
     });
   }
 
@@ -246,7 +249,7 @@ export class Shared {
   }
 
   /** Counts the writes before making them. False writes nothing. */
-  private spend(cost: number, now: number): boolean {
+  spend(cost: number, now: number): boolean {
     const day = dayOf(now);
     const used = this.get('day') === day ? Number(this.get('writes')) : 0;
     if (used + cost > MAX_DAY) return false;
@@ -278,7 +281,7 @@ const READ = ['mind.nodes', 'mind.edges', 'noteLinks'];
 // Such a row is left out and counted by itself, so that the rest of the push goes through and no device keeps trying.
 const HELD = 'held';
 const PEOPLE = new Set('person persons people peoples contact contacts aboutpeople tao kontak'.split(' '));
-const aboutPeople = (text: string) => text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => PEOPLE.has(word));
+export const aboutPeople = (text: string) => text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => PEOPLE.has(word));
 /** A row the PC should have cleaned or kept: anything the key rule would change or doubts. */
 const mayHoldKey = (text: string) => {
   const found = removeSecrets(text);
@@ -286,7 +289,7 @@ const mayHoldKey = (text: string) => {
 };
 
 /** Any text in it that the key rule would change or doubts. */
-const holdsKey = (value: unknown): boolean => (typeof value === 'string' ? mayHoldKey(value) : !!value && typeof value === 'object' && Object.values(value).some(holdsKey));
+export const holdsKey = (value: unknown): boolean => (typeof value === 'string' ? mayHoldKey(value) : !!value && typeof value === 'object' && Object.values(value).some(holdsKey));
 
 function staysOnPc(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(staysOnPc);
@@ -297,7 +300,7 @@ function staysOnPc(value: unknown): boolean {
     const labels: unknown[] = [...tags, project_slug ?? ''];
     if (!labels.every((label) => typeof label === 'string')) return true;
     const frontMatter = /^\s*---[ \t]*\r?\n([\s\S]*?)(\r?\n---|$)/.exec(content)?.[1] ?? '';
-    if (PRIVATE_STAYS && /^\s*private\s*:\s*true\s*$/im.test(frontMatter)) return true;
+    if (gate.privateStays && /^\s*private\s*:\s*true\s*$/im.test(frontMatter)) return true;
     if ([...(labels as string[]), frontMatter].some(aboutPeople)) return true;
     if ([typeof title === 'string' ? title : '', content, ...(labels as string[])].some(mayHoldKey)) return true;
   }
@@ -309,7 +312,13 @@ function marked(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(marked);
   if (!isObject(value)) return false;
   const theirs = 'author_role' in value && value.author_role !== 'self' && value.author_role !== 'ai';
-  return theirs || value.redacted === true || (PRIVATE_STAYS && value.private === true) || Object.values(value).some(marked);
+  return theirs || value.redacted === true || value.private === true || Object.values(value).some(marked);
+}
+
+/** The same, for a whole record: once the gate is open, a note's own private mark alone does not hold it, while it is short. */
+function heldBack(c: string, value: unknown, v: string): boolean {
+  if (c !== 'notes' || gate.privateStays || !isObject(value) || value.private !== true) return marked(value);
+  return new TextEncoder().encode(v).length > PRIVATE_MAX || marked({ ...value, private: undefined });
 }
 
 /** A row's own checks. The record is parsed once, so that no spelling of a field name gets it past them. */
@@ -337,7 +346,7 @@ function readRow(value: unknown): WireRow | typeof HELD | null {
   if (staysOnPc(record)) return HELD;
   if (READ.includes(c) && isLocal(c, record)) return null;
   // A person the owner marked private is theirs to carry between their own devices.
-  return c !== 'people' && marked(record) ? HELD : row;
+  return c !== 'people' && heldBack(c, record, v) ? HELD : row;
 }
 
 /**

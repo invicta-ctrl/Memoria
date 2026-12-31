@@ -1,7 +1,9 @@
 // One search for everything, from any screen.
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet, TextField } from '../components';
-import { BarbellIcon, CheckSquareIcon, NotePencilIcon, UserIcon, type IconType } from '../components/icons';
+import { BarbellIcon, CheckSquareIcon, DesktopIcon, NotePencilIcon, UserIcon, type IconType } from '../components/icons';
+import { useCards } from '../core/card-store';
+import { cardLine, searchCards } from '../core/card-view';
 import { useAppData } from '../core/data-context';
 import { flyToDot } from '../core/dots';
 import { noteTitle } from '../core/notes';
@@ -18,6 +20,8 @@ const KINDS: Record<FoundKind, { icon: IconType; area: RegionId; name: string }>
 const WHOSE: Partial<Record<NonNullable<Found['origin']>, string>> = { other: 'someone else’s words', ai: 'AI’s words', derived: 'AI’s version' };
 const TIMES = ['Today', 'Last night', 'Yesterday', 'This week', 'Last week'];
 const RECENT = 5;
+/** Cards of what is on the PC, under everything that is here. */
+const CARDS = 20;
 const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const DAY_YEAR = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -33,7 +37,7 @@ function Row({ found, words }: { found: Found; words: string[] }) {
       href={found.href}
       leading={<span className={`row-tile accent-${area}`}><Icon size={22} /></span>}
       title={<span className="search-line">{pieces(found.title, words).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</span>}
-      subtitle={[name, found.origin && WHOSE[found.origin], found.detail, found.kind !== 'person' && found.kind !== 'task' && found.at && when(found.at)].filter(Boolean).join(' · ')}
+      subtitle={[name, found.private && 'Private', found.origin && WHOSE[found.origin], found.detail, found.kind !== 'person' && found.kind !== 'task' && found.at && when(found.at)].filter(Boolean).join(' · ')}
     />
   );
 }
@@ -45,9 +49,11 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
   const settled = useDeferredValue(query);
   const results = useMemo(() => (data ? searchAll(data, settled, new Date()) : null), [data, settled]);
   const recent = useMemo(
-    () => (data?.notes ?? []).slice(0, RECENT).map((note): Found => ({ kind: 'note', id: note.id, title: lineWith(noteTitle(note), []), at: note.createdAt, href: href('notes', note.id) })),
+    () => (data?.notes ?? []).slice(0, RECENT).map((note): Found => ({ kind: 'note', id: note.id, title: note.private ? 'Private note' : lineWith(noteTitle(note), []), at: note.createdAt, href: href('notes', note.id) })),
     [data],
   );
+  const held = useCards();
+  const cards = useMemo(() => searchCards(held, settled, new Date()), [held, settled]);
   const marks = useMemo(() => (data ? topMarks(data) : []), [data]);
   const left = useRef(false);
   /** Set when the chosen result was a dot in the view behind, which is then flown to. */
@@ -63,7 +69,8 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
     box.current?.focus();
   };
   const asking = settled.trim() !== '';
-  const count = results?.total ?? 0;
+  const here = results?.total ?? 0;
+  const count = here + cards.length;
   const nothing = !!data && !data.notes.length && !data.focus.tasks.length && data.people.length < 2 && !data.body.sessions.length;
 
   const choose = (event: MouseEvent) => {
@@ -90,11 +97,20 @@ export default function SearchSheet({ open, onClose }: { open: boolean; onClose:
         </div>
       )}
       <p role="status" className={asking ? 'search-count' : 'visually-hidden'}>
-        {!asking ? '' : !count ? 'Nothing found. Try fewer words.' : results?.close ? 'No exact match. These come close.' : `${count} ${count === 1 ? 'result' : 'results'}`}
+        {!asking ? '' : !count ? 'Nothing found. Try fewer words.' : results?.close && !cards.length ? 'No exact match. These come close.' : `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
       <div onClick={choose}>
         {asking
-          ? count > 0 && <GroupedList>{results!.found.map((found) => <Row key={`${found.kind}-${found.id}`} found={found} words={results!.words} />)}</GroupedList>
+          ? (
+            <>
+              {here > 0 && <GroupedList>{results!.found.map((found) => <Row key={`${found.kind}-${found.id}`} found={found} words={results!.words} />)}</GroupedList>}
+              {cards.length > 0 && (
+                <GroupedList header={<>On your PC <span className="num">{cards.length}</span></>}>
+                  {cards.slice(0, CARDS).map((card) => <GroupedRow key={card.id} href={href('notes', 'card', card.id)} leading={<span className="row-tile accent-notes"><DesktopIcon size={22} /></span>} title={<span className="search-line">{card.title}</span>} subtitle={cardLine(card)} />)}
+                </GroupedList>
+              )}
+            </>
+          )
           : recent.length > 0 && <GroupedList header="Recent">{recent.map((found) => <Row key={found.id} found={found} words={[]} />)}</GroupedList>}
         {!asking && nothing && <EmptyState title="Your notes, tasks, people and workouts are found here." action={<a className={buttonVariants({ variant: 'primary' })} href={href('notes', 'new')}>Write a note</a>} />}
       </div>

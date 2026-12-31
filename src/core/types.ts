@@ -421,6 +421,8 @@ export interface Note {
   tags: string[];
   links: string[];
   handles: string[];
+  /** Marked private on the PC. It shows a lock, and its words stay out of previews. */
+  private?: true;
 }
 
 /** A thing notes link to by name that is not a person or a project: made by the first [[link]] that names it. */
@@ -488,7 +490,7 @@ export type Person = {
 
 /* Mind */
 
-export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person' | 'topic' | 'project';
+export type MindNodeKind = 'hub' | 'note' | 'thought' | 'workout' | 'task' | 'tag' | 'person' | 'topic' | 'project' | 'card';
 /** Life pillar for the Pillar Cluster morph. */
 /** 'none' is shown as "Not sorted": nothing says where it belongs. */
 export const PILLARS = ['academic', 'kawing', 'astral', 'body', 'mind', 'people', 'none'] as const;

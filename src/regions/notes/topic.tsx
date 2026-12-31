@@ -10,6 +10,7 @@ import { href, navigate } from '../../core/router';
 import { mentionsOf } from '../../core/suggest';
 import { notesIn, subject, type SubjectKind } from '../../core/topics';
 import type { Topic } from '../../core/types';
+import { LinkedCards } from './cards';
 import { Decide } from './decide';
 import { formatWhen, PAGE, subjectHref, subjectKey } from './logic';
 import { BackToNotes, NoteRow } from './parts';
@@ -57,6 +58,7 @@ export function SubjectPage({ part }: { part: string }) {
           {notes.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
         </>
       ) : <p className="group-footer">No notes yet.</p>}
+      <LinkedCards to={key} />
       <Decide
         key={key}
         heading="Also mention it"

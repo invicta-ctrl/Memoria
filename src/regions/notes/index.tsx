@@ -11,6 +11,7 @@ import { href, navigate } from '../../core/router';
 import { unlinkedNotes } from '../../core/topics';
 import { holdKeyboard } from '../../core/viewport';
 import { BrowseNav, Dates, People, Topics } from './browse';
+import { CardList, CardPage, OnYourPc } from './cards';
 import { TextCapture, VoiceCapture } from './capture';
 import { NoteDetail } from './detail';
 import { allTags, browse, formatWhen, PAGE, type BrowseView } from './logic';
@@ -42,7 +43,9 @@ export default function NotesRegion({ path }: RegionProps) {
   const writing = path[0] === 'new';
   const view: BrowseView = path[0] === 'topics' || path[0] === 'people' || path[0] === 'dates' ? path[0] : 'all';
   const part = path[0] === 'topic' ? path[1] : undefined;
-  const id = asked || writing || view !== 'all' || part !== undefined ? undefined : path[0];
+  // What stays on the PC: the list at /notes/pc, and one at /notes/card/<id>.
+  const pc = path[0] === 'pc' || (path[0] === 'card' && !!path[1]);
+  const id = asked || writing || pc || view !== 'all' || part !== undefined ? undefined : path[0];
   const mode = asked ? 'voice' : writing ? 'text' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
@@ -99,8 +102,8 @@ export default function NotesRegion({ path }: RegionProps) {
   const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
   // Nothing written yet: one line and the way to the first note, without counts, views or filters.
-  const blank = data !== null && !data.notes.length && !data.topics.length && !id && part === undefined;
-  const home = !id && part === undefined && view === 'all';
+  const blank = data !== null && !data.notes.length && !data.topics.length && !id && !pc && part === undefined;
+  const home = !id && !pc && part === undefined && view === 'all';
 
   const capture = (
     <>
@@ -112,8 +115,9 @@ export default function NotesRegion({ path }: RegionProps) {
   return (
     <div className="screen notes-screen" data-area="notes">
       {/* On the list, capture is the hero; anywhere else it shrinks to the header. */}
-      <ScreenHeader title="Notes" say={newest === undefined || id || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
+      <ScreenHeader title="Notes" say={newest === undefined || id || pc || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
       {blank && <EmptyState icon={NotePencilIcon} title="The thoughts you write or say show here." action={<div className="hero-actions">{capture}</div>} />}
+      {blank && <OnYourPc />}
       {home && !blank && (
         <section className="hero notes-hero" aria-label="Capture">
           <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
@@ -132,7 +136,7 @@ export default function NotesRegion({ path }: RegionProps) {
         {saved && <Button onClick={() => void undo()}>Undo</Button>}
       </div>
 
-      {!data || !known || blank ? null : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
+      {!data || !known || blank ? null : pc ? (path[0] === 'card' ? <CardPage key={path[1]} id={path[1]!} /> : <CardList />) : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
         note ? <NoteDetail key={note.id} note={note} /> : (
           <>
             <BackToNotes />
@@ -154,6 +158,7 @@ export default function NotesRegion({ path }: RegionProps) {
               {known.loose.size > 0 && (
                 <Button className="notes-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{known.loose.size}</span></Button>
               )}
+              <OnYourPc />
               <p role="status" className="visually-hidden">{query || activeTag || loose ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
               {shown.length ? (
                 <>
