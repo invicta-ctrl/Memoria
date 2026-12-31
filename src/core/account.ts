@@ -1,6 +1,6 @@
 // The owner's sign-in. Like unsent words (drafts.ts) it is not app data, so it does not go through DataAdapter; screens
 // call these functions and never the network. The password itself never leaves the device: only a slow hash of it does.
-import type { AccountState, CodeSent, CodeUse, DeviceInfo, HubInfo, Ticket } from './account-api';
+import type { AccountState, CodeSent, CodeUse, DeviceHeld, DeviceInfo, HubInfo, Ticket } from './account-api';
 import type { Profile } from './profile';
 import { mark } from './signed-out';
 
@@ -73,15 +73,28 @@ const entered = <T>(answer: Answer<T>): Answer<T> => {
   return answer;
 };
 
-export const sendCode = (email: string, use: CodeUse) => call<CodeSent>('POST', '/api/email/code', { email, use });
+/** `claim` goes with a new account where Memoria was erased. */
+export const sendCode = (email: string, use: CodeUse, claim?: string) => call<CodeSent>('POST', '/api/email/code', { email, use, claim });
 export const verifyCode = (email: string, code: string) => call<Ticket>('POST', '/api/email/verify', { email, code, use: 'create' });
 /** Adds or changes the verified address of the owner who is signed in. The passphrase proves that it is the owner. */
 export const setEmail = async (email: string, code: string, password: string, salt: string) =>
   call<{ told: boolean }>('PUT', '/api/email', { email, code, key: await hashPassword(password, salt) });
 
 /** With a verified address, or with a username while email is off. */
-export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo) =>
-  entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device }));
+export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo, claim?: string) =>
+  entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device, claim }));
+
+/** Signs a device in with the code the owner's PC shows: no passphrase, no second code. */
+export const signInWithLink = async (link: string, device: DeviceInfo) => entered(await call<object>('POST', '/api/session', { link, device }));
+
+/** Erases the account and everything on the server. The answer is the claim that alone can make the next account. */
+export const resetAll = async (password: string, salt: string) =>
+  call<{ claim: string }>('POST', '/api/reset', { key: await hashPassword(password, salt) });
+
+export const makeLink = () => call<{ id: string; code: string; url: string; expiresAt: number }>('POST', '/api/links');
+export const getLink = (id: string) => call<{ state: 'waiting' | 'linked' | 'gone'; device?: DeviceHeld }>('GET', `/api/links/${id}`);
+export const getDevices = () => call<{ devices: DeviceHeld[] }>('GET', '/api/devices');
+export const removeDevice = (id: string) => call<object>('DELETE', `/api/devices/${id}`);
 
 /** `username` is the verified address or the older username. */
 export const signIn = async (username: string, password: string, salt: string, device: DeviceInfo) =>

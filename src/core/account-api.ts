@@ -69,6 +69,17 @@ export const LIMITS = {
 /** The only code of mock mode, which works on this machine alone and never where a Resend key is set. */
 export const MOCK_CODE = '424242';
 
+/** A signed-in device, as Core lists it. */
+export interface DeviceHeld {
+  id: string;
+  name: string;
+  kind: string;
+  /** When it signed in, or 0 where that was not kept. */
+  at: number;
+  /** The one that asks. */
+  current: boolean;
+}
+
 /** A paired hub, as Core lists it. */
 export interface HubInfo {
   id: string;

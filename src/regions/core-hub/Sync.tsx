@@ -5,6 +5,8 @@ import { dayKey } from '../../core/dates';
 import { saveFile } from '../../core/save-file';
 import { onSyncChoice, setSync, syncChosen } from '../../core/sync-choice';
 import { retryHeld, textOfHeld, useSync, type SyncStatus } from '../../core/sync-client';
+import { eraseDevice } from '../../core/erase-device';
+import { useSaveCopy } from './use-save-copy';
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -80,6 +82,22 @@ function SetAside({ items }: { items: Item[] }) {
   );
 }
 
+/** This device still holds the account that was erased. Nothing of it is sent, and nothing goes without a yes. */
+function ErasedChoice() {
+  const { save, saving, said } = useSaveCopy();
+  const erase = () => void eraseDevice().then(() => window.location.replace('/signin'));
+  return (
+    <div className="core-hub-panel" role="alert">
+      <p className="core-hub-text">This device still holds what was in Memoria before it was erased. Save a copy if you want it, then erase this device to go on.</p>
+      <div className="core-hub-actions">
+        <Button onClick={() => void save()} disabled={saving}>Save a copy</Button>
+        <Button variant="primary" onClick={erase}>Erase this device</Button>
+      </div>
+      <p className="core-hub-text" role="status">{said.text}</p>
+    </div>
+  );
+}
+
 export function Sync() {
   const chosen = useSyncExternalStore(onSyncChoice, syncChosen);
   const held = useSync();
@@ -100,6 +118,7 @@ export function Sync() {
           <Switch label="Automatic sync" description="Same notes, tasks and logs on every device where this is on" checked={chosen} onCheckedChange={setSync} />
         </li>
       </GroupedList>
+      {status.state === 'erased' && <ErasedChoice />}
       <SetAside items={status.held.filter((item) => item.why !== 'big')} />
       <p className="visually-hidden" role="status">{said}</p>
     </div>

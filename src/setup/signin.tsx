@@ -5,26 +5,32 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
-import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
+import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
-import { syncChosen } from '../core/sync-choice';
+import { setSync, syncChosen } from '../core/sync-choice';
 import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
-import { PcStep } from './PcStep';
+import { scanner } from './scanner';
 import { PROGRESS, Step } from './Step';
 import '../styles/theme.css';
 import '../components/components.css';
 import '../styles/shell.css';
 
-type Screen = 'welcome' | 'none' | 'pc' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+type Screen = 'welcome' | 'none' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
 
 const kind = deviceKind();
-const device: DeviceInfo = { kind, name: { pc: 'Computer', phone: 'Phone', tablet: 'Tablet' }[kind] };
+const device: DeviceInfo = { kind, name: /iPhone|iPad|Android/.exec(navigator.userAgent)?.[0] ?? { pc: 'Computer', phone: 'Phone', tablet: 'Tablet' }[kind] };
+
+/** The claim shown when this device erased Memoria, kept until the next account is made. */
+const CLAIM = 'memoria:claim';
+/** A code the phone's own camera put in the address. It is taken out of the address at once, and used only on a press. */
+const scanned = /^#link=([A-Za-z0-9-]{8,20})$/.exec(window.location.hash)?.[1] ?? '';
+if (scanned) window.history.replaceState(null, '', window.location.pathname);
 
 function Passphrase({ value, onChange, isNew }: { value: string; onChange: (value: string) => void; isNew?: boolean }) {
   const [shown, setShown] = useState(false);
@@ -44,7 +50,9 @@ const SavedName = ({ name }: { name: string }) => <input hidden type="text" name
 
 function Journey({ first, look }: { first: AccountState; look: () => Promise<Answer<AccountState>> }) {
   const [account, setAccount] = useState(first);
-  const [screen, setScreen] = useState<Screen>('welcome');
+  const [claim, setClaim] = useState(() => (first.claimNeeded ? localStorage.getItem(CLAIM) ?? '' : ''));
+  const [screen, setScreen] = useState<Screen>(scanned ? 'link-here' : first.claimNeeded && claim ? 'claimed' : 'welcome');
+  const [linkCode, setLinkCode] = useState(scanned);
   const [flow, setFlow] = useState<Flow>('signin');
   const [name, setName] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -98,21 +106,33 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
-  const getStarted = (state = account) => start(state.setUp ? 'signin' : 'create', state);
+  const getStarted = (state = account) => {
+    if (!state.setUp && state.claimNeeded && !claim) return go('claim');
+    start(state.setUp ? 'signin' : 'create', state);
+  };
   const welcome = async (choice: 'start' | 'signin') => {
     setBusy(true);
     const answer = await refresh();
     setBusy(false);
     const state = answer.ok ? answer.value : account;
     if (choice === 'signin') return start('signin', state);
-    if (device.kind !== 'pc' && state.pcReady === false) return go('pc');
     getStarted(state);
   };
+
+  /** A link code signs this device in in full: sync goes on, and the app opens. */
+  const link = async (code: string) => {
+    if (!code.trim()) return setError('Type the code from your PC.');
+    const answer = await hold(() => signInWithLink(code.trim(), device));
+    if (!answer.ok) return;
+    setSync(true);
+    enterApp('#/');
+  };
+  const scan = scanner();
 
   /** Sends a code and shows where to type it. One sent a moment ago is still good, so it is not sent twice. */
   const ask = async (email: string, use: Flow, again = false) => {
     if (!again && sent?.email === email && sent.use === use && Date.now() < sent.againAt) return go('code');
-    const answer = await hold(() => sendCode(email, use));
+    const answer = await hold(() => sendCode(email, use, use === 'create' && claim ? claim : undefined));
     if (answer.ok) {
       setCode('');
       setSent({ email, use, at: Date.now(), againAt: Date.now() + answer.value.again * 1000 });
@@ -132,7 +152,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     const problem = passwordProblem(passphrase, name.trim());
     if (problem) return setError(problem);
     const who = account.emailOn ? { email: tidyEmail(name), ticket } : { username: name.trim() };
-    const answer = await hold(() => createAccount(who, passphrase, device));
+    const answer = await hold(() => createAccount(who, passphrase, device, claim || undefined));
     if (!answer.ok) {
       if (answer.status === 409) return void taken();
       // The proof of the address lasts a quarter of an hour.
@@ -142,6 +162,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       }
       return;
     }
+    localStorage.removeItem(CLAIM);
     setRecovery(answer.value.recovery);
     go('recovery');
   };
@@ -157,21 +178,60 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         art={<Constellation show="brain" />}
         title={<><span className="setup-title-soft">Welcome to </span>Memoria</>}
         lead="Your second brain, in one place."
-        next="Get Started"
+        next={device.kind === 'pc' ? 'Get Started' : scan ? 'Scan the code on your PC' : 'Type the code on your PC'}
         busy={busy}
         error={error}
-        onNext={() => void welcome('start')}
-        asides={[{ label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') }]}
+        onNext={() => (device.kind === 'pc' ? void welcome('start') : scan ? void scan().then((code) => (code ? link(code) : go('link'))) : go('link'))}
+        asides={[
+          ...(device.kind !== 'pc' && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
+          { label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') },
+          ...(device.kind !== 'pc' && !account.setUp ? [{ label: 'Set up without a PC', onClick: () => void welcome('start') }] : []),
+        ]}
       />
+    );
+  }
+
+  if (screen === 'link' || screen === 'link-here') {
+    const here = screen === 'link-here';
+    return (
+      <Step
+        id={screen}
+        at={PROGRESS.identify}
+        title={here ? 'Link this browser?' : 'Type the code on your PC'}
+        lead={here ? 'To use Memoria from your Home Screen, open it there instead and type the code your PC shows.' : 'On your PC, choose to link a phone. The code works once, for 5 minutes.'}
+        next={here ? 'Link this browser' : 'Link this phone'}
+        busy={busy}
+        error={error}
+        onNext={() => void link(linkCode)}
+        onBack={() => go('welcome')}
+      >
+        {!here && <TextField label="Code from your PC" name="link" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={linkCode} onChange={(e) => setLinkCode(e.target.value)} />}
+      </Step>
+    );
+  }
+
+  if (screen === 'claimed') {
+    return (
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')}>
+        <p className="setup-code num">{claim}</p>
+        <div className="setup-actions setup-center">
+          <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
+        </div>
+        <p role="status">{copied}</p>
+      </Step>
+    );
+  }
+
+  if (screen === 'claim') {
+    return (
+      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="It was shown when this Memoria was erased. Only it can set it up again." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
+        <TextField label="Claim code" name="claim" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={claim} onChange={(e) => setClaim(e.target.value)} />
+      </Step>
     );
   }
 
   if (screen === 'none') {
     return <Step id="none" at={PROGRESS.welcome} title="No account here yet" lead="This Memoria is new. Make your account first." next="Get Started" busy={busy} error={error} onNext={() => void welcome('start')} onBack={() => go('welcome')} />;
-  }
-
-  if (screen === 'pc') {
-    return <PcStep account={account} look={refresh} device={device.kind} onReady={() => getStarted()} onBack={() => go('welcome')} onSignIn={() => start('signin')} />;
   }
 
   if (screen === 'identify') {

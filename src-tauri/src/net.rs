@@ -36,7 +36,7 @@ pub fn server() -> Url {
 
 /// What the app's own pages ask for, and nothing else of the server: not the release routes, and not a route added
 /// later without a thought for this app.
-const ROUTES: [(&str, &str); 18] = [
+const ROUTES: [(&str, &str); 23] = [
     ("GET", "/api/account"),
     ("POST", "/api/account"),
     ("POST", "/api/email/code"),
@@ -46,6 +46,12 @@ const ROUTES: [(&str, &str); 18] = [
     ("POST", "/api/session"),
     ("DELETE", "/api/session"),
     ("POST", "/api/recover"),
+    ("POST", "/api/reset"),
+    ("POST", "/api/links"),
+    // Followed by the id that is asked after, or removed.
+    ("GET", "/api/links/"),
+    ("GET", "/api/devices"),
+    ("DELETE", "/api/devices/"),
     ("GET", "/api/profile"),
     ("PUT", "/api/profile"),
     ("POST", "/api/sync"),
@@ -59,16 +65,17 @@ const ROUTES: [(&str, &str); 18] = [
 ];
 
 fn allowed(method: &str, route: &str) -> bool {
-    match route.strip_prefix("/api/hubs/") {
-        Some(id) => {
-            method == "DELETE"
+    // A path that names one thing ends in its id, of sixteen of these letters.
+    for before in ["/api/hubs/", "/api/links/", "/api/devices/"] {
+        if let Some(id) = route.strip_prefix(before) {
+            return ROUTES.contains(&(method, before))
                 && id.len() == 16
                 && id
                     .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
         }
-        None => ROUTES.contains(&(method, route)),
     }
+    ROUTES.contains(&(method, route))
 }
 
 /// `path` is what the page asked for, with its query. Only paths under /api/ on the one server come out.

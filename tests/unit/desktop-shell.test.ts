@@ -58,6 +58,8 @@ describe('what the desktop app may ask of the server', () => {
       ['POST /api/desktop/heartbeat', 'desktop/pc-heartbeat.ts', "method: 'POST'"],
       // An id follows.
       ['DELETE /api/hubs/', 'core/account.ts', "'DELETE'"],
+      ['GET /api/links/', 'core/account.ts', "'GET'"],
+      ['DELETE /api/devices/', 'core/account.ts', "'DELETE'"],
     ];
     for (const [pair, file, method] of others) {
       expect(code(file), pair).toContain(method);

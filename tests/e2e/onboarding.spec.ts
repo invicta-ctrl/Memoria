@@ -1,13 +1,15 @@
 // Every screen and every failure of the sign-in and setup journey, at the three sizes. The account is a stand-in that
 // keeps to src/core/account-api.ts, so each answer can be chosen. account.spec.ts walks the journey on the real Worker.
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { MOCK_CODE, type AccountState } from '../../src/core/account-api';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, homeHeading, test } from './support';
 
 test.use({ serviceWorkers: 'block' });
 
 const PASSPHRASE = 'made up words for a test';
 const ADDRESS = 'sam@example.com';
+/** A made-up link code, as the PC shows it. */
+const LINK = 'K7MQ2XHD9PRT';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -44,7 +46,7 @@ async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fak
       case 'POST /api/email/code': return { json: { state: 'SENT', again: 60 } };
       case 'POST /api/email/verify': return body.code === MOCK_CODE ? { json: { ticket: 'made-up-ticket' } } : wrong;
       case 'POST /api/account': enter(); return { json: { recovery: 'ABCD-EFGH-JKLM-NPQR-STUV' } };
-      case 'POST /api/session': if (body.code && body.code !== MOCK_CODE) return wrong; enter(); return { json: {} };
+      case 'POST /api/session': if ((body.code && body.code !== MOCK_CODE) || (body.link && String(body.link).replace(/-/g, '').toUpperCase() !== LINK)) return wrong; enter(); return { json: {} };
       case 'POST /api/recover': if (body.email && body.code !== MOCK_CODE) return wrong; enter(); return { json: { recovery: 'WXYZ-2345-6789-ABCD-EFGH' } };
       case 'PUT /api/email': {
         if (body.code !== MOCK_CODE || !body.key) return { status: 401, json: { message: 'The code or the passphrase is not right.' } };
@@ -70,6 +72,8 @@ async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fak
 
 const title = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+/** Signing in loads the app anew, which takes as long as the connection does: its screen is waited for, not timed. */
+const arrived = (screen: Locator) => screen.waitFor();
 /** Refused and failed requests are logged by the browser; the ones asked for here are expected. */
 const forget = (errors: string[]) => errors.splice(0, errors.length, ...errors.filter((e) => !/Failed to load resource/.test(e)));
 
@@ -452,62 +456,79 @@ test('with solid surfaces chosen in Core, the journey has no see-through card ei
 });
 
 for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) {
-  test.describe(`Set up your PC first, on a ${kind}`, () => {
+  test.describe(`linking a ${kind}`, () => {
     test.use({ userAgent });
     test.beforeEach(() => test.skip(test.info().project.name !== (kind === 'phone' ? 'iphone' : 'ipad'), 'one size each'));
 
-    test('waits for the PC, looks again by itself and goes on when it is ready', async ({ page }) => {
+    test('the code from the PC signs it in, turns sync on and opens the app', async ({ page, errors }) => {
       test.setTimeout(120_000);
-      const fake = await serve(page);
-      await page.clock.install();
-      let looks = 0;
-      page.on('request', (request) => { if (request.url().endsWith('/api/account')) looks += 1; });
+      const fake = await serve(page, { setUp: true });
       await page.goto('/signin');
-      await press(page, 'Get Started');
-      await expect(title(page, 'Set up your PC first')).toBeFocused();
-      await expect(page.getByRole('status').filter({ hasText: 'Waiting for your PC.' })).toBeVisible();
-      await look(page, '17-pc');
-      // The switch in Core for solid surfaces reaches this page too: its one card stands on a solid surface.
-      await page.evaluate(() => document.documentElement.toggleAttribute('data-solid', true));
-      await look(page, '21-pc-solid');
-      await press(page, 'Check Connection');
-      await expect(page.getByRole('status').filter({ hasText: 'Not yet.' })).toBeVisible();
-
-      // Hidden, it stops looking.
-      const hide = (state: string) => page.evaluate((value) => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
-        document.dispatchEvent(new Event('visibilitychange'));
-      }, state);
-      await hide('hidden');
-      const before = looks;
-      await page.clock.runFor(20_000);
-      expect(looks).toBe(before);
-      await hide('visible');
-      await expect.poll(() => looks).toBeGreaterThan(before);
-
-      Object.assign(fake.state, { setUp: true, pcReady: true, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
-      await page.clock.runFor(4500);
-      await expect(page.getByRole('status').filter({ hasText: 'Your PC is ready.' })).toBeVisible();
-      await look(page, '18-pc-ready');
-      await page.clock.runFor(2500);
-      // An account exists now, so the way on is the sign-in, never a second account.
-      await expect(title(page, 'Welcome back')).toBeVisible();
-      expect(fake.calls.filter((c) => c.route === 'POST /api/account')).toEqual([]);
+      await look(page, '17-welcome-phone');
+      await press(page, 'Type the code on your PC');
+      await page.getByLabel('Code from your PC').fill('wrong code');
+      await press(page, 'Link this phone');
+      await expect(page.getByRole('alert').filter({ hasText: /code/i })).toBeVisible();
+      await look(page, '18-link');
+      await page.getByLabel('Code from your PC').fill('k7mq-2xhd-9prt');
+      await press(page, 'Link this phone');
+      await arrived(homeHeading(page));
+      expect(await page.evaluate(() => localStorage.getItem('memoria:sync'))).toBe('on');
+      expect(fake.calls.filter((c) => c.route === 'POST /api/session').at(-1)!.body).toMatchObject({ device: { kind } });
+      forget(errors);
     });
 
-    test('has a way back and a way to sign in, which never waits for the PC', async ({ page }) => {
-      await serve(page, { setUp: true });
+    test('a code opened by the phone’s own camera is used only on a press, and leaves the address', async ({ page }) => {
+      const fake = await serve(page, { setUp: true });
+      await page.goto(`/signin#link=${LINK}`);
+      await expect(title(page, 'Link this browser?')).toBeFocused();
+      expect(page.url()).not.toContain(LINK);
+      expect(fake.calls).toEqual([]);
+      await look(page, '19-link-here');
+      await press(page, 'Link this browser');
+      await arrived(homeHeading(page));
+    });
+
+    test('has a way back and a way to sign in without the PC, or to set up without one', async ({ page }) => {
+      await serve(page);
       await page.goto('/signin');
-      await press(page, 'Get Started');
-      await expect(page.getByRole('status').filter({ hasText: 'Your account is made.' })).toBeVisible();
+      await press(page, 'Type the code on your PC');
       await press(page, 'Back');
-      await expect(title(page, 'Welcome to Memoria')).toBeVisible();
-      await press(page, 'Get Started');
+      await press(page, 'Set up without a PC');
+      await expect(title(page, 'What is your email?')).toBeVisible();
+      await press(page, 'Back');
       await press(page, 'I Already Have an Account');
-      await expect(title(page, 'Welcome back')).toBeVisible();
+      await expect(title(page, 'No account here yet')).toBeVisible();
     });
   });
 }
+
+test('where Memoria was erased, only the claim code goes on to a new account', async ({ page, errors }) => {
+  test.setTimeout(120_000);
+  const fake = await serve(page, { setUp: false, claimNeeded: true });
+  await page.goto('/signin');
+  await press(page, test.info().project.name === 'desktop' ? 'Get Started' : 'Set up without a PC');
+  await expect(title(page, 'Type the claim code')).toBeFocused();
+  await press(page, 'Continue');
+  await expect(page.getByRole('alert').filter({ hasText: 'claim code' })).toBeVisible();
+  await page.getByLabel('Claim code').fill('MADE-UP-CLAIM');
+  await look(page, '22-claim');
+  await press(page, 'Continue');
+  await page.getByLabel('Email').fill(ADDRESS);
+  await press(page, 'Continue');
+  await expect(title(page, 'Check your email')).toBeVisible();
+  expect(fake.calls.find((c) => c.route === 'POST /api/email/code')!.body).toMatchObject({ claim: 'MADE-UP-CLAIM' });
+
+  // The device that erased it holds the claim, shows it, and goes straight on.
+  await page.evaluate(() => localStorage.setItem('memoria:claim', 'KEPT-CLAIM'));
+  await page.reload();
+  await expect(title(page, 'Memoria is new again')).toBeFocused();
+  await expect(page.locator('.setup-code')).toHaveText('KEPT-CLAIM');
+  await look(page, '23-new-again');
+  await press(page, 'Set up now');
+  await expect(title(page, 'What is your email?')).toBeVisible();
+  forget(errors);
+});
 
 test('a signed-in owner adds an email address in Core', async ({ page, errors }) => {
   const fake = await serve(page, { setUp: true, signedIn: true, username: 'tester' });
