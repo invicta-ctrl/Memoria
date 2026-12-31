@@ -184,6 +184,9 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
   await page.getByLabel('Name').fill('Sample');
   await page.getByLabel('Birthday').fill('2000-01-31');
+  // An iPhone's own look for a date ignores the width it is given, and ran off the screen.
+  await expect(page.getByLabel('Birthday')).toHaveCSS('appearance', 'none');
+  expect((await page.getByLabel('Birthday').boundingBox())!.width).toBe((await page.getByLabel('Name').boundingBox())!.width);
   await look(page);
   await next(page, 'Continue');
   await expect(step(page, 'Is this you?')).toBeVisible();
