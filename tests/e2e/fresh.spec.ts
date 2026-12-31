@@ -29,7 +29,7 @@ const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['focus-statistics', '/#/focus/statistics', 'Your projects and their next steps show here.', 'Back to Focus'],
   ['network', '/#/network', 'The people in your life show here.', 'Add person'],
   ['profile', '/#/me', 'Your training lights up here', 'New workout'],
-  ['core', '/#/?core', 'Devices and storage show here once a server is connected.', 'Save a copy'],
+  ['core', '/#/?core', 'Appearance', 'Save a copy'],
 ];
 
 /** A count of nothing, a share of nothing or a made-up device: what an empty screen must not say. */

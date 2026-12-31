@@ -1,8 +1,6 @@
 /* The padding is inside the switch row, not around it, so a press on any part of the row toggles. */
 .core-hub-switch .switch-row { padding: var(--space-3) var(--space-4); }
 
-/* Words, not a number, so a size down from the other heroes. */
-
 .core-hub-section { min-width: 0; }
 .core-hub-lost:not(:empty) { display: block; margin-top: var(--space-2); }
 .core-hub-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
