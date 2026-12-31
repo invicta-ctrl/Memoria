@@ -240,7 +240,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claimed') {
     return (
-      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => void askLeftover()} asides={[{ label: 'Use another code', onClick: () => { setClaim(''); void holdsData().then((holds) => go(holds ? 'leftover' : 'claim')); } }]}>
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" busy={busy} error={error} onNext={() => void welcome('start')} asides={[{ label: 'Use another code', onClick: () => { setClaim(''); void holdsData().then((holds) => go(holds ? 'leftover' : 'claim')); } }]}>
         <p className="setup-code num">{claim}</p>
         <div className="setup-actions setup-center">
           <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>

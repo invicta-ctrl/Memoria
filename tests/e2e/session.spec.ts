@@ -20,7 +20,14 @@ test('an app left open while its Memoria was erased goes to the welcome page whe
   await expect(homeHeading(page)).toBeVisible();
   await page.route('**/api/session', (route) => route.fulfill({ status: 401 }));
   await page.route('**/api/account', (route) => route.fulfill({ json: { setUp: false, signedIn: false, salt: null, username: null, email: null, emailOn: true, pcReady: false, claimNeeded: true } }));
+  // Not from under someone who is writing: the link is there, and nothing more.
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Add' })).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('memoria:shown', { detail: true })));
   await expect(page.getByRole('heading', { name: 'Welcome to Memoria' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/signin');
   errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('401')));
