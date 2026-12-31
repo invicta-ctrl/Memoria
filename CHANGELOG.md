@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Imported chats and heavy files stay on your PC, and a light card for each can come to your devices: its title, date, space, tags and first words. Notes, search and Mind show them, marked "Full text on your PC", and a note can link to one. Nothing shows until your PC sends cards. Notes marked private stay on the PC until the server is set to take them.
+- Imported chats and heavy files stay on your PC, and a light card for each can come to your devices: its title, date, space, tags and first words. Notes, search and Mind show them, marked "Full text on your PC", and under a note or topic that one names. Nothing shows until your PC sends cards. Notes marked private stay on the PC until the server is set to take them.
 - With the claim code you can make your account without an email: pick a username, and add an address in Core later. A code that the email service did not take says so and no longer uses up your tries, and a wait says how long it is.
 - Before there is an account, a phone's first screen says to make it there and no longer asks for a code from the PC, which has none to show yet.
 - An app that was left open while its Memoria was erased goes to the welcome page when you come back to it. Setting up again on a device that still holds the old notes asks first whether to start empty or keep them.
