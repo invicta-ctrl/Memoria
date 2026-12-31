@@ -87,6 +87,29 @@ async function hubRound(owner: Page) {
   await hub.dispose();
 }
 
+/**
+ * A code that was lost, or never seen because the answer to a reset was: Core makes another, for the passphrase, and
+ * the one before it stops working.
+ */
+async function newRecoveryInCore(page: Page, old: string) {
+  const account = page.getByRole('region', { name: 'Account' });
+  await account.getByRole('button', { name: 'New recovery code' }).click();
+  await account.getByLabel('Passphrase').fill('not the right words');
+  await account.getByRole('button', { name: 'Make new code' }).click();
+  await expect(account.getByRole('alert').filter({ hasText: 'not right' })).toBeVisible();
+  await account.getByLabel('Passphrase').fill(PASSPHRASE);
+  await look(page);
+  await account.getByRole('button', { name: 'Make new code' }).click();
+  await expect(account.getByText(/^([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/)).toBeVisible();
+  await look(page);
+  const stranger = await api.newContext({ baseURL: new URL(page.url()).origin });
+  const answer = await stranger.post('/api/recover', { headers: { Origin: new URL(page.url()).origin }, data: { code: old, key: 'A'.repeat(43), salt: 'AAAAAAAAAAAAAAAAAAAAAA' } });
+  expect(answer.status(), await answer.text()).toBe(401);
+  await stranger.dispose();
+  await account.getByRole('button', { name: 'I saved it' }).click();
+  await expect(account.locator('.setup-code')).toHaveCount(0);
+}
+
 /** The owner's side in Core: a code to type into the PC program, the program listed once it pairs, and removed. */
 async function pairInCore(page: Page) {
   const programs = page.getByRole('region', { name: 'PC programs' });
@@ -149,6 +172,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await next(page, 'Create my account');
   await expect(step(page, 'Save your recovery code')).toBeVisible();
   await look(page);
+  const firstCode = await page.locator('.setup-code').innerText();
   await next(page, 'I saved it');
 
   // The profile prepared on the server is there already.
@@ -229,6 +253,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await page.goto('/#/focus?core');
   await expect(page.getByText(`Signed in as ${EMAIL}.`)).toBeVisible();
   await pairInCore(page);
+  await newRecoveryInCore(page, firstCode);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(step(page, 'Welcome to Memoria')).toBeVisible();
   await page.goto('/#/focus');
