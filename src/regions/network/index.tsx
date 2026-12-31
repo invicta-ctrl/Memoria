@@ -100,7 +100,7 @@ export default function NetworkRegion({ path }: RegionProps) {
         </div>
       )}
       {data && <Profile data={data} person={data.people.find((p) => p.id === shown)} open={current !== undefined} onClose={close} onSelect={setPicked} />}
-      <Sheet open={adding} onOpenChange={setAdding} title="Add a person"><PersonForm onAdded={() => setAdding(false)} /></Sheet>
+      <Sheet open={adding} onOpenChange={setAdding} title="Add a person"><PersonForm onSaved={() => setAdding(false)} /></Sheet>
     </div>
   );
 }

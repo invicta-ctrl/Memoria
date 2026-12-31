@@ -102,7 +102,7 @@ export default function NotesRegion({ path }: RegionProps) {
   const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
   // Nothing written yet: one line and the way to the first note, without counts, views or filters.
-  const blank = data !== null && !data.notes.length && !data.topics.length && !id && !pc && part === undefined;
+  const blank = data !== null && !data.notes.length && !data.topics.length && !id && !pc && part === undefined && !(view === 'people' && data.people.some((p) => !p.is_self));
   const home = !id && !pc && part === undefined && view === 'all';
 
   const capture = (
@@ -146,7 +146,7 @@ export default function NotesRegion({ path }: RegionProps) {
       ) : (
         <>
           <BrowseNav view={view} counts={{ all: data.notes.length, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
-          {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
+          {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} saved={data.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
             <>
               <div className="notes-filters">
                 <TextField label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
