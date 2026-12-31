@@ -5,6 +5,7 @@ import { Button, buttonVariants, EmptyState, GroupedList, SelectField, Sheet, Te
 import { NotePencilIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
 import { useAppData } from '../../core/data-context';
+import { PersonForm } from '../network/PersonForm';
 import { lead } from '../../core/notes';
 import { href, navigate } from '../../core/router';
 import { mentionsOf } from '../../core/suggest';
@@ -36,6 +37,7 @@ export function SubjectPage({ part }: { part: string }) {
     );
   }
   const topic = thing.kind === 'topic' ? all.topics.find((t) => t.id === thing.id) : undefined;
+  const person = thing.kind === 'person' ? all.people.find((p) => p.id === thing.id && !p.is_self) : undefined;
   const also = thing.names.slice(1);
 
   return (
@@ -46,7 +48,7 @@ export function SubjectPage({ part }: { part: string }) {
           <h2 className="notes-subject-title">{thing.title}</h2>
           <p className="notes-muted">{KIND[thing.kind]}{also.length > 0 && `, also ${also.join(', ')}`}</p>
         </div>
-        {topic && <Button onClick={() => setEditing(true)}>Edit</Button>}
+        {(topic || person) && <Button onClick={() => setEditing(true)}>Edit</Button>}
         {thing.kind === 'person' && <a className={buttonVariants()} href={href('network', 'person', thing.id)}>Profile</a>}
         {thing.kind === 'project' && <a className={buttonVariants()} href={href('focus')}>Focus</a>}
       </div>
@@ -67,6 +69,11 @@ export function SubjectPage({ part }: { part: string }) {
       {topic && (
         <Sheet open={editing} onOpenChange={setEditing} title="Edit topic">
           <TopicForm topic={topic} onMerged={() => setEditing(false)} />
+        </Sheet>
+      )}
+      {person && (
+        <Sheet open={editing} onOpenChange={setEditing} title={`Edit ${person.name}`}>
+          <PersonForm person={person} onSaved={() => setEditing(false)} />
         </Sheet>
       )}
     </div>

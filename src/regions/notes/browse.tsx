@@ -1,10 +1,12 @@
 // Ways to browse beside the list: by topic, by person and by date.
 import { useState } from 'react';
-import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow } from '../../components';
+import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet } from '../../components';
+import { PlusIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { href } from '../../core/router';
 import { byDate } from '../../core/topics';
-import type { Note } from '../../core/types';
+import type { Note, Person } from '../../core/types';
+import { PersonForm } from '../network/PersonForm';
 import { PossibleTopics } from './possible';
 import { PAGE, subjectHref, type Browsed, type BrowseView } from './logic';
 import { NoteRow } from './parts';
@@ -46,8 +48,28 @@ export function Topics({ topics, projects, tags }: { topics: Browsed[]; projects
   );
 }
 
-export function People({ people }: { people: Browsed[] }) {
-  return people.length ? <Things header="People" list={people} /> : <EmptyState title="No one named yet" description="Write @ and a handle in a note." action={write} />;
+/** The people your notes name, with how many do, then everyone else you saved. */
+export function People({ people, saved }: { people: Browsed[]; saved: Person[] }) {
+  const [adding, setAdding] = useState(false);
+  const rest = saved.filter((p) => !p.is_self && !people.some((named) => named.id === p.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const some = people.length + rest.length > 0;
+  const add = <Button variant={some ? 'secondary' : 'primary'} icon={PlusIcon} onClick={() => setAdding(true)}>Add person</Button>;
+  return (
+    <>
+      {some ? (
+        <>
+          {add}
+          <Things header="People" list={people} />
+          {rest.length > 0 && (
+            <GroupedList header="Not in a note yet">
+              {rest.map((person) => <GroupedRow key={person.id} href={subjectHref(`person:${person.id}`)} title={person.name} />)}
+            </GroupedList>
+          )}
+        </>
+      ) : <EmptyState title="No one saved yet" description="Add someone, and the notes that name them gather here." action={add} />}
+      <Sheet open={adding} onOpenChange={setAdding} title="Add a person"><PersonForm onSaved={() => setAdding(false)} /></Sheet>
+    </>
+  );
 }
 
 export function Dates({ notes }: { notes: Note[] }) {

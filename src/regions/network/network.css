@@ -5,6 +5,7 @@
 .network-column { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .network-note { color: var(--text-3); font-size: var(--text-sm); }
 .network-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.network-form:focus { outline: none; }
 .network-private { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
 
 /* Many short lists: the thicker row colour, and no blur to draw for each one. */
