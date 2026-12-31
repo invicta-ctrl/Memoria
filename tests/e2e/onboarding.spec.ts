@@ -1,6 +1,6 @@
 // Every screen and every failure of the sign-in and setup journey, at the three sizes. The account is a stand-in that
 // keeps to src/core/account-api.ts, so each answer can be chosen. account.spec.ts walks the journey on the real Worker.
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { MOCK_CODE, type AccountState } from '../../src/core/account-api';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, test } from './support';
 
@@ -70,6 +70,8 @@ async function serve(page: Page, state: Partial<AccountState> = {}): Promise<Fak
 
 const title = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+/** Signing in loads the app anew, which takes as long as the connection does: its screen is waited for, not timed. */
+const arrived = (screen: Locator) => screen.waitFor();
 /** Refused and failed requests are logged by the browser; the ones asked for here are expected. */
 const forget = (errors: string[]) => errors.splice(0, errors.length, ...errors.filter((e) => !/Failed to load resource/.test(e)));
 
@@ -140,6 +142,7 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
   await look(page, '04b-recovery-code-email');
   await press(page, 'I saved it');
+  await arrived(title(page, 'About you'));
   await expect(title(page, 'About you')).toBeVisible();
   const made = fake.calls.find((c) => c.route === 'POST /api/account')!.body;
   expect(made).toMatchObject({ email: ADDRESS, ticket: 'made-up-ticket', device: { kind: 'pc' } });
@@ -152,6 +155,7 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await press(page, 'Remove picture');
   await expect(page.getByRole('img', { name: 'Your picture' })).toHaveCount(0);
   await press(page, 'Continue');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeFocused();
   expect(fake.profile).toMatchObject({ confirmed: true, profile: { name: 'Sam' } });
   await expect(page.getByText('People stay on each device.')).toBeVisible();
@@ -180,6 +184,7 @@ test('while email is off: a username, a passphrase and a recovery code', async (
   await expect(page.locator('.setup-code')).toHaveText('ABCD-EFGH-JKLM-NPQR-STUV');
   await look(page, '08-recovery-code');
   await press(page, 'I saved it');
+  await arrived(title(page, 'About you'));
   await expect(title(page, 'About you')).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/account')!.body).toMatchObject({ username: 'tester' });
 });
@@ -262,6 +267,7 @@ test('signing in: by passphrase with the older username, or by an emailed code',
   await press(page, 'Email me a code');
   await page.getByLabel('6-digit code').fill(MOCK_CODE);
   await press(page, 'Continue');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   await expect(page).toHaveURL(/#\/setup\/linked$/);
   expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ email: ADDRESS, code: MOCK_CODE, device: { kind: 'pc' } });
@@ -287,6 +293,7 @@ test('a device that syncs already goes straight to the screen it asked for', asy
   await press(page, 'Continue');
   await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await press(page, 'Sign in');
+  await arrived(page.getByRole('heading', { level: 1, name: 'Focus' }));
   await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
   forget(errors);
 });
@@ -301,6 +308,7 @@ test('a screen that was asked for is where signing in ends', async ({ page }) =>
   await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await page.getByLabel('Passphrase', { exact: true }).press('Enter');
   // This device does not sync yet, so it is asked first.
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   await press(page, 'Not now');
   await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
@@ -334,8 +342,15 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await expect(title(page, 'Save your recovery code')).toBeFocused();
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
+  // A slow connection: after the reset the app takes longer to arrive than an expectation waits. No one is stranded.
+  await page.route(/\/assets\//, async (handled: Route) => {
+    await new Promise((later) => setTimeout(later, 6000));
+    await handled.continue();
+  });
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
+  await page.unroute(/\/assets\//);
 
   Object.assign(fake.state, { signedIn: false });
   await page.goto('/signin');
@@ -347,6 +362,7 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await press(page, 'Save and sign in');
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   forget(errors);
 });
@@ -367,6 +383,7 @@ test('with email off, an owner with an address is led to the recovery code, and 
   await press(page, 'Save and sign in');
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/recover')!.body).toMatchObject({ code: 'abcd efgh' });
   forget(errors);
