@@ -16,7 +16,7 @@ This section is newer than everything below it, and wins over it. GitHub runs it
 
 This section is newer than everything below it, and wins over it. Paths below that start with `D:\Documents\Projects\Memoria` are the old ones.
 
-**Where things are.** The repository is `D:\Documents\Projects\Astral\memoria`, its worktrees are in `worktrees\`. Earl split the work into four parts. Each is a repository of its own:
+**Where things are.** Worktrees are in the main checkout's `worktrees\`. Earl split the work into four parts. Each is a repository of its own:
 
 | Part | What it does | Kept by |
 |---|---|---|

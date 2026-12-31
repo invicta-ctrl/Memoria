@@ -945,6 +945,18 @@ describe('starting over', () => {
     expect((await exchange(app, {}, asHub(hub))).status).toBe(401);
   });
 
+  it('keeps the claim the page made before it asked, so that a lost answer locks nobody out', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const mine = 'K7MQ-2XHD-9PRT-AAAA-BBBB-CCCC-DDDD-2345';
+    for (const claim of ['short', 'A'.repeat(33), `${'A'.repeat(31)}1`, '']) expect((await app.ask('/api/reset', { body: { key: KEY, claim }, cookie })).status).toBe(400);
+    expect((await app.ask('/api/account', { cookie })).body).toMatchObject({ setUp: true });
+    expect((await app.ask('/api/reset', { body: { key: KEY, claim: mine }, cookie })).body).toEqual({ claim: mine });
+    later(LIMITS.codeAgain);
+    expect((await ticket(app, 'A'.repeat(32), from(9))).status).toBe(401);
+    expect((await ticket(app, mine)).status).toBe(200);
+  });
+
   it('is all or nothing: a stop halfway leaves the account and everything in it', async () => {
     const app = memoria();
     const { cookie } = await app.own();

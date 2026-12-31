@@ -1,7 +1,7 @@
 // "Erase everything and start over": the passphrase, what goes in plain words, a copy first, and a last yes.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, TextField } from '../../components';
-import { getAccount, resetAll } from '../../core/account';
+import { CLAIM, getAccount, resetAll } from '../../core/account';
 import { eraseDevice } from '../../core/erase-device';
 import { useSaveCopy } from './use-save-copy';
 
@@ -14,7 +14,10 @@ export function Erase() {
   const { save, saving, said } = useSaveCopy();
   useEffect(() => {
     void getAccount().then((answer) => {
-      if (answer.ok && answer.value.signedIn) setSalt(answer.value.salt);
+      if (!answer.ok || !answer.value.signedIn) return;
+      // There is an account, so a claim left from an earlier try was never used and is no longer any good.
+      localStorage.removeItem(CLAIM);
+      setSalt(answer.value.salt);
     });
   }, []);
   if (!salt) return null;
@@ -38,7 +41,6 @@ export function Erase() {
     }
     // The server is empty. This device follows, and keeps only the claim, with which setup goes on.
     await eraseDevice();
-    localStorage.setItem('memoria:claim', answer.value.claim);
     window.location.replace('/signin');
   };
 

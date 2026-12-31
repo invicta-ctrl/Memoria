@@ -36,12 +36,13 @@ pub fn server() -> Url {
 
 /// What the app's own pages ask for, and nothing else of the server: not the release routes, and not a route added
 /// later without a thought for this app.
-const ROUTES: [(&str, &str); 23] = [
+const ROUTES: [(&str, &str); 24] = [
     ("GET", "/api/account"),
     ("POST", "/api/account"),
     ("POST", "/api/email/code"),
     ("POST", "/api/email/verify"),
     ("PUT", "/api/email"),
+    ("PUT", "/api/recovery"),
     ("HEAD", "/api/session"),
     ("POST", "/api/session"),
     ("DELETE", "/api/session"),

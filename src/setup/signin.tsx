@@ -1,24 +1,26 @@
 // The page at /signin, the only one served without a sign-in: the start of the one journey that ends in the app. It
 // makes the one account, signs a device in, and replaces a forgotten passphrase. What is typed lives only here, so a
 // reload starts over and nothing is left on the device.
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
-import { createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
+import { CLAIM, createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
 import { setSync, syncChosen } from '../core/sync-choice';
 import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
-import { scanner } from './scanner';
+import { canScan, linkIn } from './scanner';
 import { PROGRESS, Step } from './Step';
 import '../styles/theme.css';
 import '../components/components.css';
 import '../styles/shell.css';
 
-type Screen = 'welcome' | 'none' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+const Scan = lazy(() => import('./Scan'));
+
+type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
@@ -26,10 +28,9 @@ interface Sent { email: string; use: Flow; at: number; againAt: number }
 const kind = deviceKind();
 const device: DeviceInfo = { kind, name: /iPhone|iPad|Android/.exec(navigator.userAgent)?.[0] ?? { pc: 'Computer', phone: 'Phone', tablet: 'Tablet' }[kind] };
 
-/** The claim shown when this device erased Memoria, kept until the next account is made. */
-const CLAIM = 'memoria:claim';
+
 /** A code the phone's own camera put in the address. It is taken out of the address at once, and used only on a press. */
-const scanned = /^#link=([A-Za-z0-9-]{8,20})$/.exec(window.location.hash)?.[1] ?? '';
+const scanned = linkIn(window.location.hash);
 if (scanned) window.history.replaceState(null, '', window.location.pathname);
 
 function Passphrase({ value, onChange, isNew }: { value: string; onChange: (value: string) => void; isNew?: boolean }) {
@@ -123,11 +124,12 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const link = async (code: string) => {
     if (!code.trim()) return setError('Type the code from your PC.');
     const answer = await hold(() => signInWithLink(code.trim(), device));
-    if (!answer.ok) return;
+    // A code that was scanned and did not work is not scanned again and again: typing a new one is the way on.
+    if (!answer.ok) return go(screen === 'link-here' ? 'link-here' : 'link', answer.message);
     setSync(true);
     enterApp('#/');
   };
-  const scan = scanner();
+  const scan = canScan();
 
   /** Sends a code and shows where to type it. One sent a moment ago is still good, so it is not sent twice. */
   const ask = async (email: string, use: Flow, again = false) => {
@@ -181,13 +183,21 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         next={device.kind === 'pc' ? 'Get Started' : scan ? 'Scan the code on your PC' : 'Type the code on your PC'}
         busy={busy}
         error={error}
-        onNext={() => (device.kind === 'pc' ? void welcome('start') : scan ? void scan().then((code) => (code ? link(code) : go('link'))) : go('link'))}
+        onNext={() => (device.kind === 'pc' ? void welcome('start') : go(scan ? 'scan' : 'link'))}
         asides={[
           ...(device.kind !== 'pc' && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
           { label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') },
           ...(device.kind !== 'pc' && !account.setUp ? [{ label: 'Set up without a PC', onClick: () => void welcome('start') }] : []),
         ]}
       />
+    );
+  }
+
+  if (screen === 'scan') {
+    return (
+      <Suspense fallback={<p className="loading" role="status">Loading</p>}>
+        <Scan onCode={(code) => void link(code)} onType={() => go('link')} onBack={() => go('welcome')} />
+      </Suspense>
     );
   }
 

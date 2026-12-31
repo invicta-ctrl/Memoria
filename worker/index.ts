@@ -247,6 +247,10 @@ export class OwnerObject extends DurableObject<Env> {
     return this.ended(this.owner.recoverByCode(email, proof, key, session, address));
   }
 
+  setRecovery(session: string, keyHash: string, recoveryHash: string, address: string): Outcome | { ok: false; reason: 'signed-out' } {
+    return this.owner.isSignedIn(session) ? this.owner.setRecovery(keyHash, recoveryHash, address) : { ok: false, reason: 'signed-out' };
+  }
+
   /** `old`: the address that was replaced, to be told, with that email already counted. */
   async setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<Outcome | { ok: true; old: string } | { ok: false; reason: 'signed-out' }> {
     const proof = await this.proof('add', email, code, session);
@@ -356,6 +360,7 @@ const HUB_NAME = /^[^\p{C}]{1,40}$/u;
 
 const claimHash = (claim: unknown) => sha256(plainCode(typeof claim === 'string' ? claim.slice(0, 200) : ''));
 const newClaim = () => [...random(32)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + ALPHABET[b % 32]).join('');
+const CLAIM = /^[2-9A-HJ-NP-Z]{32}$/;
 const CLAIM_WRONG = 'That claim code is not right. It was shown when this Memoria was erased.';
 const deviceName = (device: unknown) => {
   const name = (device as { name?: unknown } | null)?.name;
@@ -545,7 +550,10 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   if (route === 'POST /api/reset') {
     const sent = await body(request);
     if (!sent || !matches(sent.key, KEY)) return unread();
-    const claim = newClaim();
+    // The page brings the claim it has kept already, so that an answer lost on the way locks nobody out.
+    const brought = typeof sent.claim === 'string' ? plainCode(sent.claim) : null;
+    if (brought !== null && !CLAIM.test(brought)) return unread();
+    const claim = brought ? brought.match(/.{4}/g)!.join('-') : newClaim();
     const done = await owner.reset(session, await sha256(sent.key), await sha256(plainCode(claim)), address);
     if (!done.ok) return done.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(done, 'That passphrase is not right.');
     // What the PC reported is the owner's too. A failure here keeps nobody from starting over.
@@ -609,6 +617,14 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     // Waited for, so that the app does not say the old address was told when it was not.
     const told = 'old' in outcome && (mode === 'mock' || (await sendMail(env, outcome.old, changedMail(new Date()))));
     return json({ told });
+  }
+  if (route === 'PUT /api/recovery') {
+    const sent = await body(request);
+    if (!sent || !matches(sent.key, KEY)) return unread();
+    const recovery = newRecoveryCode();
+    const outcome = await owner.setRecovery(session, await sha256(sent.key), await sha256(plainCode(recovery)), address);
+    if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That passphrase is not right.');
+    return json({ recovery });
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'GET /api/sync/live') {

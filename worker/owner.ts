@@ -117,6 +117,13 @@ export class Owner {
     return this.attempt(() => account.keyHash === keyHash && proof(), address, () => this.store.put<Account>('account', { ...account, email }));
   }
 
+  /** A new recovery code for a signed-in owner, in place of the old one: the passphrase is asked for again. */
+  setRecovery(keyHash: string, recoveryHash: string, address: string): Outcome {
+    const account = this.store.get<Account>('account');
+    if (!account) return { ok: false, reason: 'none' };
+    return this.attempt(() => account.keyHash === keyHash, address, () => this.store.put<Account>('account', { ...account, recoveryHash }));
+  }
+
   /** Any other code. A wrong one counts with the sign-in's wrong tries. */
   tried(proof: () => boolean, address: string, enter: () => void): Outcome {
     return this.attempt(proof, address, enter);

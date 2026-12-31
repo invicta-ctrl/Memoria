@@ -1,6 +1,5 @@
-// Reading the code from the PC's screen with the camera. It waits for the owner's yes to a small decoder (docs/sync/
-// link.md): until then there is none, its button does not show, and typing the code is the way. When it comes, the
-// camera also has to be allowed in public/_headers.
-export function scanner(): (() => Promise<string | null>) | null {
-  return null;
-}
+/** The link code in what a QR code or an address says: it ends in #link=CODE. Only the code is used, never the address. */
+export const linkIn = (text: string): string => /#link=([A-Za-z0-9-]{8,20})$/.exec(text)?.[1] ?? '';
+
+/** Whether this browser can offer its camera at all. The person is asked by the browser when the screen opens. */
+export const canScan = (): boolean => typeof navigator.mediaDevices?.getUserMedia === 'function';

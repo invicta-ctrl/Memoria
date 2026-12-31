@@ -17,7 +17,7 @@ export interface AccountState {
   username: string | null;
   /** Only told to someone signed in: the verified address. */
   email: string | null;
-  /** A PC has signed in and synced once. The phone's first setup waits for it. */
+  /** A PC has signed in and synced once. Nothing waits for it. */
   pcReady: boolean;
   /** Memoria was erased: only the claim shown then can make the next account. */
   claimNeeded?: boolean;
@@ -43,6 +43,8 @@ export interface Ticket { ticket: string }
  * POST /api/session { username, key, device }, where username is the address or the older username; or { email, code, device }:
  * 200 {}. 401 wrong, 429 wait.
  * POST /api/recover { code, key, salt } with the recovery code, or { email, code, key, salt } with an emailed one: 200 { recovery }.
+ * PUT /api/recovery { key }: a signed-in owner makes a new recovery code with the passphrase's key: 200 { recovery },
+ * and the old code stops working. 401 wrong, 429 wait.
  * PUT /api/email { email, code, key }: a signed-in owner adds or changes the address. The key is the passphrase's, asked
  * for again, because this address can open the account. 200 { told }, 401 when either is wrong. told: there was an older
  * address and the notice to it was handed to the email service.

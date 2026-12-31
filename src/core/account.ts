@@ -80,6 +80,10 @@ export const verifyCode = (email: string, code: string) => call<Ticket>('POST', 
 export const setEmail = async (email: string, code: string, password: string, salt: string) =>
   call<{ told: boolean }>('PUT', '/api/email', { email, code, key: await hashPassword(password, salt) });
 
+/** A new recovery code for the owner who is signed in, in place of the old one. */
+export const makeRecoveryCode = async (password: string, salt: string) =>
+  call<{ recovery: string }>('PUT', '/api/recovery', { key: await hashPassword(password, salt) });
+
 /** With a verified address, or with a username while email is off. */
 export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo, claim?: string) =>
   entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device, claim }));
@@ -87,9 +91,20 @@ export const createAccount = async (who: { email: string; ticket: string } | { u
 /** Signs a device in with the code the owner's PC shows: no passphrase, no second code. */
 export const signInWithLink = async (link: string, device: DeviceInfo) => entered(await call<object>('POST', '/api/session', { link, device }));
 
-/** Erases the account and everything on the server. The answer is the claim that alone can make the next account. */
-export const resetAll = async (password: string, salt: string) =>
-  call<{ claim: string }>('POST', '/api/reset', { key: await hashPassword(password, salt) });
+/** Where the claim is kept, from before an erase until the next account is made. */
+export const CLAIM = 'memoria:claim';
+const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newClaim = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b, i) => (i && i % 4 === 0 ? '-' : '') + LETTERS[b % 32]).join('');
+
+/**
+ * Erases the account and everything on the server. Only the claim can make the next account, so it is made and kept here
+ * before anything goes: an answer that is lost on the way then locks nobody out. A second try sends the same one.
+ */
+export const resetAll = async (password: string, salt: string) => {
+  const claim = localStorage.getItem(CLAIM) ?? newClaim();
+  localStorage.setItem(CLAIM, claim);
+  return call<{ claim: string }>('POST', '/api/reset', { key: await hashPassword(password, salt), claim });
+};
 
 export const makeLink = () => call<{ id: string; code: string; url: string; expiresAt: number }>('POST', '/api/links');
 export const getLink = (id: string) => call<{ state: 'waiting' | 'linked' | 'gone'; device?: DeviceHeld }>('GET', `/api/links/${id}`);

@@ -87,6 +87,29 @@ async function hubRound(owner: Page) {
   await hub.dispose();
 }
 
+/**
+ * A code that was lost, or never seen because the answer to a reset was: Core makes another, for the passphrase, and
+ * the one before it stops working.
+ */
+async function newRecoveryInCore(page: Page, old: string) {
+  const account = page.getByRole('region', { name: 'Account' });
+  await account.getByRole('button', { name: 'New recovery code' }).click();
+  await account.getByLabel('Passphrase').fill('not the right words');
+  await account.getByRole('button', { name: 'Make new code' }).click();
+  await expect(account.getByRole('alert').filter({ hasText: 'not right' })).toBeVisible();
+  await account.getByLabel('Passphrase').fill(PASSPHRASE);
+  await look(page);
+  await account.getByRole('button', { name: 'Make new code' }).click();
+  await expect(account.getByText(/^([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/)).toBeVisible();
+  await look(page);
+  const stranger = await api.newContext({ baseURL: new URL(page.url()).origin });
+  const answer = await stranger.post('/api/recover', { headers: { Origin: new URL(page.url()).origin }, data: { code: old, key: 'A'.repeat(43), salt: 'AAAAAAAAAAAAAAAAAAAAAA' } });
+  expect(answer.status(), await answer.text()).toBe(401);
+  await stranger.dispose();
+  await account.getByRole('button', { name: 'I saved it' }).click();
+  await expect(account.locator('.setup-code')).toHaveCount(0);
+}
+
 /** The owner's side in Core: a code to type into the PC program, the program listed once it pairs, and removed. */
 async function pairInCore(page: Page) {
   const programs = page.getByRole('region', { name: 'PC programs' });
@@ -149,6 +172,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await next(page, 'Create my account');
   await expect(step(page, 'Save your recovery code')).toBeVisible();
   await look(page);
+  const firstCode = await page.locator('.setup-code').innerText();
   await next(page, 'I saved it');
 
   // The profile prepared on the server is there already.
@@ -171,13 +195,15 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(step(page, 'This device is linked')).toBeVisible();
   await look(page);
 
-  // Until the PC syncs, a phone is asked to set it up, and can never make a second account.
+  // A phone is offered the code on the PC, and can never make a second account.
   const other = await context.browser()!.newContext({ baseURL: origin(), userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true });
   const phone = await other.newPage();
   await phone.goto('/');
-  await next(phone, 'Get Started');
-  await expect(step(phone, 'Set up your PC first')).toBeVisible();
-  await expect(phone.getByRole('status').filter({ hasText: 'Now turn on sync on your PC.' })).toBeVisible();
+  await expect(phone.getByRole('button', { name: 'Scan the code on your PC' })).toBeVisible();
+  await expect(phone.getByRole('button', { name: 'Set up without a PC' })).toHaveCount(0);
+  // The scan screen's own file is served to someone who is not signed in, though the page does not load it.
+  const later = await phone.locator('meta[name="later"]').getAttribute('content');
+  expect((await phone.request.get(later!)).status()).toBe(200);
 
   await hubRound(page);
 
@@ -209,19 +235,29 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // The PC has synced, and the waiting phone goes on by itself.
-  await expect(step(phone, 'Welcome back')).toBeVisible();
+  // The phone has a way in by passphrase, and a wrong one says so.
+  await next(phone, 'I Already Have an Account');
   await phone.getByLabel('Email or username').fill(EMAIL);
   await next(phone, 'Continue');
   await phone.getByLabel('Passphrase', { exact: true }).fill('not the right words');
   await next(phone, 'Sign in');
   await expect(phone.getByRole('alert').filter({ hasText: 'do not match' })).toBeVisible();
   await look(phone);
-  await phone.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
-  await next(phone, 'Sign in');
-  await expect(step(phone, 'This device is linked')).toBeVisible();
-  await next(phone, 'Turn on sync');
-  await expect(phone.getByRole('status').filter({ hasText: 'Sync is done.' })).toBeVisible();
+
+  // The code from the PC needs none: it signs the phone in, turns sync on and opens the app.
+  await page.goto('/#/focus?core');
+  const devices = page.getByRole('region', { name: 'Devices' });
+  await expect(devices.getByText('Computer (this one)')).toBeVisible();
+  await devices.getByRole('button', { name: 'Link a phone' }).click();
+  const link = await devices.getByText(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/).innerText();
+  await look(page);
+  await phone.goto('/signin');
+  await next(phone, 'Type the code');
+  await phone.getByLabel('Code from your PC').fill(link.toLowerCase());
+  await next(phone, 'Link this phone');
+  await expect(page.getByRole('status').filter({ hasText: 'iPhone is linked.' })).toBeVisible();
+  await expect(devices.getByText('iPhone', { exact: true })).toBeVisible();
+  await expect(devices.getByText(link)).toHaveCount(0);
   // The profile followed; the setup does not come back.
   await expect(phone.getByRole('link', { name: /^Sample/ })).toBeVisible();
 
@@ -229,6 +265,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await page.goto('/#/focus?core');
   await expect(page.getByText(`Signed in as ${EMAIL}.`)).toBeVisible();
   await pairInCore(page);
+  await newRecoveryInCore(page, firstCode);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(step(page, 'Welcome to Memoria')).toBeVisible();
   await page.goto('/#/focus');
@@ -254,6 +291,44 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(step(phone, 'Welcome to Memoria')).toBeVisible();
   await other.close();
 
+  // Starting over: the passphrase, a last yes, and then only the claim makes the next account.
+  await page.goto('/#/focus?core');
+  await page.getByRole('button', { name: 'Erase everything and start over' }).click();
+  const over = page.getByRole('region', { name: 'Start over' });
+  await over.getByLabel('Passphrase').fill('not the right words');
+  await over.getByRole('button', { name: 'Continue' }).click();
+  await expect(over.getByRole('alert').filter({ hasText: 'Last check' })).toBeVisible();
+  await look(page);
+  await over.getByRole('button', { name: 'Yes, erase everything' }).click();
+  await expect(over.getByRole('alert').filter({ hasText: 'not right' })).toBeVisible();
+  await over.getByLabel('Passphrase').fill(`${PASSPHRASE} again`);
+  await over.getByRole('button', { name: 'Continue' }).click();
+  // The answer is lost on the way, though the server has done it.
+  await page.route('**/api/reset', async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  await over.getByRole('button', { name: 'Yes, erase everything' }).click();
+  await expect(over.getByRole('alert').filter({ hasText: 'could not be reached' })).toBeVisible();
+  const kept = await page.evaluate(() => localStorage.getItem('memoria:claim'));
+  await page.goto('/signin');
+  await expect(step(page, 'Memoria is new again')).toBeVisible();
+  await expect(page.locator('.setup-code')).toHaveText(kept!);
+  await look(page);
+  const stranger = await api.newContext({ baseURL: origin(), extraHTTPHeaders: { Origin: origin() } });
+  expect((await stranger.post('/api/email/code', { data: { email: 'eve@example.com', use: 'create' } })).status()).toBe(401);
+  await stranger.dispose();
+  await next(page, 'Set up now');
+  await page.getByLabel('Email').fill(EMAIL);
+  await next(page, 'Continue');
+  await page.getByLabel('6-digit code').fill(MOCK_CODE);
+  await next(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  await next(page, 'Create my account');
+  await expect(step(page, 'Save your recovery code')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('memoria:claim'))).toBeNull();
+  await next(page, 'I saved it');
+  // Nothing prepared comes back.
+  await expect(step(page, 'About you')).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+
   // The browser logs refused requests; the ones above are expected.
-  errors.splice(0, errors.length, ...errors.filter((e) => !/status of 40[13]/.test(e)));
+  errors.splice(0, errors.length, ...errors.filter((e) => !/status of 40[13]|ERR_FAILED/.test(e)));
 });

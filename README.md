@@ -71,4 +71,4 @@ App icons are rendered from `public/icons/mark.svg` with `node scripts/make-icon
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). The screen that scans a link code uses [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache 2.0), unchanged.

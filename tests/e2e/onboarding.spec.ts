@@ -144,6 +144,7 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
   await look(page, '04b-recovery-code-email');
   await press(page, 'I saved it');
+  await arrived(title(page, 'About you'));
   await expect(title(page, 'About you')).toBeVisible();
   const made = fake.calls.find((c) => c.route === 'POST /api/account')!.body;
   expect(made).toMatchObject({ email: ADDRESS, ticket: 'made-up-ticket', device: { kind: 'pc' } });
@@ -156,6 +157,7 @@ test('a new account with an email address: welcome, email, code, passphrase, pro
   await press(page, 'Remove picture');
   await expect(page.getByRole('img', { name: 'Your picture' })).toHaveCount(0);
   await press(page, 'Continue');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeFocused();
   expect(fake.profile).toMatchObject({ confirmed: true, profile: { name: 'Sam' } });
   await expect(page.getByText('People stay on each device.')).toBeVisible();
@@ -184,6 +186,7 @@ test('while email is off: a username, a passphrase and a recovery code', async (
   await expect(page.locator('.setup-code')).toHaveText('ABCD-EFGH-JKLM-NPQR-STUV');
   await look(page, '08-recovery-code');
   await press(page, 'I saved it');
+  await arrived(title(page, 'About you'));
   await expect(title(page, 'About you')).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/account')!.body).toMatchObject({ username: 'tester' });
 });
@@ -266,6 +269,7 @@ test('signing in: by passphrase with the older username, or by an emailed code',
   await press(page, 'Email me a code');
   await page.getByLabel('6-digit code').fill(MOCK_CODE);
   await press(page, 'Continue');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   await expect(page).toHaveURL(/#\/setup\/linked$/);
   expect(fake.calls.find((c) => c.route === 'POST /api/session')!.body).toMatchObject({ email: ADDRESS, code: MOCK_CODE, device: { kind: 'pc' } });
@@ -291,6 +295,7 @@ test('a device that syncs already goes straight to the screen it asked for', asy
   await press(page, 'Continue');
   await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await press(page, 'Sign in');
+  await arrived(page.getByRole('heading', { level: 1, name: 'Focus' }));
   await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
   forget(errors);
 });
@@ -305,6 +310,7 @@ test('a screen that was asked for is where signing in ends', async ({ page }) =>
   await page.getByLabel('Passphrase', { exact: true }).fill(PASSPHRASE);
   await page.getByLabel('Passphrase', { exact: true }).press('Enter');
   // This device does not sync yet, so it is asked first.
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   await press(page, 'Not now');
   await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
@@ -338,8 +344,15 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await expect(title(page, 'Save your recovery code')).toBeFocused();
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
+  // A slow connection: after the reset the app takes longer to arrive than an expectation waits. No one is stranded.
+  await page.route(/\/assets\//, async (handled: Route) => {
+    await new Promise((later) => setTimeout(later, 6000));
+    await handled.continue();
+  });
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
+  await page.unroute(/\/assets\//);
 
   Object.assign(fake.state, { signedIn: false });
   await page.goto('/signin');
@@ -351,6 +364,7 @@ test('a forgotten passphrase: an emailed code, or the recovery code', async ({ p
   await press(page, 'Save and sign in');
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   forget(errors);
 });
@@ -371,6 +385,7 @@ test('with email off, an owner with an address is led to the recovery code, and 
   await press(page, 'Save and sign in');
   await expect(page.locator('.setup-code')).toHaveText('WXYZ-2345-6789-ABCD-EFGH');
   await press(page, 'I saved it');
+  await arrived(title(page, 'This device is linked'));
   await expect(title(page, 'This device is linked')).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/recover')!.body).toMatchObject({ code: 'abcd efgh' });
   forget(errors);
@@ -455,6 +470,44 @@ test('with solid surfaces chosen in Core, the journey has no see-through card ei
   await look(page, '20-welcome-solid');
 });
 
+/** What an iPhone's camera would see: a QR code of https://memoria.example/signin#link=K7MQ2XHD9PRT, made for this test. */
+const QR = [
+  '#######....#.#..#####..#..#######', '#.....#...#.######...#..#.#.....#', '#.###.#.##.#.#.#.##..####.#.###.#',
+  '#.###.#.###...#.#...###...#.###.#', '#.###.#.#.####.#.##...###.#.###.#', '#.....#.##..#####...##..#.#.....#',
+  '#######.#.#.#.#.#.#.#.#.#.#######', '........##.##..#..#..##..........', '#.#####......#.#.#..#.#...#####..',
+  '...###.....##...#.####.#..##.##.#', '##.#..#.#..#...#..#.##...##.#.##.', '...#.#..#####.#.#...##.#.#..####.',
+  '.#.##.##.####.....##.#####.#.#..#', '..#.#..###.##.###...###..#...#.##', '#..#..##..#.###....#.#..###.#..#.',
+  '#..#.#.#...#....#..####.###..##..', '#.##..####.......###...###.##...#', '##..#...###.....######.#..##.##.#',
+  '##..###.##.#######..#......##.##.', '.##.#..#..#..#..###..#...#.####..', '..##.######....##...#####...##.##',
+  '#...##.###.....#.##...#..###....#', '#...#.##..#.#.####..#.#.###.##.#.', '#.####..######.#.....#..##.##.#..',
+  '#.##..#####.####.#....########...', '........#..##.#.#..###..#...#.#.#', '#######..##.#..##.#..####.#.#.##.',
+  '#.....#.#.####.#.....#.##...#####', '#.###.#.##..#.#...##.#..######...', '#.###.#.###..#.##...##.###..##.##',
+  '#.###.#.#...#....###.####.##.##..', '#.....#..#.####.#..######...###..', '#######.#.###....#.##.###.##..##.',
+];
+/** A camera that sees `rows`, or one that the person refuses. */
+const camera = (page: Page, rows: string[] | 'refused') => page.addInitScript((seen) => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (seen === 'refused') throw new DOMException('no', 'NotAllowedError');
+    const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 640 });
+    const pen = canvas.getContext('2d')!;
+    const draw = () => {
+      pen.fillStyle = 'white';
+      pen.fillRect(0, 0, 480, 640);
+      pen.fillStyle = 'black';
+      (seen as string[]).forEach((row, y) => [...row].forEach((dot, x) => { if (dot === '#') pen.fillRect(75 + x * 10, 150 + y * 10, 10, 10); }));
+    };
+    draw();
+    setInterval(draw, 50);
+    const stream = canvas.captureStream(20);
+    for (const track of stream.getTracks()) {
+      const stop = track.stop.bind(track);
+      // Kept past the way into the app, where it is looked at.
+      track.stop = () => { sessionStorage.setItem('camera', 'let go'); stop(); };
+    }
+    return stream;
+  };
+}, rows);
+
 for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) {
   test.describe(`linking a ${kind}`, () => {
     test.use({ userAgent });
@@ -463,9 +516,10 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
     test('the code from the PC signs it in, turns sync on and opens the app', async ({ page, errors }) => {
       test.setTimeout(120_000);
       const fake = await serve(page, { setUp: true });
+      fake.profile = { profile: null, confirmed: true };
       await page.goto('/signin');
       await look(page, '17-welcome-phone');
-      await press(page, 'Type the code on your PC');
+      await press(page, 'Type the code');
       await page.getByLabel('Code from your PC').fill('wrong code');
       await press(page, 'Link this phone');
       await expect(page.getByRole('alert').filter({ hasText: /code/i })).toBeVisible();
@@ -478,8 +532,53 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
       forget(errors);
     });
 
-    test('a code opened by the phone’s own camera is used only on a press, and leaves the address', async ({ page }) => {
+    test('the camera reads the code on the PC’s screen, and is let go', async ({ page, errors }) => {
+      await camera(page, QR);
       const fake = await serve(page, { setUp: true });
+      fake.profile = { profile: null, confirmed: true };
+
+      await page.goto('/signin');
+      const session = page.waitForRequest((request) => request.url().endsWith('/api/session') && request.method() === 'POST');
+      await press(page, 'Scan the code on your PC');
+      expect((await session).postDataJSON()).toMatchObject({ link: LINK, device: { kind } });
+      await arrived(homeHeading(page));
+      expect(await page.evaluate(() => sessionStorage.getItem('camera'))).toBe('let go');
+      expect(fake.calls.filter((c) => c.route === 'POST /api/session')).toHaveLength(1);
+      expect(await page.evaluate(() => localStorage.getItem('memoria:sync'))).toBe('on');
+      forget(errors);
+    });
+
+    test('a refused camera, and a code that ran out, lead to typing', async ({ page, errors }) => {
+      await camera(page, 'refused');
+      const fake = await serve(page, { setUp: true });
+      await page.goto('/signin');
+      await press(page, 'Scan the code on your PC');
+      await expect(title(page, 'Scan the code on your PC')).toBeFocused();
+      await expect(page.getByRole('alert').filter({ hasText: 'The camera could not be used.' })).toBeVisible();
+      await look(page, '20-scan-refused');
+      await press(page, 'Type the code instead');
+      await expect(title(page, 'Type the code on your PC')).toBeFocused();
+
+      const later = await page.context().newPage();
+      await camera(later, QR.map((row) => row));
+      await serve(later, { setUp: true });
+      await later.route('**/api/session', (route) => route.request().method() === 'POST' ? route.fulfill({ status: 401, json: { message: 'That code is not right or has run out.' } }) : route.fallback());
+      let tries = 0;
+      later.on('request', (request) => { if (request.url().endsWith('/api/session') && request.method() === 'POST') tries += 1; });
+      await later.goto('/signin');
+      await press(later, 'Scan the code on your PC');
+      await expect(title(later, 'Type the code on your PC')).toBeFocused();
+      await expect(later.getByRole('alert').filter({ hasText: 'has run out' })).toBeVisible();
+      await later.waitForTimeout(1000);
+      expect(tries).toBe(1);
+      await later.close();
+      expect(fake.calls.filter((c) => c.route === 'POST /api/session')).toEqual([]);
+      forget(errors);
+    });
+
+    test('a code opened by the phone’s own camera is used only on a press, and leaves the address', async ({ page, errors }) => {
+      const fake = await serve(page, { setUp: true });
+      fake.profile = { profile: null, confirmed: true };
       await page.goto(`/signin#link=${LINK}`);
       await expect(title(page, 'Link this browser?')).toBeFocused();
       expect(page.url()).not.toContain(LINK);
@@ -487,12 +586,13 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
       await look(page, '19-link-here');
       await press(page, 'Link this browser');
       await arrived(homeHeading(page));
+      forget(errors);
     });
 
     test('has a way back and a way to sign in without the PC, or to set up without one', async ({ page }) => {
       await serve(page);
       await page.goto('/signin');
-      await press(page, 'Type the code on your PC');
+      await press(page, 'Type the code');
       await press(page, 'Back');
       await press(page, 'Set up without a PC');
       await expect(title(page, 'What is your email?')).toBeVisible();
@@ -507,7 +607,7 @@ test('where Memoria was erased, only the claim code goes on to a new account', a
   test.setTimeout(120_000);
   const fake = await serve(page, { setUp: false, claimNeeded: true });
   await page.goto('/signin');
-  await press(page, test.info().project.name === 'desktop' ? 'Get Started' : 'Set up without a PC');
+  await press(page, 'Get Started');
   await expect(title(page, 'Type the claim code')).toBeFocused();
   await press(page, 'Continue');
   await expect(page.getByRole('alert').filter({ hasText: 'claim code' })).toBeVisible();

@@ -76,7 +76,7 @@ A code opened by the iPhone's own camera arrives in Safari, not in the installed
 
 ## 7. Start over (done in Memoria, never by the PC)
 
-`POST /api/reset` `{"key": "…"}` from a signed-in page → `{"claim": "…"}`. The account, the shared copy, every session, hub, code and link are erased, and the claim is kept as a hash alone. The page that asked goes on into setup with it.
+`POST /api/reset` `{"key": "…", "claim": "…"}` from a signed-in page → `{"claim": "…"}`. The page makes the claim and keeps it before it asks, so that an answer lost on the way locks nobody out; without one, the server makes it. The account, the shared copy, every session, hub, code and link are erased, and the claim is kept as a hash alone. The page that asked goes on into setup with it.
 
 What the PC sees afterwards:
 
