@@ -8,7 +8,9 @@ import { TextField } from '../components/Field';
 import { CLAIM, createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
+import { eraseDevice } from '../core/erase-device';
 import { setSync, syncChosen } from '../core/sync-choice';
+import { mark } from '../core/signed-out';
 import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
@@ -29,7 +31,7 @@ const Scan = lazy<ComponentType<ScanProps>>(() => import('./Scan').catch(() => (
 /** Whether something is saved on this device already, as far as the browser says. */
 const holdsData = async () => (await indexedDB.databases?.().catch(() => []))?.some(({ name }) => name === 'memoria') ?? false;
 
-type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'leftover' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
@@ -116,17 +118,18 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
-  const getStarted = (state = account) => {
-    if (!state.setUp && state.claimNeeded) return go('claim');
-    start(state.setUp ? 'signin' : 'create', state);
-  };
+  /** On to a new account: with the claim that is at hand, by typing it, or with none where none is asked for. */
+  const setUp = (state = account) => (state.claimNeeded && !claim ? go('claim') : start('create', state));
+  /** What was kept here before would go into the new account with the first sync, so it is asked about first. */
+  const askLeftover = async (state = account) => ((await holdsData()) ? go('leftover') : setUp(state));
+  const getStarted = (state = account) => (state.setUp ? start('signin', state) : askLeftover(state));
   const welcome = async (choice: 'start' | 'signin') => {
     setBusy(true);
     const answer = await refresh();
     setBusy(false);
     const state = answer.ok ? answer.value : account;
     if (choice === 'signin') return start('signin', state);
-    getStarted(state);
+    void getStarted(state);
   };
 
   /**
@@ -237,13 +240,27 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claimed') {
     return (
-      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')} asides={[{ label: 'Use another code', onClick: () => go('claim') }]}>
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => void askLeftover()} asides={[{ label: 'Use another code', onClick: () => { setClaim(''); void holdsData().then((holds) => go(holds ? 'leftover' : 'claim')); } }]}>
         <p className="setup-code num">{claim}</p>
         <div className="setup-actions setup-center">
           <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
         </div>
         <p role="status">{copied}</p>
       </Step>
+    );
+  }
+
+  if (screen === 'leftover') {
+    const empty = async () => {
+      setBusy(true);
+      await eraseDevice();
+      // The saved app stays shut until there is an account, or it would open and keep something here again.
+      mark(true);
+      setBusy(false);
+      setUp();
+    };
+    return (
+      <Step id="leftover" at={PROGRESS.welcome} title="Start empty on this device?" lead="It still holds what you saved in Memoria before. Erasing that cannot be undone." next="Erase it and start empty" busy={busy} error={error} onNext={() => void empty()} onBack={() => go('welcome')} asides={[{ label: 'Keep what is here', onClick: () => setUp() }]} />
     );
   }
 
