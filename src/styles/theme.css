@@ -513,6 +513,19 @@
     color: inherit;
   }
 
+  /* iPhones draw these as a native button that ignores the box it is given, and center what is in it. */
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  ::-webkit-date-and-time-value {
+    text-align: start;
+  }
+
   button {
     white-space: nowrap;
   }

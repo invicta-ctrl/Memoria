@@ -88,7 +88,7 @@ export const setEmail = async (email: string, code: string, password: string, sa
 export const makeRecoveryCode = async (password: string, salt: string) =>
   call<{ recovery: string }>('PUT', '/api/recovery', { key: await hashPassword(password, salt) });
 
-/** With a verified address, or with a username while email is off. */
+/** With a verified address, or with a username while email is off or where there is a claim. */
 export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo, claim?: string) =>
   entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device, claim }));
 

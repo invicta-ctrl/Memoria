@@ -8,7 +8,9 @@ import { TextField } from '../components/Field';
 import { CLAIM, createAccount, enterApp, getAccount, passwordProblem, PASSWORD_MIN, recoverAccount, sendCode, signIn, signInWithCode, signInWithLink, usernameProblem, verifyCode, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, LIMITS, tidyEmail, type CodeUse, type DeviceInfo } from '../core/account-api';
 import { deviceKind } from '../core/device-kind';
+import { eraseDevice } from '../core/erase-device';
 import { setSync, syncChosen } from '../core/sync-choice';
+import { mark } from '../core/signed-out';
 import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
@@ -29,7 +31,7 @@ const Scan = lazy<ComponentType<ScanProps>>(() => import('./Scan').catch(() => (
 /** Whether something is saved on this device already, as far as the browser says. */
 const holdsData = async () => (await indexedDB.databases?.().catch(() => []))?.some(({ name }) => name === 'memoria') ?? false;
 
-type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
+type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'leftover' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
 type Flow = Exclude<CodeUse, 'add'>;
 interface Sent { email: string; use: Flow; at: number; againAt: number }
@@ -69,6 +71,8 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const [code, setCode] = useState('');
   const [sent, setSent] = useState<Sent | null>(null);
   const [ticket, setTicket] = useState('');
+  /** The claim says enough: the account is made with a username, and an address can be added in Core later. */
+  const [noEmail, setNoEmail] = useState(false);
   const [recovery, setRecovery] = useState('');
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
@@ -111,22 +115,25 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     go('identify', 'This Memoria already has an account. Sign in to it.');
   };
 
+  const byEmail = account.emailOn && !noEmail;
   const start = (kind: Flow, state = account) => {
     setFlow(kind);
+    setNoEmail(false);
     setPassphrase('');
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
-  const getStarted = (state = account) => {
-    if (!state.setUp && state.claimNeeded) return go('claim');
-    start(state.setUp ? 'signin' : 'create', state);
-  };
+  /** On to a new account: with the claim that is at hand, by typing it, or with none where none is asked for. */
+  const setUp = (state = account) => (state.claimNeeded && !claim ? go('claim') : start('create', state));
+  /** What was kept here before would go into the new account with the first sync, so it is asked about first. */
+  const askLeftover = async (state = account) => ((await holdsData()) ? go('leftover') : setUp(state));
+  const getStarted = (state = account) => (state.setUp ? start('signin', state) : askLeftover(state));
   const welcome = async (choice: 'start' | 'signin') => {
     setBusy(true);
     const answer = await refresh();
     setBusy(false);
     const state = answer.ok ? answer.value : account;
     if (choice === 'signin') return start('signin', state);
-    getStarted(state);
+    void getStarted(state);
   };
 
   /**
@@ -168,12 +175,12 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const create = async () => {
     const problem = passwordProblem(passphrase, name.trim());
     if (problem) return setError(problem);
-    const who = account.emailOn ? { email: tidyEmail(name), ticket } : { username: name.trim() };
+    const who = byEmail ? { email: tidyEmail(name), ticket } : { username: name.trim() };
     const answer = await hold(() => createAccount(who, passphrase, device, claim || undefined));
     if (!answer.ok) {
       if (answer.status === 409) return void taken();
       // The proof of the address lasts a quarter of an hour.
-      if (answer.status === 401 && account.emailOn) {
+      if (answer.status === 401 && byEmail) {
         setSent(null);
         go('identify', answer.message);
       } else if (answer.status === 401) go('claim', answer.message);
@@ -186,7 +193,17 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   const isAddress = EMAIL.test(tidyEmail(name));
 
+  // A page left open looks again when it comes back to the front: the account may have been made on another device.
+  useEffect(() => {
+    if (screen !== 'welcome') return;
+    const back = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [screen]);
+
   if (screen === 'welcome') {
+    // Only a PC that is signed in shows a code to link a phone with, so before there is an account none is asked for.
+    const byCode = device.kind !== 'pc' && account.setUp;
     return (
       <Step
         id="welcome"
@@ -194,15 +211,14 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         at={PROGRESS.welcome}
         art={<Constellation show="brain" />}
         title={<><span className="setup-title-soft">Welcome to </span>Memoria</>}
-        lead="Your second brain, in one place."
-        next={device.kind === 'pc' ? 'Get Started' : scan ? 'Scan the code on your PC' : 'Type the code on your PC'}
+        lead={byCode || device.kind === 'pc' ? 'Your second brain, in one place.' : 'Make your account here. Your PC signs in to it afterwards.'}
+        next={byCode ? (scan ? 'Scan the code on your PC' : 'Type the code on your PC') : device.kind === 'pc' ? 'Get Started' : 'Set Up Memoria'}
         busy={busy}
         error={error}
-        onNext={() => (device.kind === 'pc' ? void welcome('start') : go(scan ? 'scan' : 'link'))}
+        onNext={() => (byCode ? go(scan ? 'scan' : 'link') : void welcome('start'))}
         asides={[
-          ...(device.kind !== 'pc' && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
+          ...(byCode && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
           { label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') },
-          ...(device.kind !== 'pc' && !account.setUp ? [{ label: 'Set up without a PC', onClick: () => void welcome('start') }] : []),
         ]}
       />
     );
@@ -237,7 +253,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claimed') {
     return (
-      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')} asides={[{ label: 'Use another code', onClick: () => go('claim') }]}>
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" busy={busy} error={error} onNext={() => void welcome('start')} asides={[{ label: 'Use another code', onClick: () => { setClaim(''); void holdsData().then((holds) => go(holds ? 'leftover' : 'claim')); } }]}>
         <p className="setup-code num">{claim}</p>
         <div className="setup-actions setup-center">
           <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
@@ -247,9 +263,23 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     );
   }
 
+  if (screen === 'leftover') {
+    const empty = async () => {
+      setBusy(true);
+      await eraseDevice();
+      // The saved app stays shut until there is an account, or it would open and keep something here again.
+      mark(true);
+      setBusy(false);
+      setUp();
+    };
+    return (
+      <Step id="leftover" at={PROGRESS.welcome} title="Start empty on this device?" lead="It still holds what you saved in Memoria before. Erasing that cannot be undone." next="Erase it and start empty" busy={busy} error={error} onNext={() => void empty()} onBack={() => go('welcome')} asides={[{ label: 'Keep what is here', onClick: () => setUp() }]} />
+    );
+  }
+
   if (screen === 'claim') {
     return (
-      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="It was shown when this Memoria was erased. Only it can set it up again." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
+      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. It is not the code a PC shows to link a phone." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
         <TextField label="Claim code" name="claim" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={claim} onChange={(e) => setClaim(e.target.value)} />
       </Step>
     );
@@ -263,7 +293,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     const creating = flow === 'create';
     const next = () => {
       const email = tidyEmail(name);
-      if (creating && account.emailOn) return EMAIL.test(email) ? void ask(email, 'create') : setError('Check the email address.');
+      if (creating && byEmail) return EMAIL.test(email) ? void ask(email, 'create') : setError('Check the email address.');
       if (creating) {
         const problem = usernameProblem(name);
         return problem ? setError(problem) : go('passphrase');
@@ -271,20 +301,23 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       const problem = name.includes('@') ? (EMAIL.test(email) ? null : 'Check the email address.') : usernameProblem(name) && 'Type your email or your username.';
       return problem ? setError(problem) : go('passphrase');
     };
-    const byEmail = creating && account.emailOn;
+    const asksEmail = creating && byEmail;
+    /** From the email to a username and back; what was typed for the one is no good for the other. */
+    const swap = () => { setNoEmail(!noEmail); setName(''); setError(''); };
     return (
       <Step
-        id={`identify-${flow}`}
+        id={`identify-${flow}${noEmail ? '-name' : ''}`}
         at={PROGRESS.identify}
-        title={byEmail ? 'What is your email?' : creating ? 'Pick a username' : 'Welcome back'}
-        lead={byEmail ? 'We send a code there to check that it is yours.' : undefined}
+        title={asksEmail ? 'What is your email?' : creating ? 'Pick a username' : 'Welcome back'}
+        lead={asksEmail ? 'We send a code there to check that it is yours.' : creating && noEmail ? 'You sign in with it on your other devices. You can add an email in Core later.' : undefined}
         next="Continue"
         busy={busy}
         error={error}
         onNext={next}
-        onBack={() => go('welcome')}
+        onBack={() => (noEmail ? swap() : go('welcome'))}
+        asides={asksEmail && account.claimNeeded ? [{ label: 'Go on without email', outlined: true, onClick: swap }] : []}
       >
-        {byEmail
+        {asksEmail
           ? <TextField key="email" label="Email" {...emailProps} value={name} onChange={(e) => setName(e.target.value)} />
           : <TextField key="name" label={creating ? 'Username' : 'Email or username'} name="username" autoComplete="username" {...plain} inputMode={creating ? 'text' : 'email'} maxLength={creating ? 32 : 254} value={name} onChange={(e) => setName(e.target.value)} />}
       </Step>

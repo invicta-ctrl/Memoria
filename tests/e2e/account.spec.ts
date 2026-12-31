@@ -184,6 +184,9 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
   await page.getByLabel('Name').fill('Sample');
   await page.getByLabel('Birthday').fill('2000-01-31');
+  // An iPhone's own look for a date ignores the width it is given, and ran off the screen.
+  await expect(page.getByLabel('Birthday')).toHaveCSS('appearance', 'none');
+  expect((await page.getByLabel('Birthday').boundingBox())!.width).toBe((await page.getByLabel('Name').boundingBox())!.width);
   await look(page);
   await next(page, 'Continue');
   await expect(step(page, 'Is this you?')).toBeVisible();
@@ -200,7 +203,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   const phone = await other.newPage();
   await phone.goto('/');
   await expect(phone.getByRole('button', { name: 'Scan the code on your PC' })).toBeVisible();
-  await expect(phone.getByRole('button', { name: 'Set up without a PC' })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: 'Set Up Memoria' })).toHaveCount(0);
   // The scan screen's own file is served to someone who is not signed in, though the page does not load it.
   const later = await phone.locator('meta[name="later"]').getAttribute('content');
   expect((await phone.request.get(later!)).status()).toBe(200);
@@ -316,6 +319,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   expect((await stranger.post('/api/email/code', { data: { email: 'eve@example.com', use: 'create' } })).status()).toBe(401);
   await stranger.dispose();
   await next(page, 'Set up now');
+  // The lost answer left the old copy here.
+  await next(page, 'Keep what is here');
   await page.getByLabel('Email').fill(EMAIL);
   await next(page, 'Continue');
   await page.getByLabel('6-digit code').fill(MOCK_CODE);
