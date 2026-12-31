@@ -597,7 +597,7 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
       await look(page, '24-welcome-phone-new');
       await press(page, 'Set Up Memoria');
       await expect(title(page, 'Type the claim code')).toBeFocused();
-      await expect(page.getByText('Your PC does not show it.')).toBeVisible();
+      await expect(page.getByText('It is not the code a PC shows to link a phone.')).toBeVisible();
       await press(page, 'Back');
       await press(page, 'I Already Have an Account');
       await expect(title(page, 'No account here yet')).toBeVisible();

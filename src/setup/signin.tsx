@@ -275,7 +275,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claim') {
     return (
-      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. Your PC does not show it." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
+      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. It is not the code a PC shows to link a phone." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
         <TextField label="Claim code" name="claim" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={claim} onChange={(e) => setClaim(e.target.value)} />
       </Step>
     );
