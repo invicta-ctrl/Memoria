@@ -1,10 +1,10 @@
 # Current state
 
-**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2026-12-31**, which wins over this file: what is live, the open pull request 64 and the order of work. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2026-12-31**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
-**Since 2026-12-31:** pull request 64 (`feat/cards`), then the importer, Cortex pull request 9 with Earl's yes, and Cortex's tags and topics: [HANDOFF.md](HANDOFF.md), first section. What follows is older.
+**Since 2026-12-31:** light cards and Astral Brain's import window are done. What is left waits for Earl's word: [HANDOFF.md](HANDOFF.md), first section, "Later". What follows is older.
 
 **Building the regions in Earl's new look:** read [HANDOFF.md](HANDOFF.md) first. It has the order of work, the files of each region and the picture each one must match.
 
