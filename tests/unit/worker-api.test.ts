@@ -1112,6 +1112,17 @@ describe('a link code for a phone', () => {
     expect((await app.ask(`/api/links/${second.id}`, { cookie })).body).toEqual({ state: 'gone' });
   });
 
+  it('goes with a device that is removed, and so does a code for a PC program', async () => {
+    const { app, cookie, make, use } = await linking();
+    const phoneCookie = (await use((await make()).code)).cookie;
+    const { devices } = (await app.ask('/api/devices', { cookie })).body as unknown as { devices: { id: string; kind: string }[] };
+    const link = (await app.ask('/api/links', { body: {}, cookie: phoneCookie })).body as unknown as { code: string };
+    const pair = (await app.ask('/api/hubs', { body: {}, cookie: phoneCookie })).body as unknown as { code: string };
+    expect((await app.ask(`/api/devices/${devices.find((d) => d.kind === 'phone')!.id}`, { method: 'DELETE', cookie })).status).toBe(200);
+    expect((await use(link.code)).status).toBe(401);
+    expect((await app.ask('/api/session', { body: { pair: pair.code, name: 'x' }, origin: null, headers: { 'X-Memoria-Client': 'hub' } })).status).toBe(401);
+  });
+
   it('is made only by a signed-in owner, never by a hub, and is not guessed at', async () => {
     const { app, cookie, make, use } = await linking();
     expect((await app.ask('/api/links', { body: {} })).status).toBe(401);

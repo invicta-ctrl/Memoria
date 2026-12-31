@@ -247,8 +247,9 @@ export class Owner {
   }
 
   removeDevice(id: string): void {
-    // It may have made a link code just before.
+    // It may have made a code just before, for a phone or for a PC program.
     this.store.delete('link');
+    this.store.delete('pair');
     for (const [key] of [...this.store.list({ prefix: 'session:' })]) if (hubIdOf(key.slice('session:'.length)) === id) this.signOut(key.slice('session:'.length));
   }
 

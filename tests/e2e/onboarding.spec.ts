@@ -615,6 +615,14 @@ test('where Memoria was erased, only the claim code goes on to a new account', a
   await look(page, '22-claim');
   await press(page, 'Continue');
   await page.getByLabel('Email').fill(ADDRESS);
+  // The server finds it wrong only now: back to where it can be typed again.
+  fake.answers['POST /api/email/code'] = { status: 401, json: { message: 'That claim code is not right.' } };
+  await press(page, 'Continue');
+  await expect(title(page, 'Type the claim code')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'not right' })).toBeVisible();
+  delete fake.answers['POST /api/email/code'];
+  fake.calls.length = 0;
+  await press(page, 'Continue');
   await press(page, 'Continue');
   await expect(title(page, 'Check your email')).toBeVisible();
   expect(fake.calls.find((c) => c.route === 'POST /api/email/code')!.body).toMatchObject({ claim: 'MADE-UP-CLAIM' });

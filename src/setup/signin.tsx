@@ -117,7 +117,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     go(kind === 'signin' && !state.setUp ? 'none' : 'identify');
   };
   const getStarted = (state = account) => {
-    if (!state.setUp && state.claimNeeded && !claim) return go('claim');
+    if (!state.setUp && state.claimNeeded) return go('claim');
     start(state.setUp ? 'signin' : 'create', state);
   };
   const welcome = async (choice: 'start' | 'signin') => {

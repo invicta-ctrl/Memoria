@@ -69,7 +69,11 @@ const newKey = async (password: string) => {
 };
 
 const entered = <T>(answer: Answer<T>): Answer<T> => {
-  if (answer.ok) mark(false);
+  if (answer.ok) {
+    mark(false);
+    // There is an account, so a claim kept here from an earlier erase has had its use.
+    localStorage.removeItem(CLAIM);
+  }
   return answer;
 };
 
