@@ -1001,7 +1001,7 @@ describe('starting over', () => {
     // Never where there was no erase: the address is checked first, as before.
     expect((await app.ask('/api/account', { body: plain })).status).toBe(400);
     const first = await app.own();
-    expect((await app.ask('/api/account', { body: plain, cookie: first.cookie })).status).toBe(400);
+    expect((await app.ask('/api/account', { body: plain, cookie: first.cookie })).status).toBe(409);
     const claim = await erase(app, first.cookie);
     for (const wrong of [undefined, '', 'made-up-claim']) expect((await app.ask('/api/account', { body: { ...plain, claim: wrong } })).status).toBe(401);
     expect((await app.ask('/api/account', { body: { ...plain, username: 'a b', claim } })).status).toBe(400);
@@ -1020,7 +1020,6 @@ describe('starting over', () => {
     const app = memoria(LIVE_ENV, LIVE);
     const claim = await erase(app, (await app.own()).cookie);
     const ask = (more: Ask = {}) => app.ask('/api/email/code', { body: { email: EMAIL, use: 'create', claim }, ...from(9), ...more });
-    const emails = (app.kv.get('mail:day') as { count: number }).count;
     answers = 403;
     for (let i = 0; i < LIMITS.codesADayEach + 2; i += 1) {
       const failed = await ask();
@@ -1029,7 +1028,7 @@ describe('starting over', () => {
     }
     expect([...app.kv.map.keys()].filter((key) => key.startsWith('code:'))).toEqual([]);
     // The emails stay counted, which ends a run of failures.
-    expect((app.kv.get('mail:day') as { count: number }).count).toBe(emails + LIMITS.codesADayEach + 2);
+    expect((app.kv.get('mail:day') as { count: number }).count).toBe(LIMITS.codesADayEach + 2);
     answers = 200;
     expect((await ask()).status).toBe(200);
     const soon = await ask();

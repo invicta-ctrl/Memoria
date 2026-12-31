@@ -524,8 +524,9 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
         const claimed = await owner.claim(claim, address);
         if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
         // A verified address, unless email is off or the claim, which only the owner has, says enough.
-        if (mode && (byEmail || !(await owner.state(null)).claimNeeded)) {
-          if (!byEmail || typeof sent.ticket !== 'string') return refuse(400, 'Confirm your email address first.');
+        const now = await owner.state(null);
+        if (mode && (byEmail || !now.claimNeeded)) {
+          if (!byEmail || typeof sent.ticket !== 'string') return now.setUp ? problem({ ok: false, reason: 'exists' }, '') : refuse(400, 'Confirm your email address first.');
           wrong = 'That took too long. Ask for a new code.';
           outcome = await owner.createByTicket(email!, await sha256(sent.ticket), key, id, claim);
         } else {
