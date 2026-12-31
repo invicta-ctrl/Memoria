@@ -203,7 +203,7 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   const phone = await other.newPage();
   await phone.goto('/');
   await expect(phone.getByRole('button', { name: 'Scan the code on your PC' })).toBeVisible();
-  await expect(phone.getByRole('button', { name: 'Set up without a PC' })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: 'Set Up Memoria' })).toHaveCount(0);
   // The scan screen's own file is served to someone who is not signed in, though the page does not load it.
   const later = await phone.locator('meta[name="later"]').getAttribute('content');
   expect((await phone.request.get(later!)).status()).toBe(200);

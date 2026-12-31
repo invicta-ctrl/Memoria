@@ -221,6 +221,11 @@ export class OwnerObject extends DurableObject<Env> {
     return { state: 'ok', send };
   }
 
+  /** For the owner alone, who has the claim or is signed in: a code that could not be sent does not count. */
+  codeFailed(use: CodeUse, email: string, client: string) {
+    if (use === 'add' || this.owner.claimNeeded) this.codes.giveBack(client, use, email);
+  }
+
   /** Makes the hash of a given code first. What it returns uses the code up, inside the caller's synchronous part. */
   private async proof(use: CodeUse, email: string, code: string, session?: string): Promise<() => boolean> {
     const hash = await codeHash(this.codes.salt(use, email) ?? '', use, email, code);
@@ -407,6 +412,12 @@ const readKind = (device: unknown): DeviceKind | null => KINDS.find((kind) => ki
 const unread = () => refuse(400, 'That could not be read. Reload and try again.');
 const noEmail = () => refuse(501, 'Email is not set up here.');
 
+/** How long a wait is, in the words of a person. */
+const span = (seconds: number): string => {
+  const [n, unit] = seconds < 100 ? [seconds, 'second'] : seconds < 5400 ? [Math.ceil(seconds / 60), 'minute'] : seconds < 172_800 ? [Math.ceil(seconds / 3600), 'hour'] : [Math.ceil(seconds / 86_400), 'day'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+};
+
 /** Asks for a code. For signing in and recovering, the answer is the same whosever address it is. */
 async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owner: DurableObjectStub<OwnerObject>, session: string | null): Promise<Response> {
   const sent = await body(request);
@@ -422,15 +433,21 @@ async function emailCode(request: Request, env: Env, ctx: ExecutionContext, owne
     if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
   }
   const code = mode === 'mock' ? MOCK_CODE : newCode();
-  const asked = await owner.requestCode(use, email, code, addressOf(request.headers.get('CF-Connecting-IP')), session ?? '');
+  const client = addressOf(request.headers.get('CF-Connecting-IP'));
+  const asked = await owner.requestCode(use, email, code, client, session ?? '');
   if (asked.state === 'signed-out') return refuse(401, 'Sign in first.');
   if (asked.state === 'exists') return problem({ ok: false, reason: 'exists' }, '');
-  if (asked.state === 'wait') return json({ message: 'Too many codes for now. Try again later.' }, 429, { 'Retry-After': String(asked.seconds) });
+  // Whoever has the claim needs no email to make the account.
+  const without = use === 'create' && (await owner.state(null)).claimNeeded ? ' Or go on without email.' : '';
+  if (asked.state === 'wait') return json({ message: `${asked.seconds <= LIMITS.codeAgain ? 'A code was asked for a moment ago.' : 'No more codes for now.'} Try again in ${span(asked.seconds)}.${without}` }, 429, { 'Retry-After': String(asked.seconds) });
   if (asked.send && mode === 'live') {
     const delivery = sendMail(env, email, codeMail(code, LIMITS.codeMinutes));
     // Not waited for where waiting, or failing, would say that the address is the owner's.
     if (use === 'signin' || use === 'recover') ctx.waitUntil(delivery);
-    else if (!(await delivery)) return refuse(503, 'That email could not be sent. Try again in a minute.');
+    else if (!(await delivery)) {
+      await owner.codeFailed(use, email, client);
+      return refuse(503, `The email service did not take a message to that address, so no code is on its way.${without || ' Try again in a minute.'}`);
+    }
   }
   return json({ state: 'SENT', again: LIMITS.codeAgain } satisfies CodeSent);
 }
@@ -506,8 +523,10 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
         const claim = await claimHash(sent.claim);
         const claimed = await owner.claim(claim, address);
         if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
-        if (mode) {
-          if (!byEmail || typeof sent.ticket !== 'string') return refuse(400, 'Confirm your email address first.');
+        // A verified address, unless email is off or the claim, which only the owner has, says enough.
+        const now = await owner.state(null);
+        if (mode && (byEmail || !now.claimNeeded)) {
+          if (!byEmail || typeof sent.ticket !== 'string') return now.setUp ? problem({ ok: false, reason: 'exists' }, '') : refuse(400, 'Confirm your email address first.');
           wrong = 'That took too long. Ask for a new code.';
           outcome = await owner.createByTicket(email!, await sha256(sent.ticket), key, id, claim);
         } else {

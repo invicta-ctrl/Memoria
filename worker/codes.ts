@@ -59,8 +59,7 @@ export class Codes {
     // For 'create' and 'add' the address is no secret, so a full day can be said.
     if ((use === 'create' || use === 'add') && !this.room(use)) return this.untilTomorrow();
     const day = this.day();
-    // One IPv6 connection can be given a whole /48 of networks, so it counts as one.
-    const key = `asked:${client.includes(':') ? client.split(':').slice(0, 3).join(':') : client}`;
+    const key = this.keyOf(client);
     const held = this.store.get<Asked>(key);
     // A signed-in owner always gets a row: a flood does not hold back a new address.
     const uncounted = !held && use !== 'add' && this.counted('asked-made', day) >= NEW_ASKERS_A_DAY;
@@ -75,6 +74,24 @@ export class Codes {
     if (!held) this.count('asked-made', day);
     this.store.put<Asked>(key, { period: day, count: count + 1, last: this.now() });
     return 0;
+  }
+
+  /**
+   * An email that was not taken uses up none of the codes: the next may be asked for at once. The email itself stays
+   * counted, which is what ends a run of failures. Only for someone known to be the owner.
+   */
+  giveBack(client: string, use: CodeUse, email: string): void {
+    this.store.delete(`code:${use}:${email}`);
+    const day = this.day();
+    for (const key of ['codes:day', this.keyOf(client)]) {
+      const held = this.store.get<Count>(key);
+      if (held?.period === day && held.count > 0) this.store.put<Asked>(key, { period: day, count: held.count - 1, last: 0 });
+    }
+  }
+
+  /** One IPv6 connection can be given a whole /48 of networks, so it counts as one. */
+  private keyOf(client: string): string {
+    return `asked:${client.includes(':') ? client.split(':').slice(0, 3).join(':') : client}`;
   }
 
   /** Earlier days' rows go once a day, not on every request. */

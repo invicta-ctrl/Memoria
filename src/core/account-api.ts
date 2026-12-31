@@ -30,7 +30,7 @@ export type CodeUse = 'create' | 'signin' | 'recover' | 'add';
 
 /**
  * POST /api/email/code { email, use }: 200 CodeSent, the same whether or not the address is the owner's.
- * 429 too many (Retry-After), 501 email is off, 503 could not be sent, try again. 'add' needs a session, else 401.
+ * 429 too many (Retry-After), 501 email is off, 503 the email service did not take it. 'add' needs a session, else 401.
  */
 export interface CodeSent { state: 'SENT'; /** Seconds until another may be asked for. */ again: number }
 
@@ -38,7 +38,8 @@ export interface CodeSent { state: 'SENT'; /** Seconds until another may be aske
 export interface Ticket { ticket: string }
 
 /**
- * POST /api/account { email, ticket, key, salt, device } or, only while email is off, { username, key, salt, device }:
+ * POST /api/account { email, ticket, key, salt, device } or, only while email is off or with the claim of an erased
+ * Memoria, { username, key, salt, device }:
  * 200 { recovery }.
  * POST /api/session { username, key, device }, where username is the address or the older username; or { email, code, device }:
  * 200 {}. 401 wrong, 429 wait.
