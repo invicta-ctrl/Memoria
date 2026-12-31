@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Date and time boxes, such as your birthday in the setup, no longer run past the edge of the screen on an iPhone.
 - Link a phone by scanning a code on your PC, or by typing it: it is signed in and in sync at once, with no passphrase to type. Core lists your signed-in devices, and removes any. This takes the place of "Set up your PC first".
 - "Erase everything and start over" in Core makes Memoria new again, after your passphrase and a last yes. Only the claim code it shows can make the next account, so nobody else can take the empty Memoria. A device that still holds the old account sends nothing of it, and asks you what to do.
 - You can make a new recovery code in Core, under Account, by typing your passphrase; the old code stops working. It helps when the code was lost, or never shown because the connection dropped during a reset.
