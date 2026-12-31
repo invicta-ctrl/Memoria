@@ -205,5 +205,6 @@ describe("ways a key is written down", () => {
       const took = Math.round(performance.now() - started);
       assert.ok(took < 3000, `${JSON.stringify(piece)}: ${took} ms`);
     }
-  });
+    // Each text has its own limit above; all of them together pass 5 seconds on a slow machine.
+  }, 60_000);
 });
