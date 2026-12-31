@@ -45,6 +45,7 @@ Astral Brain sends the cards: one for each imported chat or note, and for anythi
 - The "Living-Core" dashboard in Astral Brain.
 - Linking a note to a card by hand.
 - Small: in `src/setup/signin.tsx`, switch "without email" off once the account turns out to be made elsewhere, keep it after a refused claim, and let the claim be typed again after a 429. A PC that synced before an erase keeps the old epoch: disconnect, then connect.
+- Merges made on GitHub carry the address of Earl's account in this public repository. GitHub's setting "Keep my email addresses private" ends that for new ones; it is his to switch on.
 - A browser job on a slow runner can fail with "app not ready in 5 seconds" or at 8 minutes; run again, it passed both times.
 
 ### Build, test, traps
