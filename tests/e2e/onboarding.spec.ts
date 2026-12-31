@@ -589,16 +589,26 @@ for (const [kind, userAgent] of [['phone', IPHONE], ['tablet', IPAD]] as const) 
       forget(errors);
     });
 
-    test('has a way back and a way to sign in without the PC, or to set up without one', async ({ page }) => {
-      await serve(page);
+    test('is not asked for a code from the PC before there is an account, and is once there is one', async ({ page }) => {
+      const fake = await serve(page, { claimNeeded: true });
       await page.goto('/signin');
-      await press(page, 'Type the code');
-      await press(page, 'Back');
-      await press(page, 'Set up without a PC');
-      await expect(title(page, 'What is your email?')).toBeVisible();
+      await expect(page.getByText('Your PC signs in to it afterwards.')).toBeVisible();
+      await expect(page.getByRole('button', { name: /code/i })).toHaveCount(0);
+      await look(page, '24-welcome-phone-new');
+      await press(page, 'Set Up Memoria');
+      await expect(title(page, 'Type the claim code')).toBeFocused();
+      await expect(page.getByText('Your PC does not show it.')).toBeVisible();
       await press(page, 'Back');
       await press(page, 'I Already Have an Account');
       await expect(title(page, 'No account here yet')).toBeVisible();
+      await press(page, 'Back');
+      // Made on another device while this page was open.
+      fake.state.setUp = true;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await press(page, 'Type the code');
+      await press(page, 'Back');
+      await expect(page.getByRole('button', { name: 'Scan the code on your PC' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Set Up Memoria' })).toHaveCount(0);
     });
   });
 }

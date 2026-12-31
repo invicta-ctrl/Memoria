@@ -189,7 +189,17 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   const isAddress = EMAIL.test(tidyEmail(name));
 
+  // A page left open looks again when it comes back to the front: the account may have been made on another device.
+  useEffect(() => {
+    if (screen !== 'welcome') return;
+    const back = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [screen]);
+
   if (screen === 'welcome') {
+    // Only a PC that is signed in shows a code to link a phone with, so before there is an account none is asked for.
+    const byCode = device.kind !== 'pc' && account.setUp;
     return (
       <Step
         id="welcome"
@@ -197,15 +207,14 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         at={PROGRESS.welcome}
         art={<Constellation show="brain" />}
         title={<><span className="setup-title-soft">Welcome to </span>Memoria</>}
-        lead="Your second brain, in one place."
-        next={device.kind === 'pc' ? 'Get Started' : scan ? 'Scan the code on your PC' : 'Type the code on your PC'}
+        lead={byCode || device.kind === 'pc' ? 'Your second brain, in one place.' : 'Make your account here. Your PC signs in to it afterwards.'}
+        next={byCode ? (scan ? 'Scan the code on your PC' : 'Type the code on your PC') : device.kind === 'pc' ? 'Get Started' : 'Set Up Memoria'}
         busy={busy}
         error={error}
-        onNext={() => (device.kind === 'pc' ? void welcome('start') : go(scan ? 'scan' : 'link'))}
+        onNext={() => (byCode ? go(scan ? 'scan' : 'link') : void welcome('start'))}
         asides={[
-          ...(device.kind !== 'pc' && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
+          ...(byCode && scan ? [{ label: 'Type the code', outlined: true, onClick: () => go('link') }] : []),
           { label: 'I Already Have an Account', outlined: true, onClick: () => void welcome('signin') },
-          ...(device.kind !== 'pc' && !account.setUp ? [{ label: 'Set up without a PC', onClick: () => void welcome('start') }] : []),
         ]}
       />
     );
@@ -266,7 +275,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claim') {
     return (
-      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="It was shown when this Memoria was erased. Only it can set it up again." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
+      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. Your PC does not show it." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
         <TextField label="Claim code" name="claim" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={claim} onChange={(e) => setClaim(e.target.value)} />
       </Step>
     );

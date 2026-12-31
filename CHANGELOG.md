@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Before there is an account, a phone's first screen says to make it there and no longer asks for a code from the PC, which has none to show yet.
 - An app that was left open while its Memoria was erased goes to the welcome page when you come back to it. Setting up again on a device that still holds the old notes asks first whether to start empty or keep them.
 - Date and time boxes, such as your birthday in the setup, no longer run past the edge of the screen on an iPhone.
 - Link a phone by scanning a code on your PC, or by typing it: it is signed in and in sync at once, with no passphrase to type. Core lists your signed-in devices, and removes any. This takes the place of "Set up your PC first".
