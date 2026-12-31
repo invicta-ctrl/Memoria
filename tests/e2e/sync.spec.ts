@@ -585,3 +585,51 @@ test('11: a second device signs in by emailed code and gets the shared data, and
   const state = await phone.page.evaluate(async () => (await fetch('/api/account')).json() as Promise<{ pcReady: boolean; email: string }>);
   expect(state).toMatchObject({ pcReady: true, email });
 });
+
+test('12: a card from the PC shows on a phone, is found, opened and drawn, and goes when the PC takes it back', async ({ browser, playwright }) => {
+  const phone = await device(browser);
+  await go(phone.page, '#/notes');
+  await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
+  const { code } = await phone.page.evaluate(async () => (await fetch('/api/hubs', { method: 'POST' })).json() as Promise<{ code: string }>);
+  const hub = await playwright.request.newContext({ baseURL: url });
+  const { token } = (await (await hub.post('/api/session', { headers: { 'X-Memoria-Client': 'hub' }, data: { pair: code, name: 'Made-up Brain' } })).json()) as { token: string };
+  const headers = { Authorization: `Bearer ${token}`, 'X-Memoria-Client': 'hub' };
+  const card = (n: number, title: string, more: object = {}) => ({ id: `card-made-${n}`, kind: 'chat', title, date: '2026-01-05', space: 'Made-up space', tags: ['madeup'], links: [], snippet: 'The first made-up words.', author: 'self', bytes: 182_044, ...more });
+  const sentCards = await hub.post('/api/cards', { headers, data: { cards: [card(1, 'Made-up talk about beams', { links: ['card:card-made-2'] }), card(2, 'Made-up long file', { kind: 'file' }), card(3, 'Hidden', { private: true })], gone: [] } });
+  expect(await sentCards.json()).toMatchObject({ taken: 2, refused: ['card-made-3'] });
+
+  // Fetched once a screen wants them, a minute apart at most, so the app is opened anew.
+  await phone.page.reload();
+  await phone.page.getByRole('link', { name: /On your PC 2/ }).click();
+  await phone.page.getByRole('link', { name: /Made-up talk about beams/ }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Made-up talk about beams' })).toBeVisible();
+  await expect(phone.page.getByText('Full text on your PC')).toContainText('about 182 KB');
+  for (const theme of ['light', 'dark'] as const) {
+    await phone.page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+    await checkNoOverflow(phone.page);
+    await checkTapTargets(phone.page);
+    await checkAccessibility(phone.page);
+    await phone.page.screenshot({ path: `test-results/screens/card-${theme}.png` });
+  }
+  await phone.page.getByRole('link', { name: 'Made-up long file' }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Made-up long file' })).toBeVisible();
+
+  await phone.page.getByRole('button', { name: 'Search' }).click();
+  const sheet = phone.page.getByRole('dialog', { name: 'Search' });
+  await sheet.getByRole('searchbox').fill('beams');
+  await sheet.getByRole('link', { name: /Made-up talk about beams/ }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Made-up talk about beams' })).toBeVisible();
+
+  await go(phone.page, '#/mind');
+  const dots = () => phone.page.locator('.mind-graph-canvas').evaluate((el) => (el as HTMLElement & { graph: { dots(): { id: string }[] } }).graph.dots().filter((d) => d.id.startsWith('card:')).length);
+  expect(await dots()).toBe(0);
+  await phone.page.getByRole('button', { name: /On your PC 2/ }).click();
+  await expect.poll(dots).toBe(2);
+
+  await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
+  await phone.page.reload();
+  await go(phone.page, '#/notes/pc');
+  await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toHaveCount(0);
+  await expect(phone.page.getByRole('link', { name: /Made-up talk about beams/ })).toBeVisible();
+  await hub.dispose();
+});

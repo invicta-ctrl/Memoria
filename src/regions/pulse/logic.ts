@@ -103,7 +103,7 @@ export function rail(data: AppData, now: Date): { past: RailItem[]; ahead: RailI
   }
   for (const s of sessions) if (!planned.some((p) => p.id === s.splitId)) timed.push({ id: s.id, time: clock(new Date(s.completedAt)), title: s.title, note: 'Logged', area: 'body', href: href('body'), state: 'done' });
   for (const m of data.body.meals) if (m.date === today) timed.push({ id: m.id, time: clock(new Date(m.at)), title: m.name, note: `${m.kcal} kcal, ${m.proteinG} g protein`, area: 'body', href: href('body', 'fuel'), state: 'done' });
-  for (const n of data.notes) if (n.date === today) timed.push({ id: n.id, time: clock(new Date(n.createdAt)), title: noteTitle(n), note: n.source === 'voice' ? 'Voice note' : 'Note', area: 'notes', href: href('notes', n.id), state: 'done' });
+  for (const n of data.notes) if (n.date === today) timed.push({ id: n.id, time: clock(new Date(n.createdAt)), title: n.private ? 'Private note' : noteTitle(n), note: n.source === 'voice' ? 'Voice note' : 'Note', area: 'notes', href: href('notes', n.id), state: 'done' });
   timed.sort((a, b) => a.time.localeCompare(b.time));
 
   const ahead = timed.filter((i) => i.time > time);

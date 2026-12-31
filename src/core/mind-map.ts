@@ -85,7 +85,7 @@ export function rebuildMind(data: AppData): MindState {
     const id = `note:${note.id}`;
     const mine = keys.get(note.id)!;
     const pillar = direct.get(note.id) ?? only([...mine].flatMap((key) => [...(agreed.get(key) ?? [])]));
-    node({ id, kind: 'note', label: lead(note).text.slice(0, 60) || 'Voice note', region: 'notes', pillar, createdAt: note.createdAt, refId: note.id });
+    node({ id, kind: 'note', label: lead(note).text.slice(0, 60) || 'Voice note', region: 'notes', pillar, createdAt: note.createdAt, refId: note.id, ...(note.private ? { private: true } : {}) });
     edge(id, hubId('notes'), 'belongs');
     for (const thought of thoughts(note)) {
       node({ id: `thought:${thought.id}`, kind: 'thought', label: thought.text.slice(0, 60), region: 'notes', pillar, createdAt: thought.at, refId: thought.id });

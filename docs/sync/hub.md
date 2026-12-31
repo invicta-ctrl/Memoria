@@ -118,3 +118,68 @@ Every 2 minutes while the PC is on. With `cortexReady: true` it turns the phone'
 ```
 
 200: `{"connected": true, "platform": "windows", "appVersion": "0.1.0", "cortexReady": true, "lastSeenAt": "…"}`. `appVersion` is required and must be a version like `1.2.3`, or the answer is 400. 401 as above.
+
+## 6. Private notes and cards (the gate for private ones is closed)
+
+The owner's rule: private notes up to 64 KB may reach the phone in full; imported conversations and heavy files stay on the PC and send a light **card**. Keys, redacted records, tool activity and people never come.
+
+### Private notes: an ordinary note with one more field
+
+`"private": true` on a `notes` record (section 3). No new data version. A hub is given it and must send it back on every edit.
+
+- A private note is at most **65,536 bytes** of JSON. A longer one stays on the PC and may be a card instead.
+- Until the owner opens the gate (`PRIVATE_STAYS` in the server), a private note from a hub or the PC is left out and named in `refusedRows`, as today. Opening it is a server change alone.
+- Memoria shows a lock beside the title and keeps it out of shares and previews. An app from before this keeps the field and shows no lock, so the gate opens only after the owner's devices have updated.
+
+### Cards: a store of their own, not a list in `/api/sync`
+
+**Neither a new list nor a kind of note.**
+
+| Shape | What goes wrong |
+|---|---|
+| A kind of note | An older app shows thousands of them as empty, editable notes, and can change or delete them |
+| A new list in `/api/sync` | An older app downloads each one, drops it and moves its cursor past it, so after updating it never gets them again. All would be held in memory at start |
+| **Own route and own store** | An older app never hears of them. Nothing is added to the saved data, the start or the first load. A phone cannot write one |
+
+A card:
+
+```json
+{"id": "card-3f2a", "kind": "chat", "title": "…", "date": "2025-03-04", "space": "Civil Engineering",
+ "tags": ["site"], "links": ["card:card-9b1c", "topic:topic-slabs"], "snippet": "…", "author": "self", "private": true, "bytes": 182044}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | 1 to 64 of `A-Z a-z 0-9 . _ -`, starting `card-`. **The same record always gets the same id** |
+| `kind` | `chat`, `file` or `note` |
+| `title` | 1 to 200 characters |
+| `date` | `YYYY-MM-DD` |
+| `space` | up to 60 characters, may be `""` |
+| `tags` | up to 20, each up to 40 characters |
+| `links` | up to 50 of `note:<id>`, `card:<id>`, `topic:<id>` |
+| `snippet` | up to 280 characters, scrubbed of keys on the PC; may be `""` |
+| `author` | `self` or `ai`; nothing else is sent |
+| `private?` | `true`: held back with private notes until the gate opens |
+| `bytes?` | size of the full text on the PC |
+
+One card is at most 4,096 bytes. Words that hold or may hold a key are refused.
+
+**Sending (a paired hub only):** `POST /api/cards`, at most 500 entries and 1 MB.
+
+```json
+{"cards": [ … ], "gone": ["card-77"]}
+200: {"epoch": "…", "cursor": 1602, "taken": 499, "refused": ["card-9"]}
+```
+
+The same card again writes nothing, so a lost answer is repeated as it was. `refused` names **every** card left out. `gone` removes cards (deleted or redacted on the PC). 400 unreadable or too large, 401 not paired, `{"state": "full"}` once half of the day's writes are used, so that cards never hold up notes.
+
+**Reading (a signed-in device or a hub):** `GET /api/cards?since=0&epoch=`.
+
+```json
+200: {"epoch": "…", "cursor": 500, "more": true, "cards": [ … , {"id": "card-77", "gone": true}]}
+```
+
+At most 500 a page, oldest change first. Another `epoch` than yours: drop your cards and start from 0.
+
+**In Memoria:** read-only, kept in a store of its own on the device, fetched and opened only when Notes, search or the map needs it; drawn in the map from that store; shown with "Full text on your PC". A note or topic lists the cards whose `links` name it. The app has no way yet to link a note to a card by hand.
+

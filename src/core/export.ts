@@ -45,6 +45,7 @@ export function noteFile(note: Note, { topics, linked }: About = { topics: [], l
     field('handles', note.handles),
     field('topics', topics),
     field('linked', linked),
+    ...(note.private ? ['private: true'] : []),
     '---',
     '',
     body(note),
