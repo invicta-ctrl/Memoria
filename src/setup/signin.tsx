@@ -1,7 +1,7 @@
 // The page at /signin, the only one served without a sign-in: the start of the one journey that ends in the app. It
 // makes the one account, signs a device in, and replaces a forgotten passphrase. What is typed lives only here, so a
 // reload starts over and nothing is left on the device.
-import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
@@ -13,12 +13,21 @@ import { applySolid, applyTheme } from '../core/theme';
 import { CodeField } from './CodeField';
 import { Constellation } from './Constellation';
 import { canScan, linkIn } from './scanner';
+import type { ScanProps } from './Scan';
 import { PROGRESS, Step } from './Step';
 import '../styles/theme.css';
 import '../components/components.css';
 import '../styles/shell.css';
 
-const Scan = lazy(() => import('./Scan'));
+/** In place of a scan screen that could not be loaded: typing the code is the way on. */
+function NoScan({ onType }: ScanProps) {
+  useEffect(() => onType(), []);
+  return null;
+}
+const Scan = lazy<ComponentType<ScanProps>>(() => import('./Scan').catch(() => ({ default: NoScan })));
+
+/** Whether something is saved on this device already, as far as the browser says. */
+const holdsData = async () => (await indexedDB.databases?.().catch(() => []))?.some(({ name }) => name === 'memoria') ?? false;
 
 type Screen = 'welcome' | 'none' | 'scan' | 'link' | 'link-here' | 'claimed' | 'claim' | 'identify' | 'code' | 'passphrase' | 'recovery' | 'forgot-email' | 'forgot-code' | 'forgot-new';
 /** create: a new account. signin: an owner's device. recover: a new passphrase with an emailed code. */
@@ -120,12 +129,16 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
     getStarted(state);
   };
 
-  /** A link code signs this device in in full: sync goes on, and the app opens. */
+  /**
+   * A link code signs this device in in full: sync goes on, and the app opens. Where something was kept here without
+   * sync, it may be from before an erase, so the person is asked before it goes anywhere.
+   */
   const link = async (code: string) => {
     if (!code.trim()) return setError('Type the code from your PC.');
     const answer = await hold(() => signInWithLink(code.trim(), device));
     // A code that was scanned and did not work is not scanned again and again: typing a new one is the way on.
     if (!answer.ok) return go(screen === 'link-here' ? 'link-here' : 'link', answer.message);
+    if (!syncChosen() && (await holdsData())) return enterApp('#/setup/linked');
     setSync(true);
     enterApp('#/');
   };
@@ -141,6 +154,8 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       return go('code');
     }
     if (answer.status === 409) return void taken();
+    // Asking for a new account's code is refused for its claim alone.
+    if (answer.status === 401 && use === 'create') return go('claim', answer.message);
     if (answer.status === 429 && answer.wait && sent?.email === email) setSent({ ...sent, againAt: Date.now() + answer.wait * 1000 });
     if (answer.status === 501) {
       setAccount({ ...account, emailOn: false });
@@ -161,7 +176,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
       if (answer.status === 401 && account.emailOn) {
         setSent(null);
         go('identify', answer.message);
-      }
+      } else if (answer.status === 401) go('claim', answer.message);
       return;
     }
     localStorage.removeItem(CLAIM);
@@ -222,7 +237,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
 
   if (screen === 'claimed') {
     return (
-      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')}>
+      <Step id="claimed" at={PROGRESS.welcome} title="Memoria is new again" lead="Keep this claim code until your account is made. Only it can set Memoria up again, from this or another device." next="Set up now" error={error} onNext={() => start('create')} asides={[{ label: 'Use another code', onClick: () => go('claim') }]}>
         <p className="setup-code num">{claim}</p>
         <div className="setup-actions setup-center">
           <Button onClick={() => navigator.clipboard.writeText(claim).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>

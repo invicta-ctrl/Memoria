@@ -163,7 +163,7 @@ export function startSync(adapter: DataAdapter): () => void {
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new Failed('signed-out');
       if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused', response.status === 400);
       const answer = (await response.json()) as SyncAnswer;
-      if (!['ok', 'newer', 'full'].includes(answer.state)) throw new Failed('network');
+      if (!['ok', 'newer', 'full', 'erased'].includes(answer.state)) throw new Failed('network');
       device = request.device;
       if (answer.state === 'ok') head = answer.head;
       return answer;

@@ -68,7 +68,7 @@ With the owner's session (a hub token gets 401):
 
 ## 6. The phone (Memoria's side)
 
-`POST /api/session` `{"link": "K7MQ2XHD9PRT", "device": {"kind": "phone", "name": "iPhone"}}` from Memoria's own page → the session cookie, `{}`. 401 wrong, used or run out; 429 wait. The wrong tries are counted apart from signing in and from pairing. The device is linked in full, turns sync on and opens the app.
+`POST /api/session` `{"link": "K7MQ2XHD9PRT", "device": {"kind": "phone", "name": "iPhone"}}` from Memoria's own page → the session cookie, `{}`. 401 wrong, used or run out; 429 wait. The wrong tries are counted apart from signing in and from pairing, and a right code never waits for them. The device is linked in full, turns sync on and opens the app. One that already holds something and never synced asks first.
 
 The owner sees linked devices in Core and removes any: `GET /api/devices`, `DELETE /api/devices/<id>` (a signed-in session).
 

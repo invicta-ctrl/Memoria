@@ -328,6 +328,17 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   // Nothing prepared comes back.
   await expect(step(page, 'About you')).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('');
+  await page.getByLabel('Name').fill('New');
+  await next(page, 'Continue');
+  await expect(page.getByText('This device still holds what was erased.')).toBeVisible();
+  await next(page, 'Open Memoria');
+  // The lost answer left the old copy on this device. It is not sent; the person is asked, and then it goes.
+  const old = page.getByText('This Memoria was erased. This device still holds what was in it.');
+  await expect(old).toBeVisible();
+  await page.goto('/#/focus?core');
+  await page.getByRole('button', { name: 'Erase this device' }).click();
+  await expect(homeHeading(page)).toBeVisible();
+  await expect(old).toHaveCount(0);
 
   // The browser logs refused requests; the ones above are expected.
   errors.splice(0, errors.length, ...errors.filter((e) => !/status of 40[13]|ERR_FAILED/.test(e)));

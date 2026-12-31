@@ -136,7 +136,7 @@ function Linked({ onOpen }: { onOpen: () => void }) {
     return () => clearTimeout(timer);
   }, [asked, done]);
   const device = deviceKind();
-  const status = !chosen ? '' : done ? 'Sync is done.' : late ? 'Sync will catch up later. You can go on.' : 'The first sync is running.';
+  const status = !chosen ? '' : done ? 'Sync is done.' : state === 'erased' ? 'This device still holds what was erased. You decide next what happens to it.' : late ? 'Sync will catch up later. You can go on.' : 'The first sync is running.';
   return (
     <Step
       id="linked"

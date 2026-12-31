@@ -9,7 +9,9 @@ import { linkIn } from './scanner';
 const LOOK_EVERY = 200;
 const WIDEST = 640;
 
-export default function Scan({ onCode, onType, onBack }: { onCode: (code: string) => void; onType: () => void; onBack: () => void }) {
+export interface ScanProps { onCode: (code: string) => void; onType: () => void; onBack: () => void }
+
+export default function Scan({ onCode, onType, onBack }: ScanProps) {
   const video = useRef<HTMLVideoElement>(null);
   const found = useRef(onCode);
   const [error, setError] = useState('');
@@ -50,6 +52,7 @@ export default function Scan({ onCode, onType, onBack }: { onCode: (code: string
         await video.current.play();
         if (!over) timer = setInterval(look, LOOK_EVERY);
       } catch {
+        stream?.getTracks().forEach((track) => track.stop());
         if (!over) setError('The camera could not be used. Type the code instead.');
       }
     };

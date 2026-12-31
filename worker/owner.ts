@@ -53,6 +53,8 @@ export const LINK_MINUTES = 5;
 /** What a session said it is when it was opened. */
 export interface Device { kind: string; name: string; at: number }
 
+/** Hashes: the claim that was sent, and one the owner set on the Worker for a claim that was lost. */
+export interface Claims { given: string; secret: string | null }
 export interface NewKey { salt: string; keyHash: string; recoveryHash: string }
 export type Outcome = { ok: true } | { ok: false; reason: 'exists' | 'none' | 'wrong' } | { ok: false; reason: 'wait'; seconds: number };
 
@@ -72,9 +74,13 @@ export class Owner {
     return account ? { username: account.username, email: account.email ?? null, salt: account.salt } : null;
   }
 
-  /** Works once. After that there is an account, and only its owner gets in. */
-  create(username: string, key: NewKey, session: string, email?: string): Outcome {
+  /**
+   * Works once. After that there is an account, and only its owner gets in. `claims`: the claims that came with the
+   * request, looked at here again, because an erase may have come between the first look and this.
+   */
+  create(username: string, key: NewKey, session: string, email?: string, claims: Claims = { given: '', secret: null }): Outcome {
     if (this.store.get('account')) return { ok: false, reason: 'exists' };
+    if (!this.claimIs(claims)) return { ok: false, reason: 'wrong' };
     this.store.put<Account>('account', { username, ...(email ? { email } : {}), ...key });
     this.store.delete('claim');
     this.open(session);
@@ -173,10 +179,14 @@ export class Owner {
     return !this.store.get('account') && this.store.get('claim') !== undefined;
   }
 
-  /** `secret` is the hash of one the owner set on the Worker, for a claim that was lost. */
-  claim(claimHash: string, secret: string | null, address: string): Outcome {
+  /** The first look at a claim, where wrong ones are counted. */
+  claim(claims: Claims, address: string): Outcome {
     if (!this.claimNeeded) return { ok: true };
-    return this.attempt(() => claimHash === this.store.get('claim') || claimHash === secret, address, () => undefined, 'claim');
+    return this.attempt(() => this.claimIs(claims), address, () => undefined, 'claim');
+  }
+
+  private claimIs({ given, secret }: Claims): boolean {
+    return !this.claimNeeded || given === this.store.get('claim') || given === secret;
   }
 
   keyIs(keyHash: string): boolean {
@@ -237,6 +247,8 @@ export class Owner {
   }
 
   removeDevice(id: string): void {
+    // It may have made a link code just before.
+    this.store.delete('link');
     for (const [key] of [...this.store.list({ prefix: 'session:' })]) if (hubIdOf(key.slice('session:'.length)) === id) this.signOut(key.slice('session:'.length));
   }
 
@@ -318,7 +330,13 @@ export class Owner {
   private attempt(right: () => boolean, address: string, enter: () => void, count: 'wrong' | 'pairwrong' | 'linkwrong' | 'claim' = 'wrong'): Outcome {
     const mine = this.recent(`${count}:${address}`, LIMITS.address.window);
     const all = this.recent(`${count}-all`, LIMITS.all.window);
-    // A right password also waits, or the wait would tell a guesser which one was right.
+    // A right password also waits, or the wait would tell a guesser which one was right. A claim and a link code are
+    // random and far too long to guess, so a right one never waits: a stranger's tries cannot hold the owner out.
+    const random = count === 'claim' || count === 'linkwrong';
+    if (random && right()) {
+      enter();
+      return { ok: true };
+    }
     const wait = Math.max(this.waitFor(mine, LIMITS.address), this.waitFor(all, LIMITS.all));
     if (wait > 0) return { ok: false, reason: 'wait', seconds: Math.ceil(wait / 1000) };
     if (right()) {

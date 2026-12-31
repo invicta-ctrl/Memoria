@@ -16,6 +16,7 @@ const WORKER = '../../worker/index';
 interface Door {
   fetch(request: Request): Promise<Response>;
   signOut(session: string): void;
+  claim(claimHash: string, address: string): Promise<{ ok: boolean }>;
   setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<{ ok: boolean; reason?: string }>;
   requestCode(use: string, email: string, code: string, client: string, session: string): Promise<{ state: string }>;
 }
@@ -981,14 +982,40 @@ describe('starting over', () => {
     expect((await app.ask('/api/account', { body: { ...account, username: 'eve' }, ...asPc() })).status).toBe(401);
     expect(mails).toEqual([]);
     for (let i = 0; i < 5; i += 1) await ticket(app, `wrong-${i}`, from(1));
-    expect((await ticket(app, claim, from(1))).status).toBe(429);
+    expect((await ticket(app, 'wrong-again', from(1))).status).toBe(429);
+    // However many tries a stranger makes, the owner's right claim never waits.
+    for (let i = 0; i < 70; i += 1) await ticket(app, `wrong-${i}`, from(20 + i));
+    expect((await ticket(app, 'wrong-again', from(2))).status).toBe(429);
 
     const mine = await ticket(app, claim.toLowerCase().replaceAll('-', ''), from(2));
     expect(mine.status).toBe(200);
     // The ticket alone is not enough: the claim goes with the account too.
-    expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket }, ...from(2) })).status).toBe(401);
+    expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket }, ...from(2) })).status).toBe(429);
     expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket, claim }, ...from(2) })).status).toBe(200);
     expect((await app.ask('/api/account')).body).toMatchObject({ setUp: true, claimNeeded: false });
+  });
+
+  it('looks at the claim again as the account is made, for an erase that came in between', async () => {
+    const off = { ...MOCK_ENV, MEMORIA_EMAIL_MODE: '' };
+    const app = memoria(off);
+    const maker = { username: 'ana', key: KEY, salt: SALT, device: { kind: 'pc', name: 'x' } };
+    const first = await app.ask('/api/account', { body: maker });
+    expect(first.status).toBe(200);
+    // The stranger's first look at the claim passes, because there is an account; the erase lands before the second.
+    const claim = app.object.claim.bind(app.object);
+    let mine = '';
+    app.object.claim = async (...args) => {
+      const seen = await claim(...args);
+      app.object.claim = claim;
+      // The request this happens inside is among those `ask` would wait for.
+      const outer = app.waiting.splice(0);
+      mine = (await app.ask('/api/reset', { body: { key: KEY }, cookie: first.cookie })).body.claim as string;
+      app.waiting.push(...outer);
+      return seen;
+    };
+    expect((await app.ask('/api/account', { body: { ...maker, username: 'eve' } })).status).toBe(401);
+    expect((await app.ask('/api/account')).body).toMatchObject({ setUp: false, claimNeeded: true });
+    expect((await app.ask('/api/account', { body: { ...maker, claim: mine } })).status).toBe(200);
   });
 
   it('can be got back into by whoever can set a secret on the Worker, and by no short one', async () => {
@@ -1092,8 +1119,9 @@ describe('a link code for a phone', () => {
     const link = await make();
     expect((await use(link.code, { origin: 'https://elsewhere.example' })).status).toBe(403);
     for (let i = 0; i < 5; i += 1) expect((await use(`wrong-${i}`, from(3))).status).toBe(401);
-    expect((await use(link.code, from(3))).status).toBe(429);
-    // Signing in from there is not held up by it.
+    expect((await use('wrong-again', from(3))).status).toBe(429);
+    // Neither the right code nor signing in from there is held up by it.
+    expect((await use(link.code, from(3))).status).toBe(200);
     expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY, device: phone }, ...from(3) })).status).toBe(200);
   });
 });

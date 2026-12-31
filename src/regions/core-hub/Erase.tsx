@@ -14,10 +14,7 @@ export function Erase() {
   const { save, saving, said } = useSaveCopy();
   useEffect(() => {
     void getAccount().then((answer) => {
-      if (!answer.ok || !answer.value.signedIn) return;
-      // There is an account, so a claim left from an earlier try was never used and is no longer any good.
-      localStorage.removeItem(CLAIM);
-      setSalt(answer.value.salt);
+      if (answer.ok && answer.value.signedIn) setSalt(answer.value.salt);
     });
   }, []);
   if (!salt) return null;
@@ -40,6 +37,7 @@ export function Erase() {
       return setError(answer.message);
     }
     // The server is empty. This device follows, and keeps only the claim, with which setup goes on.
+    localStorage.setItem(CLAIM, answer.value.claim);
     await eraseDevice();
     window.location.replace('/signin');
   };

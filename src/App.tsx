@@ -20,7 +20,8 @@ const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as 
 const Home = lazy(() => import('./shell/Home'));
 const Me = lazy(() => import('./me/Me'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
-const Erased = lazy(() => import('./shell/Erased'));
+// It stands outside the screens' own error boundary, so a file that cannot be loaded must not take the app with it.
+const Erased = lazy(() => import('./shell/Erased').catch(() => ({ default: () => null })));
 const loadAdd = () => import('./shell/AddSheet');
 const AddSheet = lazy(loadAdd);
 const SearchSheet = lazy(() => import('./shell/SearchSheet'));

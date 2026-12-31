@@ -66,10 +66,16 @@ test('one press anywhere on a switch row toggles it exactly once', async ({ page
   await expect(read).toBeChecked();
 });
 
-test('nothing in Core wipes what is saved', async ({ page }) => {
+test('only starting over wipes what is saved, and it asks for the passphrase first', async ({ page }) => {
   const sheet = await openCore(page);
   await expect(sheet.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /reset|delete|erase|start (over|from scratch)/i })).toHaveCount(0);
+  const wipes = sheet.getByRole('button', { name: /reset|delete|erase|start (over|from scratch)/i });
+  await expect(wipes).toHaveText(['Erase everything and start over']);
+  await wipes.click();
+  await sheet.getByRole('button', { name: 'Continue' }).click();
+  await expect(sheet.getByText('Type your passphrase.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Keep everything' }).click();
+  await expect(sheet.getByLabel('Passphrase')).toHaveCount(0);
   await expect(sheet.getByText('Danger zone')).toHaveCount(0);
 });
 

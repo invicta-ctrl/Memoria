@@ -453,6 +453,19 @@ describe('the connection', () => {
     expect(w.requests).toHaveLength(1);
   });
 
+  it('stops and says so when the shared copy was erased, and sends nothing of the old one', async () => {
+    const w = await start();
+    w.shared.erase([w.store.sync!.epoch!]);
+    await w.note('made up before the erase');
+    await pass(300);
+    expect(syncStatus().state).toBe('erased');
+    const before = w.requests.length;
+    await w.note('made up after it');
+    await pass(60 * MINUTE);
+    expect(w.requests).toHaveLength(before);
+    expect(w.notes().rows).toEqual([]);
+  });
+
   it('says so, and sends nothing, when there is more than a day can ever take', async () => {
     const data = createSeed(NOW);
     data.notes = Array.from({ length: 12_100 }, (_, i) => ({ id: `note-many-${i}`, createdAt: NOW.toISOString(), date: '2026-03-11', source: 'text' as const, blocks: [{ id: `block-${i}`, kind: 'original' as const, by: 'me' as const, text: 'many', at: NOW.toISOString() }], tags: [], links: [], handles: [] }));

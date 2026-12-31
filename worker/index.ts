@@ -8,7 +8,7 @@ import { codeHash, Codes, newCode } from './codes';
 import { changedMail, codeMail, codesOffMail, deviceMail, erasedMail, mailMode, sendMail, type EmailEnv } from './email';
 import { handleDesktopRequest } from './desktop';
 import { hubIdOf } from './hub-id';
-import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type NewKey, type Outcome } from './owner';
+import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type Claims, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared } from './sync';
 import { serveTelemetry, watch } from './telemetry';
 import { transcribe } from './transcribe';
@@ -142,13 +142,19 @@ export class OwnerObject extends DurableObject<Env> {
   pcSeen(session: string) { if (this.owner.isSignedIn(session)) this.shared.pcSeen(); }
   /** False when there is no room for this alert email in the day or the month. */
   spendAlertEmail(allClear: boolean) { return this.codes.spendAlert(allClear); }
-  create(...args: Parameters<Owner['create']>) { return this.owner.create(...args); }
+  async create(username: string, key: NewKey, session: string, claimHash: string): Promise<Outcome> {
+    const claims = await this.claims(claimHash);
+    return this.owner.create(username, key, session, undefined, claims);
+  }
+
+  private async claims(given: string): Promise<Claims> {
+    const secret = plainCode(this.env.MEMORIA_CLAIM ?? '');
+    return { given, secret: secret.length >= 32 ? await sha256(secret) : null };
+  }
 
   /** Whether the next account may be made with this claim: always, unless this Memoria was erased. */
   async claim(claimHash: string, address: string): Promise<Outcome> {
-    const secret = plainCode(this.env.MEMORIA_CLAIM ?? '');
-    const hashed = secret.length >= 32 ? await sha256(secret) : null;
-    return this.owner.claim(claimHash, hashed, address);
+    return this.owner.claim(await this.claims(claimHash), address);
   }
 
   /**
@@ -231,10 +237,12 @@ export class OwnerObject extends DurableObject<Env> {
     return this.owner.tried(proof, address, () => this.codes.ticket(ticket, email));
   }
 
-  createByTicket(email: string, ticket: string, key: NewKey, session: string): Outcome {
+  async createByTicket(email: string, ticket: string, key: NewKey, session: string, claimHash: string): Promise<Outcome> {
+    const claims = await this.claims(claimHash);
+    // Nothing waits from here on.
     if (this.owner.account) return { ok: false, reason: 'exists' };
     if (!this.codes.useTicket(ticket, email)) return { ok: false, reason: 'wrong' };
-    return this.owner.create('', key, session, email);
+    return this.owner.create('', key, session, email, claims);
   }
 
   async signInByCode(email: string, code: string, session: string, address: string) {
@@ -495,15 +503,17 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
       recovery = newRecoveryCode();
       const key = { salt: sent.salt, keyHash: await sha256(sent.key), recoveryHash: await sha256(plainCode(recovery)) };
       if (path === '/api/account') {
-        const claimed = await owner.claim(await claimHash(sent.claim), address);
+        const claim = await claimHash(sent.claim);
+        const claimed = await owner.claim(claim, address);
         if (!claimed.ok) return problem(claimed, CLAIM_WRONG);
         if (mode) {
           if (!byEmail || typeof sent.ticket !== 'string') return refuse(400, 'Confirm your email address first.');
           wrong = 'That took too long. Ask for a new code.';
-          outcome = await owner.createByTicket(email!, await sha256(sent.ticket), key, id);
+          outcome = await owner.createByTicket(email!, await sha256(sent.ticket), key, id, claim);
         } else {
           if (!USERNAME.test(username)) return refuse(400, 'Use 3 to 32 letters, numbers, dots, dashes or underscores.');
-          outcome = await owner.create(username, key, id);
+          wrong = CLAIM_WRONG;
+          outcome = await owner.create(username, key, id, claim);
         }
       } else if (byEmail) {
         if (!mode) return noEmail();
