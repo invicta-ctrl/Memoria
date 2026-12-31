@@ -119,7 +119,7 @@ Every 2 minutes while the PC is on. With `cortexReady: true` it turns the phone'
 
 200: `{"connected": true, "platform": "windows", "appVersion": "0.1.0", "cortexReady": true, "lastSeenAt": "…"}`. `appVersion` is required and must be a version like `1.2.3`, or the answer is 400. 401 as above.
 
-## 6. Proposal: private notes and cards (not built; 2026-12-31)
+## 6. Private notes and cards (the gate for private ones is closed)
 
 The owner's rule: private notes up to 64 KB may reach the phone in full; imported conversations and heavy files stay on the PC and send a light **card**. Keys, redacted records, tool activity and people never come.
 
@@ -133,7 +133,7 @@ The owner's rule: private notes up to 64 KB may reach the phone in full; importe
 
 ### Cards: a store of their own, not a list in `/api/sync`
 
-**Advice: neither a new list nor a kind of note.**
+**Neither a new list nor a kind of note.**
 
 | Shape | What goes wrong |
 |---|---|
