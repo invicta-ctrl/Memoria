@@ -59,7 +59,6 @@ export function Status({ data }: { data: AppData }) {
   return (
     <div className="core-hub-status">
       <PcStatus />
-      {!devices.length && !vault.length && <p className="group-footer">Devices and storage show here once a server is connected.</p>}
       {devices.length > 0 && (
         <GroupedList header="Devices" footer="No device is connected.">
           {devices.map((device) => {
