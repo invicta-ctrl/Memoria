@@ -226,6 +226,8 @@ export function recordHref(node: MindNode, mind: MindState): string | null {
       const note = mind.nodes.find((n) => n.id === edge?.target);
       return note?.refId ? href('notes', note.refId) : href('notes');
     }
+    case 'card':
+      return node.refId ? href('notes', 'card', node.refId) : href('notes', 'pc');
     case 'topic':
       return node.refId ? href('notes', 'topic', node.refId) : href('notes');
     case 'person':

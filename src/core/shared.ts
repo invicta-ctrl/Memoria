@@ -34,7 +34,7 @@ export type Knowledge = 'note' | 'tag' | 'link' | 'mute_tombstone' | 'heartbeat'
  * is every list made later until it is added. A link's reason is not here: it can name a project or a person.
  */
 export const KNOWLEDGE_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  notes: ['id', 'createdAt', 'date', 'source', 'durationSec', 'blocks', 'tags', 'links', 'handles'],
+  notes: ['id', 'createdAt', 'date', 'source', 'durationSec', 'blocks', 'tags', 'links', 'handles', 'private'],
   topics: ['id', 'name', 'also', 'createdAt'],
   noteLinks: ['id', 'noteId', 'to', 'state', 'by', 'at'],
   'core.devices': ['id', 'name', 'kind', 'lastSeen', 'batteryPct'],
@@ -49,16 +49,21 @@ export function knowledgeOf(c: string, v: unknown): Knowledge | null {
   if (c === 'topics') return 'tag';
   if (c === 'core.devices') return 'heartbeat';
   if (c === 'people') return isLocal(c, v) ? null : 'person';
-  if (c !== 'noteLinks' || isLocal(c, v) || !/^(note|topic|tag|person):/.test(String(row.to))) return null;
+  if (c !== 'noteLinks' || isLocal(c, v) || !/^(note|topic|tag|person|card):/.test(String(row.to))) return null;
   // "Not related" is the person's lasting no to a pair.
   return row.state === 'linked' ? 'link' : row.state === 'dismissed' ? 'mute_tombstone' : null;
 }
 
 /**
- * A record marked private does not reach the shared copy from the PC: neither a Cortex record nor anything a hub sends.
- * Stricter than the owner's earlier rule for Cortex records, which let private ones travel: change it here only.
+ * A record marked private does not reach the shared copy: neither a Cortex record nor anything a hub sends. The owner's
+ * rule of 2026-12-31 lets a private note of up to 64 KB, and a private card, travel once the PC's own gates are proven;
+ * until then this stays on. Change it here only.
  */
 export const PRIVATE_STAYS = true;
+/** What the server asks. Tests open it. */
+export const gate = { privateStays: PRIVATE_STAYS };
+/** The longest private note that may travel, as JSON, in bytes. */
+export const PRIVATE_MAX = 65_536;
 
 /** A record's JSON may be this long, in characters. */
 export const MAX_ROW = 1_500_000;

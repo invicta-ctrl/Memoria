@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { buttonVariants, GroupedRow, Pill } from '../../components';
-import { BackIcon } from '../../components/icons';
+import { BackIcon, LockIcon } from '../../components/icons';
 import { formatClock } from '../../core/countdown';
 import { lead, thoughts } from '../../core/notes';
 import { parseInput } from '../../core/parse-input';
@@ -34,6 +34,7 @@ export function NoteRow({ note, origin }: { note: Note; origin?: Origin }) {
           <span className="num">
             <time dateTime={note.createdAt}>{formatWhen(note.createdAt)}</time>
             {note.source === 'voice' && ` · Voice${note.durationSec === undefined ? '' : ` ${formatClock(note.durationSec)}`}`}
+            {note.private && <> · <LockIcon size={14} /> Private</>}
             {thoughts(note).length > 0 && ` · ${thoughts(note).length} added`}
           </span>
         </>

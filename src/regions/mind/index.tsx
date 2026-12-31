@@ -1,6 +1,8 @@
 // Mind: search, then the graph, the brain or one of the list lenses. It only reads: the Neural Bus feeds it.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, GroupedList, ScreenHeader, SegmentedControl, SegmentedTabs, TextField } from '../../components';
+import { useCards } from '../../core/card-store';
+import { CARDS_ON_MAP, withCards } from '../../core/card-view';
 import { useAppData } from '../../core/data-context';
 import { searchMemories } from '../../core/recall';
 import type { RegionProps } from '../../core/regions.manifest';
@@ -19,20 +21,25 @@ import './mind.css';
 
 export default function MindRegion({ path }: RegionProps) {
   const { data } = useAppData();
+  const brain = isBrain(path);
   const today = useToday();
   const [query, setQuery] = useState('');
   const results = useRef<HTMLDivElement>(null);
   const [onlyLoose, setOnlyLoose] = useState(false);
+  // Off until asked for: hundreds more dots are drawn only for someone who wants them.
+  const [fromPc, setFromPc] = useState(false);
+  const cards = useCards();
   const loose = useMemo(() => (data ? new Set([...unlinkedNotes(data)].map((id) => `note:${id}`)) : new Set<string>()), [data]);
   // The same filter as in Notes: the notes that nothing is linked to, on their own.
   const mapped = useMemo(() => data && (onlyLoose && loose.size ? { nodes: data.mind.nodes.filter((n) => loose.has(n.id)), edges: [] } : data.mind), [data, loose, onlyLoose]);
+  /** The graph alone takes the cards: the brain's places are of saved records. */
+  const graph = useMemo(() => mapped && (fromPc && !brain ? withCards(mapped, cards) : mapped), [mapped, cards, fromPc, brain]);
   // Searching from far down a lens: bring the answer up under the pinned box. Instant, so no motion to reduce.
   const reveal = () => {
     const box = results.current;
     if (box && box.getBoundingClientRect().top < parseFloat(getComputedStyle(box).scrollMarginTop)) box.scrollIntoView();
   };
   useLayoutEffect(reveal, [query]);
-  const brain = isBrain(path);
   // From everything saved, whatever is filtered out of the drawing: a filter must not change how a record stands.
   const places = useMemo(() => (data && brain ? brainPlaces(data.mind, today, aiRecords(data.notes)) : undefined), [data, brain, today]);
   const count = data && memoryNodes(data.mind).length;
@@ -92,8 +99,11 @@ export default function MindRegion({ path }: RegionProps) {
               {loose.size > 0 && (
                 <div><Button className="mind-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{loose.size}</span></Button></div>
               )}
-              {places ? <Brainfield mind={mapped!} places={places} events={data.events} partly={mapped !== data.mind} lit={lit} onTag={tag} /> : <MindGraph mind={mapped!} lit={lit} onTag={tag} />}
-              <AllNodes mind={mapped!} places={places} onTag={tag} />
+              {!brain && cards.length > 0 && (
+                <div><Button className="mind-loose" aria-pressed={fromPc} onClick={() => setFromPc(!fromPc)}>{cards.length > CARDS_ON_MAP ? 'Newest on your PC' : 'On your PC'} <span className="num">{Math.min(cards.length, CARDS_ON_MAP)}</span></Button></div>
+              )}
+              {places ? <Brainfield mind={mapped!} places={places} events={data.events} partly={mapped !== data.mind} lit={lit} onTag={tag} /> : <MindGraph mind={graph!} lit={lit} onTag={tag} />}
+              <AllNodes mind={graph!} places={places} onTag={tag} />
             </div>
           ) },
           { value: 'loops', label: 'Open Loops', content: <OpenLoops data={data} today={today} /> },

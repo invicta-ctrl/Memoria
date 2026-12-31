@@ -1,6 +1,7 @@
 // One note: the person's own words first, what it is joined to, what was added, and the box that appends more.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button, buttonVariants, Pill, SegmentedControl, TextArea } from '../../components';
+import { LockIcon } from '../../components/icons';
 import { formatClock } from '../../core/countdown';
 import { useAppData } from '../../core/data-context';
 import { useDraft } from '../../core/drafts';
@@ -12,6 +13,7 @@ import { suggestionsFor } from '../../core/suggest';
 import { noteKeys, toldApart } from '../../core/topics';
 import { Decided } from './decided';
 import type { Note } from '../../core/types';
+import { LinkedCards } from './cards';
 import { Decide } from './decide';
 import { formatWhen, noteMarks, subjectHref } from './logic';
 import { NoteMap } from './map';
@@ -74,6 +76,7 @@ export function NoteDetail({ note }: { note: Note }) {
   return (
     <div className="notes-detail">
       <BackToNotes />
+      {note.private && <div><Pill tone="accent"><LockIcon size={14} />Private</Pill></div>}
       {machine && words.length > 0 && (
         <SegmentedControl label="Version" options={[{ value: 'own', label: 'Own words' }, { value: 'derived', label: spoken ? 'From your voice' : 'Derived' }]} value={version} onChange={setVersion} />
       )}
@@ -137,6 +140,7 @@ export function NoteDetail({ note }: { note: Note }) {
         items={related.map(({ note: other, why }) => ({ noteId: note.id, to: `note:${other.id}`, why, title: lead(other).text, subtitle: `${why} · ${formatWhen(other.createdAt)}`, href: href('notes', other.id) }))}
       />
       <Decided noteId={note.id} />
+      <LinkedCards to={`note:${note.id}`} />
     </div>
   );
 }

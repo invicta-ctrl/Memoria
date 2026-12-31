@@ -17,6 +17,8 @@ export interface Found {
   /** What else tells this result apart: a project, a ring of people. */
   detail?: string;
   at?: IsoDateTime;
+  /** A note marked private. */
+  private?: true;
   /** For a note: whose words matched. */
   origin?: Origin;
   href: string;
@@ -124,7 +126,7 @@ function* entries(data: AppData): Generator<Entry> {
     yield {
       record: note,
       texts: [...noteTexts(note), { text: marks, weight: 1 }],
-      found: { kind: 'note', id: note.id, at: note.createdAt, href: href('notes', note.id) },
+      found: { kind: 'note', id: note.id, at: note.createdAt, href: href('notes', note.id), ...(note.private ? { private: true } : {}) },
     };
   }
   const projects = new Map(data.focus.projects.map((p) => [p.id, p.name]));
