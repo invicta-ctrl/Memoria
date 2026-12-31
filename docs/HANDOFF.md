@@ -1,12 +1,64 @@
-# Handoff, 2026-12-26
+# Handoff, 2026-12-31
 
-**Status: ready.** Written 2026-12-26, 16:10 (Asia/Manila). `git log` on a branch wins over this file.
+**Status: ready.** The first section is of the evening of 2026-12-31 (Asia/Manila); the rest is older. `git log` on a branch wins over this file.
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Checkpoint, 2026-12-31, evening (Asia/Manila)
+
+This section is newer than everything below it, and wins over it. Earl, 15:41: "Nevermind, finish the entire memoria + astral brain. Deliver finish products and dont over engineer anymore." This takes back his stop of 15:34. Cortex and Astral Brain have handoffs of their own.
+
+### Live
+
+Every merge to `main` is live at once. Of 31 December:
+
+| Pull request | What it brought |
+|---|---|
+| 57 | A new recovery code, made in Core |
+| 58 | A phone linked by scanning the PC's code; "Erase everything and start over", after which only the claim code makes the next account |
+| 59, 60 | Date boxes fit an iPhone; an app left open during an erase goes to the welcome page |
+| 63 | Before there is an account a phone makes it; with the claim, without an email |
+| 64 | Light cards for what stays on the PC, and private notes behind a closed gate. Contract: [sync/hub.md](sync/hub.md), section 6 |
+| 66 | A screen left open shows new cards by itself; Core's agent switches, which did nothing, are gone |
+
+Astral Brain sends the cards: one for each imported chat or note, and for anything over 64 KB. It also has the import window (look, import, undo).
+
+**Every screen was gone through** at 390 by 844, empty and with the made-up sample: about 80 screens, every button pressed once, no error, no empty page. The two switches in Core were the only find.
+
+### Earl's rules that hold
+
+- Private notes of up to 64 KB may reach the cloud and the phone only when all three are true: the key filter is **live** (Cortex pull request 9), the PC's sync-queue fix has passed review, and access can be ended app by app. The last two are built and reviewed. So `PRIVATE_STAYS` in `src/core/shared.ts` stays closed.
+- Imported chats and anything over 64 KB stay on the PC; only light cards go. Never sent: keys, passwords, tokens, redacted entries, raw logs of AI tool calls.
+- One writer. No new package, tag, release, installer, rewrite of history or change of GitHub's settings without Earl's yes. Approved so far: jsQR 1.4.0 here, qrcodegen 1.8.0 in Astral Brain.
+- Erase nothing live again without a new yes from Earl.
+- This repository is public: no codes, note contents, keys or personal paths. Commit with GitHub's noreply address.
+
+### Not tried
+
+- Anything on a real iPhone by a session: the setup, scanning the PC's code, the microphone.
+- Whether Memoria's emails reach Earl. The likely cause of the refused address on 31 December is that Resend's test sender reaches only its own account's address; read from the code, not confirmed at Resend.
+
+### Later
+
+- Cortex pull request 9 and its go-live steps, each after Earl's explicit yes. Then the gate for private notes; before it opens, titles of private notes still show in the Focus calendar (`core/rules.ts`), "Possible topics" and linked rows, and the export holds them whole.
+- Tags, topic names and data in Cortex: a plan for Earl first.
+- The "Living-Core" dashboard in Astral Brain.
+- Linking a note to a card by hand.
+- Small: in `src/setup/signin.tsx`, switch "without email" off once the account turns out to be made elsewhere, keep it after a refused claim, and let the claim be typed again after a 429. A PC that synced before an erase keeps the old epoch: disconnect, then connect.
+- Merges made on GitHub carry the address of Earl's account in this public repository. GitHub's setting "Keep my email addresses private" ends that for new ones; it is his to switch on.
+- A browser job on a slow runner can fail with "app not ready in 5 seconds" or at 8 minutes; run again, it passed both times.
+
+### Build, test, traps
+
+- `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `npm run check:budget` (first load 92.6 of 95 kB), `npm run check:tokens`, `npm run check:privacy`, `npm run test:e2e -- sync.spec --workers=3`. Desktop: `cargo test --manifest-path src-tauri/Cargo.toml`.
+- `checks` fails without a line in `CHANGELOG.md` when code changed.
+- The main checkout is far behind GitHub and serves a preview: do not build or switch there. Work in a worktree.
+- `worktrees/cleared` is only for tests; its `node_modules` is a junction to another worktree. Take the junction away with `cmd /c rmdir` before removing the worktree, or the other one is emptied.
+- From a remote shell on the PC, `PATHEXT` and the paths of Node and Git have to be set first.
+
 ## Checkpoint, 2026-12-28 (Asia/Manila)
 
-This section is newer than everything below it, and wins over it. GitHub runs its checks again.
+This section is newer than everything below it. GitHub runs its checks again.
 
 - **`feat/first-run`** joins the empty start, the onboarding, email codes and the sync fixes (SPEC.md, "Sign-in and setup"). Saved data is version 10, so `feat/living-notes` must take 11.
 - **Next, each in a pull request of its own:** the PC's live status in Core (`feat/live-telemetry`), the Windows app's way to the server and its security fixes (`feat/desktop-ready`, which brings in pull request 45), and more poses of the figure, all at one scale (`feat/figure-poses`).

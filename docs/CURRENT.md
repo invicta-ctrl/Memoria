@@ -1,12 +1,14 @@
 # Current state
 
-As of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2026-12-31**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
 
+**Since 2026-12-31:** light cards and Astral Brain's import window are done. What is left waits for Earl's word: [HANDOFF.md](HANDOFF.md), first section, "Later". What follows is older.
+
 **Building the regions in Earl's new look:** read [HANDOFF.md](HANDOFF.md) first. It has the order of work, the files of each region and the picture each one must match.
 
-**Earl's part comes first:** open the live address, do the first-time setup and look at its screens (task 10 in [PLAN.md](PLAN.md)). Before that, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
+**Earl's part:** he made his account on 2026-12-31. Still open is his look at the screens (task 10 in [PLAN.md](PLAN.md)). For a prepared profile, someone with access sets the secret `PROFILE_DRAFT` on the Worker from `setup-draft.json`, which is with the project's private files and not in this repository.
 
 **The look is now glass** over a photograph, on every screen ([direction](looks/glass/direction.md)): a new screen starts from it.
 
@@ -47,6 +49,8 @@ As of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-2
 - **Known limits:** Losing both the password and the recovery code means clearing the account on Cloudflare; what is saved on a device is not touched. The privacy scan does not read Git history. GitHub cannot block a merge with red checks on the current plan.
 
 ## Open branches
+
+`feat/cards` (pull request 64, 2026-12-31) is the one to finish; see the first section of [HANDOFF.md](HANDOFF.md).
 
 ### `feat/design-tokens`: the studio look, tokens, shared pieces and shell
 
