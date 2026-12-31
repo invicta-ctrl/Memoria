@@ -19,7 +19,7 @@ async function check(): Promise<void> {
   const next = await fetch(CHECK, { method: 'HEAD', redirect: 'manual', cache: 'no-store' }).then(sessionState, () => 'unknown' as const);
   // An app left open while its Memoria was erased goes to the welcome page: nothing else here can go on. Not from
   // under someone who is writing or recording: then the link below stays the way there.
-  if (next === 'out' && !document.querySelector('[role="dialog"]') && (await isErased())) return goToSignIn();
+  if (next === 'out' && (await isErased()) && !document.querySelector('[role="dialog"]')) return goToSignIn();
   if (next === 'unknown' || next === state) return;
   state = next;
   for (const listener of listeners) listener();
