@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- You can make a new recovery code in Core, under Account, by typing your passphrase; the old code stops working. It helps when the code was lost, or never shown because the connection dropped during a reset.
 - A copy can be locked with a passphrase of at least 12 characters, which "Save a copy" now offers first; restoring it asks for the passphrase, and says whether that is wrong or the file is damaged. A lost passphrase cannot be recovered, and the plain copy is still there. A restore that fails now leaves sync as it was. In the Windows app, a Cortex that stops answering is stopped after 15 seconds instead of holding the app.
 - Notes and search read Taglish better: "nag-sync" finds "sync", words like "yung" and "kasi" count only a little, and two short notes that say the same are suggested to each other. Under Related notes you can say "Not related", and that pair stays apart on all your devices until you undo it, under Not related on the note. Notes opened together are listed on each other from the second day, and each note keeps a limited number of these. No note changes and saved data keeps its version.
 - A link can be taken away again: a note lists what it is linked to, each with Unlink. Where another device had decided the opposite, "Replaced copies" names both notes and lets you apply your decision again.

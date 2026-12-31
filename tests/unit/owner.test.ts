@@ -131,3 +131,27 @@ describe('the profile', () => {
     expect(sameProfile(me, profile)).toBe(false);
   });
 });
+
+describe('a new recovery code in Core', () => {
+  const made = () => {
+    let now = 1_000_000;
+    const owner = new Owner(memory(), () => now);
+    owner.create('ana', key, 'pc');
+    return owner;
+  };
+
+  it('takes the passphrase again and ends the old code, and no session', () => {
+    const owner = made();
+    expect(owner.setRecovery('wrong', 'new-code', 'home')).toMatchObject({ reason: 'wrong' });
+    expect(owner.setRecovery('right', 'new-code', 'home')).toEqual({ ok: true });
+    expect(owner.isSignedIn('pc')).toBe(true);
+    expect(owner.recover('code', key, 'phone', 'home')).toMatchObject({ reason: 'wrong' });
+    expect(owner.recover('new-code', key, 'phone', 'home')).toEqual({ ok: true });
+  });
+
+  it('counts a wrong passphrase with the sign-in’s wrong tries', () => {
+    const owner = made();
+    for (let i = 0; i < LIMITS.address.tries; i += 1) owner.setRecovery('wrong', 'new-code', 'home');
+    expect(owner.setRecovery('right', 'new-code', 'home')).toMatchObject({ reason: 'wait' });
+  });
+});

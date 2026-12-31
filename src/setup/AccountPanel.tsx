@@ -1,8 +1,8 @@
-// The owner's place in the Core sheet: the profile, the email address and the way out.
+// The owner's place in the Core sheet: the profile, the email address, a new recovery code and the way out.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/Button';
 import { TextField } from '../components/Field';
-import { getAccount, sendCode, setEmail, signOut, type AccountState, type Answer } from '../core/account';
+import { getAccount, makeRecoveryCode, sendCode, setEmail, signOut, type AccountState, type Answer } from '../core/account';
 import { CODE, EMAIL, tidyEmail } from '../core/account-api';
 import { navigate } from '../core/router';
 import { goToSignIn } from '../core/signed-out';
@@ -11,6 +11,7 @@ import { CodeField } from './CodeField';
 export function AccountPanel() {
   const [account, setAccount] = useState<AccountState | null>(null);
   const [editing, setEditing] = useState(false);
+  const [making, setMaking] = useState(false);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
@@ -30,6 +31,7 @@ export function AccountPanel() {
         <div className="core-hub-actions">
           <Button onClick={() => navigate('#/setup/profile')}>Your profile</Button>
           {account?.emailOn && !editing && <Button onClick={() => { setSaved(''); setEditing(true); }}>{account.email ? 'Change email' : 'Add email'}</Button>}
+          {account?.salt && !making && <Button onClick={() => setMaking(true)}>New recovery code</Button>}
           <Button onClick={() => void leave()}>Sign out</Button>
         </div>
         {editing && account?.salt && (
@@ -43,10 +45,55 @@ export function AccountPanel() {
             }}
           />
         )}
+        {making && account?.salt && <NewRecovery salt={account.salt} onClose={() => setMaking(false)} />}
         <p className="core-hub-text" role="status">{saved}</p>
         <p className="core-hub-error" role="alert">{error}</p>
       </div>
     </section>
+  );
+}
+
+/** A new recovery code in place of the old one, for one that was lost or never seen. It is shown once. */
+function NewRecovery({ salt, onClose }: { salt: string; onClose: () => void }) {
+  const [passphrase, setPassphrase] = useState('');
+  const [recovery, setRecovery] = useState('');
+  const [copied, setCopied] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!passphrase) return setError('Type your passphrase.');
+    setError('');
+    setBusy(true);
+    const answer = await makeRecoveryCode(passphrase, salt);
+    setBusy(false);
+    if (answer.ok) setRecovery(answer.value.recovery);
+    else setError(answer.message);
+  };
+
+  if (recovery) {
+    return (
+      <div className="setup-email">
+        <p className="core-hub-text">Save your new recovery code. It shows only once, and the old one no longer works.</p>
+        <p className="setup-code num">{recovery}</p>
+        <div className="core-hub-actions">
+          <Button onClick={() => navigator.clipboard.writeText(recovery).then(() => setCopied('Copied'), () => setCopied('Copying did not work. Write it down instead.'))}>Copy code</Button>
+          <Button variant="primary" onClick={onClose}>I saved it</Button>
+        </div>
+        <p className="core-hub-text" role="status">{copied}</p>
+      </div>
+    );
+  }
+  return (
+    <form className="setup-email" onSubmit={(event) => void submit(event)} noValidate>
+      <TextField label="Passphrase" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} hint="The new code ends the old one." autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+      <p className="core-hub-error" role="alert">{error}</p>
+      <div className="core-hub-actions">
+        <Button type="submit" variant="primary" disabled={busy}>Make new code</Button>
+        <Button variant="plain" onClick={onClose}>Cancel</Button>
+      </div>
+    </form>
   );
 }
 

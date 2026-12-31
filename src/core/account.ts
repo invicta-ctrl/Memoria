@@ -79,6 +79,10 @@ export const verifyCode = (email: string, code: string) => call<Ticket>('POST', 
 export const setEmail = async (email: string, code: string, password: string, salt: string) =>
   call<{ told: boolean }>('PUT', '/api/email', { email, code, key: await hashPassword(password, salt) });
 
+/** A new recovery code for the owner who is signed in, in place of the old one. */
+export const makeRecoveryCode = async (password: string, salt: string) =>
+  call<{ recovery: string }>('PUT', '/api/recovery', { key: await hashPassword(password, salt) });
+
 /** With a verified address, or with a username while email is off. */
 export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo) =>
   entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device }));

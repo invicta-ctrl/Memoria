@@ -200,6 +200,10 @@ export class OwnerObject extends DurableObject<Env> {
   }
 
   /** `old`: the address that was replaced, to be told, with that email already counted. */
+  setRecovery(session: string, keyHash: string, recoveryHash: string, address: string): Outcome | { ok: false; reason: 'signed-out' } {
+    return this.owner.isSignedIn(session) ? this.owner.setRecovery(keyHash, recoveryHash, address) : { ok: false, reason: 'signed-out' };
+  }
+
   async setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<Outcome | { ok: true; old: string } | { ok: false; reason: 'signed-out' }> {
     const proof = await this.proof('add', email, code, session);
     // Looked at again, with nothing waiting between it and the write.
@@ -502,6 +506,14 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     // Waited for, so that the app does not say the old address was told when it was not.
     const told = 'old' in outcome && (mode === 'mock' || (await sendMail(env, outcome.old, changedMail(new Date()))));
     return json({ told });
+  }
+  if (route === 'PUT /api/recovery') {
+    const sent = await body(request);
+    if (!sent || !matches(sent.key, KEY)) return unread();
+    const recovery = newRecoveryCode();
+    const outcome = await owner.setRecovery(session, await sha256(sent.key), await sha256(plainCode(recovery)), address);
+    if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That passphrase is not right.');
+    return json({ recovery });
   }
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'GET /api/sync/live') {
