@@ -99,9 +99,9 @@ test('a locked copy opens again to the same content, and the passphrase goes now
   const opened = await openCopy(locked.bytes, PASSPHRASE);
   expect(opened.ok && content(opened.text)).toEqual(content(new TextDecoder().decode(plain.bytes)));
 
-  const read = sheet.getByRole('switch', { name: 'Agents may read' });
-  await read.click();
-  await expect(read).not.toBeChecked();
+  const system = sheet.getByRole('radio', { name: 'System' });
+  await sheet.getByText('Dark', { exact: true }).click();
+  await expect(system).not.toBeChecked();
 
   await choose(page, sheet, locked.path);
   const passphrase = field(sheet);
@@ -112,7 +112,7 @@ test('a locked copy opens again to the same content, and the passphrase goes now
   await expect(sheet.getByText(/^This copy has \d+ notes/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet.getByRole('button', { name: 'Restore a copy' })).toBeFocused();
-  await expect(read).not.toBeChecked();
+  await expect(system).not.toBeChecked();
 
   // Cancel on the passphrase itself gives the focus back too.
   await choose(page, sheet, locked.path);
@@ -127,12 +127,12 @@ test('a locked copy opens again to the same content, and the passphrase goes now
   await passphrase.press('Enter');
   await sheet.getByRole('button', { name: 'Restore this copy' }).click();
   await expect(sheet.getByText('Copy restored.')).toBeVisible();
-  await expect(read).toBeChecked();
+  await expect(system).toBeChecked();
 
   expect(await kept(page)).not.toContain(PASSPHRASE);
   await page.reload();
   sheet = dialog(page);
-  await expect(sheet.getByRole('switch', { name: 'Agents may read' })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: 'System' })).toBeChecked();
   expect(await kept(page)).not.toContain(PASSPHRASE);
   expect(sent.filter((line) => line.includes(PASSPHRASE) || line.includes(encodeURIComponent(PASSPHRASE)))).toEqual([]);
   expect(logged.filter((line) => line.includes(PASSPHRASE))).toEqual([]);

@@ -626,9 +626,13 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
   await phone.page.getByRole('button', { name: /On your PC 2/ }).click();
   await expect.poll(dots).toBe(2);
 
-  await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
+  await phone.page.clock.install();
   await phone.page.reload();
   await go(phone.page, '#/notes/pc');
+  await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toBeVisible();
+  await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
+  // The screen stays open: it asks again by itself once the minute is over.
+  await phone.page.clock.runFor(62_000);
   await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toHaveCount(0);
   await expect(phone.page.getByRole('link', { name: /Made-up talk about beams/ })).toBeVisible();
   await hub.dispose();

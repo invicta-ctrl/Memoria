@@ -97,7 +97,17 @@ export async function loadCards(now = Date.now()): Promise<void> {
 /** Every card on this device, newest first. Empty until they are read, and where there are none. */
 const NONE: Card[] = [];
 export function useCards(): Card[] {
-  useEffect(() => void loadCards(), []);
+  useEffect(() => {
+    void loadCards();
+    // A screen left open shows what the PC sends or takes back meanwhile.
+    const again = () => { if (!document.hidden) void loadCards(); };
+    const every = setInterval(again, REST + 1000);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      clearInterval(every);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
   return useSyncExternalStore((listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
