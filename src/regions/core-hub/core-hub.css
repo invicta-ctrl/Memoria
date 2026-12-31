@@ -2,8 +2,6 @@
 .core-hub-switch .switch-row { padding: var(--space-3) var(--space-4); }
 
 /* Words, not a number, so a size down from the other heroes. */
-.core-hub-hero { flex: none; }
-.core-hub-hero .hero-number { font-size: var(--text-4xl); line-height: 1.1; }
 
 .core-hub-section { min-width: 0; }
 .core-hub-lost:not(:empty) { display: block; margin-top: var(--space-2); }
