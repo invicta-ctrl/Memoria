@@ -79,6 +79,23 @@ export class Shared {
     sql.all('INSERT OR IGNORE INTO shared_state (key, value) VALUES (?, ?)', 'epoch', epoch);
   }
 
+  /** Which copy this is. */
+  get epoch(): string {
+    return this.get('epoch')!;
+  }
+
+  /** The copies that were erased on purpose. A device that had one must not send its rows here. */
+  get erased(): string[] {
+    return JSON.parse(this.get('erased') ?? '[]') as string[];
+  }
+
+  /** Empties the copy and starts another. The caller makes it one transaction with the rest. */
+  erase(erased: string[]): void {
+    for (const table of ['shared', 'shared_staged', 'shared_devices', 'shared_state']) this.sql.all(`DELETE FROM ${table}`);
+    this.set('epoch', crypto.randomUUID());
+    this.set('erased', JSON.stringify(erased));
+  }
+
   /** A PC has completed an exchange (it took the copy, or has all that was in it), or its app has said it is on. */
   get pcReady(): boolean {
     return this.get('pc') === '1';
@@ -103,6 +120,8 @@ export class Shared {
     const hub = scope !== 'pocket';
     const epoch = this.get('epoch')!;
     let head = Number(this.sql.all('SELECT IFNULL(MAX(n), 0) AS n FROM shared')[0]!.n);
+    // Nothing of an erased account comes back by itself. An app from before this reads it as trouble, and sends nothing.
+    if (known !== null && this.erased.includes(known)) return { state: 'erased' };
     // An older app neither reads nor writes a newer copy.
     if (head && version < Number(this.get('version') ?? 0)) return { state: 'newer' };
     const fresh = (known !== null && known !== epoch) || seenUpTo > head;

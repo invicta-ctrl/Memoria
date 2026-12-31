@@ -8,7 +8,7 @@ import { heldText, pushOf, round, type Exchange, type HeldBack, type LocalSync }
 import { onSyncChoice, syncChosen } from './sync-choice';
 
 /** 'full' is the server's day limit; 'too-big' is more than one day can ever take. */
-export type SyncState = 'off' | 'starting' | 'ok' | 'working' | 'offline' | 'signed-out' | 'update' | 'full' | 'too-big' | 'trouble';
+export type SyncState = 'off' | 'starting' | 'ok' | 'working' | 'offline' | 'signed-out' | 'update' | 'erased' | 'full' | 'too-big' | 'trouble';
 export interface SyncStatus {
   state: SyncState;
   /** When the last round went well. */
@@ -163,7 +163,7 @@ export function startSync(adapter: DataAdapter): () => void {
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new Failed('signed-out');
       if (!response.ok) throw new Failed(response.status >= 500 ? 'network' : 'refused', response.status === 400);
       const answer = (await response.json()) as SyncAnswer;
-      if (!['ok', 'newer', 'full'].includes(answer.state)) throw new Failed('network');
+      if (!['ok', 'newer', 'full', 'erased'].includes(answer.state)) throw new Failed('network');
       device = request.device;
       if (answer.state === 'ok') head = answer.head;
       return answer;
@@ -204,6 +204,9 @@ export function startSync(adapter: DataAdapter): () => void {
         await stop('update');
         // The new version's banner is how the person gets on.
         void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => undefined);
+      } else if (result.reason === 'erased') {
+        // What this device holds came from an account that was erased. Nothing of it is sent; the person is asked.
+        await stop('erased');
       } else if (result.reason === 'full') {
         await stop('full');
         retry = setTimeout(resume, 86_400_000 - (Date.now() % 86_400_000) + 1000);

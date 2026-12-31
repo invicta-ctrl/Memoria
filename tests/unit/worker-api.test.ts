@@ -16,6 +16,7 @@ const WORKER = '../../worker/index';
 interface Door {
   fetch(request: Request): Promise<Response>;
   signOut(session: string): void;
+  claim(claimHash: string, address: string): Promise<{ ok: boolean }>;
   setEmail(session: string, email: string, code: string, keyHash: string, address: string): Promise<{ ok: boolean; reason?: string }>;
   requestCode(use: string, email: string, code: string, client: string, session: string): Promise<{ state: string }>;
 }
@@ -70,11 +71,22 @@ interface Ask {
 /** A Memoria of its own at `base`, with these variables. */
 function memoria(env: Record<string, string> = MOCK_ENV, base = HERE) {
   const db = sqlite();
+  const kv = memory();
   const ctx = {
     storage: {
-      kv: memory(),
+      kv,
       sql: { exec: (query: string, ...values: (string | number | null)[]) => ({ toArray: () => db.all(query, ...values) }) },
-      transactionSync: <T>(work: () => T) => db.atomic(work),
+      // As the Durable Object's: the key-value store is part of the same database, so both are undone together.
+      transactionSync: <T>(work: () => T) => {
+        const before = new Map(kv.map);
+        try {
+          return db.atomic(work);
+        } catch (error) {
+          kv.map.clear();
+          for (const [key, value] of before) kv.map.set(key, value);
+          throw error;
+        }
+      },
     },
     setWebSocketAutoResponse: () => {},
     getWebSockets: () => [],
@@ -289,7 +301,7 @@ describe('the account by email', () => {
     expect((await account({ email: EMAIL, ticket: fresh.body.ticket })).status).toBe(409);
     later(60);
     expect((await app.code(OTHER, 'create')).status).toBe(409);
-    expect((await app.ask('/api/account', { cookie: made.cookie })).body).toEqual({ setUp: true, signedIn: true, salt: SALT, username: null, email: EMAIL, pcReady: false, emailOn: true });
+    expect((await app.ask('/api/account', { cookie: made.cookie })).body).toEqual({ setUp: true, signedIn: true, salt: SALT, username: null, email: EMAIL, pcReady: false, claimNeeded: false, emailOn: true });
     expect((await app.ask('/api/account')).body).toMatchObject({ username: null, email: null });
     expect((await app.ask('/api/session', { body: { username: EMAIL.toUpperCase(), key: KEY } })).status).toBe(200);
     expect((await app.ask('/api/session', { body: { username: '', key: KEY } })).status).toBe(401);
@@ -882,3 +894,246 @@ describe('the words in the emails', () => {
     expect(mails[0]!.text).not.toMatch(/password/i);
   });
 });
+
+/* Starting over, and linking */
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+/** A request from native code: no Origin. */
+const asPc = (token?: string): Ask => ({ origin: null, headers: { 'X-Memoria-Client': 'desktop', ...(token ? bearer(token) : {}) } });
+const asHub = (token?: string): Ask => ({ origin: null, headers: token ? bearer(token) : { 'X-Memoria-Client': 'hub' } });
+const account = { email: EMAIL, key: KEY, salt: SALT, device: { kind: 'pc', name: 'x' } };
+const exchange = (app: ReturnType<typeof memoria>, body: object, more: Ask) => app.ask('/api/sync', { body: { device: 'device-old-1', epoch: null, since: 0, version: 10, ...body }, ...more });
+const pairHub = async (app: ReturnType<typeof memoria>, cookie: string) => {
+  const paired = await app.ask('/api/hubs', { body: {}, cookie });
+  return (await app.ask('/api/session', { body: { pair: paired.body.code, name: 'Made-up Brain' }, ...asHub() })).body.token as string;
+};
+
+/** Erases a Memoria that has an account, and gives the claim. */
+async function erase(app: ReturnType<typeof memoria>, cookie: string) {
+  const done = await app.ask('/api/reset', { body: { key: KEY }, cookie });
+  expect(done.status).toBe(200);
+  later(LIMITS.codeAgain);
+  return done.body.claim as string;
+}
+/** A ticket for a new account, as far as the server goes with this claim. */
+async function ticket(app: ReturnType<typeof memoria>, claim?: string, more: Ask = {}) {
+  const sent = await app.ask('/api/email/code', { body: { email: EMAIL, use: 'create', ...(claim === undefined ? {} : { claim }) }, ...more });
+  if (sent.status !== 200) return { status: sent.status, ticket: undefined };
+  later(LIMITS.codeAgain);
+  const checked = await app.ask('/api/email/verify', { body: { email: EMAIL, code: app.last(), use: 'create' }, ...more });
+  return { status: checked.status, ticket: checked.body.ticket as string };
+}
+
+describe('starting over', () => {
+  const row = { c: 'notes', p: 1, v: JSON.stringify({ id: 'note-old', blocks: [] }) };
+
+  it('takes the passphrase again, and then nothing is left: no account, session, hub or shared row', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    expect((await exchange(app, { push: { seq: 1, rows: [row] } }, { cookie })).body).toMatchObject({ applied: true });
+    const hub = await pairHub(app, cookie);
+    expect((await app.ask('/api/reset', { body: { key: 'w'.repeat(43) }, cookie })).status).toBe(401);
+    expect((await app.ask('/api/reset', { body: { key: KEY } })).status).toBe(401);
+    expect((await app.ask('/api/reset', { body: { key: KEY }, origin: 'https://elsewhere.example', cookie })).status).toBe(403);
+    expect((await app.ask('/api/account', { cookie })).body).toMatchObject({ setUp: true });
+
+    const claim = await erase(app, cookie);
+    expect(claim).toMatch(/^([2-9A-HJ-NP-Z]{4}-){7}[2-9A-HJ-NP-Z]{4}$/);
+    expect(JSON.stringify([...app.kv.map])).not.toContain(claim.replaceAll('-', ''));
+    expect([...app.kv.map.keys()]).toEqual(['claim']);
+    expect((await app.ask('/api/account', { cookie })).body).toMatchObject({ setUp: false, signedIn: false, claimNeeded: true, pcReady: false });
+    expect((await app.ask('/api/profile', { cookie })).status).toBe(401);
+    expect((await exchange(app, {}, asHub(hub))).status).toBe(401);
+  });
+
+  it('keeps the claim the page made before it asked, so that a lost answer locks nobody out', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const mine = 'K7MQ-2XHD-9PRT-AAAA-BBBB-CCCC-DDDD-2345';
+    for (const claim of ['short', 'A'.repeat(33), `${'A'.repeat(31)}1`, '']) expect((await app.ask('/api/reset', { body: { key: KEY, claim }, cookie })).status).toBe(400);
+    expect((await app.ask('/api/account', { cookie })).body).toMatchObject({ setUp: true });
+    expect((await app.ask('/api/reset', { body: { key: KEY, claim: mine }, cookie })).body).toEqual({ claim: mine });
+    later(LIMITS.codeAgain);
+    expect((await ticket(app, 'A'.repeat(32), from(9))).status).toBe(401);
+    expect((await ticket(app, mine)).status).toBe(200);
+  });
+
+  it('is all or nothing: a stop halfway leaves the account and everything in it', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    await exchange(app, { push: { seq: 1, rows: [row] } }, { cookie });
+    const put = app.kv.put;
+    app.kv.put = (key, value) => {
+      if (key === 'claim') throw new Error('stopped');
+      put(key, value);
+    };
+    await expect(app.ask('/api/reset', { body: { key: KEY }, cookie })).rejects.toThrow('stopped');
+    app.kv.put = put;
+    expect((await app.ask('/api/account', { cookie })).body).toMatchObject({ setUp: true, signedIn: true, claimNeeded: false });
+    expect((await exchange(app, {}, { cookie })).body).toMatchObject({ head: 1 });
+  });
+
+  it('lets no one make the next account without the claim, and slows down who guesses', async () => {
+    const app = memoria();
+    const claim = await erase(app, (await app.own()).cookie);
+    expect((await ticket(app)).status).toBe(401);
+    expect((await ticket(app, 'A'.repeat(32), from(9))).status).toBe(401);
+    expect((await app.ask('/api/account', { body: { ...account, ticket: 'made-up' } })).status).toBe(401);
+    expect((await app.ask('/api/account', { body: { ...account, username: 'eve' }, ...asPc() })).status).toBe(401);
+    expect(mails).toEqual([]);
+    for (let i = 0; i < 5; i += 1) await ticket(app, `wrong-${i}`, from(1));
+    expect((await ticket(app, 'wrong-again', from(1))).status).toBe(429);
+    // However many tries a stranger makes, the owner's right claim never waits.
+    for (let i = 0; i < 70; i += 1) await ticket(app, `wrong-${i}`, from(20 + i));
+    expect((await ticket(app, 'wrong-again', from(2))).status).toBe(429);
+
+    const mine = await ticket(app, claim.toLowerCase().replaceAll('-', ''), from(2));
+    expect(mine.status).toBe(200);
+    // The ticket alone is not enough: the claim goes with the account too.
+    expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket }, ...from(2) })).status).toBe(429);
+    expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket, claim }, ...from(2) })).status).toBe(200);
+    expect((await app.ask('/api/account')).body).toMatchObject({ setUp: true, claimNeeded: false });
+  });
+
+  it('looks at the claim again as the account is made, for an erase that came in between', async () => {
+    const off = { ...MOCK_ENV, MEMORIA_EMAIL_MODE: '' };
+    const app = memoria(off);
+    const maker = { username: 'ana', key: KEY, salt: SALT, device: { kind: 'pc', name: 'x' } };
+    const first = await app.ask('/api/account', { body: maker });
+    expect(first.status).toBe(200);
+    // The stranger's first look at the claim passes, because there is an account; the erase lands before the second.
+    const claim = app.object.claim.bind(app.object);
+    let mine = '';
+    app.object.claim = async (...args) => {
+      const seen = await claim(...args);
+      app.object.claim = claim;
+      // The request this happens inside is among those `ask` would wait for.
+      const outer = app.waiting.splice(0);
+      mine = (await app.ask('/api/reset', { body: { key: KEY }, cookie: first.cookie })).body.claim as string;
+      app.waiting.push(...outer);
+      return seen;
+    };
+    expect((await app.ask('/api/account', { body: { ...maker, username: 'eve' } })).status).toBe(401);
+    expect((await app.ask('/api/account')).body).toMatchObject({ setUp: false, claimNeeded: true });
+    expect((await app.ask('/api/account', { body: { ...maker, claim: mine } })).status).toBe(200);
+  });
+
+  it('can be got back into by whoever can set a secret on the Worker, and by no short one', async () => {
+    const secret = 'made-up-secret-of-the-owner-0123456789';
+    const app = memoria({ ...MOCK_ENV, MEMORIA_CLAIM: secret });
+    await erase(app, (await app.own()).cookie);
+    const mine = await ticket(app, secret);
+    expect((await app.ask('/api/account', { body: { ...account, ticket: mine.ticket, claim: secret } })).status).toBe(200);
+    const short = memoria({ ...MOCK_ENV, MEMORIA_CLAIM: 'short' });
+    await erase(short, (await short.own()).cookie);
+    expect((await ticket(short, 'short')).status).toBe(401);
+  });
+
+  it('brings no prepared profile back', async () => {
+    const app = memoria({ ...MOCK_ENV, PROFILE_DRAFT: JSON.stringify({ name: 'Prepared', facts: [] }) });
+    const first = await app.own();
+    expect((await app.ask('/api/profile', { cookie: first.cookie })).body).toMatchObject({ profile: { name: 'Prepared' } });
+    const claim = await erase(app, first.cookie);
+    const mine = await ticket(app, claim);
+    const made = await app.ask('/api/account', { body: { ...account, ticket: mine.ticket, claim } });
+    expect((await app.ask('/api/profile', { cookie: made.cookie })).body).toMatchObject({ profile: null });
+  });
+
+  it('warns the owner by email where email is on', async () => {
+    const app = memoria(LIVE_ENV, LIVE);
+    const { cookie } = await app.own();
+    mails = [];
+    await erase(app, cookie);
+    expect(mails.map((mail) => [mail.to, mail.subject])).toEqual([[[EMAIL], 'Your Memoria was erased']]);
+  });
+
+  it('answers a device that synced with the erased copy without taking a thing from it', async () => {
+    const app = memoria();
+    const first = await app.own();
+    const old = (await exchange(app, {}, { cookie: first.cookie })).body.epoch as string;
+    const claim = await erase(app, first.cookie);
+    const mine = await ticket(app, claim);
+    const made = await app.ask('/api/account', { body: { ...account, ticket: mine.ticket, claim } });
+    expect((await exchange(app, { epoch: old, push: { seq: 1, rows: [row] } }, { cookie: made.cookie })).body).toEqual({ state: 'erased' });
+    expect((await exchange(app, {}, { cookie: made.cookie })).body).toMatchObject({ state: 'ok', head: 0 });
+  });
+});
+
+describe('a hub made by the owner’s own session', () => {
+  it('needs no code, and only native code gets one', async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const signedIn = await app.ask('/api/session', { body: { username: EMAIL, key: KEY, device: { kind: 'pc', name: 'x' } }, ...asPc() });
+    const token = signedIn.body.token as string;
+    const made = await app.ask('/api/hubs/self', { body: { name: 'Astral Brain' }, ...asPc(token) });
+    expect(made.status).toBe(200);
+    expect((await exchange(app, {}, asHub(made.body.token as string))).status).toBe(200);
+    expect((await app.ask('/api/hubs/self', { body: { name: 'A page' }, cookie })).status).toBe(403);
+    expect((await app.ask('/api/hubs/self', { body: { name: 'A hub' }, ...asPc(made.body.token as string) })).status).toBe(401);
+  });
+});
+
+describe('a link code for a phone', () => {
+  const phone = { kind: 'phone', name: 'iPhone' };
+  const linking = async () => {
+    const app = memoria();
+    const { cookie } = await app.own();
+    const make = async () => (await app.ask('/api/links', { body: {}, cookie })).body as unknown as { id: string; code: string; url: string; expiresAt: number };
+    const use = (link: string, more: Ask = {}) => app.ask('/api/session', { body: { link, device: phone }, ...more });
+    return { app, cookie, make, use };
+  };
+
+  it('signs the phone in fully, once, and the maker hears of it and can remove it', async () => {
+    const { app, cookie, make, use } = await linking();
+    const link = await make();
+    expect(link.url).toBe(`${HERE}/signin#link=${link.code.replaceAll('-', '')}`);
+    expect(link.expiresAt).toBe(Date.now() + 5 * 60_000);
+    expect((await app.ask(`/api/links/${link.id}`, { cookie })).body).toEqual({ state: 'waiting' });
+    const linked = await use(link.code.toLowerCase());
+    expect(linked.status).toBe(200);
+    expect((await app.ask('/api/account', { cookie: linked.cookie })).body).toMatchObject({ signedIn: true });
+    expect((await exchange(app, {}, { cookie: linked.cookie })).status).toBe(200);
+    expect((await use(link.code)).status).toBe(401);
+    const heard = (await app.ask(`/api/links/${link.id}`, { cookie })).body as unknown as { state: string; device: { id: string; name: string; kind: string } };
+    expect(heard).toMatchObject({ state: 'linked', device: phone });
+    expect((await app.ask('/api/devices', { cookie })).body).toMatchObject({ devices: expect.arrayContaining([expect.objectContaining({ id: heard.device.id, name: 'iPhone', kind: 'phone', current: false })]) });
+    expect((await app.ask(`/api/devices/${heard.device.id}`, { method: 'DELETE', cookie })).status).toBe(200);
+    expect((await app.ask('/api/account', { cookie: linked.cookie })).body).toMatchObject({ signedIn: false });
+  });
+
+  it('runs out in five minutes, and a new one ends the one before', async () => {
+    const { app, cookie, make, use } = await linking();
+    const first = await make();
+    const second = await make();
+    expect((await use(first.code)).status).toBe(401);
+    expect((await app.ask(`/api/links/${first.id}`, { cookie })).body).toEqual({ state: 'gone' });
+    later(5 * 60);
+    expect((await use(second.code)).status).toBe(401);
+    expect((await app.ask(`/api/links/${second.id}`, { cookie })).body).toEqual({ state: 'gone' });
+  });
+
+  it('goes with a device that is removed, and so does a code for a PC program', async () => {
+    const { app, cookie, make, use } = await linking();
+    const phoneCookie = (await use((await make()).code)).cookie;
+    const { devices } = (await app.ask('/api/devices', { cookie })).body as unknown as { devices: { id: string; kind: string }[] };
+    const link = (await app.ask('/api/links', { body: {}, cookie: phoneCookie })).body as unknown as { code: string };
+    const pair = (await app.ask('/api/hubs', { body: {}, cookie: phoneCookie })).body as unknown as { code: string };
+    expect((await app.ask(`/api/devices/${devices.find((d) => d.kind === 'phone')!.id}`, { method: 'DELETE', cookie })).status).toBe(200);
+    expect((await use(link.code)).status).toBe(401);
+    expect((await app.ask('/api/session', { body: { pair: pair.code, name: 'x' }, origin: null, headers: { 'X-Memoria-Client': 'hub' } })).status).toBe(401);
+  });
+
+  it('is made only by a signed-in owner, never by a hub, and is not guessed at', async () => {
+    const { app, cookie, make, use } = await linking();
+    expect((await app.ask('/api/links', { body: {} })).status).toBe(401);
+    expect((await app.ask('/api/links', { body: {}, ...asHub(await pairHub(app, cookie)) })).status).toBe(401);
+    const link = await make();
+    expect((await use(link.code, { origin: 'https://elsewhere.example' })).status).toBe(403);
+    for (let i = 0; i < 5; i += 1) expect((await use(`wrong-${i}`, from(3))).status).toBe(401);
+    expect((await use('wrong-again', from(3))).status).toBe(429);
+    // Neither the right code nor signing in from there is held up by it.
+    expect((await use(link.code, from(3))).status).toBe(200);
+    expect((await app.ask('/api/session', { body: { username: EMAIL, key: KEY, device: phone }, ...from(3) })).status).toBe(200);
+  });
+});
+

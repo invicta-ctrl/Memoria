@@ -1,6 +1,6 @@
 // The owner's sign-in. Like unsent words (drafts.ts) it is not app data, so it does not go through DataAdapter; screens
 // call these functions and never the network. The password itself never leaves the device: only a slow hash of it does.
-import type { AccountState, CodeSent, CodeUse, DeviceInfo, HubInfo, Ticket } from './account-api';
+import type { AccountState, CodeSent, CodeUse, DeviceHeld, DeviceInfo, HubInfo, Ticket } from './account-api';
 import type { Profile } from './profile';
 import { mark } from './signed-out';
 
@@ -69,11 +69,16 @@ const newKey = async (password: string) => {
 };
 
 const entered = <T>(answer: Answer<T>): Answer<T> => {
-  if (answer.ok) mark(false);
+  if (answer.ok) {
+    mark(false);
+    // There is an account, so a claim kept here from an earlier erase has had its use.
+    localStorage.removeItem(CLAIM);
+  }
   return answer;
 };
 
-export const sendCode = (email: string, use: CodeUse) => call<CodeSent>('POST', '/api/email/code', { email, use });
+/** `claim` goes with a new account where Memoria was erased. */
+export const sendCode = (email: string, use: CodeUse, claim?: string) => call<CodeSent>('POST', '/api/email/code', { email, use, claim });
 export const verifyCode = (email: string, code: string) => call<Ticket>('POST', '/api/email/verify', { email, code, use: 'create' });
 /** Adds or changes the verified address of the owner who is signed in. The passphrase proves that it is the owner. */
 export const setEmail = async (email: string, code: string, password: string, salt: string) =>
@@ -84,8 +89,31 @@ export const makeRecoveryCode = async (password: string, salt: string) =>
   call<{ recovery: string }>('PUT', '/api/recovery', { key: await hashPassword(password, salt) });
 
 /** With a verified address, or with a username while email is off. */
-export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo) =>
-  entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device }));
+export const createAccount = async (who: { email: string; ticket: string } | { username: string }, password: string, device: DeviceInfo, claim?: string) =>
+  entered(await call<{ recovery: string }>('POST', '/api/account', { ...who, ...(await newKey(password)), device, claim }));
+
+/** Signs a device in with the code the owner's PC shows: no passphrase, no second code. */
+export const signInWithLink = async (link: string, device: DeviceInfo) => entered(await call<object>('POST', '/api/session', { link, device }));
+
+/** Where the claim is kept, from before an erase until the next account is made. */
+export const CLAIM = 'memoria:claim';
+const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newClaim = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b, i) => (i && i % 4 === 0 ? '-' : '') + LETTERS[b % 32]).join('');
+
+/**
+ * Erases the account and everything on the server. Only the claim can make the next account, so it is made and kept here
+ * before anything goes: an answer that is lost on the way then locks nobody out. A second try sends the same one.
+ */
+export const resetAll = async (password: string, salt: string) => {
+  const claim = localStorage.getItem(CLAIM) ?? newClaim();
+  localStorage.setItem(CLAIM, claim);
+  return call<{ claim: string }>('POST', '/api/reset', { key: await hashPassword(password, salt), claim });
+};
+
+export const makeLink = () => call<{ id: string; code: string; url: string; expiresAt: number }>('POST', '/api/links');
+export const getLink = (id: string) => call<{ state: 'waiting' | 'linked' | 'gone'; device?: DeviceHeld }>('GET', `/api/links/${id}`);
+export const getDevices = () => call<{ devices: DeviceHeld[] }>('GET', '/api/devices');
+export const removeDevice = (id: string) => call<object>('DELETE', `/api/devices/${id}`);
 
 /** `username` is the verified address or the older username. */
 export const signIn = async (username: string, password: string, salt: string, device: DeviceInfo) =>

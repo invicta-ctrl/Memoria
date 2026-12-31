@@ -6,7 +6,7 @@ import { BackIcon } from '../components/icons';
 import './setup.css';
 
 /** How far along each screen is, in percent. One scale for both pages, so the bar never steps back on the way on. */
-export const PROGRESS = { welcome: 6, pc: 14, identify: 28, code: 42, passphrase: 56, recovery: 68, profile: 80, facts: 90, linked: 100 };
+export const PROGRESS = { welcome: 6, identify: 28, code: 42, passphrase: 56, recovery: 68, profile: 80, facts: 90, linked: 100 };
 
 interface StepProps {
   /** Which screen this is. Its heading takes the focus when it changes. */

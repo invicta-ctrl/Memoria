@@ -136,7 +136,7 @@ function Linked({ onOpen }: { onOpen: () => void }) {
     return () => clearTimeout(timer);
   }, [asked, done]);
   const device = deviceKind();
-  const status = !chosen ? '' : done ? 'Sync is done.' : late ? 'Sync will catch up later. You can go on.' : 'The first sync is running.';
+  const status = !chosen ? '' : done ? 'Sync is done.' : state === 'erased' ? 'This device still holds what was erased. You decide next what happens to it.' : late ? 'Sync will catch up later. You can go on.' : 'The first sync is running.';
   return (
     <Step
       id="linked"
@@ -144,7 +144,7 @@ function Linked({ onOpen }: { onOpen: () => void }) {
       at={PROGRESS.linked}
       art={<Constellation show={done ? 'linked' : 'pair'} device={device === 'pc' ? 'phone' : device} />}
       title="This device is linked"
-      lead="Sync copies your notes, tasks and logs to your private server and your other devices. People stay on each device."
+      lead="Sync copies your notes, tasks and logs to your private server and your other devices, with what is already on this one. People stay on each device."
       next={chosen ? 'Open Memoria' : 'Turn on sync'}
       onNext={() => (chosen ? onOpen() : setSync(true))}
       asides={chosen ? [] : [{ label: 'Not now', onClick: onOpen }]}

@@ -1070,7 +1070,7 @@ export interface LocalSync {
 }
 
 /** `paused`: the names of what is too large to send, empty for one without a name. */
-export type RoundResult = { ok: true; waiting: number; lost: number; paused?: string[]; held?: HeldBack[] } | { ok: false; reason: 'newer' | 'full' | 'big' | 'damaged' | 'later' | 'volatile' };
+export type RoundResult = { ok: true; waiting: number; lost: number; paused?: string[]; held?: HeldBack[] } | { ok: false; reason: 'newer' | 'erased' | 'full' | 'big' | 'damaged' | 'later' | 'volatile' };
 
 const TURNS = 10;
 const PART_ROWS = 300;

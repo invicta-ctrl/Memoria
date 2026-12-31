@@ -20,6 +20,8 @@ const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as 
 const Home = lazy(() => import('./shell/Home'));
 const Me = lazy(() => import('./me/Me'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
+// It stands outside the screens' own error boundary, so a file that cannot be loaded must not take the app with it.
+const Erased = lazy(() => import('./shell/Erased').catch(() => ({ default: () => null })));
 const loadAdd = () => import('./shell/AddSheet');
 const AddSheet = lazy(loadAdd);
 const SearchSheet = lazy(() => import('./shell/SearchSheet'));
@@ -51,6 +53,7 @@ function Banners({ onCapture }: { onCapture: () => void }) {
     <>
       {DesktopHost && <Suspense fallback={null}><DesktopHost onCapture={onCapture} /></Suspense>}
       {message && <div className="banner banner-warning" role="alert"><p>{message}</p>{failed && <Button onClick={() => window.location.reload()}>Reload</Button>}{status.state === 'recovered' && <Button onClick={() => void saveKept().catch(() => undefined)}>Save the copy</Button>}</div>}
+      <Suspense fallback={null}><Erased /></Suspense>
       {update && <div className="banner" role="status"><p>A new version is ready.</p><Button variant="primary" onClick={applyUpdate}>Update</Button></div>}
       {signedOut && (
         <div className="banner" role="status">

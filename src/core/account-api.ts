@@ -17,8 +17,10 @@ export interface AccountState {
   username: string | null;
   /** Only told to someone signed in: the verified address. */
   email: string | null;
-  /** A PC has signed in and synced once. The phone's first setup waits for it. */
+  /** A PC has signed in and synced once. Nothing waits for it. */
   pcReady: boolean;
+  /** Memoria was erased: only the claim shown then can make the next account. */
+  claimNeeded?: boolean;
   /** Whether this server can send codes at all. Without it, a passphrase and a recovery code do. */
   emailOn: boolean;
 }
@@ -68,6 +70,17 @@ export const LIMITS = {
 } as const;
 /** The only code of mock mode, which works on this machine alone and never where a Resend key is set. */
 export const MOCK_CODE = '424242';
+
+/** A signed-in device, as Core lists it. */
+export interface DeviceHeld {
+  id: string;
+  name: string;
+  kind: string;
+  /** When it signed in, or 0 where that was not kept. */
+  at: number;
+  /** The one that asks. */
+  current: boolean;
+}
 
 /** A paired hub, as Core lists it. */
 export interface HubInfo {

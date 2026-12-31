@@ -8,6 +8,29 @@ import { defineConfig, type Plugin } from 'vite';
 // Anything larger (the 3D libraries) is cached the first time it is used instead of on install.
 const PRECACHE_LIMIT = 200 * 1024;
 
+/** The screen that scans a link code, with its decoder. */
+const SCAN = /^assets\/Scan-[^/]+\.js$/;
+
+/**
+ * Names that screen's file in the sign-in page, which does not load it: the Worker serves someone who is not signed in
+ * only the files that page names.
+ */
+function scanFile(): Plugin {
+  return {
+    name: 'memoria-scan-file',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle, path }) {
+        if (!path.endsWith('signin.html')) return html;
+        const files = Object.keys(bundle ?? {}).filter((name) => SCAN.test(name));
+        if (files.length !== 1) throw new Error('The scan screen is not one file of its own');
+        return [{ tag: 'meta', attrs: { name: 'later', content: `/${files[0]}` }, injectTo: 'head' }];
+      },
+    },
+  };
+}
+
 /** Builds src/sw.ts as one classic script at /sw.js with this build's file list and version baked in. */
 function serviceWorker(): Plugin {
   return {
@@ -38,7 +61,8 @@ function serviceWorker(): Plugin {
         if (name === 'sw.js' || name.endsWith('.map')) continue;
         const source = output.type === 'chunk' ? output.code : output.source;
         fingerprint.update(name).update(source);
-        if (!name.endsWith('.html') && (initial.has(name) || Buffer.byteLength(source) <= PRECACHE_LIMIT)) files.add(`/${name}`);
+        // A signed-in device never scans a link code, so the decoder is not saved for it.
+        if (!name.endsWith('.html') && !SCAN.test(name) && (initial.has(name) || Buffer.byteLength(source) <= PRECACHE_LIMIT)) files.add(`/${name}`);
       }
       // Vite copies public/ unchanged and outside the bundle, so its contents are fingerprinted here.
       const publicFiles = readdirSync('public', { recursive: true, withFileTypes: true })
@@ -64,7 +88,7 @@ const desktopVersion = process.env.TAURI_ENV_PLATFORM ? (JSON.parse(readFileSync
 
 export default defineConfig({
   define: { 'import.meta.env.DESKTOP_VERSION': JSON.stringify(desktopVersion) },
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), serviceWorker(), scanFile()],
   resolve: { alias: { 'three/webgpu': resolve('src/regions/network/no-webgpu.ts') } },
   // The sign-in page is a page of its own: the Worker serves it, and the files it names, to someone not signed in.
   build: { rollupOptions: { input: ['index.html', 'signin.html'] } },

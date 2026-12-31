@@ -96,4 +96,5 @@ export interface SyncRequest {
 export type SyncAnswer =
   | { state: 'newer' }
   | { state: 'full' }
+  | { state: 'erased' }
   | { state: 'ok'; epoch: string; head: number; version: number; applied: boolean; fresh: boolean; seen: number; rows: (WireRow & { at: number })[]; cursor: number; more: boolean; refused?: number; refusedRows?: [string, number][]; places?: Record<string, [number, number] | null> };

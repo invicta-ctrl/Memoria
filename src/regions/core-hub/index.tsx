@@ -7,6 +7,8 @@ import type { ThemePreference } from '../../core/types';
 import { AccountPanel } from '../../setup/AccountPanel';
 import { AppControls } from './AppControls';
 import { Copies } from './Copies';
+import { Devices } from './Devices';
+import { Erase } from './Erase';
 import { Hubs } from './Hubs';
 import { Status } from './Status';
 import { Sync } from './Sync';
@@ -65,12 +67,14 @@ export default function CoreSheet({ open, onOpenChange }: CoreSheetProps) {
         </GroupedList>
       </section>
       <AccountPanel />
+      <Devices />
       <Sync />
       <Hubs />
       <Copies />
       <AppControls />
       {/* What can be acted on comes first; these lists are only to read. */}
       {data && <Status data={data} />}
+      <Erase />
     </Sheet>
   );
 }
