@@ -60,7 +60,7 @@ Answer, status 200:
 - `fresh: true`: this is another copy than the one you had. Throw your rows away, keep your unsent ones, and use this answer's rows (it starts from 0).
 - `applied`: your push was taken; `head` includes it. `rows` is then empty.
 - `seen`: the highest `seq` the server ever took from your `device`.
-- `refused` (only when above 0): that many pushed rows were left out and the rest was taken: rows that may not leave the PC, removals of notes (section 3), and rows at a place whose record the server cannot read. `refusedRows` names every one of them as `[[c, p], …]`. They count as seen: take them out of your outbox, show them to the person, and do not send them again unchanged. If `refused` is ever larger than the number of names, keep the whole push as unsent and say so.
+- `refused` (only when above 0): that many pushed rows were left out and the rest was taken: rows that may not leave the PC, removals of notes that are not the hub's own (section 3), and rows at a place whose record the server cannot read. `refusedRows` names every one of them as `[[c, p], …]`. They count as seen: take them out of your outbox, show them to the person, and do not send them again unchanged. If `refused` is ever larger than the number of names, keep the whole push as unsent and say so.
 - `places`: the smallest and largest `p` in use in each list a hub writes, `null` for an empty one, **counting rows you cannot see**. Use it to pick a free place.
 - `{"state": "newer"}`: the copy was written by a newer app. Stop and ask for an update.
 - `{"state": "full"}`: the day's write limit. Keep your changes, try again after midnight UTC.
@@ -82,7 +82,7 @@ A row is `{"c": list, "p": position, "v": JSON string or null, "at": ms}`. **The
 - **A new record** gets a `p` nobody holds: take it from `places` of your last answer, one less than the smallest for `notes` and `topics` (newest first), one more than the largest for `noteLinks` (0 for an empty list, and count your own unsent rows too). Pick it once and keep it through every retry; if a push comes back `applied: false`, pick again after pulling.
 - **An edit** goes to the same `p`, with the same `id`, and every listed field you were given. **What you were not given you cannot lose:** the server keeps every other field of the stored record. A listed field you leave out is removed.
 - **A note's blocks are only added.** Every block it has must still be there, unchanged in every field (`by` included: an AI's words never become the person's). The server refuses the push otherwise.
-- **A removal** is `v: null` at its `p`, for topics, links and heartbeats. **A hub removes no note:** such a row is left out and counted in `refused`. Delete notes on a phone or in Memoria.
+- **A removal** is `v: null` at its `p`, for topics, links and heartbeats. **A hub removes no note but its own:** one whose id starts with `cortex-` and whose every block id starts with `eng_`, so nobody has written in it since. A removal of any other is left out and counted in `refused`; delete those on a phone or in Memoria.
 - "Not related" is not a removal: write the link with `state: "dismissed"`.
 - `at` (optional): when the person made the change, in milliseconds.
 
