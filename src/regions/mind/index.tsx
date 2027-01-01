@@ -17,6 +17,7 @@ import { AllNodes, Days, OpenLoops, Treemap } from './Lenses';
 import { isBrain, lensOf } from './logic';
 import { MindGraph } from './MindGraph';
 import { NodeRow } from './NodeRow';
+import { AllOnPc, PcBrain } from './Pc';
 import './mind.css';
 
 export default function MindRegion({ path }: RegionProps) {
@@ -45,8 +46,9 @@ export default function MindRegion({ path }: RegionProps) {
   const count = data && memoryNodes(data.mind).length;
   const header = <ScreenHeader title="Mind" say={data && !mindIsEmpty(data) && <span className="mind-total num">{count} {count === 1 ? 'node' : 'nodes'}, {data.mind.edges.length} {data.mind.edges.length === 1 ? 'link' : 'links'}</span>} />;
   if (!data) return <div className="screen" data-area="mind">{header}<p className="loading">Loading your nodes.</p></div>;
+  if (path[0] === 'all') return <div className="screen" data-area="mind"><ScreenHeader title="Mind" /><PcBrain path={path.slice(1)} /></div>;
   // Nothing saved and nothing open: no empty map, lists or zeros.
-  if (mindIsEmpty(data) && !openLoops(data, today).length) return <div className="screen" data-area="mind">{header}<EmptyMind /></div>;
+  if (mindIsEmpty(data) && !openLoops(data, today).length) return <div className="screen" data-area="mind">{header}<AllOnPc /><EmptyMind /></div>;
 
   const { mind } = data;
   const searching = query.trim() !== '';
@@ -82,6 +84,7 @@ export default function MindRegion({ path }: RegionProps) {
           )}
         </div>
       )}
+      {!searching && <AllOnPc />}
       <SegmentedTabs
         label="Lens"
         value={lensOf(path)}

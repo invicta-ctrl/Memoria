@@ -1,0 +1,55 @@
+// A PC that Memoria's tests can hold: it pairs, sends a made-up map and answers the questions put to it over its own
+// line, as Astral Brain does (docs/sync/hub.md, sections 7 and 8).
+import type { Page } from '@playwright/test';
+
+const day = (n: number) => `2026-12-${String((n % 28) + 1).padStart(2, '0')}`;
+const AREAS = ['Orchard', 'Boat shed', 'Night school'];
+
+/** `each` topics in each of three made-up areas, and the links between them. */
+export function madeUpMap(each = 8) {
+  const topics = AREAS.flatMap((area, a) => [
+    { id: `area:${area}`, name: area, kind: 'area', notes: 40 + a, last: day(a) },
+    ...Array.from({ length: each }, (_, i) => ({ id: `${i < 3 ? 'project' : 'subject'}:${area}/${i}`, name: `${area} ${i < 3 ? 'plan' : 'topic'} ${i + 1}`, kind: i < 3 ? 'project' : 'subject', in: `area:${area}`, notes: i + 1, last: day(i) })),
+  ]);
+  const inner = topics.filter((t) => t.kind !== 'area');
+  const links = inner.flatMap((t, i) => [[t.id, inner[(i + 1) % inner.length]!.id, 2], ...(i % 3 ? [] : [[t.id, inner[(i * 7 + 5) % inner.length]!.id, 1]])]).filter(([a, b]) => a !== b);
+  return { topics, links };
+}
+
+const note = (n: number) => ({ engram_id: `eng_${String(n).padStart(26, '0')}`, title: `Made-up note ${n}`, snippet: 'The first made-up words.', created_at: '2026-12-20T08:00:00.000Z', author_role: n % 2 ? 'self' : 'ai', space_name: 'Orchard', subproject: 'Orchard plan 1', private: n === 3 });
+export const WORDS = 'These made-up words are only on the PC.';
+
+/** What the PC says to a question. */
+export function madeUpAnswer(ask: { do: string; from?: number }): string {
+  if (ask.do === 'notes') return `ok\n${JSON.stringify({ notes: Array.from({ length: Math.min(50, 60 - (ask.from ?? 0)) }, (_, i) => note(i + 1 + (ask.from ?? 0))), total: 60 })}`;
+  if (ask.do === 'search') return `ok\n${JSON.stringify({ hits: [note(7)] })}`;
+  return `ok\n${JSON.stringify({ ...note(1), text: WORDS, links: [note(2)] })}`;
+}
+
+/** Node's own WebSocket takes headers and sends no Origin. */
+const Socket = WebSocket as unknown as new (url: string, options: { headers: Record<string, string> }) => WebSocket;
+
+export async function pair(page: Page, url: string) {
+  const { code } = await page.evaluate(async () => (await fetch('/api/hubs', { method: 'POST' })).json() as Promise<{ code: string }>);
+  const { token, id } = (await (await fetch(`${url}/api/session`, { method: 'POST', headers: { 'X-Memoria-Client': 'hub', 'Content-Type': 'application/json' }, body: JSON.stringify({ pair: code, name: 'Made-up Brain' }) })).json()) as { token: string; id: string };
+  const headers = { Authorization: `Bearer ${token}`, 'X-Memoria-Client': 'hub' };
+  const asked: { do: string }[] = [];
+  return {
+    id,
+    headers,
+    asked,
+    sendMap: (map: object) => fetch(`${url}/api/map`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(map) }),
+    /** The PC comes on. Resolves with its line, or null where Memoria refuses it. */
+    on: (answer = madeUpAnswer) => new Promise<WebSocket | null>((resolve) => {
+      const line = new Socket(`${url.replace('http', 'ws')}/api/hub/live`, { headers });
+      line.onopen = () => resolve(line);
+      line.onerror = () => resolve(null);
+      line.onmessage = ({ data }) => {
+        if (data === 'pong') return;
+        const { n, ask } = JSON.parse(String(data)) as { n: string; ask: { do: string } };
+        asked.push(ask);
+        line.send(`${n} ${answer(ask)}`);
+      };
+    }),
+  };
+}

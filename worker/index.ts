@@ -9,6 +9,7 @@ import { codeHash, Codes, newCode } from './codes';
 import { changedMail, codeMail, codesOffMail, deviceMail, erasedMail, mailMode, sendMail, type EmailEnv } from './email';
 import { handleDesktopRequest } from './desktop';
 import { hubIdOf } from './hub-id';
+import { PcMaps, Reach, serveMap } from './pc';
 import { addressOf, Owner, PAIR_MINUTES, SESSION_DAYS, type Claims, type NewKey, type Outcome } from './owner';
 import { DEVICE, serveExchange, SESSION_HEADER, Shared, type Sql } from './sync';
 import { serveTelemetry, watch } from './telemetry';
@@ -33,6 +34,8 @@ interface Env extends EmailEnv {
   MEMORIA_ALERT_EMAIL?: string;
 }
 
+/** Marks the line a PC holds open, beside the hash of its token. A device's line has its session alone. */
+const PC_LINE = 'pc-line';
 const SESSION = '__Host-memoria';
 /** Not a secret: this browser has signed in before, so it runs a release that knows about signing in. */
 const KNOWN = '__Host-memoria-known';
@@ -55,6 +58,13 @@ export class OwnerObject extends DurableObject<Env> {
   private readonly shared: Shared;
   /** What stays on the PC, as light cards. */
   private readonly cards: Cards;
+  /** The light map of what is on the PC. */
+  private readonly maps: PcMaps;
+  /** The PC itself, while it is on. */
+  private readonly pc = new Reach<WebSocket>(
+    () => this.ctx.getWebSockets(PC_LINE).filter((line) => line.readyState === WebSocket.OPEN && this.ctx.getTags(line).some((tag) => tag !== PC_LINE && this.owner.isHub(tag))),
+    (line) => this.ctx.getWebSocketAutoResponseTimestamp(line)?.getTime() ?? null,
+  );
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -64,6 +74,7 @@ export class OwnerObject extends DurableObject<Env> {
     };
     this.shared = new Shared(sql);
     this.cards = new Cards(sql, this.shared);
+    this.maps = new PcMaps(sql, this.shared);
     // Answered without waking the object, so that a phone can tell a dead connection from a quiet one.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -73,6 +84,9 @@ export class OwnerObject extends DurableObject<Env> {
     const path = new URL(request.url).pathname;
     if (path === '/api/sync') return serveExchange(request, { scopeOf: (session) => this.owner.scopeOf(session), shared: this.shared, taken: (head, device) => this.tell(head, device) });
     if (path === '/api/cards') return serveCards(request, { scopeOf: (session) => this.owner.scopeOf(session), cards: this.cards });
+    if (path === '/api/map') return serveMap(request, { scopeOf: (session) => this.owner.scopeOf(session), maps: this.maps });
+    if (path === '/api/hub/live') return this.pcLine(request);
+    if (path === '/api/pc') return this.askPc(request);
     if (path === '/api/sync/live') return this.live(request);
     return transcribe(request, this.env.AI as Parameters<typeof transcribe>[1], this.allowance);
   }
@@ -90,11 +104,34 @@ export class OwnerObject extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Nothing is expected from a device, so what one says is dropped. */
-  override webSocketMessage() {}
+  /** The line of a PC that lets the phone in. One each: an older one of the same PC is a connection that was lost. */
+  private pcLine(request: Request): Response {
+    const hub = request.headers.get(SESSION_HEADER) ?? '';
+    if (!this.owner.isHub(hub)) return refuse(401, 'Not paired.');
+    this.hangUp(hub);
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server, [PC_LINE, hub]);
+    this.pc.opened(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Is the PC on, or a question to it, for a device that is signed in now. */
+  private async askPc(request: Request): Promise<Response> {
+    const ask = request.method === 'GET' ? null : await body(request);
+    if (!this.owner.isSignedIn(request.headers.get(SESSION_HEADER) ?? '')) return refuse(401, 'Sign in first.');
+    return request.method === 'GET' ? json({ on: this.pc.on }) : this.pc.ask(ask);
+  }
+
+  private isPc(socket: WebSocket) { return this.ctx.getTags(socket).includes(PC_LINE); }
+  /** The PC answers. Nothing is expected from a device, so what one says is dropped. */
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) { if (this.isPc(socket)) this.pc.said(socket, message); }
+  override webSocketClose(socket: WebSocket) { if (this.isPc(socket)) this.pc.gone(socket); }
+  override webSocketError(socket: WebSocket) { if (this.isPc(socket)) this.pc.gone(socket); }
+  /** The lines of the owner's devices, without the PC's. */
+  private get deviceLines() { return this.ctx.getWebSockets().filter((socket) => !this.isPc(socket)); }
 
   private tell(head: number, sender: string) {
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.deviceLines) {
       try {
         // A session can also end by running out, or by being pushed out by newer ones.
         if (!this.ctx.getTags(socket).every((session) => this.owner.isSignedIn(session))) socket.close(4001, 'Signed out');
@@ -142,6 +179,7 @@ export class OwnerObject extends DurableObject<Env> {
   removeHub(session: string, id: string) {
     if (!this.owner.isSignedIn(session)) return false;
     this.owner.removeHub(id);
+    for (const line of this.ctx.getWebSockets(PC_LINE)) if (!this.ctx.getTags(line).some((tag) => tag !== PC_LINE && this.owner.isHub(tag))) line.close(4001, 'Removed');
     return true;
   }
   /** The PC app's heartbeat, for a session that still holds. */
@@ -178,6 +216,7 @@ export class OwnerObject extends DurableObject<Env> {
       this.owner.erase(claimHash);
       this.shared.erase(erased);
       this.cards.erase();
+      this.maps.erase();
     });
     this.hangUp();
     return { ok: true, email };
@@ -193,7 +232,7 @@ export class OwnerObject extends DurableObject<Env> {
   removeDevice(session: string, id: string) {
     if (!this.owner.isSignedIn(session)) return false;
     this.owner.removeDevice(id);
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.deviceLines) {
       if (!this.ctx.getTags(socket).every((held) => this.owner.isSignedIn(held))) socket.close(4001, 'Signed out');
     }
     return true;
@@ -579,7 +618,13 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
   }
 
   // Before the lock below, which only a session passes: the object decides what this token may sync, if anything.
-  if ((route === 'POST /api/sync' || route === 'POST /api/cards' || route === 'GET /api/cards') && session) return owner.fetch(withSession(request, session));
+  if ((route === 'POST /api/sync' || route === 'POST /api/cards' || route === 'GET /api/cards' || route === 'POST /api/map' || route === 'GET /api/map') && session) return owner.fetch(withSession(request, session));
+  // The PC opens this one itself. Only a paired hub passes, and no browser can send what makes a request a hub's.
+  if (route === 'GET /api/hub/live') {
+    if (!hub || !session) return refuse(403, 'That request did not come from a hub.');
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'This address is for a live connection.');
+    return owner.fetch(withSession(request, session));
+  }
 
   if (!session || !(await owner.isSignedIn(session))) return refuse(401, 'Sign in first.');
 
@@ -662,6 +707,8 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, path: stri
     if (!outcome.ok) return outcome.reason === 'signed-out' ? refuse(401, 'Sign in first.') : problem(outcome, 'That passphrase is not right.');
     return json({ recovery });
   }
+  // A question is a POST, so that the Origin rule above holds for it and no address holds what was asked.
+  if (route === 'GET /api/pc' || route === 'POST /api/pc') return owner.fetch(withSession(request, session));
   if (route === 'POST /api/transcribe') return owner.fetch(request);
   if (route === 'GET /api/sync/live') {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'This address is for a live connection.');
