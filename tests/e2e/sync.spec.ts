@@ -767,7 +767,8 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   expect((await fetch(`${url}/api/pc`, { headers: pc.headers })).status).toBe(401);
   expect((await phone.page.evaluate(async () => (await fetch('/api/map', { method: 'POST', body: '{"topics":[],"links":[]}' })).status))).toBe(403);
   expect(await phone.page.evaluate(() => new Promise((resolve) => { const line = new WebSocket('/api/hub/live'); line.onopen = () => resolve('open'); line.onerror = () => resolve('refused'); }))).toBe('refused');
-  expect(pc.asked).toHaveLength(before);
+  // Mind is still open and may ask its own live question; none of the refused ones came through.
+  expect(pc.asked.slice(before).filter((one) => (one as { do?: string }).do !== 'active')).toEqual([]);
 
   // Off in the middle, and off for good once it is removed.
   line.close();
