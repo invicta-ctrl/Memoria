@@ -1,7 +1,7 @@
 // The PC's live status, kept as three small files in R2: the last snapshot, the outages the server saw, and which
 // alert emails went out. A push and the timer can run at once, so every write is conditional on what was read.
 // Nothing here is logged.
-import { PC_STALE_MS, type AstralTelemetrySnapshot, type Incident, type ServiceName, type TelemetryView } from '../src/core/telemetry-types';
+import { PC_STALE_MS, quietAfter, type AstralTelemetrySnapshot, type Incident, type ServiceName, type TelemetryView } from '../src/core/telemetry-types';
 import type { R2BucketLike } from './desktop';
 import { outageMail, recoveryMail, sendMail, type EmailEnv } from './email';
 
@@ -17,7 +17,8 @@ const TRIES = 3;
 const NAMES: Record<ServiceName, string> = { pc: 'PC', bridge: 'PC Bridge', router: 'Skill Router', cortex: 'Memory Ledger', ingest: 'Session Sync' };
 const WATCHED = ['bridge', 'router', 'cortex', 'ingest'] as const;
 
-interface Saved { received_at: string; snapshot: AstralTelemetrySnapshot }
+/** `every_s`: how often this PC says it reports. */
+interface Saved { received_at: string; snapshot: AstralTelemetrySnapshot; every_s?: number }
 
 async function read<T>(bucket: R2BucketLike, key: string): Promise<{ value: T | null; etag?: string }> {
   const object = await bucket.get(key);
@@ -82,13 +83,13 @@ export async function reconcile(bucket: R2BucketLike, now: number, quietSince?: 
 }
 
 /** Saves a push. The server's clock alone says when it came. */
-export async function record(bucket: R2BucketLike, snapshot: AstralTelemetrySnapshot, now: number): Promise<{ received_at: string; state_changed: boolean }> {
+export async function record(bucket: R2BucketLike, snapshot: AstralTelemetrySnapshot, now: number, every_s?: number): Promise<{ received_at: string; state_changed: boolean }> {
   const received_at = new Date(now).toISOString();
   let previous: Saved | null = null;
   await update<Saved>(bucket, SNAPSHOT, (old) => {
     previous = old;
     // A push that arrived later is already saved.
-    return old && Date.parse(old.received_at) > now ? null : { received_at, snapshot };
+    return old && Date.parse(old.received_at) > now ? null : { received_at, snapshot, ...(every_s === undefined ? {} : { every_s }) };
   });
   const before = previous as Saved | null;
   const quietSince = before && now - Date.parse(before.received_at) > PC_STALE_MS ? before.received_at : undefined;
@@ -98,13 +99,17 @@ export async function record(bucket: R2BucketLike, snapshot: AstralTelemetrySnap
   return { received_at, state_changed };
 }
 
-/** What the owner sees. Whether the PC is on is judged here, by the server's clock. Writes nothing. */
+/**
+ * What the owner sees. Whether the PC is on is judged here, by the server's clock, and sooner than in the outage log
+ * and the emails: those keep to 3 minutes, so that a short gap in the connection fills neither. Writes nothing.
+ */
 export async function view(bucket: R2BucketLike, now: number): Promise<TelemetryView> {
   const [{ value: saved }, { value: log }] = await Promise.all([read<Saved>(bucket, SNAPSHOT), read<Incident[]>(bucket, INCIDENTS)]);
-  if (!saved) return { reported: false, received_at: null, age_ms: null, pc_online: false, overall: null, snapshot: null, incidents: [] };
+  if (!saved) return { reported: false, received_at: null, age_ms: null, quiet_after_ms: PC_STALE_MS, pc_online: false, overall: null, snapshot: null, incidents: [] };
   const { received_at, snapshot } = saved;
   const age_ms = Math.max(0, now - Date.parse(received_at));
-  const pc_online = age_ms <= PC_STALE_MS;
+  const quiet_after_ms = quietAfter(saved.every_s);
+  const pc_online = age_ms <= quiet_after_ms;
   const seen = log ?? [];
   // What the PC itself noted, unless the server has the same outage already.
   const own = snapshot.incidents.filter((theirs) => !seen.some((ours) => ours.service === theirs.service
@@ -118,6 +123,7 @@ export async function view(bucket: R2BucketLike, now: number): Promise<Telemetry
     reported: true,
     received_at,
     age_ms,
+    quiet_after_ms,
     pc_online,
     overall: pc_online ? snapshot.overall : 'outage',
     snapshot: pc_online ? snapshot : { ...snapshot, overall: 'outage', services: { ...services, bridge: { ...services.bridge, status: 'down' }, router: { ...services.router, status: 'down' } } },

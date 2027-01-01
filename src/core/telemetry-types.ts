@@ -5,8 +5,18 @@
 export const SCHEMA_VERSION = '1.0.0';
 /** Of the body as sent, in bytes. */
 export const MAX_SNAPSHOT_BYTES = 16 * 1024;
-/** A PC that has been quiet for longer counts as off. */
+/** A PC that has been quiet for longer counts as off, unless it says that it reports more often. */
 export const PC_STALE_MS = 3 * 60_000;
+/** In `X-Telemetry-Every`, a PC may say how many seconds lie between its reports. */
+export const EVERY_HEADER = 'X-Telemetry-Every';
+/** How long a PC may be quiet: three reports missed, and never under a minute or over the 3 minutes. */
+export const quietAfter = (every_s: number | undefined): number =>
+  (every_s === undefined ? PC_STALE_MS : Math.min(PC_STALE_MS, Math.max(60_000, every_s * 3000)));
+/** The header as a whole number of seconds from 5 to 60; anything else counts as not said. */
+export const readEvery = (header: string | null): number | undefined => {
+  const every = header && /^\d{1,2}$/.test(header) ? Number(header) : 0;
+  return every >= 5 && every <= 60 ? every : undefined;
+};
 
 const STATUSES = ['up', 'degraded', 'down'] as const;
 const OVERALL = ['healthy', 'degraded', 'outage'] as const;
@@ -73,6 +83,8 @@ export interface TelemetryView {
   /** By the server's clock. */
   received_at: string | null;
   age_ms: number | null;
+  /** How old `received_at` may get before the PC counts as off. A device keeps to it too, for an answer it still holds. */
+  quiet_after_ms: number;
   pc_online: boolean;
   overall: Overall | null;
   snapshot: AstralTelemetrySnapshot | null;
