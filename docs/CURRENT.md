@@ -31,7 +31,7 @@
   - `Board` has no hover look of its own (Home adds one to its area boards).
   - Two tabs editing the same workout: the later save wins.
   - The moving body has two motions, turning and running. The shape sliders on Progress still move the older 3D body.
-  - Network cannot add or edit a person. A ring with more than about a dozen people would crowd, and names in the 3D view are small at 320 px. Its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
+  - A ring with more than about a dozen people would crowd, and names in the 3D view are small at 320 px. Its 1.1 MB chunk imports a WebGPU build of three that the app does not use.
   - Mind node titles can be cut mid-word (a 60-character limit in `src/core`).
   - Mind forgets the chosen quality and shape on reload. Its graph forgets hidden pillars and zoom when you leave the view, keeps its nodes' places only while the app is open, and keeps the shape it settled to when the window turns. Small Treemap pillars are drawn larger than their share, as the screen says.
   - A recorded cylinder strength can be changed but not cleared. Body has no screen for editing the exercise list. Unsaved run fields are lost on a tab switch. Reading run screenshots waits for a server. Moving a workout to all new weekdays starts its weeks in a row again. The default rest has no control on a screen; each workout has its own. A workout's time is an estimate from fixed assumptions. When the device's storage is full, a finished session counts as saved while it is held only in memory, with the storage warning on screen. The end of a rest vibrates where the browser can, which an iPhone cannot, and makes no sound.

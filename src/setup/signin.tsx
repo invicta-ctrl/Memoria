@@ -111,6 +111,7 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   const taken = async () => {
     await refresh();
     setFlow('signin');
+    setNoEmail(false);
     setPassphrase('');
     go('identify', 'This Memoria already has an account. Sign in to it.');
   };
@@ -278,8 +279,15 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
   }
 
   if (screen === 'claim') {
+    // Typed again after it was refused, it goes on the way that was chosen: with an email, or without one.
+    const next = () => {
+      if (!claim.trim()) return setError('Type the claim code.');
+      setFlow('create');
+      setPassphrase('');
+      go('identify');
+    };
     return (
-      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. It is not the code a PC shows to link a phone." next="Continue" error={error} onNext={() => (claim.trim() ? start('create') : setError('Type the claim code.'))} onBack={() => go('welcome')}>
+      <Step id="claim" at={PROGRESS.welcome} title="Type the claim code" lead="You were given it when this Memoria was erased. It is not the code a PC shows to link a phone." next="Continue" error={error} onNext={next} onBack={() => go('welcome')}>
         <TextField label="Claim code" name="claim" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={claim} onChange={(e) => setClaim(e.target.value)} />
       </Step>
     );
@@ -314,7 +322,8 @@ function Journey({ first, look }: { first: AccountState; look: () => Promise<Ans
         busy={busy}
         error={error}
         onNext={next}
-        onBack={() => (noEmail ? swap() : go('welcome'))}
+        // Back to the claim, so that a wrong one can be typed again, also after too many tries.
+        onBack={() => (noEmail ? swap() : go(creating && account.claimNeeded ? 'claim' : 'welcome'))}
         asides={asksEmail && account.claimNeeded ? [{ label: 'Go on without email', outlined: true, onClick: swap }] : []}
       >
         {asksEmail

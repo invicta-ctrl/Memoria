@@ -260,6 +260,20 @@ describe('a hub’s edit', () => {
     expect((await hub.push('hub', [{ c: 'notes', p: 1, v: null }])).body).toMatchObject({ applied: true, refused: 1 });
   });
 
+  it('may take away again a note it sent, and only while nobody has written in it', async () => {
+    const hub = server();
+    const sent = (id: string, ...blocks: string[]) => ({ ...stored, id, blocks: blocks.map((b) => block(b, 'made-up words')) });
+    await hub.push('phone', [
+      row('notes', 1, sent('cortex-1', 'eng_1', 'eng_2')),
+      row('notes', 2, sent('cortex-2', 'eng_1', 'b1')),
+      row('notes', 3, sent('note-3', 'eng_1')),
+      row('notes', 4, sent('cortex-4')),
+    ]);
+    const { body } = await hub.push('hub', [1, 2, 3, 4].map((p) => ({ c: 'notes', p, v: null })));
+    expect(body).toMatchObject({ applied: true, refused: 3, refusedRows: [['notes', 2], ['notes', 3], ['notes', 4]] });
+    expect((await hub.read('phone')).filter((r) => r.c === 'notes' && r.v !== null).map((r) => r.p)).toEqual([2, 3, 4]);
+  });
+
   it('is told the smallest and largest place of each list, the rows it cannot see counted', async () => {
     const hub = server();
     await hub.push('phone', [note, topic, link(4, 'topic:topic-slabs'), link(9, 'project:POCKET-project')]);
