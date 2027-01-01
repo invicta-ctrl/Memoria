@@ -181,7 +181,7 @@ The same card again writes nothing, so a lost answer is repeated as it was. `ref
 
 At most 500 a page, oldest change first. Another `epoch` than yours: drop your cards and start from 0.
 
-**In Memoria:** read-only, kept in a store of its own on the device, fetched and opened only when Notes, search or the map needs it; drawn in the map from that store; shown with "Full text on your PC". A note or topic lists the cards whose `links` name it. The app has no way yet to link a note to a card by hand.
+**In Memoria:** read-only, kept in a store of its own on the device, fetched only when a screen needs it, and shown as one of the notes: in Notes, Mind and search, with one line that its full text opens when the PC is back. Its whole text is read over the line of section 8 while the PC is on, by the card's id. A note or topic lists the cards whose `links` name it. The app has no way yet to link a note to a card by hand.
 
 ## 7. The light map: every topic, without its notes
 
@@ -214,11 +214,12 @@ A signed-in device asks with `POST /api/pc`, one of four, all reading:
 |---|---|
 | `{"do": "notes", "topic": "<id, or empty for all>", "from": 0}` | `{"notes": […], "total": 60}`, 50 at a time, newest first |
 | `{"do": "search", "words": "…"}` | `{"hits": […]}` |
-| `{"do": "read", "id": "…"}` | the record |
+| `{"do": "read", "id": "…"}` | the record: by its own id, or by a card's, which stands for a record or for a whole saved chat |
 | `{"do": "active"}` | `{"projects": […], "recent": […]}`: what is worked on now, and what agents touched last, by name |
 
 Over the line that is `{"n": "<number>", "ask": {…}}`, and the hub answers in text: `<number> ok`, a new line and the answer's JSON (at most 2,000,000 characters), or `<number> no` with `gone` on the next line where the record is not there. Errors carry no more than that.
 
+- **One thing, shown once:** a record in any answer, and each of its links, may say in `memoria` what Memoria holds of it: `note:<id>` for a note written there, `card:<id>` for its light card. Where that note or card is on the device, the phone shows it in place of the record. A Cortex from before this says nothing, and then only a note whose id is `cortex-<record>` is known as the same.
 - **The hub decides for itself what it answers:** only these four questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
 - Memoria and the phone keep no question and no answer. Answers say `no-store`, the service worker leaves `/api/` alone and nothing is logged.
 - For the phone: 503 the PC is off, 504 it did not answer within 25 seconds, 502 it could not read that, 404 the note is gone, 429 more than 8 questions at once. `GET /api/pc` says `{"on": true}` or `false`.

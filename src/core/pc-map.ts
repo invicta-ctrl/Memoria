@@ -80,11 +80,13 @@ export type Ask =
   | { do: 'active' };
 
 const RECORD = /^eng_[0-9A-HJKMNP-TV-Z]{26}$/;
+/** A light card stands for a record, or for a whole saved chat, and opens it. */
+const CARD = /^card-[0-9a-f]{24}$/;
 export function readAsk(value: unknown): Ask | null {
   const ask = (value ?? {}) as Record<string, unknown>;
   if (ask.do === 'notes') return typeof ask.topic === 'string' && (ask.topic === '' || ID.test(ask.topic)) && Number.isSafeInteger(ask.from) && (ask.from as number) >= 0 ? { do: 'notes', topic: ask.topic, from: ask.from as number } : null;
   if (ask.do === 'search') return typeof ask.words === 'string' && ask.words.trim() && ask.words.length <= 200 ? { do: 'search', words: ask.words } : null;
-  if (ask.do === 'read') return typeof ask.id === 'string' && RECORD.test(ask.id) ? { do: 'read', id: ask.id } : null;
+  if (ask.do === 'read') return typeof ask.id === 'string' && (RECORD.test(ask.id) || CARD.test(ask.id)) ? { do: 'read', id: ask.id } : null;
   if (ask.do === 'active') return { do: 'active' };
   return null;
 }
@@ -103,14 +105,16 @@ export function readActive(value: unknown): { projects: ActiveProject[]; recent:
 }
 
 /** One record in a list, as Cortex gives it. Everything it sends is text from outside. */
-export interface PcNote { id: string; title: string; space: string; project: string; by: 'me' | 'ai'; at: string; private: boolean; snippet: string; tags: string[] }
-export interface PcText extends PcNote { text: string; cut: boolean; links: { id: string; title: string }[] }
+export interface PcNote { id: string; /** What Memoria holds of it: `note:<id>` or `card:<id>`. */ memoria?: string; title: string; space: string; project: string; by: 'me' | 'ai'; at: string; private: boolean; snippet: string; tags: string[] }
+export interface PcText extends PcNote { text: string; cut: boolean; links: Pick<PcNote, 'id' | 'title' | 'memoria'>[] }
 
+const HELD = /^(?:note|card):[^\p{C}]{1,120}$/u;
 const words = (v: unknown, most = 300) => (typeof v === 'string' ? v.slice(0, most) : '');
 export function readNote(value: unknown): PcNote | null {
   const v = (value ?? {}) as Record<string, unknown>;
   if (typeof v.engram_id !== 'string' || !RECORD.test(v.engram_id)) return null;
   return {
+    ...(typeof v.memoria === 'string' && HELD.test(v.memoria) ? { memoria: v.memoria } : {}),
     id: v.engram_id, title: words(v.display_title) || words(v.title) || 'Untitled', space: words(v.space_name, 80), project: words(v.subproject, 80),
     by: v.author_role === 'self' ? 'me' : 'ai', at: words(v.created_at, 40), private: v.private === true, snippet: words(v.snippet, 400),
     // A tag with a colon is a program's own mark.
@@ -121,6 +125,6 @@ export function readText(value: unknown): PcText | null {
   const note = readNote(value);
   const v = (value ?? {}) as Record<string, unknown>;
   if (!note || typeof v.text !== 'string') return null;
-  const links = Array.isArray(v.links) ? v.links.map(readNote).filter((n) => n !== null).map(({ id, title }) => ({ id, title })) : [];
+  const links = Array.isArray(v.links) ? v.links.map(readNote).filter((n) => n !== null).map(({ id, title, memoria }) => ({ id, title, ...(memoria ? { memoria } : {}) })) : [];
   return { ...note, text: v.text, cut: v.text_cut === true, links };
 }

@@ -14,6 +14,7 @@ let held: Card[] | null = null;
 let reading: Promise<void> | null = null;
 let asked = 0;
 const listeners = new Set<() => void>();
+const NONE: Card[] = [];
 
 function step<T>(mode: IDBTransactionMode, work: (cards: IDBObjectStore, meta: IDBObjectStore) => () => T): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -94,8 +95,13 @@ export async function loadCards(now = Date.now()): Promise<void> {
   return reading;
 }
 
+export const heldCards = (): Card[] => held ?? NONE;
+export function onCards(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 /** Every card on this device, newest first. Empty until they are read, and where there are none. */
-const NONE: Card[] = [];
 export function useCards(): Card[] {
   useEffect(() => {
     void loadCards();
@@ -108,8 +114,5 @@ export function useCards(): Card[] {
       document.removeEventListener('visibilitychange', again);
     };
   }, []);
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, () => held ?? NONE);
+  return useSyncExternalStore(onCards, heldCards);
 }

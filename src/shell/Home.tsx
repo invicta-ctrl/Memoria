@@ -1,4 +1,5 @@
 // The dashboard: who you are, today's workout with its figure, three numbers, the one mission, what comes next, and one card per area. Every card goes straight to its place. Other actions are siblings of its link, never inside it.
+import { useTotals } from '../core/use-totals';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Board, Button, buttonVariants } from '../components';
 import { BarbellIcon, CheckIcon, CoreIcon, CrosshairIcon, FlagIcon, PlayIcon, RunIcon, SearchIcon, TimerIcon } from '../components/icons';
@@ -22,7 +23,7 @@ import './home.css';
 
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 const shortDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 /** The tag on the card and the bold half of the heading, for each kind of session. */
 const DAY_KINDS = { lift: ['Strength', 'Lift day'], run: ['Cardio', 'Run day'], bjj: ['Mat', 'Mat day'] } as const;
 
@@ -241,6 +242,9 @@ function Next({ data, today, later, hasHero }: { data: AppData; today: string; l
 function Areas({ data, today }: { data: AppData; today: string }) {
   const sleep = data.sleep.find((s) => s.date === today);
   const due = data.focus.tasks.filter((t) => t.status === 'active' && t.due).map((t) => t.due!).sort()[0];
+  const totals = useTotals(data);
+  const nodes = totals?.nodes ?? memoryNodes(data.mind).length;
+  const notes = totals?.notes ?? data.notes.length;
   const days = due ? daysBetween(today, due) : 0;
   const lines: [RegionId, ReactNode][] = [
     ['pulse', !sleep ? 'No sleep logged' : `${sleep.hours} h sleep${sleep.hours < LOW_SLEEP_HOURS ? ', go easy' : ''}`],
@@ -248,8 +252,8 @@ function Areas({ data, today }: { data: AppData; today: string }) {
     ['rhythm', data.rhythm.habits.length ? `${habitsDoneOn(data, today)} of ${count(plannedOn(data, today).length, 'habit')}` : 'No habits yet'],
     ['focus', !data.focus.projects.length ? 'No projects yet' : !due ? 'Nothing due' : days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${count(days, 'day')}`],
     ['network', data.people.length > 1 ? count(data.people.length - 1, 'person', 'people') : 'No one added yet'],
-    ['mind', mindIsEmpty(data) ? 'Nothing saved yet' : <><span className="area-big num">{memoryNodes(data.mind).length}</span> ideas and memories</>],
-    ['notes', data.notes.length ? count(data.notes.length, 'note') : 'No notes yet'],
+    ['mind', mindIsEmpty(data) && !totals?.nodes ? 'Nothing saved yet' : <><span className="area-big num">{nodes.toLocaleString('en-US')}</span> ideas and memories</>],
+    ['notes', notes ? count(notes, 'note') : 'No notes yet'],
   ];
   return (
     <section aria-labelledby="home-areas" className="home-areas">

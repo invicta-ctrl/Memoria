@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
+import { topicHref } from '../../core/one-mind';
+import { usePcMap } from '../../core/pc-store';
 import { href } from '../../core/router';
 import { byDate } from '../../core/topics';
 import type { Note, Person } from '../../core/types';
@@ -21,7 +23,7 @@ export function BrowseNav({ view, counts }: { view: BrowseView; counts: Record<B
     <nav className="notes-browse" aria-label="Browse notes">
       {VIEWS.map(([to, label]) => (
         <a key={to} href={to === 'all' ? href('notes') : href('notes', to)} aria-current={to === view ? 'page' : undefined}>
-          {label} <span className="num">{counts[to]}</span>
+          {label} <span className="num">{counts[to].toLocaleString('en-US')}</span>
         </a>
       ))}
     </nav>
@@ -38,12 +40,18 @@ function Things({ header, list }: { header: string; list: Browsed[] }) {
 }
 
 export function Topics({ topics, projects, tags }: { topics: Browsed[]; projects: Browsed[]; tags: Browsed[] }) {
+  const areas = (usePcMap()?.topics ?? []).filter((topic) => topic.kind === 'area');
   return (
     <>
       <PossibleTopics />
-      {topics.length ? <Things header="Topics" list={topics} /> : <EmptyState title="No topics yet" description="Write [[a name]] in a note to make one." action={write} />}
+      {topics.length ? <Things header="Topics" list={topics} /> : areas.length ? null : <EmptyState title="No topics yet" description="Write [[a name]] in a note to make one." action={write} />}
       <Things header="Projects" list={projects} />
       <Things header="Tags" list={tags} />
+      {areas.length > 0 && (
+        <GroupedList header="Areas">
+          {areas.map((area) => <GroupedRow key={area.id} href={topicHref(area.id)} title={area.name} trailing={<span className="num">{area.notes.toLocaleString('en-US')}</span>} />)}
+        </GroupedList>
+      )}
     </>
   );
 }

@@ -216,10 +216,10 @@ export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
   return groups;
 }
 
-/** Notes, thoughts, workouts and finished tasks by local day, newest first. For the Days lens. */
+/** Notes, light cards, thoughts, workouts and finished tasks by local day, newest first. For the Days lens. */
 export function mindByDay(mind: MindState): { day: DayKey; nodes: MindNode[] }[] {
   const days = new Map<DayKey, MindNode[]>();
-  const memories = mind.nodes.filter((n) => n.kind === 'note' || n.kind === 'thought' || n.kind === 'workout' || n.kind === 'task');
+  const memories = mind.nodes.filter((n) => n.kind === 'note' || n.kind === 'thought' || n.kind === 'workout' || n.kind === 'task' || n.kind === 'card');
   for (const node of memories.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const day = dayKey(new Date(node.createdAt));
     days.set(day, [...(days.get(day) ?? []), node]);

@@ -4,15 +4,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Button, GroupedList, Switch } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { navigate } from '../../core/router';
-import { memoryNodes, mindByPillar, PILLAR_LABELS, pillarToken } from '../../core/rules';
+import { groupsOf, type OneNode } from '../../core/one-mind';
+import { memoryNodes } from '../../core/rules';
 import { namedEverywhere } from '../../core/suggest';
 import { useThemeName } from '../../core/theme';
-import { PILLARS, type MindState, type Pillar } from '../../core/types';
+import type { MindState } from '../../core/types';
 import { linkCounts, neighbours, type Point } from './graph-layout';
 import { createGraph, type GraphView } from './graph-view';
 import { NodeRow } from './NodeRow';
 
-type Filter = Pillar | 'tags';
+/** A group of `groupsOf`, or the tags. */
+type Filter = string;
 
 /** Where each node was last drawn, so that the map holds still between visits while the app is open. */
 const places = new Map<string, Point>();
@@ -30,7 +32,7 @@ const watchMotion = (onChange: () => void) => {
 /** What to draw. A region hub is in no count: it shows only while something shown links to it. */
 function shownGraph(mind: MindState, hidden: ReadonlySet<Filter>, around: string | null) {
   const among = (ids: Set<string>) => mind.edges.filter((e) => ids.has(e.source) && ids.has(e.target));
-  const kept = mind.nodes.filter((n) => n.kind === 'hub' || !(hidden.has(n.pillar) || (n.kind === 'tag' && hidden.has('tags'))));
+  const kept = mind.nodes.filter((n) => n.kind === 'hub' || !(hidden.has((n as OneNode).group ?? n.pillar) || (n.kind === 'tag' && hidden.has('tags'))));
   const linked = linkCounts(among(new Set(kept.map((n) => n.id))));
   let nodes = kept.filter((n) => n.kind !== 'hub' || linked.has(n.id));
   let edges = among(new Set(nodes.map((n) => n.id)));
@@ -69,6 +71,10 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
   const box = useRef<HTMLDivElement>(null);
 
   const { nodes, edges } = useMemo(() => shownGraph(mind, hidden, only ? selected : null), [mind, hidden, only, selected]);
+  const groups = useMemo(() => groupsOf(mind.nodes), [mind]);
+  // Another area has a color of its own; its nodes' pillar is none.
+  const tint = useMemo(() => new Map(mind.nodes.flatMap((n: OneNode) => (n.color ? [[n.id, n.color] as const] : []))), [mind]);
+  const named = useMemo(() => new Set(mind.nodes.flatMap((n) => (n.id.startsWith('area:') ? [n.id] : []))), [mind]);
   const chosen = nodes.find((n) => n.id === selected);
   const around = only && chosen ? chosen.id : null;
   const found = lit ? [...lit].join(' ') : '';
@@ -101,7 +107,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
 
   useEffect(() => {
     host.setAttribute('aria-label', `Graph of ${memoryNodes(mind).length} nodes and ${mind.edges.length} links. Every node is also in the lists below.`);
-    view?.set({ nodes, edges, lit, selected: chosen?.id ?? null, still, onePan: full, ghosts });
+    view?.set({ nodes, edges, lit, selected: chosen?.id ?? null, still, onePan: full, ghosts, tint, named });
   });
 
   // Runs after the set() above: a search and "Only its links" move the view to what they show. Full screen keeps the camera.
@@ -147,7 +153,6 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
     navigate(to, { replace: true });
   };
 
-  const groups = mindByPillar(mind);
   const chip = (key: Filter, label: string, count: number, color: string) => (
     <Button
       key={key}
@@ -184,7 +189,7 @@ export function MindGraph({ mind, lit, onTag }: { mind: MindState; lit: Set<stri
         </div>
       )}
       <div className="mind-graph-chips" role="group" aria-label="Show in the graph">
-        {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => chip(pillar, PILLAR_LABELS[pillar], groups[pillar].length, `var(${pillarToken(pillar)})`))}
+        {groups.map((group) => chip(group.key, group.label, group.nodes.length, `var(${group.color})`))}
         {chip('tags', 'Tags', mind.nodes.filter((n) => n.kind === 'tag').length, 'var(--text-3)')}
       </div>
       <Switch label="Show suggestions" description="Dashed lines. Accept one on its note." checked={suggest} onCheckedChange={setSuggest} />

@@ -40,7 +40,7 @@ test('ten thousand notes and a thousand long conversations stay quick and surviv
   for (let start = 0; start < 11_000; start += 1000) await writeSaved(page, Array.from({ length: 1000 }, (_, i) => note(start + i, start < 10_000 ? 'me' : 'ai', start < 10_000 ? `Entry ${start + i} ${words}` : long)));
   await page.reload();
   await page.goto('/#/notes');
-  await expect(page.getByRole('heading', { name: /^110\d\d notes$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^11,0\d\d notes$/ })).toBeVisible({ timeout: 30_000 });
 
   await openAdd(page, 'One more on top');
   const [first] = await readSaved(page, 'notes');

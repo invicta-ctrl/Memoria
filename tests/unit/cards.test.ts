@@ -2,8 +2,7 @@
 // (docs/sync/hub.md, section 6). Every record is made up.
 import { afterEach, describe, expect, it } from 'vitest';
 import { CARD_BATCH, type Card } from '../../src/core/cards';
-import { cardLine, cardsOf, cardSize, searchCards, withCards } from '../../src/core/card-view';
-import type { MindState } from '../../src/core/types';
+import { cardLine, cardsOf, cardSize, searchCards } from '../../src/core/card-view';
 import { gate, MAX_DAY, PRIVATE_MAX, PRIVATE_STAYS, type Scope, type WireRow } from '../../src/core/shared';
 import { Cards, serveCards } from '../../worker/cards';
 import { serveExchange, SESSION_HEADER, Shared } from '../../worker/sync';
@@ -169,15 +168,6 @@ describe('what the screens make of cards', () => {
     expect(searchCards(cards, '#resume', now).map((c) => c.id)).toEqual(['card-2']);
     expect(searchCards(cards, 'kitchen slab', now)).toEqual([]);
     expect(searchCards(cards, '  ', now)).toEqual([]);
-  });
-
-  it('joins them on the map to what they name, once, and to nothing that is not there', () => {
-    const at = '2026-03-11T09:00:00.000Z';
-    const mind: MindState = { nodes: [{ id: 'topic:slabs', kind: 'topic', label: 'Slabs', region: 'notes', pillar: 'none', createdAt: at, refId: 'slabs' }, { id: 'tag:Site', kind: 'tag', label: '#Site', region: 'mind', pillar: 'none', createdAt: at }], edges: [] };
-    const map = withCards(mind, [card(1, { links: ['card:card-2', 'topic:slabs', 'note:gone'] }), card(2, { links: ['card:card-1'], tags: [], private: true })]);
-    expect(map.nodes.map((n) => [n.id, n.private])).toEqual([['topic:slabs', undefined], ['tag:Site', undefined], ['card:card-1', undefined], ['card:card-2', true]]);
-    expect(map.edges.map((e) => [e.source, e.target, e.kind])).toEqual([['card:card-1', 'card:card-2', 'links'], ['card:card-1', 'topic:slabs', 'links'], ['card:card-1', 'tag:Site', 'tagged']]);
-    expect(mind.nodes).toHaveLength(2);
   });
 
   it('are listed under a note, a topic and a tag', () => {

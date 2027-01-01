@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MOST_TOPICS, readActive, readAsk, readMap, readNote, readText, type PcTopic } from '../../src/core/pc-map';
 import type { Scope } from '../../src/core/shared';
-import { ago, beside, doing, drawn, findTopics, topicsOf } from '../../src/regions/mind/pc-view';
+import { ago, doing, topicsOf } from '../../src/regions/mind/pc-view';
 import { PcMaps, QUIET_MS, Reach, serveMap, type Line } from '../../worker/pc';
 import { SESSION_HEADER, Shared } from '../../worker/sync';
 import { sqlite } from './helpers';
@@ -68,15 +68,6 @@ describe('the map', () => {
     expect(body.links).toEqual(MAP.links);
     expect(JSON.stringify(body)).not.toContain('words');
   });
-
-  it('is drawn with each topic in its area and beside what goes with it', () => {
-    const map = readMap(MAP)!;
-    expect(beside(map, 'project:Trees').map((t) => t.id)).toEqual(['subject:knife', 'subject:pruning']);
-    expect(findTopics(map, 'PRUN').map((t) => t.id)).toEqual(['subject:pruning']);
-    const { nodes, edges } = drawn(map);
-    expect([nodes.length, edges.length]).toEqual([4, 5]);
-    expect(new Set(nodes.map((n) => n.pillar)).size).toBe(1);
-  });
 });
 
 describe('what may be asked', () => {
@@ -84,7 +75,8 @@ describe('what may be asked', () => {
     expect(readAsk({ do: 'notes', topic: '', from: 0, limit: 9999 })).toEqual({ do: 'notes', topic: '', from: 0 });
     expect(readAsk({ do: 'search', words: 'made up' })).toEqual({ do: 'search', words: 'made up' });
     expect(readAsk({ do: 'read', id: ID, include_other: true })).toEqual({ do: 'read', id: ID });
-    for (const bad of [null, {}, { do: 'write' }, { do: 'read', id: '../x' }, { do: 'notes', topic: 'file:C', from: 0 }, { do: 'notes', topic: '', from: -1 }, { do: 'search', words: ' ' }, { do: 'search', words: 'x'.repeat(201) }]) expect(readAsk(bad)).toBeNull();
+    expect(readAsk({ do: 'read', id: `card-${'a1'.repeat(12)}` })).toEqual({ do: 'read', id: `card-${'a1'.repeat(12)}` });
+    for (const bad of [null, {}, { do: 'read', id: 'card-made-up' }, { do: 'write' }, { do: 'read', id: '../x' }, { do: 'notes', topic: 'file:C', from: 0 }, { do: 'notes', topic: '', from: -1 }, { do: 'search', words: ' ' }, { do: 'search', words: 'x'.repeat(201) }]) expect(readAsk(bad)).toBeNull();
   });
   it('answers are read as text from outside', () => {
     expect(readNote({ engram_id: 'x' })).toBeNull();
@@ -113,12 +105,11 @@ describe('what is being worked on', () => {
     expect([ago(AT, AT), ago(AT, AT + 300_000), ago(AT, AT + 7_200_000), ago(AT, AT + 86_400_000)]).toEqual(['now', '5 min ago', '2 h ago', '1 day ago']);
   });
 
-  it('gives a note its area, project, subjects and tags, and keeps tags out of the drawing', () => {
+  it('gives a note its area, project, subjects and tags', () => {
     const map = { ...readMap({ ...MAP, topics: [...MAP.topics, topic('project:Orchard/Trees'), { ...topic('area:x'), id: 'tag:harvest', name: 'harvest', kind: 'tag' }] })! };
     const note = readNote({ engram_id: ID, title: "The knife's edge, and re-pruning", space_name: 'Orchard', subproject: 'Trees', tags: ['harvest', 'layer:x'] })!;
     expect(note.tags).toEqual(['harvest']);
     expect(topicsOf(map, note).map((t) => t.id)).toEqual(['area:Orchard', 'subject:knife', 'project:Orchard/Trees', 'tag:harvest']);
-    expect(drawn(map).nodes.some((n) => n.id === 'tag:harvest')).toBe(false);
   });
 });
 
