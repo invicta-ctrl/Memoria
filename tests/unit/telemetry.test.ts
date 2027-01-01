@@ -238,7 +238,7 @@ describe('GET /api/telemetry', () => {
   it('tells never reported from live, and from gone quiet past 3 minutes', async () => {
     const it_ = memoria();
     const cookie = await it_.signIn();
-    expect(await it_.read(cookie)).toEqual({ reported: false, received_at: null, age_ms: null, pc_online: false, overall: null, snapshot: null, incidents: [] });
+    expect(await it_.read(cookie)).toEqual({ reported: false, received_at: null, age_ms: null, quiet_after_ms: 3 * MINUTE, pc_online: false, overall: null, snapshot: null, incidents: [] });
     await it_.push();
     later(3 * MINUTE);
     expect(await it_.read(cookie)).toMatchObject({ reported: true, pc_online: true, overall: 'healthy', age_ms: 3 * MINUTE, incidents: [] });
@@ -254,6 +254,27 @@ describe('GET /api/telemetry', () => {
     // It comes back: the silence is in the log, closed, though the timer never saw it.
     await it_.push();
     expect((await it_.read(cookie)).incidents).toEqual([expect.objectContaining({ service: 'pc', state: 'recovered', resolved_at: new Date().toISOString() })]);
+  });
+
+  it('notices within a minute that a PC went off when it says it reports every 20 seconds', async () => {
+    const it_ = memoria();
+    const cookie = await it_.signIn();
+    const beat = (every: string) => it_.push(snapshot(), { 'X-Telemetry-Token': TOKEN, 'X-Telemetry-Every': every });
+    await beat('20');
+    later(MINUTE);
+    expect(await it_.read(cookie)).toMatchObject({ pc_online: true, quiet_after_ms: MINUTE });
+    later(1);
+    expect(await it_.read(cookie)).toMatchObject({ pc_online: false, overall: 'outage', incidents: [expect.objectContaining({ service: 'pc', state: 'open' })] });
+    // A short gap leaves nothing behind once the PC is heard again.
+    await beat('20');
+    expect(await it_.read(cookie)).toMatchObject({ pc_online: true, incidents: [] });
+    // Nonsense, or a PC that says nothing, gets the 3 minutes.
+    for (const every of ['0', '4', '61', '1e1', '-20', 'soon']) {
+      await beat(every);
+      expect(await it_.read(cookie)).toMatchObject({ quiet_after_ms: 3 * MINUTE });
+    }
+    await beat('60');
+    expect(await it_.read(cookie)).toMatchObject({ quiet_after_ms: 3 * MINUTE });
   });
 
   it('logs each service going down and coming back, newest first', async () => {

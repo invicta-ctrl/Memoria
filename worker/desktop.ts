@@ -3,7 +3,7 @@
 // Mount BEFORE the browser Origin guard in worker/index.ts because Tauri desktop and GitHub Actions
 // do not send a browser Origin header.
 
-import { MAX_SNAPSHOT_BYTES, readSnapshot } from '../src/core/telemetry-types';
+import { EVERY_HEADER, MAX_SNAPSHOT_BYTES, readEvery, readSnapshot } from '../src/core/telemetry-types';
 import { record } from './telemetry';
 
 export interface R2ObjectMetaLike {
@@ -580,7 +580,7 @@ export async function handleDesktopRequest(
     const snapshot = readSnapshot(await readJsonBody(request, MAX_SNAPSHOT_BYTES));
     if (!snapshot) return errorResponse(400, 'That telemetry could not be read.');
     try {
-      return jsonResponse({ ok: true, ...(await record(env.MEMORIA_R2, snapshot, now())) });
+      return jsonResponse({ ok: true, ...(await record(env.MEMORIA_R2, snapshot, now(), readEvery(request.headers.get(EVERY_HEADER)))) });
     } catch {
       return errorResponse(503, 'Telemetry could not be saved. Try again.');
     }

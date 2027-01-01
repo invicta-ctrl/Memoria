@@ -121,9 +121,10 @@ How it is built and released is in [docs/DESKTOP.md](docs/DESKTOP.md). The page 
 
 The owner's PC says how it is, and Core shows only that. The contract is `src/core/telemetry-types.ts`, version 1.0.0.
 
-- **The PC sends** `POST /api/desktop/telemetry` every minute and when a status changes, with the secret `ASTRAL_TELEMETRY_TOKEN` (32 characters or more) in `X-Telemetry-Token`, or a signed-in owner's Bearer token. At most 16 KB. Unknown fields are dropped, and text that looks like a path, an address or a key is refused.
-- **The owner reads** `GET /api/telemetry` with the session. Core asks every 15 seconds while it is open.
-- **Off** means silent for over 3 minutes, by the server's clock.
+- **The PC sends** `POST /api/desktop/telemetry` every minute and when a status changes, and its last report again every 20 seconds, which `X-Telemetry-Every: 20` says. It comes with the secret `ASTRAL_TELEMETRY_TOKEN` (32 characters or more) in `X-Telemetry-Token`, or a signed-in owner's Bearer token. At most 16 KB. Unknown fields are dropped, and text that looks like a path, an address or a key is refused.
+- **The owner reads** `GET /api/telemetry` with the session. Core asks every 15 seconds while it is open, and at least every minute while it gets no answer.
+- **Off** means silent for three reports, by the server's clock: 1 minute for a PC that says it reports every 20 seconds, 3 minutes for one that does not say. Shut down, asleep and without internet look the same from here. The outage log and the emails keep to 3 minutes, so a short gap fills neither.
+- **Too old to know:** a device drops an answer it holds by the same limit (`pcState` in `src/regions/core-hub/logic.ts`). "Online" lasts only as long as the PC's last report does, also with this device offline or the app just back from the background; then it says "Not known" until an answer comes.
 - **Kept** in the private R2 bucket as three small files under `desktop-state/`: the last report, the last 50 outages, and which emails went out. A write that another one overtook is done again on the newer state.
 - **Emails:** a timer looks every 5 minutes. One email for an outage of the PC or its Bridge and one when it is over, each tried up to three times when sending fails; at least 30 minutes between outages, at most 6 a day with one place kept for the all-clear, and outage emails stay under half of the day's emails, so that sign-in codes keep theirs. They go to the secret `MEMORIA_ALERT_EMAIL`; without it nothing is sent.
 
