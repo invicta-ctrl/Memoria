@@ -645,7 +645,7 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
   const ask = (data: unknown) => phone.page.evaluate(async (body) => { const answer = await fetch('/api/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: answer.status, kept: answer.headers.get('Cache-Control') }; }, data);
   const map = madeUpMap();
   const sentMap = await pc.sendMap(map);
-  expect(await sentMap.json()).toEqual({ topics: 27, links: map.links.length });
+  expect(await sentMap.json()).toEqual({ topics: 28, links: map.links.length });
 
   // Off: the topics and how they go together, and no note.
   await phone.page.reload();
@@ -663,7 +663,12 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
     }
   };
   await look('off');
-  await phone.page.getByRole('link', { name: /^Orchard plan 1/ }).first().click();
+  await phone.page.getByRole('link', { name: /Orchard plan 1.*pruning\.md, 1 h ago/ }).click();
+  await expect(phone.page.getByText('Changed 1 h ago')).toBeVisible();
+  await expect(phone.page.getByText('trees.csv')).toBeVisible();
+  await look('active-off');
+  await go(phone.page, '#/mind/all');
+  await phone.page.getByRole('link', { name: /^Orchard plan 1.*\bnote/ }).click();
   await expect(phone.page.getByText('Goes with')).toBeVisible();
   await expect(phone.page.getByText('Your PC is off', { exact: true })).toBeVisible();
   expect((await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
@@ -678,6 +683,10 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
   const line = (await pc.on())!;
   await phone.page.reload();
   await expect(phone.page.getByText('Your PC is on. Every note opens.')).toBeVisible();
+  await phone.page.getByRole('link', { name: /An agent is editing ladder\.md/ }).click();
+  await expect(phone.page.getByText('An agent is editing ladder.md')).toBeVisible();
+  await look('active-on');
+  await go(phone.page, '#/mind/all');
   await phone.page.getByRole('link', { name: /All notes, newest first/ }).click();
   await expect(phone.page.getByRole('link', { name: /Made-up note 50/ })).toBeVisible();
   await phone.page.getByRole('button', { name: 'Show more' }).click();
@@ -686,6 +695,10 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
   await phone.page.getByRole('link', { name: /^Made-up note 1\b/ }).first().click();
   await expect(phone.page.getByText(WORDS)).toBeVisible();
   await look('note');
+  await expect(phone.page.getByText('layer:x')).toHaveCount(0);
+  await phone.page.getByRole('navigation', { name: 'Topics and tags' }).getByRole('link', { name: '#harvest' }).click();
+  await expect(phone.page.getByRole('heading', { name: 'harvest' })).toBeVisible();
+  await expect(phone.page.getByRole('link', { name: /Made-up note 50/ })).toBeVisible();
   const kept = await phone.page.evaluate(async () => {
     const all: unknown[] = [JSON.stringify(localStorage)];
     for (const { name } of await indexedDB.databases()) {
@@ -697,7 +710,7 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
     return all.join('\n');
   });
   expect(kept).toContain('Orchard plan 1');
-  expect(kept).not.toMatch(/made-up words are only|Made-up note|\/api\/pc/);
+  expect(kept).not.toMatch(/ladder\.md|made-up words are only|Made-up note|\/api\/pc/);
   expect(await ask({ do: 'search', words: 'made up' })).toEqual({ status: 200, kept: 'no-store' });
   await go(phone.page, '#/mind/all');
   await phone.page.getByLabel('Search everything').fill('made up');

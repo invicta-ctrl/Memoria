@@ -20,3 +20,7 @@
 
 .pc-words { padding: var(--space-4); }
 .pc-words p { max-width: 65ch; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.pc-chips ul { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.pc-chip { display: inline-flex; align-items: center; min-height: var(--tap); padding-inline: var(--space-4); border-radius: var(--radius-pill); background: var(--row); color: var(--text); font-size: var(--text-sm); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.pc-chip:hover { background: var(--fill); }

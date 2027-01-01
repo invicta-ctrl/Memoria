@@ -1,8 +1,8 @@
 // The light map of the PC and the questions a phone may put to it (docs/sync/hub.md, sections 7 and 8). All made up.
 import { describe, expect, it, vi } from 'vitest';
-import { MOST_TOPICS, readAsk, readMap, readNote, readText, type PcTopic } from '../../src/core/pc-map';
+import { MOST_TOPICS, readActive, readAsk, readMap, readNote, readText, type PcTopic } from '../../src/core/pc-map';
 import type { Scope } from '../../src/core/shared';
-import { beside, drawn, findTopics } from '../../src/regions/mind/pc-view';
+import { ago, beside, doing, drawn, findTopics, topicsOf } from '../../src/regions/mind/pc-view';
 import { PcMaps, QUIET_MS, Reach, serveMap, type Line } from '../../worker/pc';
 import { SESSION_HEADER, Shared } from '../../worker/sync';
 import { sqlite } from './helpers';
@@ -89,6 +89,36 @@ describe('what may be asked', () => {
   it('answers are read as text from outside', () => {
     expect(readNote({ engram_id: 'x' })).toBeNull();
     expect(readText({ engram_id: ID, title: 'T', author_role: 'ai', text: 'made up', links: [{ engram_id: ID, title: 'L' }, {}] })).toMatchObject({ by: 'ai', text: 'made up', links: [{ id: ID, title: 'L' }] });
+  });
+});
+
+const AT = Date.parse('2026-12-20T10:00:00Z');
+const LIVING = [{ space: 'Orchard', project: 'Trees', last: AT, files: [{ name: 'pruning.md', last: AT, edited: true }] }];
+describe('what is being worked on', () => {
+  it('is kept by name and time alone, without a key, a path or people', async () => {
+    const s = server();
+    await s.send('hub', { ...MAP, living: [{ ...LIVING[0]!, agents: ['An agent'], path: 'D:/made/up', files: [...LIVING[0]!.files, { name: `${KEY}.txt`, last: AT, edited: false }, { name: 'contacts.csv', last: AT, edited: false }, 'x'] }, { space: 'Orchard', project: 'People', last: AT, files: [] }] });
+    const { body } = await s.send('phone');
+    expect(body.living).toEqual(LIVING);
+    await s.send('hub', { topics: [], links: [], living: [] });
+    expect((await s.send('phone')).body.living).toEqual([]);
+  });
+
+  it('says what an agent is at only while it is', () => {
+    const { projects, recent } = readActive({ projects: LIVING, recent: [{ at: AT, agent: 'An agent', action: 'edit', name: 'pruning.md', space: 'Orchard', project: 'Trees', command: 'x' }, { at: AT }] });
+    expect(recent).toHaveLength(1);
+    expect(JSON.stringify(recent)).not.toContain('command');
+    expect(doing(projects[0]!, recent, AT + 60_000)).toBe('An agent is editing pruning.md');
+    expect(doing(projects[0]!, recent, AT + 300_000)).toBe('');
+    expect([ago(AT, AT), ago(AT, AT + 300_000), ago(AT, AT + 7_200_000), ago(AT, AT + 86_400_000)]).toEqual(['now', '5 min ago', '2 h ago', '1 day ago']);
+  });
+
+  it('gives a note its area, project, subjects and tags, and keeps tags out of the drawing', () => {
+    const map = { ...readMap({ ...MAP, topics: [...MAP.topics, topic('project:Orchard/Trees'), { ...topic('area:x'), id: 'tag:harvest', name: 'harvest', kind: 'tag' }] })! };
+    const note = readNote({ engram_id: ID, title: "The knife's edge, and re-pruning", space_name: 'Orchard', subproject: 'Trees', tags: ['harvest', 'layer:x'] })!;
+    expect(note.tags).toEqual(['harvest']);
+    expect(topicsOf(map, note).map((t) => t.id)).toEqual(['area:Orchard', 'subject:knife', 'project:Orchard/Trees', 'tag:harvest']);
+    expect(drawn(map).nodes.some((n) => n.id === 'tag:harvest')).toBe(false);
   });
 });
 

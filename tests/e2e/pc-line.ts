@@ -13,7 +13,9 @@ export function madeUpMap(each = 8) {
   ]);
   const inner = topics.filter((t) => t.kind !== 'area');
   const links = inner.flatMap((t, i) => [[t.id, inner[(i + 1) % inner.length]!.id, 2], ...(i % 3 ? [] : [[t.id, inner[(i * 7 + 5) % inner.length]!.id, 1]])]).filter(([a, b]) => a !== b);
-  return { topics, links };
+  const now = Date.now();
+  const living = [{ space: 'Orchard', project: 'Orchard plan 1', last: now - 3_600_000, files: [{ name: 'pruning.md', last: now - 3_600_000, edited: true }, { name: 'trees.csv', last: now - 7_200_000, edited: false }] }];
+  return { topics: [...topics, { id: 'tag:harvest', name: 'harvest', kind: 'tag', notes: 2, last: day(3) }], links, living };
 }
 
 const note = (n: number) => ({ engram_id: `eng_${String(n).padStart(26, '0')}`, title: `Made-up note ${n}`, snippet: 'The first made-up words.', created_at: '2026-12-20T08:00:00.000Z', author_role: n % 2 ? 'self' : 'ai', space_name: 'Orchard', subproject: 'Orchard plan 1', private: n === 3 });
@@ -22,8 +24,9 @@ export const WORDS = 'These made-up words are only on the PC.';
 /** What the PC says to a question. */
 export function madeUpAnswer(ask: { do: string; from?: number }): string {
   if (ask.do === 'notes') return `ok\n${JSON.stringify({ notes: Array.from({ length: Math.min(50, 60 - (ask.from ?? 0)) }, (_, i) => note(i + 1 + (ask.from ?? 0))), total: 60 })}`;
+  if (ask.do === 'active') return `ok\n${JSON.stringify({ projects: [{ space: 'Orchard', project: 'Orchard plan 1', last: Date.now(), files: [{ name: 'ladder.md', last: Date.now(), edited: true }] }], recent: [{ at: Date.now(), agent: 'An agent', action: 'edit', name: 'ladder.md', space: 'Orchard', project: 'Orchard plan 1' }] })}`;
   if (ask.do === 'search') return `ok\n${JSON.stringify({ hits: [note(7)] })}`;
-  return `ok\n${JSON.stringify({ ...note(1), text: WORDS, links: [note(2)] })}`;
+  return `ok\n${JSON.stringify({ ...note(1), text: WORDS, tags: ['harvest', 'layer:x'], links: [note(2)] })}`;
 }
 
 /** Node's own WebSocket takes headers and sends no Origin. */

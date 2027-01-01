@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, buttonVariants, EmptyState, GroupedList, GroupedRow, Pill, TextField } from '../../components';
 import { BackIcon, DesktopIcon, LockIcon } from '../../components/icons';
-import type { PcNote, PcText, PcTopic } from '../../core/pc-map';
-import { PcSilent, pcNotes, pcSearch, pcText, usePcMap, usePcOn, type KeptMap } from '../../core/pc-store';
+import type { ActiveProject, PcNote, PcText, PcTopic, Touch } from '../../core/pc-map';
+import { PcSilent, pcNotes, pcSearch, pcText, usePcActive, usePcMap, usePcOn, type KeptMap } from '../../core/pc-store';
 import { pillarToken } from '../../core/rules';
 import { useThemeName } from '../../core/theme';
 import { createGraph, type GraphView } from './graph-view';
-import { areas, beside, dayOf, drawn, findTopics, KIND, many, mapHref, noteHref, notesHref, timeOf, topicHref, within } from './pc-view';
+import { activeHref, ago, areas, beside, dayOf, doing, drawn, findTopics, KIND, many, mapHref, noteHref, notesHref, tags, timeOf, topicHref, topicsOf, within } from './pc-view';
 import './pc.css';
 
 const FEW = 6;
@@ -37,6 +37,15 @@ const NoteRow = ({ note }: { note: PcNote }) => (
   />
 );
 const TopicRow = ({ topic }: { topic: PcTopic }) => <GroupedRow href={topicHref(topic.id)} title={topic.name} subtitle={<span className="num">{KIND[topic.kind]} · {many(topic.notes, 'note')}</span>} />;
+
+function Chips({ label, topics }: { label: string; topics: PcTopic[] }) {
+  return (
+    <nav className="pc-chips" aria-label={label}>
+      <h2 className="group-header">{label}</h2>
+      <ul>{topics.map((topic) => <li key={topic.id}><a className="pc-chip" href={topicHref(topic.id)}>{topic.kind === 'tag' ? `#${topic.name}` : topic.name}</a></li>)}</ul>
+    </nav>
+  );
+}
 
 function PcState({ on }: { on: boolean | null }) {
   return (
@@ -126,6 +135,45 @@ function Drawing({ map }: { map: KeptMap }) {
   );
 }
 
+/** What is worked on: from the PC while it is on, else as it last told. */
+interface Active { projects: ActiveProject[]; recent: Touch[] }
+function ActiveList({ active, few }: { active: Active; few?: number }) {
+  const [all, setAll] = useState(false);
+  const now = Date.now();
+  if (!active.projects.length) return null;
+  const shown = all || !few ? active.projects : active.projects.slice(0, few);
+  return (
+    <div className="pc-area">
+      <GroupedList header="Active projects">
+        {shown.map((one) => {
+          const does = doing(one, active.recent, now);
+          return <GroupedRow key={activeHref(one)} href={activeHref(one)} title={one.project} subtitle={<span className="num">{does || [one.files[0]?.name, ago(one.last, now)].filter(Boolean).join(', ')}</span>} trailing={does ? <Pill>Live</Pill> : undefined} />;
+        })}
+      </GroupedList>
+      {shown.length < active.projects.length && <Button block onClick={() => setAll(true)}>Show all {active.projects.length}</Button>}
+    </div>
+  );
+}
+
+function ActivePage({ map, active, space, project }: { map: KeptMap; active: Active; space: string; project: string }) {
+  const one = active.projects.find((p) => p.space === space && p.project === project);
+  const now = Date.now();
+  if (!one) return <EmptyState icon={DesktopIcon} title="Not active now" description="A project leaves this list after a week without a change." />;
+  const topic = map.topics.find((t) => t.id === `project:${space}/${project}`);
+  const does = doing(one, active.recent, now);
+  return (
+    <>
+      <div>
+        <h2 className="pc-title">{one.project}</h2>
+        <p className="pc-quiet num">{one.space}, last touched {ago(one.last, now)}</p>
+      </div>
+      {does && <p className="pc-state" role="status" data-on><span className="pc-light" aria-hidden />{does}</p>}
+      {one.files.length > 0 && <GroupedList header="Recent files">{one.files.map((file) => <GroupedRow key={file.name} title={<span className="pc-clamp">{file.name}</span>} subtitle={<span className="num">{file.edited ? 'Changed' : 'Opened'} {ago(file.last, now)}</span>} />)}</GroupedList>}
+      {topic && <GroupedList header="Its notes"><TopicRow topic={topic} /></GroupedList>}
+    </>
+  );
+}
+
 function Area({ map, area, color }: { map: KeptMap; area: PcTopic; color: string }) {
   const [all, setAll] = useState(false);
   const inside = within(map, area.id);
@@ -140,7 +188,7 @@ function Area({ map, area, color }: { map: KeptMap; area: PcTopic; color: string
   );
 }
 
-function Everything({ map, on, look }: { map: KeptMap; on: boolean | null; look: () => void }) {
+function Everything({ map, active, on, look }: { map: KeptMap; active: Active; on: boolean | null; look: () => void }) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<{ of: string; notes: PcNote[]; problem: string } | null>(null);
   const words = query.trim();
@@ -175,9 +223,11 @@ function Everything({ map, on, look }: { map: KeptMap; on: boolean | null; look:
         </>
       ) : (
         <>
+          <ActiveList active={active} few={3} />
           <Drawing map={map} />
           {on && <GroupedList><GroupedRow href={notesHref} leading={<DesktopIcon size={22} />} title="All notes, newest first" /></GroupedList>}
           {areas(map).map((area) => <Area key={area.id} map={map} area={area} color={`var(${pillarToken(nodes.get(area.id) ?? 'none')})`} />)}
+          {tags(map).length > 0 && <Chips label="Tags" topics={tags(map)} />}
           <p className="group-footer num">Topics as of {timeOf(map.at)}.</p>
         </>
       )}
@@ -204,7 +254,7 @@ function TopicPage({ map, id, on, look }: { map: KeptMap; id: string; on: boolea
   );
 }
 
-function NotePage({ id, on, look }: { id: string; on: boolean | null; look: () => void }) {
+function NotePage({ map, id, on, look }: { map: KeptMap; id: string; on: boolean | null; look: () => void }) {
   const [note, setNote] = useState<PcText | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => {
@@ -223,6 +273,7 @@ function NotePage({ id, on, look }: { id: string; on: boolean | null; look: () =
     if (problem) return <EmptyState icon={DesktopIcon} title={problem} />;
     return on === true ? <p className="loading" role="status">Reading from your PC.</p> : <EmptyState icon={DesktopIcon} title={on === false ? 'Your PC is off' : 'Your PC cannot be reached'} description="This note is only on your PC." />;
   }
+  const topics = topicsOf(map, note);
   return (
     <>
       <div>
@@ -231,26 +282,30 @@ function NotePage({ id, on, look }: { id: string; on: boolean | null; look: () =
       </div>
       <section className="card pc-words" aria-label="Text"><p>{note.text || 'This note has no words.'}</p></section>
       {note.cut && <p className="pc-quiet">The rest is too long to show here. It is whole on your PC.</p>}
+      {topics.length > 0 && <Chips label="Topics and tags" topics={topics} />}
       {note.links.length > 0 && <GroupedList header="Linked notes">{note.links.map((one, i) => <GroupedRow key={`${one.id}-${i}`} href={noteHref(one.id)} title={<span className="pc-clamp">{one.title}</span>} />)}</GroupedList>}
     </>
   );
 }
 
-/** #/mind/all, and under it topic/<id>, notes and note/<id>. */
-export function PcBrain({ path: [page, id = ''] }: { path: string[] }) {
+/** #/mind/all, and under it topic/<id>, notes, note/<id> and active/<area>/<project>. */
+export function PcBrain({ path: [page, id = '', more = ''] }: { path: string[] }) {
   const map = usePcMap();
   const { on, look } = usePcOn();
+  const now = usePcActive(on);
   if (!map) return <p className="loading">Loading your topics.</p>;
   if (!map.topics.length) return <div className="pc"><Back to="#/mind">Mind</Back><EmptyState icon={DesktopIcon} title="No map from your PC yet" description="Your topics and how they link show here once your PC has sent them." /></div>;
+  const active = now ?? { projects: map.living, recent: [] };
   return (
     <div className="pc">
       {page ? <Back to={mapHref}>All topics</Back> : <Back to="#/mind">Mind</Back>}
       {!page && <h2 className="pc-title">Everything on your PC</h2>}
       <PcState on={on} />
       {page === 'topic' ? <TopicPage key={id} map={map} id={id} on={on} look={look} />
-        : page === 'note' ? <NotePage key={id} id={id} on={on} look={look} />
+        : page === 'note' ? <NotePage key={id} map={map} id={id} on={on} look={look} />
+          : page === 'active' ? <ActivePage map={map} active={active} space={id} project={more} />
           : page === 'notes' ? <Notes topic="" on={on} onSilent={look} />
-            : <Everything map={map} on={on} look={look} />}
+            : <Everything map={map} active={active} on={on} look={look} />}
     </div>
   );
 }

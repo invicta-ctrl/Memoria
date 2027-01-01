@@ -191,11 +191,13 @@ Names, counts and links of the topics on the PC, kept by Memoria and by the phon
 POST /api/map                       (a paired hub only; at most 512 KB)
 {"topics": [{"id": "area:Orchard", "name": "Orchard", "kind": "area", "notes": 41, "last": "2026-12-20"},
             {"id": "project:pruning", "name": "Pruning", "kind": "project", "in": "area:Orchard", "notes": 7, "last": "2026-12-18"}],
- "links": [["project:pruning", "subject:frost", 3]]}
+ "links": [["project:pruning", "subject:frost", 3]],
+ "living": [{"space": "Orchard", "project": "Pruning", "last": 1766224800000, "files": [{"name": "plan.md", "last": 1766224800000, "edited": true}]}]}
 200: {"topics": 2, "links": 0}
 ```
 
-- `kind`: `area`, `project` or `subject`. Everything but an area names its area in `in`. `notes` is at least 1. At most 800 topics and 5,000 links; the number in a link is how much joins the two.
+- `kind`: `area`, `project`, `subject` or `tag`. A project or subject names its area in `in`; an area and a tag have none. A tag is a plain word a record is marked with; one with a colon is a program's own mark and stays. `notes` is at least 1. At most 800 topics and 5,000 links; the number in a link is how much joins the two.
+- `living?`: at most 20 projects worked on in the last week, with at most 20 files each: names and times (milliseconds), never a path, a text or who did it.
 - The whole map every time, in place of the one before. The same one again writes nothing. An empty map takes it away, also when the day's writes are used. Removing the hub on a phone takes it away too.
 - Left out without an error: a topic whose name holds or may hold a key or is about people, one without its area, and a link to a topic that is not there. The answer counts what was kept.
 - 400 unreadable or too large, 401 not paired, 403 a device, `{"state": "full"}` the day's writes are used.
@@ -206,16 +208,17 @@ POST /api/map                       (a paired hub only; at most 512 KB)
 
 **Nothing on the PC listens.** The hub opens a WebSocket out to Memoria with its token and holds it: `GET /api/hub/live`, with the headers of every request. It says `ping` every 25 seconds and gets `pong`; one not heard for 70 seconds counts as off. A new line of the same hub ends the one before. Removing the hub, recovering the account or erasing everything closes it.
 
-A signed-in device asks with `POST /api/pc`, one of three, all reading:
+A signed-in device asks with `POST /api/pc`, one of four, all reading:
 
 | Question | Answer, from Cortex's read-only start |
 |---|---|
 | `{"do": "notes", "topic": "<id, or empty for all>", "from": 0}` | `{"notes": […], "total": 60}`, 50 at a time, newest first |
 | `{"do": "search", "words": "…"}` | `{"hits": […]}` |
 | `{"do": "read", "id": "…"}` | the record |
+| `{"do": "active"}` | `{"projects": […], "recent": […]}`: what is worked on now, and what agents touched last, by name |
 
 Over the line that is `{"n": "<number>", "ask": {…}}`, and the hub answers in text: `<number> ok`, a new line and the answer's JSON (at most 2,000,000 characters), or `<number> no` with `gone` on the next line where the record is not there. Errors carry no more than that.
 
-- **The hub decides for itself what it answers:** only these three questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
+- **The hub decides for itself what it answers:** only these four questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
 - Memoria and the phone keep no question and no answer. Answers say `no-store`, the service worker leaves `/api/` alone and nothing is logged.
 - For the phone: 503 the PC is off, 504 it did not answer within 25 seconds, 502 it could not read that, 404 the note is gone, 429 more than 8 questions at once. `GET /api/pc` says `{"on": true}` or `false`.
