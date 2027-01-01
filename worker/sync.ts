@@ -42,6 +42,10 @@ function kept(before: unknown, after: unknown): boolean {
   });
 }
 
+/** A note that a hub sent and nobody has written in since: its own to take away again, when the PC no longer has it. */
+const ofHub = (note: Record<string, unknown> | null): boolean =>
+  !!note && String(note.id).startsWith('cortex-') && Array.isArray(note.blocks) && note.blocks.length > 0 && note.blocks.every((block) => isObject(block) && String(block.id).startsWith('eng_'));
+
 /** A request as it was read: with the rows its own checks left out. */
 type Read = SyncRequest & { refused?: number; refusedRows?: [string, number][] };
 
@@ -194,7 +198,7 @@ export class Shared {
   /**
    * A hub's rows as they may be stored: knowledge only, never over or instead of a row it cannot see, and what it was not
    * shown of a row stays as it was. No record is put in another's place or given a taken id, a note keeps every block it
-   * had, and a hub removes no note: that row is left out, to be counted.
+   * had, and a hub removes no note but one of its own: any other is left out, to be counted.
    */
   private fromHub(rows: WireRow[], hubId: string): WireRow[] {
     // Looked up once a list, not once a row: the ids that are taken, and those this push takes.
@@ -213,7 +217,7 @@ export class Shared {
       if (held && !knowledgeOf(row.c, old)) throw new Refused();
       // A device row is its device's own.
       if (row.c === 'core.devices' && old && old.id !== hubId) throw new Refused();
-      if (row.v === null) return row.c === 'notes' ? [] : [row];
+      if (row.v === null) return row.c === 'notes' && !ofHub(old) ? [] : [row];
       const value = parsed(row.v) as Record<string, unknown> | null;
       if (!value || !knowledgeOf(row.c, value) || typeof value.id !== 'string') throw new Refused();
       if (row.c === 'core.devices' && value.id !== hubId) throw new Refused();

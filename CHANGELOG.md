@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When you undo an import on your PC, the notes it sent leave your devices too. A note you have added words to stays, and only notes that came from the PC can go this way.
 - People work from both places. The People tab in Notes lists the people your notes name and then everyone else you saved, and adds someone. A profile shows the notes that name that person, and can be edited (name, how near, handle, groups, closeness and your own facts) or removed.
 - Core no longer shows the agent switches, which did nothing, nor lines about a server that is long there.
 - Imported chats and heavy files stay on your PC, and a light card for each can come to your devices: its title, date, space, tags and first words. Notes, search and Mind show them, marked "Full text on your PC", and under a note or topic that one names. Nothing shows until your PC sends cards, and a screen left open shows new ones within about a minute. Notes marked private stay on the PC until the server is set to take them.
