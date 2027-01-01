@@ -153,6 +153,34 @@ test('a profile keeps own and derived facts apart and says it is private', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('a person can be changed, and removed after a last yes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, '/#/network');
+  await row(page, 'Ana Example').click();
+  const ana = page.getByRole('dialog', { name: 'Ana Example' });
+  await ana.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(ana.getByLabel('Groups')).toHaveValue('school');
+  await ana.getByLabel('Name', { exact: true }).fill('Ana Changed');
+  await ana.getByLabel('Groups').fill('school, climbing');
+  await checkAll(page);
+  await ana.getByRole('button', { name: 'Save', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ana Changed' });
+  const card = sheet.getByRole('region', { name: 'Ana Changed' });
+  await expect(card).toContainText('climbing');
+  // What was not touched is still there.
+  await expect(card).toContainText('@ana');
+  await expect(sheet.getByRole('region', { name: 'Derived facts' })).toContainText('Often appears in study notes');
+
+  await sheet.getByRole('button', { name: 'Remove this person' }).click();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Remove this person' }).click();
+  await sheet.getByRole('button', { name: 'Remove for good' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row(page, 'Ana Changed')).toHaveCount(0);
+  await expect(row(page, 'Eli Fixture')).toBeVisible();
+});
+
 test('a tap on the flat map opens that person', async ({ page }) => {
   await openApp(page, '/#/network');
   await page.getByText('Flat', { exact: true }).click();

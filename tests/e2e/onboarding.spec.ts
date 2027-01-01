@@ -720,6 +720,49 @@ test('with the claim code, the account can be made without an email', async ({ p
   forget(errors);
 });
 
+test('a claim that was refused, or tried too often, can be typed again, and the way without email is kept', async ({ page, errors }) => {
+  const fake = await serve(page, { setUp: false, claimNeeded: true });
+  await page.goto('/signin');
+  await press(page, 'Get Started');
+  await page.getByLabel('Claim code').fill('WRONG-CLAIM');
+  await press(page, 'Continue');
+  await press(page, 'Go on without email');
+  await page.getByLabel('Username').fill('sam');
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  fake.answers['POST /api/account'] = { status: 429, json: { message: 'Too many wrong tries. Wait 15 minutes, then try again.' } };
+  await press(page, 'Create my account');
+  await expect(page.getByRole('alert').filter({ hasText: 'Wait 15 minutes' })).toBeVisible();
+  // Back leads to the claim, past the username and the email.
+  for (const name of ['Pick a username', 'What is your email?', 'Type the claim code']) {
+    await press(page, 'Back');
+    await expect(title(page, name)).toBeFocused();
+  }
+  await press(page, 'Continue');
+  await press(page, 'Go on without email');
+  await page.getByLabel('Username').fill('sam');
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  fake.answers['POST /api/account'] = { status: 401, json: { message: 'That claim code is not right.' } };
+  await press(page, 'Create my account');
+  await expect(title(page, 'Type the claim code')).toBeFocused();
+  await page.getByLabel('Claim code').fill('MADE-UP-CLAIM');
+  await press(page, 'Continue');
+  await expect(title(page, 'Pick a username')).toBeFocused();
+  await expect(page.getByLabel('Username')).toHaveValue('sam');
+
+  // Another device made the account meanwhile: this is a sign-in now, and Back leaves it.
+  await press(page, 'Continue');
+  await page.getByLabel('New passphrase').fill(PASSPHRASE);
+  Object.assign(fake.state, { setUp: true, claimNeeded: false, salt: 'AAAAAAAAAAAAAAAAAAAAAA' });
+  fake.answers['POST /api/account'] = { status: 409, json: { message: 'Memoria already has an owner. Sign in instead.' } };
+  await press(page, 'Create my account');
+  await expect(title(page, 'Welcome back')).toBeFocused();
+  await press(page, 'Back');
+  await expect(title(page, /Welcome to\s+Memoria/)).toBeFocused();
+  forget(errors);
+});
+
 test('a signed-in owner adds an email address in Core', async ({ page, errors }) => {
   const fake = await serve(page, { setUp: true, signedIn: true, username: 'tester' });
   fake.profile = { profile: null, confirmed: true };

@@ -40,11 +40,11 @@ Astral Brain sends the cards: one for each imported chat or note, and for anythi
 
 ### Later
 
-- Cortex pull request 9 and its go-live steps, each after Earl's explicit yes. Then the gate for private notes; before it opens, titles of private notes still show in the Focus calendar (`core/rules.ts`), "Possible topics" and linked rows, and the export holds them whole.
+- Cortex pull request 9 was merged on 2026-12-31 at 17:40. Its go-live steps after the merge are still open, each after Earl's explicit yes. Then the gate for private notes; before it opens, titles of private notes still show in the Focus calendar (`core/rules.ts`), "Possible topics" and linked rows, and the export holds them whole.
 - Tags, topic names and data in Cortex: a plan for Earl first.
 - The "Living-Core" dashboard in Astral Brain.
 - Linking a note to a card by hand.
-- Small: in `src/setup/signin.tsx`, switch "without email" off once the account turns out to be made elsewhere, keep it after a refused claim, and let the claim be typed again after a 429. A PC that synced before an erase keeps the old epoch: disconnect, then connect.
+- Small: a PC that synced before an erase keeps the old epoch: disconnect, then connect.
 - Merges made on GitHub carry the address of Earl's account in this public repository. GitHub's setting "Keep my email addresses private" ends that for new ones; it is his to switch on.
 - A browser job on a slow runner can fail with "app not ready in 5 seconds" or at 8 minutes; run again, it passed both times.
 
