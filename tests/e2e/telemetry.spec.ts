@@ -8,7 +8,7 @@ import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, openApp, 
 // A service worker would fetch past the fake route. The notification test stands in its own registration.
 test.use({ serviceWorkers: 'block' });
 
-const NONE: TelemetryView = { reported: false, received_at: null, age_ms: null, pc_online: false, overall: null, snapshot: null, incidents: [] };
+const NONE: TelemetryView = { reported: false, received_at: null, age_ms: null, quiet_after_ms: 180_000, pc_online: false, overall: null, snapshot: null, incidents: [] };
 
 function live(change: { online?: boolean; bridge?: 'up' | 'down'; incidents?: Incident[] } = {}): TelemetryView {
   const { online = true, bridge = online ? 'up' : 'down', incidents = [] } = change;
@@ -16,7 +16,7 @@ function live(change: { online?: boolean; bridge?: 'up' | 'down'; incidents?: In
   const endpoint = { status: bridge, local_ok: true, tunnel_ok: true, latency_ms: 42, restarts_24h: 1, last_ok_at: at } as const;
   const overall = online && bridge === 'up' ? 'healthy' : 'outage';
   return {
-    reported: true, received_at: at, age_ms: Date.now() - Date.parse(at), pc_online: online, overall, incidents,
+    reported: true, received_at: at, age_ms: Date.now() - Date.parse(at), quiet_after_ms: 180_000, pc_online: online, overall, incidents,
     snapshot: {
       schema_version: '1.0.0', node: 'pc-1', reported_at: at, overall, incidents: [],
       services: {
@@ -85,11 +85,11 @@ test('live rows, then an outage with its incidents, then this device offline', a
 
   now.view = live({ online: false, incidents: incidents() });
   await comeBack(page);
-  await expect(sheet.getByText('Your PC has stopped reporting.')).toBeVisible();
-  await expect(sheet.getByText('Not reporting')).toBeVisible();
+  await expect(sheet.getByText('Your PC is off, asleep or without internet.')).toBeVisible();
+  await expect(sheet.getByText('Offline', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Not known', { exact: true })).toHaveCount(2);
   // What was true before the silence is not shown as if it were true now.
-  await expect(sheet.getByText('Not known while your PC is silent')).toHaveCount(4);
+  await expect(sheet.getByText('Not known while your PC is offline')).toHaveCount(4);
   await expect(sheet.getByText(/answers in|restarted|memories kept|sessions saved|Checks out/)).toHaveCount(0);
   await expect(sheet.getByText('PC, 10 min ago, open for 10 min')).toBeVisible();
   await expect(sheet.getByText('lasted 5 min', { exact: false })).toHaveCount(9);
@@ -113,6 +113,52 @@ test('live rows, then an outage with its incidents, then this device offline', a
   await expect(sheet.getByText('This device is offline', { exact: false })).toHaveCount(0);
   // The network is cut here on purpose, with no service worker to serve a file asked for just then. The browser notes it.
   errors.splice(0, errors.length, ...errors.filter((text) => !text.includes('net::ERR_INTERNET_DISCONNECTED')));
+});
+
+/** An answer that holds for `ms` more, from a PC that was just heard. */
+const fresh = (ms: number): TelemetryView => ({ ...live(), age_ms: 60_000 - ms, quiet_after_ms: 60_000 });
+const online = (sheet: ReturnType<Page['getByRole']>) => sheet.getByText('Online', { exact: true });
+
+test('this device offline: Online goes once the answer is too old to know, and comes back with the connection', async ({ page, context, errors }) => {
+  const now = { view: fresh(8000) };
+  await fake(page, now);
+  const sheet = await openCore(page);
+  await expect(online(sheet)).toBeVisible();
+  await context.setOffline(true);
+  // By itself: nobody touches the screen and no answer comes.
+  await expect(online(sheet)).toHaveCount(0, { timeout: 15_000 });
+  await expect(sheet.getByText('Up', { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText('Not known', { exact: true })).toHaveCount(5);
+  await expect(sheet.getByText('Not known until Memoria answers')).toHaveCount(4);
+  // It does not claim that the PC is off either.
+  await expect(sheet.getByText('Outage', { exact: true })).toHaveCount(0);
+  now.view = live();
+  await context.setOffline(false);
+  await expect(online(sheet)).toBeVisible();
+  errors.splice(0, errors.length, ...errors.filter((text) => !text.includes('net::ERR_INTERNET_DISCONNECTED')));
+});
+
+test('the PC shut down while Memoria was in the background: coming back never shows the old Online', async ({ page }) => {
+  const at = Date.now();
+  await page.clock.install({ time: at });
+  let answer = () => {};
+  let asked = 0;
+  await page.route('**/api/telemetry', async (route) => {
+    asked += 1;
+    if (asked > 1) await new Promise<void>((go) => (answer = go));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(asked > 1 ? live({ online: false }) : fresh(50_000)) });
+  });
+  const sheet = await openCore(page);
+  await expect(online(sheet)).toBeVisible();
+  // A phone runs nothing in the background, so the clock jumps with no timer run.
+  await page.clock.setSystemTime(at + 3 * 60 * 60_000);
+  await comeBack(page);
+  await expect.poll(() => asked).toBe(2);
+  await expect(online(sheet)).toHaveCount(0);
+  await expect(sheet.getByText('Not known', { exact: true })).toHaveCount(5);
+  answer();
+  await expect(sheet.getByText('Your PC is off, asleep or without internet.')).toBeVisible();
+  await expect(sheet.getByText('Offline', { exact: true })).toBeVisible();
 });
 
 test('an answer that comes in after the connection went does not hide that this device is offline', async ({ page, context, errors }) => {
@@ -276,12 +322,12 @@ for (const theme of ['dark', 'light'] as const) {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       const sheet = await openCore(page);
-      await expect(sheet.getByText('Your PC has stopped reporting.')).toBeVisible();
+      await expect(sheet.getByText('Your PC is off, asleep or without internet.')).toBeVisible();
       await page.waitForTimeout(300);
       await checkNoOverflow(page);
       await checkTapTargets(page);
       await checkAccessibility(page);
-      await sheet.getByText('Your PC has stopped reporting.').scrollIntoViewIfNeeded();
+      await sheet.getByText('Your PC is off, asleep or without internet.').scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-${width}-telemetry.png` });
       await sheet.getByRole('heading', { name: 'Your PC', exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-${width}-telemetry-rows.png` });

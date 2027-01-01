@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Every topic on your PC, and how they go together, can be seen on your phone, also while the PC is off: open Mind, then "Everything on your PC". While the PC is on, every note on it can be listed, searched and read from there too. A note is passed through and kept nowhere but on the PC. Nothing shows until your PC has been told to let your phone in.
+- Core no longer says your PC is online when it is off. An answer that is too old to know turns into "Not known" by itself, also when your phone is offline or Memoria was in the background, and a PC that reports every 20 seconds shows as Offline within about a minute of shutting down, going to sleep or losing its internet.
 - While an account is being made, Back leads to the claim code, so a wrong one can be typed again, also after too many tries. After a claim code that was refused, the choice to go on without an email is kept, and where the account turns out to be made on another device, signing in starts plain.
 - When you undo an import on your PC, the notes it sent leave your devices too. A note you have added words to stays, and only notes that came from the PC can go this way.
 - People work from both places. The People tab in Notes lists the people your notes name and then everyone else you saved, and adds someone. A profile shows the notes that name that person, and can be edited (name, how near, handle, groups, closeness and your own facts) or removed.
