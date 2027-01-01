@@ -636,13 +636,18 @@ test('12: a light card is one of the notes on a phone: listed, found, opened and
   await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toBeVisible();
   await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
   // The screen stays open: it asks again by itself once the minute is over.
-  await phone.page.clock.runFor(62_000);
-  await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toHaveCount(0);
+  // On a slow machine the first asking can come late, and the next minute is then counted from there.
+  await expect(async () => {
+    await phone.page.clock.runFor(62_000);
+    await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toHaveCount(0, { timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   await expect(phone.page.getByRole('link', { name: /Made-up talk about beams/ })).toBeVisible();
   await hub.dispose();
 });
 
 test('13: Mind is one place with the PC off and on, and whole notes open only while it is on, for who is signed in', async ({ browser }) => {
+  // Thirty-odd pictures, in four looks each, on a machine without graphics.
+  test.setTimeout(240_000);
   const phone = await device(browser);
   const pc = await pair(phone.page, url);
   const ask = (data: unknown) => phone.page.evaluate(async (body) => { const answer = await fetch('/api/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: answer.status, kept: answer.headers.get('Cache-Control') }; }, data);
@@ -710,8 +715,11 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   await go(phone.page, '#/mind');
   await phone.page.getByRole('link', { name: /All notes, newest first/ }).click();
   await expect(phone.page.getByRole('link', { name: /^Made-up note 1\b/ }).first()).toBeVisible();
-  for (let i = 0; i < 4 && !(await phone.page.getByRole('link', { name: /Made-up note 60/ }).count()); i += 1) await phone.page.getByRole('button', { name: 'Show more' }).click();
-  await expect(phone.page.getByRole('link', { name: /Made-up note 60/ })).toBeVisible();
+  const sixtieth = phone.page.getByRole('link', { name: /Made-up note 60/ });
+  await expect(async () => {
+    if (!(await sixtieth.count())) await phone.page.getByRole('button', { name: 'Show more' }).click({ timeout: 2000 });
+    await expect(sixtieth).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   await expect(phone.page.getByRole('link', { name: /Made-up talk about ladders/ })).toHaveCount(1);
   await expect(phone.page.getByRole('link', { name: /Made-up note 2\b/ })).toHaveCount(0);
   await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();

@@ -155,7 +155,7 @@ export function usePcSearch(query: string, wanted = true): { on: boolean | null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `look` is made anew on every render
   }, [words, on]);
   const now = on && found?.of === words ? found : null;
-  return { on, notes: now?.notes ?? [], done: !words || on === false || !!now, problem: now?.problem ?? '' };
+  return { on, notes: now?.notes ?? [], done: !words || !wanted || on === false || !!now, problem: now?.problem ?? '' };
 }
 
 export const reason = (error: unknown) => (error instanceof PcSilent ? error.message : 'Your PC could not read that now.');
