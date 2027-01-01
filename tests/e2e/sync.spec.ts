@@ -8,6 +8,7 @@ import { isLocal, type SyncRequest } from '../../src/core/shared';
 import { MOCK_CODE } from '../../src/core/account-api';
 import { createSeed } from '../fixtures/sample';
 import { cookiesOf } from './owner.setup';
+import { madeUpMap, pair, WORDS } from './pc-line';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, loadSample, readSaved } from './support';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -636,4 +637,93 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
   await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toHaveCount(0);
   await expect(phone.page.getByRole('link', { name: /Made-up talk about beams/ })).toBeVisible();
   await hub.dispose();
+});
+
+test('13: every topic on the PC shows with the PC off, and its notes open only while it is on, for who is signed in', async ({ browser }) => {
+  const phone = await device(browser);
+  const pc = await pair(phone.page, url);
+  const ask = (data: unknown) => phone.page.evaluate(async (body) => { const answer = await fetch('/api/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: answer.status, kept: answer.headers.get('Cache-Control') }; }, data);
+  const map = madeUpMap();
+  const sentMap = await pc.sendMap(map);
+  expect(await sentMap.json()).toEqual({ topics: 27, links: map.links.length });
+
+  // Off: the topics and how they go together, and no note.
+  await phone.page.reload();
+  await go(phone.page, '#/mind');
+  await phone.page.getByRole('link', { name: /Everything on your PC/ }).click();
+  await expect(phone.page.getByText('Your PC is off. Topics only.')).toBeVisible();
+  await expect(phone.page.locator('.pc-canvas canvas')).toBeVisible();
+  const look = async (name: string) => {
+    for (const theme of ['light', 'dark'] as const) {
+      await phone.page.evaluate((to) => { document.documentElement.dataset.theme = to; }, theme);
+      await checkNoOverflow(phone.page);
+      await checkTapTargets(phone.page);
+      await checkAccessibility(phone.page);
+      await phone.page.screenshot({ path: `test-results/screens/pc-${name}-${theme}.png` });
+    }
+  };
+  await look('off');
+  await phone.page.getByRole('link', { name: /^Orchard plan 1/ }).first().click();
+  await expect(phone.page.getByText('Goes with')).toBeVisible();
+  await expect(phone.page.getByText('Your PC is off', { exact: true })).toBeVisible();
+  expect((await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
+  // Without a connection too.
+  await phone.context.setOffline(true);
+  await go(phone.page, '#/mind/all');
+  await phone.page.reload();
+  await expect(phone.page.getByRole('link', { name: /^Orchard plan 1/ }).first()).toBeVisible();
+  await phone.context.setOffline(false);
+
+  // On: the notes open, and nothing of them is kept by the phone.
+  const line = (await pc.on())!;
+  await phone.page.reload();
+  await expect(phone.page.getByText('Your PC is on. Every note opens.')).toBeVisible();
+  await phone.page.getByRole('link', { name: /All notes, newest first/ }).click();
+  await expect(phone.page.getByRole('link', { name: /Made-up note 50/ })).toBeVisible();
+  await phone.page.getByRole('button', { name: 'Show more' }).click();
+  await expect(phone.page.getByRole('link', { name: /Made-up note 60/ })).toBeVisible();
+  await look('notes');
+  await phone.page.getByRole('link', { name: /^Made-up note 1\b/ }).first().click();
+  await expect(phone.page.getByText(WORDS)).toBeVisible();
+  await look('note');
+  const kept = await phone.page.evaluate(async () => {
+    const all: unknown[] = [JSON.stringify(localStorage)];
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((resolve) => { const open = indexedDB.open(name!); open.onsuccess = () => resolve(open.result); });
+      for (const list of db.objectStoreNames) all.push(await new Promise((resolve) => { const got = db.transaction(list).objectStore(list).getAll(); got.onsuccess = () => resolve(JSON.stringify(got.result)); }));
+      db.close();
+    }
+    for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) all.push(request.url);
+    return all.join('\n');
+  });
+  expect(kept).toContain('Orchard plan 1');
+  expect(kept).not.toMatch(/made-up words are only|Made-up note|\/api\/pc/);
+  expect(await ask({ do: 'search', words: 'made up' })).toEqual({ status: 200, kept: 'no-store' });
+  await go(phone.page, '#/mind/all');
+  await phone.page.getByLabel('Search everything').fill('made up');
+  await expect(phone.page.getByRole('link', { name: /Made-up note 7/ })).toBeVisible();
+
+  // Only the three questions, only from a device that is signed in, and the PC's own token asks nothing.
+  const before = pc.asked.length;
+  for (const bad of [{ do: 'erase' }, { do: 'read', id: '../made/up' }, { do: 'notes', topic: '', from: -1 }, null]) expect((await ask(bad)).status).toBe(400);
+  const question = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"do":"notes","topic":"","from":0}' };
+  expect((await fetch(`${url}/api/pc`, { ...question, headers: { ...question.headers, Origin: url } })).status).toBe(401);
+  expect((await fetch(`${url}/api/pc`, { ...question, headers: { ...question.headers, ...pc.headers } })).status).toBe(401);
+  expect((await fetch(`${url}/api/pc`, { headers: pc.headers })).status).toBe(401);
+  expect((await phone.page.evaluate(async () => (await fetch('/api/map', { method: 'POST', body: '{"topics":[],"links":[]}' })).status))).toBe(403);
+  expect(await phone.page.evaluate(() => new Promise((resolve) => { const line = new WebSocket('/api/hub/live'); line.onopen = () => resolve('open'); line.onerror = () => resolve('refused'); }))).toBe('refused');
+  expect(pc.asked).toHaveLength(before);
+
+  // Off in the middle, and off for good once it is removed.
+  line.close();
+  await expect.poll(async () => (await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
+  const again = (await pc.on())!;
+  const closed = new Promise((resolve) => { again.onclose = ({ code }) => resolve(code); });
+  await phone.page.evaluate((id) => fetch(`/api/hubs/${id}`, { method: 'DELETE' }), pc.id);
+  expect(await closed).toBe(4001);
+  expect(await pc.on()).toBeNull();
+  // The map it sent goes with it.
+  expect(await phone.page.evaluate(async () => ((await (await fetch('/api/map')).json()) as { topics: unknown[] }).topics)).toEqual([]);
+  expect((await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
+  expected(phone, /status of (400|403|503)|ERR_INTERNET_DISCONNECTED|WebSocket connection to/);
 });

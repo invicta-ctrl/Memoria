@@ -162,6 +162,11 @@ test('a label goes below its dot, else above it, and is left out when both are c
   ];
   const dots = [{ id: 'other', x: 425, y: 15, r: 6 }, { id: 'apart', x: 225, y: 9, r: 6 }];
   expect(Object.fromEntries(placeLabels(labels, dots))).toEqual({ many: 10, few: -20, apart: 10, crowded: -20 });
+  // A name that always shows covers a dot before it goes missing.
+  const hemmed = { id: 'hemmed', rank: 9, x: 0, y: 10, above: -20, width: 20, height: 10 };
+  const around = [{ id: 'a', x: 10, y: 15, r: 5 }, { id: 'b', x: 10, y: -15, r: 5 }];
+  expect(placeLabels([hemmed], around).size).toBe(0);
+  expect(placeLabels([{ ...hemmed, over: true }], around).get('hemmed')).toBe(10);
 });
 
 test('a long label is cut at the end of a word', () => {

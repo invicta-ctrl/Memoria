@@ -56,6 +56,9 @@ describe('what the desktop app may ask of the server', () => {
       ['POST /api/transcribe', 'core/words.ts', "method: 'POST'"],
       ['GET /api/telemetry', 'regions/core-hub/use-telemetry.ts', "fetch('/api/telemetry', { cache"],
       ['GET /api/cards', 'core/card-store.ts', 'fetch(`/api/cards?'],
+      ['GET /api/map', 'core/pc-store.ts', 'ask(`/api/map?'],
+      ['GET /api/pc', 'core/pc-store.ts', "ask('/api/pc')"],
+      ['POST /api/pc', 'core/pc-store.ts', "'/api/pc', { method: 'POST'"],
       ['POST /api/desktop/heartbeat', 'desktop/pc-heartbeat.ts', "method: 'POST'"],
       // An id follows.
       ['DELETE /api/hubs/', 'core/account.ts', "'DELETE'"],

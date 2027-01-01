@@ -30,7 +30,7 @@ POST /api/session
 | 429 | message, `Retry-After` seconds | Too many wrong tries (5 from one address in 15 minutes, 60 from everywhere in an hour). |
 | 400, 403 | message | Unreadable request, or one that looks like a web page's. |
 
-From then on send `Authorization: Bearer <token>`. It ends when the owner removes the hub in Core, when the hub is **not seen for 30 days** (no sync and no heartbeat, counted from pairing for one never used), or when the account is recovered with a new passphrase: every request then answers **401**; delete the token and ask to pair again. It opens **only** `POST /api/sync` and `POST /api/desktop/heartbeat`; every other route, the live socket included, refuses it.
+From then on send `Authorization: Bearer <token>`. It ends when the owner removes the hub in Core, when the hub is **not seen for 30 days** (no sync and no heartbeat, counted from pairing for one never used), or when the account is recovered with a new passphrase: every request then answers **401**; delete the token and ask to pair again. It opens **only** `POST /api/sync`, `POST /api/desktop/heartbeat`, `/api/cards`, `/api/map` and its own line (`GET /api/hub/live`, section 8); every other route, the devices' live socket included, refuses it.
 
 ## 2. Sync: `POST /api/sync`
 
@@ -183,3 +183,39 @@ At most 500 a page, oldest change first. Another `epoch` than yours: drop your c
 
 **In Memoria:** read-only, kept in a store of its own on the device, fetched and opened only when Notes, search or the map needs it; drawn in the map from that store; shown with "Full text on your PC". A note or topic lists the cards whose `links` name it. The app has no way yet to link a note to a card by hand.
 
+## 7. The light map: every topic, without its notes
+
+Names, counts and links of the topics on the PC, kept by Memoria and by the phone, so that they show with the PC off. No note, title of a note or snippet is in it.
+
+```
+POST /api/map                       (a paired hub only; at most 512 KB)
+{"topics": [{"id": "area:Orchard", "name": "Orchard", "kind": "area", "notes": 41, "last": "2026-12-20"},
+            {"id": "project:pruning", "name": "Pruning", "kind": "project", "in": "area:Orchard", "notes": 7, "last": "2026-12-18"}],
+ "links": [["project:pruning", "subject:frost", 3]]}
+200: {"topics": 2, "links": 0}
+```
+
+- `kind`: `area`, `project` or `subject`. Everything but an area names its area in `in`. `notes` is at least 1. At most 800 topics and 5,000 links; the number in a link is how much joins the two.
+- The whole map every time, in place of the one before. The same one again writes nothing. An empty map takes it away, also when the day's writes are used. Removing the hub on a phone takes it away too.
+- Left out without an error: a topic whose name holds or may hold a key or is about people, one without its area, and a link to a topic that is not there. The answer counts what was kept.
+- 400 unreadable or too large, 401 not paired, 403 a device, `{"state": "full"}` the day's writes are used.
+
+`GET /api/map?have=<tag>` answers a signed-in device with the map and its `tag`, or `{"tag", "same": true}`.
+
+## 8. Reading from the PC while it is on
+
+**Nothing on the PC listens.** The hub opens a WebSocket out to Memoria with its token and holds it: `GET /api/hub/live`, with the headers of every request. It says `ping` every 25 seconds and gets `pong`; one not heard for 70 seconds counts as off. A new line of the same hub ends the one before. Removing the hub, recovering the account or erasing everything closes it.
+
+A signed-in device asks with `POST /api/pc`, one of three, all reading:
+
+| Question | Answer, from Cortex's read-only start |
+|---|---|
+| `{"do": "notes", "topic": "<id, or empty for all>", "from": 0}` | `{"notes": […], "total": 60}`, 50 at a time, newest first |
+| `{"do": "search", "words": "…"}` | `{"hits": […]}` |
+| `{"do": "read", "id": "…"}` | the record |
+
+Over the line that is `{"n": "<number>", "ask": {…}}`, and the hub answers in text: `<number> ok`, a new line and the answer's JSON (at most 2,000,000 characters), or `<number> no` with `gone` on the next line where the record is not there. Errors carry no more than that.
+
+- **The hub decides for itself what it answers:** only these three questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
+- Memoria and the phone keep no question and no answer. Answers say `no-store`, the service worker leaves `/api/` alone and nothing is logged.
+- For the phone: 503 the PC is off, 504 it did not answer within 25 seconds, 502 it could not read that, 404 the note is gone, 429 more than 8 questions at once. `GET /api/pc` says `{"on": true}` or `false`.
