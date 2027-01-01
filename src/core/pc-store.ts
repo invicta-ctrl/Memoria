@@ -1,11 +1,12 @@
 // The light map of everything on the PC, kept on this device so that it opens with the PC off, and the questions put to
 // the PC while it is on. What the PC answers is shown and never kept (docs/sync/hub.md, sections 7 and 8).
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { readMap, readNote, readText, type Ask, type MapAnswer, type PcMap, type PcNote, type PcText } from './pc-map';
+import { readMap, readNote, readText, readActive, type Ask, type MapAnswer, type PcMap, type PcNote, type PcText } from './pc-map';
 import { syncChosen } from './sync-choice';
 
 const NAME = 'memoria-pc';
 const REST = 30_000;
+const ACTIVE_EVERY = 10_000;
 /** A little longer than the server waits for the PC. */
 const ANSWER_MS = 30_000;
 
@@ -15,7 +16,7 @@ export interface KeptMap extends PcMap { tag: string; at: number }
 let held: KeptMap | null = null;
 let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
-const NONE: KeptMap = { tag: '', at: 0, topics: [], links: [] };
+const NONE: KeptMap = { tag: '', at: 0, topics: [], links: [], living: [] };
 
 function store<T>(mode: IDBTransactionMode, work: (kept: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -63,9 +64,15 @@ export async function loadMap(): Promise<void> {
   return reading;
 }
 
+/** A screen left open asks again this often: the PC tells what is worked on every half hour. */
+const RENEW = 5 * 60_000;
 /** The map as this device has it. null until it is read. */
 export function usePcMap(): KeptMap | null {
-  useEffect(() => void loadMap(), []);
+  useEffect(() => {
+    void loadMap();
+    const every = setInterval(() => { if (!document.hidden) void loadMap(); }, RENEW);
+    return () => clearInterval(every);
+  }, []);
   return useSyncExternalStore((listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -128,4 +135,30 @@ export async function pcText(id: string): Promise<PcText> {
   const text = readText(await question({ do: 'read', id }));
   if (!text) throw new PcSilent('Your PC could not read that now.');
   return text;
+}
+
+export type PcActive = ReturnType<typeof readActive>;
+/** What is worked on now, asked again while the screen is open and the PC on. null until it has answered. */
+export function usePcActive(on: boolean | null): PcActive | null {
+  const [now, setNow] = useState<PcActive | null>(null);
+  useEffect(() => {
+    if (!on) return setNow(null);
+    let open = true;
+    let busy = false;
+    const look = async () => {
+      if (document.hidden || busy) return;
+      busy = true;
+      // A PC app from before this does not know the question: what the map says stays.
+      const said = await question({ do: 'active' }).then(readActive, () => null);
+      busy = false;
+      if (open) setNow(said);
+    };
+    void look();
+    const every = setInterval(() => void look(), ACTIVE_EVERY);
+    return () => {
+      open = false;
+      clearInterval(every);
+    };
+  }, [on]);
+  return now;
 }

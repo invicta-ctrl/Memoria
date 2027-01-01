@@ -1,7 +1,7 @@
 // The owner's PC, seen from the phone. Two things, and only the first is kept here: the light map of its topics, and a
 // line that the PC itself opens and holds while it is on, over which a signed-in device may ask it to read something
 // (docs/sync/hub.md, sections 7 and 8). Questions and answers pass through memory; none is stored or logged.
-import { MAP_SIZE, readAsk, readMap, type MapAnswer } from '../src/core/pc-map';
+import { MAP_SIZE, readAsk, readMap, type MapAnswer, type PcMap } from '../src/core/pc-map';
 import type { Scope } from '../src/core/shared';
 import { aboutPeople, answer, holdsKey, SESSION_HEADER, type Shared, type Sql } from './sync';
 
@@ -22,14 +22,14 @@ export class PcMaps {
   /** The whole map in place of the one before. The same map again writes nothing. */
   put(value: unknown, now = Date.now()): { state: 'full' } | { topics: number; links: number } | null {
     // The same look as at a card: no key, and no one's list of people.
-    const map = readMap(value, (topic) => !aboutPeople(topic.name) && !holdsKey([topic.id, topic.name]));
+    const map = readMap(value, (...names) => !names.some(aboutPeople) && !holdsKey(names));
     if (!map) return null;
     const v = JSON.stringify(map);
     return this.sql.atomic(() => {
       const held = this.sql.all('SELECT v, n FROM pc_map WHERE k = 1')[0];
       if (held?.v !== v) {
         // Taking the map away always goes through, however much was written today.
-        if (!this.shared.spend(COST, now) && map.topics.length) return { state: 'full' as const };
+        if (!this.shared.spend(COST, now) && (map.topics.length || map.living.length)) return { state: 'full' as const };
         this.sql.all('INSERT INTO pc_map (k, v, at, n) VALUES (1, ?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, at = excluded.at, n = excluded.n', v, now, Number(held?.n ?? 0) + 1);
       }
       return { topics: map.topics.length, links: map.links.length };
@@ -40,7 +40,7 @@ export class PcMaps {
     const held = this.sql.all('SELECT v, at, n FROM pc_map WHERE k = 1')[0];
     const tag = `${this.shared.epoch}:${Number(held?.n ?? 0)}`;
     if (have === tag) return { tag, same: true };
-    return { tag, at: Number(held?.at ?? 0), ...(held ? (JSON.parse(String(held.v)) as { topics: []; links: [] }) : { topics: [], links: [] }) };
+    return { tag, at: Number(held?.at ?? 0), ...(held ? { living: [], ...(JSON.parse(String(held.v)) as Pick<PcMap, 'topics' | 'links'>) } : { topics: [], links: [], living: [] }) };
   }
 }
 
