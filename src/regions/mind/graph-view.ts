@@ -8,6 +8,8 @@ export interface GraphFrame {
   nodes: MindNode[];
   edges: MindEdge[]; // already filtered to what should show
   lit: Set<string> | null;
+  /** Names that always show, over other dots too: what a crowded drawing is read by. */
+  named?: Set<string>;
   selected: string | null;
   still: boolean; // reduced motion
   onePan: boolean; // one finger pans (full screen, or a mouse always)
@@ -29,7 +31,7 @@ export interface Camera { x: number; y: number; k: number }
 export interface Size { width: number; height: number }
 export interface Dot extends Point { id: string; r: number }
 /** `y` is the label's place below its dot, and `above` its place over it. */
-export interface Label { id: string; rank: number; x: number; y: number; above: number; width: number; height: number }
+export interface Label { id: string; rank: number; x: number; y: number; above: number; width: number; height: number; over?: boolean }
 
 const MOVE_MS = 220;
 const SLOP = 8; // a press that travels further is not a selection
@@ -94,10 +96,10 @@ export function clampCamera(camera: Camera, size: Size, points: Iterable<Point>)
 export function placeLabels(labels: Label[], dots: Dot[]): Map<string, number> {
   const taken: (Point & { width: number; height: number })[] = [];
   const out = new Map<string, number>();
-  for (const { id, x, y, above, width, height } of [...labels].sort((a, b) => b.rank - a.rank)) {
+  for (const { id, x, y, above, width, height, over } of [...labels].sort((a, b) => b.rank - a.rank)) {
     const free = (top: number) =>
       !taken.some((t) => x < t.x + t.width && t.x < x + width && top < t.y + t.height && t.y < top + height) &&
-      !dots.some((d) => d.id !== id && Math.hypot(d.x - clamp(d.x, x, x + width), d.y - clamp(d.y, top, top + height)) < d.r);
+      (over || !dots.some((d) => d.id !== id && Math.hypot(d.x - clamp(d.x, x, x + width), d.y - clamp(d.y, top, top + height)) < d.r));
     const top = [y, above].find(free);
     if (top === undefined) continue;
     taken.push({ x, y: top, width, height });
@@ -277,13 +279,14 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       const p = at.get(node.id);
       if (!p || !strong(node.id) || p.x < 0 || p.y < 0 || p.x > view.width || p.y > view.height) continue;
       const count = links.get(node.id) ?? 0;
-      const tier = node.id === selected ? 4 : node.id === hovered ? 3 : near?.has(node.id) || lit?.has(node.id) ? 2 : top.has(node.id) ? 1 : 0;
+      const over = frame?.named?.has(node.id) ?? false;
+      const tier = over ? 5 : node.id === selected ? 4 : node.id === hovered ? 3 : near?.has(node.id) || lit?.has(node.id) ? 2 : top.has(node.id) ? 1 : 0;
       const alpha = tier ? 1 : fade;
       if (alpha < 0.05) continue;
       const text = short(node.label);
       const wide = context.measureText(text).width;
       const r = radius(count, camera.k);
-      wanted.push({ id: node.id, rank: tier * 1e6 + count, x: p.x - wide / 2, y: p.y + r + 4, above: p.y - r - 4 - LINE, width: wide, height: LINE, text, alpha, forced: tier > 0, cx: p.x });
+      wanted.push({ id: node.id, rank: tier * 1e6 + count, x: p.x - wide / 2, y: p.y + r + 4, above: p.y - r - 4 - LINE, width: wide, height: LINE, text, alpha, over, forced: tier > 0, cx: p.x });
     }
     const chosen = placeLabels(wanted, nodes.flatMap((n) => {
       const p = at.get(n.id);

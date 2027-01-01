@@ -109,8 +109,8 @@ function Drawing({ map }: { map: KeptMap }) {
     };
   }, [host]);
   useEffect(() => {
-    view?.set({ ...mind, lit: null, selected: chosen?.id ?? null, still: matchMedia('(prefers-reduced-motion: reduce)').matches, onePan: false });
-  }, [view, mind, chosen, theme]);
+    view?.set({ ...mind, lit: null, named: new Set(areas(map).map((a) => a.id)), selected: chosen?.id ?? null, still: matchMedia('(prefers-reduced-motion: reduce)').matches, onePan: false });
+  }, [view, mind, map, chosen, theme]);
   return (
     <div className="pc-map">
       <div className="pc-stage">
