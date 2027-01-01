@@ -8,7 +8,7 @@ import { isLocal, type SyncRequest } from '../../src/core/shared';
 import { MOCK_CODE } from '../../src/core/account-api';
 import { createSeed } from '../fixtures/sample';
 import { cookiesOf } from './owner.setup';
-import { madeUpMap, pair, WORDS } from './pc-line';
+import { CARD, madeUpMap, pair, WORDS } from './pc-line';
 import { checkAccessibility, checkNoOverflow, checkTapTargets, openApp, loadSample, readSaved } from './support';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -587,7 +587,7 @@ test('11: a second device signs in by emailed code and gets the shared data, and
   expect(state).toMatchObject({ pcReady: true, email });
 });
 
-test('12: a card from the PC shows on a phone, is found, opened and drawn, and goes when the PC takes it back', async ({ browser, playwright }) => {
+test('12: a light card is one of the notes on a phone: listed, found, opened and drawn, and gone when the PC takes it back', async ({ browser, playwright }) => {
   const phone = await device(browser);
   await go(phone.page, '#/notes');
   await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
@@ -601,10 +601,13 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
 
   // Fetched once a screen wants them, a minute apart at most, so the app is opened anew.
   await phone.page.reload();
-  await phone.page.getByRole('link', { name: /On your PC 2/ }).click();
+  await go(phone.page, '#/notes/pc');
+  await expect(phone.page).toHaveURL(/#\/notes$/);
+  await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
+  await expect(phone.page.getByText('On your PC')).toHaveCount(0);
   await phone.page.getByRole('link', { name: /Made-up talk about beams/ }).click();
   await expect(phone.page.getByRole('heading', { name: 'Made-up talk about beams' })).toBeVisible();
-  await expect(phone.page.getByText('Full text on your PC')).toContainText('about 182 KB');
+  await expect(phone.page.getByText('The full text opens when your PC is back.')).toContainText('about 182 KB');
   for (const theme of ['light', 'dark'] as const) {
     await phone.page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
     await checkNoOverflow(phone.page);
@@ -612,7 +615,7 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
     await checkAccessibility(phone.page);
     await phone.page.screenshot({ path: `test-results/screens/card-${theme}.png` });
   }
-  await phone.page.getByRole('link', { name: 'Made-up long file' }).click();
+  await phone.page.getByRole('link', { name: 'Made-up long file', exact: true }).first().click();
   await expect(phone.page.getByRole('heading', { name: 'Made-up long file' })).toBeVisible();
 
   await phone.page.getByRole('button', { name: 'Search' }).click();
@@ -623,13 +626,13 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
 
   await go(phone.page, '#/mind');
   const dots = () => phone.page.locator('.mind-graph-canvas').evaluate((el) => (el as HTMLElement & { graph: { dots(): { id: string }[] } }).graph.dots().filter((d) => d.id.startsWith('card:')).length);
-  expect(await dots()).toBe(0);
-  await phone.page.getByRole('button', { name: /On your PC 2/ }).click();
   await expect.poll(dots).toBe(2);
+  await phone.page.getByLabel('Search Mind').fill('beams');
+  await expect(phone.page.locator('.mind-results').getByRole('link', { name: /Made-up talk about beams/ })).toBeVisible();
 
   await phone.page.clock.install();
   await phone.page.reload();
-  await go(phone.page, '#/notes/pc');
+  await go(phone.page, '#/notes');
   await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toBeVisible();
   await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
   // The screen stays open: it asks again by itself once the minute is over.
@@ -639,65 +642,90 @@ test('12: a card from the PC shows on a phone, is found, opened and drawn, and g
   await hub.dispose();
 });
 
-test('13: every topic on the PC shows with the PC off, and its notes open only while it is on, for who is signed in', async ({ browser }) => {
+test('13: Mind is one place with the PC off and on, and whole notes open only while it is on, for who is signed in', async ({ browser }) => {
   const phone = await device(browser);
   const pc = await pair(phone.page, url);
   const ask = (data: unknown) => phone.page.evaluate(async (body) => { const answer = await fetch('/api/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: answer.status, kept: answer.headers.get('Cache-Control') }; }, data);
   const map = madeUpMap();
   const sentMap = await pc.sendMap(map);
   expect(await sentMap.json()).toEqual({ topics: 28, links: map.links.length });
-
-  // Off: the topics and how they go together, and no note.
-  await phone.page.reload();
-  await go(phone.page, '#/mind');
-  await phone.page.getByRole('link', { name: /Everything on your PC/ }).click();
-  await expect(phone.page.getByText('Your PC is off. Topics only.')).toBeVisible();
-  await expect(phone.page.locator('.pc-canvas canvas')).toBeVisible();
+  expect((await pc.sendCards([CARD])).status).toBe(200);
   const look = async (name: string) => {
-    for (const theme of ['light', 'dark'] as const) {
-      await phone.page.evaluate((to) => { document.documentElement.dataset.theme = to; }, theme);
-      await checkNoOverflow(phone.page);
-      await checkTapTargets(phone.page);
-      await checkAccessibility(phone.page);
-      await phone.page.screenshot({ path: `test-results/screens/pc-${name}-${theme}.png` });
+    for (const [width, height, size] of [[1280, 900, 'wide'], [390, 844, 'phone']] as const) {
+      await phone.page.setViewportSize({ width, height });
+      for (const theme of ['light', 'dark'] as const) {
+        await phone.page.evaluate((to) => { document.documentElement.dataset.theme = to; }, theme);
+        await checkNoOverflow(phone.page);
+        await checkTapTargets(phone.page);
+        await checkAccessibility(phone.page);
+        await phone.page.screenshot({ path: `test-results/screens/one-${name}-${size}-${theme}.png`, fullPage: true });
+      }
     }
   };
-  await look('off');
+  const apart = () => expect(phone.page.getByText(/on your PC|only on your/i)).toHaveCount(0);
+
+  // Off: what is saved here and every topic, on one map and in one list, and nothing says where each is kept.
+  await phone.page.reload();
+  await go(phone.page, '#/mind');
+  const dots = () => phone.page.locator('.mind-graph-canvas').evaluate((el) => (el as HTMLElement & { graph: { dots(): { id: string }[] } }).graph.dots().map((d) => d.id.split(':')[0]!));
+  await expect.poll(async () => [...new Set(await dots())]).toEqual(expect.arrayContaining(['note', 'topic', 'area', 'project', 'subject', 'card']));
+  await apart();
+  await look('mind-off');
   await phone.page.getByRole('link', { name: /Orchard plan 1.*pruning\.md, 1 h ago/ }).click();
   await expect(phone.page.getByText('Changed 1 h ago')).toBeVisible();
   await expect(phone.page.getByText('trees.csv')).toBeVisible();
-  await look('active-off');
-  await go(phone.page, '#/mind/all');
   await phone.page.getByRole('link', { name: /^Orchard plan 1.*\bnote/ }).click();
   await expect(phone.page.getByText('Goes with')).toBeVisible();
-  await expect(phone.page.getByText('Your PC is off', { exact: true })).toBeVisible();
+  // Its light card, and then the one quiet line.
+  await expect(phone.page.getByRole('link', { name: /Made-up talk about ladders/ })).toBeVisible();
+  await look('topic-off');
+  await apart();
+  await phone.page.getByRole('link', { name: /Made-up talk about ladders/ }).click();
+  await expect(phone.page.getByText('The full text opens when your PC is back.')).toBeVisible();
+  await look('card-off');
+  await go(phone.page, '#/mind/topic/area%3AOrchard');
+  await expect(phone.page.getByText('39 more open when your PC is back.')).toBeVisible();
+  // An address from before they were one.
+  await go(phone.page, '#/mind/all/topic/area%3AOrchard');
+  await expect(phone.page).toHaveURL(/#\/mind\/topic\/area/);
+  await go(phone.page, '#/mind');
+  await phone.page.getByLabel('Search Mind').fill('orchard plan');
+  await expect(phone.page.locator('.mind-results').getByRole('link', { name: /^Orchard plan 1/ })).toBeVisible();
+  await expect(phone.page.getByText('Full texts are searched too when your PC is back.')).toBeVisible();
+  await look('search-off');
   expect((await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
   // Without a connection too.
   await phone.context.setOffline(true);
-  await go(phone.page, '#/mind/all');
+  await go(phone.page, '#/mind');
   await phone.page.reload();
   await expect(phone.page.getByRole('link', { name: /^Orchard plan 1/ }).first()).toBeVisible();
   await phone.context.setOffline(false);
 
-  // On: the notes open, and nothing of them is kept by the phone.
+  // On: whole notes open, each thing is there once, and nothing of them is kept by the phone.
   const line = (await pc.on())!;
   await phone.page.reload();
-  await expect(phone.page.getByText('Your PC is on. Every note opens.')).toBeVisible();
   await phone.page.getByRole('link', { name: /An agent is editing ladder\.md/ }).click();
   await expect(phone.page.getByText('An agent is editing ladder.md')).toBeVisible();
   await look('active-on');
-  await go(phone.page, '#/mind/all');
+  await go(phone.page, '#/mind');
   await phone.page.getByRole('link', { name: /All notes, newest first/ }).click();
-  await expect(phone.page.getByRole('link', { name: /Made-up note 50/ })).toBeVisible();
-  await phone.page.getByRole('button', { name: 'Show more' }).click();
+  await expect(phone.page.getByRole('link', { name: /^Made-up note 1\b/ }).first()).toBeVisible();
+  for (let i = 0; i < 4 && !(await phone.page.getByRole('link', { name: /Made-up note 60/ }).count()); i += 1) await phone.page.getByRole('button', { name: 'Show more' }).click();
   await expect(phone.page.getByRole('link', { name: /Made-up note 60/ })).toBeVisible();
-  await look('notes');
+  await expect(phone.page.getByRole('link', { name: /Made-up talk about ladders/ })).toHaveCount(1);
+  await expect(phone.page.getByRole('link', { name: /Made-up note 2\b/ })).toHaveCount(0);
+  await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
+  await look('notes-on');
+  await phone.page.getByRole('link', { name: /Made-up talk about ladders/ }).click();
+  await expect(phone.page.getByText(WORDS)).toBeVisible();
+  await expect(phone.page.getByText('The full text opens')).toHaveCount(0);
+  await go(phone.page, '#/mind/notes');
   await phone.page.getByRole('link', { name: /^Made-up note 1\b/ }).first().click();
   await expect(phone.page.getByText(WORDS)).toBeVisible();
-  await look('note');
+  await look('note-on');
   await expect(phone.page.getByText('layer:x')).toHaveCount(0);
   await phone.page.getByRole('navigation', { name: 'Topics and tags' }).getByRole('link', { name: '#harvest' }).click();
-  await expect(phone.page.getByRole('heading', { name: 'harvest' })).toBeVisible();
+  await expect(phone.page.getByRole('heading', { name: '#harvest' })).toBeVisible();
   await expect(phone.page.getByRole('link', { name: /Made-up note 50/ })).toBeVisible();
   const kept = await phone.page.evaluate(async () => {
     const all: unknown[] = [JSON.stringify(localStorage)];
@@ -712,9 +740,15 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
   expect(kept).toContain('Orchard plan 1');
   expect(kept).not.toMatch(/ladder\.md|made-up words are only|Made-up note|\/api\/pc/);
   expect(await ask({ do: 'search', words: 'made up' })).toEqual({ status: 200, kept: 'no-store' });
-  await go(phone.page, '#/mind/all');
-  await phone.page.getByLabel('Search everything').fill('made up');
-  await expect(phone.page.getByRole('link', { name: /Made-up note 7/ })).toBeVisible();
+  await go(phone.page, '#/mind');
+  await phone.page.getByLabel('Search Mind').fill('made up');
+  await expect(phone.page.locator('.mind-results').getByRole('link', { name: /Made-up note 7/ })).toBeVisible();
+  await look('search-on');
+  await phone.page.getByRole('button', { name: 'Search', exact: true }).first().click();
+  const sheet = phone.page.getByRole('dialog', { name: 'Search' });
+  await sheet.getByRole('searchbox').fill('made up');
+  await expect(sheet.getByRole('link', { name: /Made-up note 7/ })).toBeVisible();
+  await phone.page.keyboard.press('Escape');
 
   // Only the three questions, only from a device that is signed in, and the PC's own token asks nothing.
   const before = pc.asked.length;

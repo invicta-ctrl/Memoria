@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mind is one place. Your notes, chats, topics, tags and links are on one map, in one list and under one search, wherever each of them is kept, and a thing that was there twice is there once. "Everything on your PC" and the lists "On your PC" are gone, and the counts on Home, in Notes and beside Mind are of everything. With the PC off a long note or a chat still shows its title, topics, tags and links, and says that its full text opens when the PC is back; with the PC on it opens whole, and search looks inside every text.
 - "Everything on your PC" also shows your active projects and their last files, by name; while the PC is on, it says what an agent is doing in them right now. A note read from the PC lists its topics and tags, and each opens every note it holds.
 - Every topic on your PC, and how they go together, can be seen on your phone, also while the PC is off: open Mind, then "Everything on your PC". While the PC is on, every note on it can be listed, searched and read from there too. A note is passed through and kept nowhere but on the PC. Nothing shows until your PC has been told to let your phone in.
 - Core no longer says your PC is online when it is off. An answer that is too old to know turns into "Not known" by itself, also when your phone is offline or Memoria was in the background, and a PC that reports every 20 seconds shows as Offline within about a minute of shutting down, going to sleep or losing its internet.

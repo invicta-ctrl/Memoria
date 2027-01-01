@@ -10,6 +10,8 @@ export interface GraphFrame {
   lit: Set<string> | null;
   /** Names that always show, over other dots too: what a crowded drawing is read by. */
   named?: Set<string>;
+  /** The color token of a node, where its pillar's is not the one. */
+  tint?: ReadonlyMap<string, string>;
   selected: string | null;
   still: boolean; // reduced motion
   onePan: boolean; // one finger pans (full screen, or a mouse always)
@@ -127,6 +129,7 @@ function readColors() {
     line: readToken('--line-strong'),
     back: readToken('--surface-1'),
     font: readToken('--font'),
+    tint: new Map<string, string>(),
   };
 }
 
@@ -197,6 +200,12 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
     if (settling || move) run();
   };
 
+  const tinted = (token: string): string => {
+    const { tint } = colors!;
+    if (!tint.has(token)) tint.set(token, readToken(token as `--${string}`));
+    return tint.get(token)!;
+  };
+
   const draw = () => {
     const context = canvas.getContext('2d');
     const view = size();
@@ -256,7 +265,8 @@ export function createGraph(host: HTMLElement, onSelect: (id: string | null) => 
       if (!p) continue;
       const r = radius(links.get(node.id) ?? 0, camera.k);
       context.globalAlpha = strong(node.id) ? 1 : 0.18;
-      context.fillStyle = colors.pillar[node.pillar];
+      const tint = frame.tint?.get(node.id);
+      context.fillStyle = tint ? tinted(tint) : colors.pillar[node.pillar];
       context.beginPath();
       context.arc(p.x, p.y, r, 0, Math.PI * 2);
       context.fill();

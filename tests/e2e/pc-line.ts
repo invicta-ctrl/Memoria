@@ -18,15 +18,17 @@ export function madeUpMap(each = 8) {
   return { topics: [...topics, { id: 'tag:harvest', name: 'harvest', kind: 'tag', notes: 2, last: day(3) }], links, living };
 }
 
-const note = (n: number) => ({ engram_id: `eng_${String(n).padStart(26, '0')}`, title: `Made-up note ${n}`, snippet: 'The first made-up words.', created_at: '2026-12-20T08:00:00.000Z', author_role: n % 2 ? 'self' : 'ai', space_name: 'Orchard', subproject: 'Orchard plan 1', private: n === 3 });
+const note = (n: number) => ({ engram_id: `eng_${String(n).padStart(26, '0')}`, title: `Made-up note ${n}`, snippet: 'The first made-up words.', created_at: '2026-12-20T08:00:00.000Z', author_role: n % 2 ? 'self' : 'ai', space_name: 'Orchard', subproject: 'Orchard plan 1', private: n === 3, ...(n === 2 ? { memoria: `card:${CARD.id}` } : {}) });
+/** One made-up chat, whose light card is sent and whose whole text is on the PC. */
+export const CARD = { id: `card-${'a1'.repeat(12)}`, kind: 'chat', title: 'Made-up talk about ladders', date: '2026-12-21', space: 'Orchard', tags: ['Orchard plan 1', 'harvest'], links: [], snippet: 'The first made-up words.', author: 'self', bytes: 182_044 };
 export const WORDS = 'These made-up words are only on the PC.';
 
 /** What the PC says to a question. */
-export function madeUpAnswer(ask: { do: string; from?: number }): string {
+export function madeUpAnswer(ask: { do: string; from?: number; id?: string }): string {
   if (ask.do === 'notes') return `ok\n${JSON.stringify({ notes: Array.from({ length: Math.min(50, 60 - (ask.from ?? 0)) }, (_, i) => note(i + 1 + (ask.from ?? 0))), total: 60 })}`;
   if (ask.do === 'active') return `ok\n${JSON.stringify({ projects: [{ space: 'Orchard', project: 'Orchard plan 1', last: Date.now(), files: [{ name: 'ladder.md', last: Date.now(), edited: true }] }], recent: [{ at: Date.now(), agent: 'An agent', action: 'edit', name: 'ladder.md', space: 'Orchard', project: 'Orchard plan 1' }] })}`;
   if (ask.do === 'search') return `ok\n${JSON.stringify({ hits: [note(7)] })}`;
-  return `ok\n${JSON.stringify({ ...note(1), text: WORDS, tags: ['harvest', 'layer:x'], links: [note(2)] })}`;
+  return `ok\n${JSON.stringify({ ...note(ask.id === CARD.id ? 2 : 1), text: WORDS, tags: ['harvest', 'layer:x'], links: [note(2)] })}`;
 }
 
 /** Node's own WebSocket takes headers and sends no Origin. */
@@ -41,6 +43,7 @@ export async function pair(page: Page, url: string) {
     id,
     headers,
     asked,
+    sendCards: (cards: object[]) => fetch(`${url}/api/cards`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ cards, gone: [] }) }),
     sendMap: (map: object) => fetch(`${url}/api/map`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(map) }),
     /** The PC comes on. Resolves with its line, or null where Memoria refuses it. */
     on: (answer = madeUpAnswer) => new Promise<WebSocket | null>((resolve) => {

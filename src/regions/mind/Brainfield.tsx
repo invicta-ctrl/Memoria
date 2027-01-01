@@ -63,8 +63,8 @@ function useSignal(events: MemoryEvent[]): ReadonlySet<string> | null {
 /** The canvas host carries its view as `.field`, so a browser test can ask `field.dots()` where each node is. */
 type Host = HTMLDivElement & { field?: View };
 
-/** `partly` says that `mind` is only some of the records: the counts here are then not the header's. */
-export function Brainfield({ mind, places, events, partly, lit, onTag }: { mind: MindState; places: Map<string, Place>; events: MemoryEvent[]; partly: boolean; lit: Set<string> | null; onTag: (label: string) => void }) {
+/** `elsewhere`: there are areas that are no pillar. `partly` says that `mind` is only some of the records: the counts here are then not the header's. */
+export function Brainfield({ mind, places, events, partly, elsewhere, lit, onTag }: { mind: MindState; places: Map<string, Place>; events: MemoryEvent[]; partly: boolean; elsewhere: boolean; lit: Set<string> | null; onTag: (label: string) => void }) {
   const signal = useSignal(events);
   // Subscribing renders again on a theme change, and the view below then re-reads the token colors.
   useThemeName();
@@ -271,7 +271,7 @@ export function Brainfield({ mind, places, events, partly, lit, onTag }: { mind:
             {PILLARS.filter((pillar) => groups[pillar].length > 0).map((pillar) => (
               <li key={pillar}>
                 <span className="mind-swatch" style={{ background: `var(${pillarToken(pillar)})` }} aria-hidden />
-                <span>{PILLAR_LABELS[pillar]} <span className="num">{groups[pillar].length}</span></span>
+                <span>{pillar === 'none' && elsewhere ? 'Other areas' : PILLAR_LABELS[pillar]} <span className="num">{groups[pillar].length}</span></span>
               </li>
             ))}
           </ul>

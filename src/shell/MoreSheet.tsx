@@ -4,12 +4,14 @@ import { CoreIcon, SearchIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { REGIONS } from '../core/regions.manifest';
 import { href, openCore } from '../core/router';
+import { useTotals } from '../core/use-totals';
 import { MORE } from './Nav';
 
 export default function MoreSheet({ open, onClose, onSearch }: { open: boolean; onClose: () => void; onSearch: () => void }) {
   const { data } = useAppData();
   const left = useRef(false);
   const now = new Date();
+  const totals = useTotals(data);
   const leave = () => {
     left.current = true;
     onClose();
@@ -26,7 +28,7 @@ export default function MoreSheet({ open, onClose, onSearch }: { open: boolean; 
                 <a href={href(id)} data-area={id}>
                   <span className="more-icon"><Icon size={24} filled /></span>
                   <b>{name}</b>
-                  <span>{data && badge(data, now)}</span>
+                  <span>{data && badge(data, now, totals)}</span>
                 </a>
               </li>
             );

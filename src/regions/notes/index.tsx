@@ -11,7 +11,11 @@ import { href, navigate } from '../../core/router';
 import { unlinkedNotes } from '../../core/topics';
 import { holdKeyboard } from '../../core/viewport';
 import { BrowseNav, Dates, People, Topics } from './browse';
-import { CardList, CardPage, OnYourPc } from './cards';
+import { useCards } from '../../core/card-store';
+import { searchCards } from '../../core/card-view';
+import { fold } from '../../core/recall';
+import { CardPage } from './cards';
+import { CardRow } from './all';
 import { TextCapture, VoiceCapture } from './capture';
 import { NoteDetail } from './detail';
 import { allTags, browse, formatWhen, PAGE, type BrowseView } from './logic';
@@ -43,9 +47,14 @@ export default function NotesRegion({ path }: RegionProps) {
   const writing = path[0] === 'new';
   const view: BrowseView = path[0] === 'topics' || path[0] === 'people' || path[0] === 'dates' ? path[0] : 'all';
   const part = path[0] === 'topic' ? path[1] : undefined;
-  // What stays on the PC: the list at /notes/pc, and one at /notes/card/<id>.
-  const pc = path[0] === 'pc' || (path[0] === 'card' && !!path[1]);
-  const id = asked || writing || pc || view !== 'all' || part !== undefined ? undefined : path[0];
+  const cardId = path[0] === 'card' ? path[1] : undefined;
+  const card = cardId !== undefined;
+  // An address from when what the PC keeps had a list of its own.
+  const old = path[0] === 'pc' || (path[0] === 'card' && !card);
+  useEffect(() => {
+    if (old) navigate(href('notes'), { replace: true });
+  }, [old]);
+  const id = asked || writing || old || card || view !== 'all' || part !== undefined ? undefined : path[0];
   const mode = asked ? 'voice' : writing ? 'text' : sheet;
   // The kind that was open stays until the sheet is gone, so closing voice does not flash "New note".
   const [kind, setKind] = useState(mode);
@@ -93,6 +102,7 @@ export default function NotesRegion({ path }: RegionProps) {
     setSheet('text');
   };
 
+  const cards = useCards();
   const note = id ? data?.notes.find((n) => n.id === id) : undefined;
   // Worked out when the data changes, not at each letter typed.
   const known = useMemo(() => data && { tags: allTags(data.notes), loose: unlinkedNotes(data), found: browse(data) }, [data]);
@@ -100,10 +110,17 @@ export default function NotesRegion({ path }: RegionProps) {
   const activeTag = known?.tags.includes(tag) ? tag : '';
   const loose = onlyLoose && known?.loose.size ? known.loose : null;
   const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
+  /** Every note and card that is asked for: as found while searching, else the newest first. */
+  const rows = useMemo(() => {
+    const light = (query.trim() ? searchCards(cards, query, new Date()) : cards).filter((one) => !loose && (!activeTag || one.tags.some((t) => fold(t) === fold(activeTag))));
+    const all = [...shown.map(({ note: n, origin }) => ({ at: n.createdAt, row: <NoteRow key={n.id} note={n} origin={origin} /> })), ...light.map((one) => ({ at: `${one.date}T12:00:00.000Z`, row: <CardRow key={one.id} card={one} /> }))];
+    return query.trim() || !light.length ? all : all.sort((a, b) => b.at.localeCompare(a.at));
+  }, [shown, cards, query, loose, activeTag]);
+  const total = (data?.notes.length ?? 0) + cards.length;
   const newest = data?.notes.reduce((latest, n) => (n.createdAt > latest ? n.createdAt : latest), '');
   // Nothing written yet: one line and the way to the first note, without counts, views or filters.
-  const blank = data !== null && !data.notes.length && !data.topics.length && !id && !pc && part === undefined && !(view === 'people' && data.people.some((p) => !p.is_self));
-  const home = !id && !pc && part === undefined && view === 'all';
+  const blank = data !== null && !total && !data.topics.length && !id && !card && part === undefined && !(view === 'people' && data.people.some((p) => !p.is_self));
+  const home = !id && !card && part === undefined && view === 'all';
 
   const capture = (
     <>
@@ -115,15 +132,14 @@ export default function NotesRegion({ path }: RegionProps) {
   return (
     <div className="screen notes-screen" data-area="notes">
       {/* On the list, capture is the hero; anywhere else it shrinks to the header. */}
-      <ScreenHeader title="Notes" say={newest === undefined || id || pc || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
+      <ScreenHeader title="Notes" say={newest === undefined || id || card || part !== undefined ? undefined : newestWords(newest)} actions={home || blank ? undefined : capture} />
       {blank && <EmptyState icon={NotePencilIcon} title="The thoughts you write or say show here." action={<div className="hero-actions">{capture}</div>} />}
-      {blank && <OnYourPc />}
       {home && !blank && (
         <section className="hero notes-hero" aria-label="Capture">
           <p className="hero-label"><NotePencilIcon size={20} />Capture a thought</p>
           {data && (
             <div className="notes-count">
-              <p className="hero-number">{data.notes.length} <small>{data.notes.length === 1 ? 'note' : 'notes'}</small></p>
+              <p className="hero-number">{total.toLocaleString('en-US')} <small>{total === 1 ? 'note' : 'notes'}</small></p>
               {newest && <p className="hero-note num">Newest <time dateTime={newest}>{formatWhen(newest)}</time></p>}
             </div>
           )}
@@ -136,7 +152,7 @@ export default function NotesRegion({ path }: RegionProps) {
         {saved && <Button onClick={() => void undo()}>Undo</Button>}
       </div>
 
-      {!data || !known || blank ? null : pc ? (path[0] === 'card' ? <CardPage key={path[1]} id={path[1]!} /> : <CardList />) : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
+      {!data || !known || blank ? null : card ? <CardPage key={cardId} id={cardId} /> : part !== undefined ? <SubjectPage key={part} part={part} /> : id ? (
         note ? <NoteDetail key={note.id} note={note} /> : (
           <>
             <BackToNotes />
@@ -145,7 +161,7 @@ export default function NotesRegion({ path }: RegionProps) {
         )
       ) : (
         <>
-          <BrowseNav view={view} counts={{ all: data.notes.length, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
+          <BrowseNav view={view} counts={{ all: total, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
           {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} saved={data.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
             <>
               <div className="notes-filters">
@@ -158,16 +174,15 @@ export default function NotesRegion({ path }: RegionProps) {
               {known.loose.size > 0 && (
                 <Button className="notes-loose" aria-pressed={onlyLoose} onClick={() => setOnlyLoose(!onlyLoose)}>No links yet <span className="num">{known.loose.size}</span></Button>
               )}
-              <OnYourPc />
-              <p role="status" className="visually-hidden">{query || activeTag || loose ? `${shown.length} of ${data.notes.length} notes shown` : ''}</p>
-              {shown.length ? (
+              <p role="status" className="visually-hidden">{query || activeTag || loose ? `${rows.length} of ${total} notes shown` : ''}</p>
+              {rows.length ? (
                 <>
-                  <GroupedList header={<span className="num">{shown.length === 1 ? '1 note' : `${shown.length} notes`}</span>}>
-                    {shown.slice(0, limit).map(({ note: n, origin }) => <NoteRow key={n.id} note={n} origin={origin} />)}
+                  <GroupedList header={<span className="num">{rows.length === 1 ? '1 note' : `${rows.length.toLocaleString('en-US')} notes`}</span>}>
+                    {rows.slice(0, limit).map(({ row }) => row)}
                   </GroupedList>
-                  {shown.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+                  {rows.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
                 </>
-              ) : data.notes.length ? (
+              ) : total ? (
                 <EmptyState title="No matching notes" description="Every word has to be in the note. Try fewer words." action={<Button onClick={() => { setQuery(''); setTag(''); setOnlyLoose(false); }}>Clear filters</Button>} />
               ) : (
                 <EmptyState icon={NotePencilIcon} title="No notes yet" description="Write or record the first one." />

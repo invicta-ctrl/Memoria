@@ -1,7 +1,7 @@
 // One thing that gathers notes: a topic, tag, person or project. Its notes by date, then the notes that only name
 // it. A topic can also be renamed, given other names, or merged into another.
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, buttonVariants, EmptyState, GroupedList, SelectField, Sheet, TextField } from '../../components';
+import { Button, buttonVariants, EmptyState, SelectField, Sheet, TextField } from '../../components';
 import { NotePencilIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
 import { useAppData } from '../../core/data-context';
@@ -11,10 +11,14 @@ import { href, navigate } from '../../core/router';
 import { mentionsOf } from '../../core/suggest';
 import { notesIn, subject, type SubjectKind } from '../../core/topics';
 import type { Topic } from '../../core/types';
-import { LinkedCards } from './cards';
+import { useCards } from '../../core/card-store';
+import { cardsOf } from '../../core/card-view';
+import { cardIn, topicOf } from '../../core/one-mind';
+import { GoesWith, useOne } from '../mind/Pc';
+import { AllNotes } from './all';
 import { Decide } from './decide';
 import { formatWhen, PAGE, subjectHref, subjectKey } from './logic';
-import { BackToNotes, NoteRow } from './parts';
+import { BackToNotes } from './parts';
 
 const KIND: Record<SubjectKind, string> = { topic: 'Topic', tag: 'Tag', person: 'Person', project: 'Project' };
 
@@ -22,10 +26,13 @@ export function SubjectPage({ part }: { part: string }) {
   const { data } = useAppData();
   const key = subjectKey(part);
   const [editing, setEditing] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
   const all = data!;
   const thing = subject(all, key);
   const notes = useMemo(() => notesIn(all, key), [all, key]);
+  const cards = useCards();
+  const { one, map } = useOne(all);
+  const same = one && topicOf(one, map, key);
+  const light = useMemo(() => [...new Set([...cardsOf(cards, key), ...(same ? cards.filter((card) => cardIn(card, same)) : [])])], [cards, key, same]);
   const mentions = useMemo(() => mentionsOf(all, key), [all, key]);
 
   if (!thing) {
@@ -52,15 +59,8 @@ export function SubjectPage({ part }: { part: string }) {
         {thing.kind === 'person' && <a className={buttonVariants()} href={href('network', 'person', thing.id)}>Profile</a>}
         {thing.kind === 'project' && <a className={buttonVariants()} href={href('focus')}>Focus</a>}
       </div>
-      {notes.length ? (
-        <>
-          <GroupedList header={<span className="num">{notes.length === 1 ? '1 note' : `${notes.length} notes`}</span>}>
-            {notes.slice(0, limit).map((note) => <NoteRow key={note.id} note={note} />)}
-          </GroupedList>
-          {notes.length > limit && <Button block onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
-        </>
-      ) : <p className="group-footer">No notes yet.</p>}
-      <LinkedCards to={key} />
+      <GoesWith of={key} />
+      {notes.length + light.length > 0 || same ? <AllNotes saved={notes} cards={light} topic={same?.id} count={same?.notes} /> : <p className="group-footer">No notes yet.</p>}
       <Decide
         key={key}
         heading="Also mention it"

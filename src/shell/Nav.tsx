@@ -1,6 +1,7 @@
 import { CoreIcon, HouseIcon, MoreIcon, type IconType } from '../components/icons';
 import { REGIONS } from '../core/regions.manifest';
 import { href, openCore } from '../core/router';
+import { useTotals } from '../core/use-totals';
 import type { AppData, RegionId } from '../core/types';
 
 type Active = RegionId | null | undefined;
@@ -43,12 +44,13 @@ export function Dock({ active, onMore }: { active: Active; onMore: () => void })
 
 export function Sidebar({ active, data }: { active: Active; data: AppData | null }) {
   const now = new Date();
+  const totals = useTotals(data);
   return (
     <nav className="sidebar" aria-label="Regions">
       <p className="brand">Memoria</p>
       <ul>
         <Item to={href()} current={active === null} icon={HouseIcon} name="Home" />
-        {REGIONS.map(({ id, name, icon, badge }) => <Item key={id} to={href(id)} current={active === id} icon={icon} name={name} badge={data && badge(data, now)} area={id} />)}
+        {REGIONS.map(({ id, name, icon, badge }) => <Item key={id} to={href(id)} current={active === id} icon={icon} name={name} badge={data && badge(data, now, totals)} area={id} />)}
       </ul>
       <button type="button" className="nav-link sidebar-core" aria-haspopup="dialog" onClick={openCore}>
         <span><CoreIcon size={24} /></span>

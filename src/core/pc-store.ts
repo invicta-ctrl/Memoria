@@ -66,6 +66,11 @@ export async function loadMap(): Promise<void> {
 
 /** A screen left open asks again this often: the PC tells what is worked on every half hour. */
 const RENEW = 5 * 60_000;
+export const heldMap = (): KeptMap | null => held;
+export function onMap(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
 /** The map as this device has it. null until it is read. */
 export function usePcMap(): KeptMap | null {
   useEffect(() => {
@@ -73,17 +78,15 @@ export function usePcMap(): KeptMap | null {
     const every = setInterval(() => { if (!document.hidden) void loadMap(); }, RENEW);
     return () => clearInterval(every);
   }, []);
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, () => held);
+  return useSyncExternalStore(onMap, heldMap);
 }
 
 /** Whether the PC is on, asked again while the screen is open. null while it is not known, which is also with no signal. */
-export function usePcOn(): { on: boolean | null; look: () => void } {
+export function usePcOn(wanted = true): { on: boolean | null; look: () => void } {
   const [on, setOn] = useState<boolean | null>(null);
   const [turn, setTurn] = useState(0);
   useEffect(() => {
+    if (!wanted) return;
     let open = true;
     const look = async () => {
       if (document.hidden) return;
@@ -101,7 +104,7 @@ export function usePcOn(): { on: boolean | null; look: () => void } {
       for (const event of ['online', 'offline']) window.removeEventListener(event, again);
       document.removeEventListener('visibilitychange', again);
     };
-  }, [turn]);
+  }, [turn, wanted]);
   return { on, look: () => setTurn((t) => t + 1) };
 }
 
@@ -130,6 +133,32 @@ export async function pcSearch(words: string): Promise<PcNote[]> {
   const { hits } = (await question({ do: 'search', words })) as { hits?: unknown };
   return Array.isArray(hits) ? hits.map(readNote).filter((n) => n !== null) : [];
 }
+
+const TYPED_MS = 350;
+/** The notes on the PC that hold the words, asked for once typing rests. `done` is false while an answer may still come. */
+export function usePcSearch(query: string, wanted = true): { on: boolean | null; notes: PcNote[]; done: boolean; problem: string } {
+  const { on, look } = usePcOn(wanted);
+  const words = query.trim();
+  const [found, setFound] = useState<{ of: string; notes: PcNote[]; problem: string } | null>(null);
+  useEffect(() => {
+    if (!words || !on) return;
+    let open = true;
+    const wait = setTimeout(() => void pcSearch(words).then((notes) => ({ of: words, notes, problem: '' }), (error) => ({ of: words, notes: [], problem: reason(error) })).then((next) => {
+      if (!open) return;
+      setFound(next);
+      if (next.problem) look();
+    }), TYPED_MS);
+    return () => {
+      open = false;
+      clearTimeout(wait);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `look` is made anew on every render
+  }, [words, on]);
+  const now = on && found?.of === words ? found : null;
+  return { on, notes: now?.notes ?? [], done: !words || on === false || !!now, problem: now?.problem ?? '' };
+}
+
+export const reason = (error: unknown) => (error instanceof PcSilent ? error.message : 'Your PC could not read that now.');
 
 export async function pcText(id: string): Promise<PcText> {
   const text = readText(await question({ do: 'read', id }));
