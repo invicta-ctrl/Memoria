@@ -196,7 +196,7 @@ POST /api/map                       (a paired hub only; at most 512 KB)
 ```
 
 - `kind`: `area`, `project` or `subject`. Everything but an area names its area in `in`. `notes` is at least 1. At most 800 topics and 5,000 links; the number in a link is how much joins the two.
-- The whole map every time, in place of the one before. The same one again writes nothing. An empty map takes it away.
+- The whole map every time, in place of the one before. The same one again writes nothing. An empty map takes it away, also when the day's writes are used. Removing the hub on a phone takes it away too.
 - Left out without an error: a topic whose name holds or may hold a key or is about people, one without its area, and a link to a topic that is not there. The answer counts what was kept.
 - 400 unreadable or too large, 401 not paired, 403 a device, `{"state": "full"}` the day's writes are used.
 

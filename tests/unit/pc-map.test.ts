@@ -18,8 +18,8 @@ function server() {
   const maps = new PcMaps(sqlite(), shared);
   return {
     maps, shared,
-    async send(session: string, body?: unknown, have = '') {
-      const response = await serveMap(new Request(`https://memoria.example/api/map?have=${have}`, { method: body === undefined ? 'GET' : 'POST', headers: { [SESSION_HEADER]: session }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), { scopeOf: (s) => SESSIONS.get(s) ?? null, maps });
+    async send(session: string, body?: unknown, have = '', length?: number) {
+      const response = await serveMap(new Request(`https://memoria.example/api/map?have=${have}`, { method: body === undefined ? 'GET' : 'POST', headers: { [SESSION_HEADER]: session, 'Content-Length': String(length ?? JSON.stringify(body ?? '').length) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), { scopeOf: (s) => SESSIONS.get(s) ?? null, maps });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     },
   };
@@ -47,7 +47,17 @@ describe('the map', () => {
     expect((await s.send('', MAP)).status).toBe(401);
     expect((await s.send('')).status).toBe(401);
     expect((await s.send('hub', { topics: 'x' })).status).toBe(400);
+    expect((await s.send('hub', MAP, '', 10_000_000)).status).toBe(400);
     expect((await s.send('hub', { topics: Array(MOST_TOPICS + 1).fill(topic('area:A')), links: [] })).status).toBe(400);
+  });
+
+  it('can always be taken away, also on a day whose writes are used', async () => {
+    const s = server();
+    await s.send('hub', MAP);
+    s.shared.spend = () => false;
+    expect((await s.send('hub', { ...MAP, links: [] })).body).toEqual({ state: 'full' });
+    expect((await s.send('hub', { topics: [], links: [] })).body).toEqual({ topics: 0, links: 0 });
+    expect((await s.send('phone')).body).toMatchObject({ topics: [] });
   });
 
   it('never takes a key or a list of people, nor what hangs on one', async () => {

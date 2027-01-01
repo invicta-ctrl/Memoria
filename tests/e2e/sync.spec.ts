@@ -722,6 +722,8 @@ test('13: every topic on the PC shows with the PC off, and its notes open only w
   await phone.page.evaluate((id) => fetch(`/api/hubs/${id}`, { method: 'DELETE' }), pc.id);
   expect(await closed).toBe(4001);
   expect(await pc.on()).toBeNull();
+  // The map it sent goes with it.
+  expect(await phone.page.evaluate(async () => ((await (await fetch('/api/map')).json()) as { topics: unknown[] }).topics)).toEqual([]);
   expect((await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);
   expected(phone, /status of (400|403|503)|ERR_INTERNET_DISCONNECTED|WebSocket connection to/);
 });

@@ -119,7 +119,10 @@ export class OwnerObject extends DurableObject<Env> {
   private async askPc(request: Request): Promise<Response> {
     const ask = request.method === 'GET' ? null : await body(request);
     if (!this.owner.isSignedIn(request.headers.get(SESSION_HEADER) ?? '')) return refuse(401, 'Sign in first.');
-    return request.method === 'GET' ? json({ on: this.pc.on }) : this.pc.ask(ask);
+    if (request.method === 'GET') return json({ on: this.pc.on });
+    const said = await this.pc.ask(ask);
+    // The PC may take a while, and this device may have been signed out meanwhile.
+    return this.owner.isSignedIn(request.headers.get(SESSION_HEADER) ?? '') ? said : refuse(401, 'Sign in first.');
   }
 
   private isPc(socket: WebSocket) { return this.ctx.getTags(socket).includes(PC_LINE); }
@@ -179,7 +182,13 @@ export class OwnerObject extends DurableObject<Env> {
   removeHub(session: string, id: string) {
     if (!this.owner.isSignedIn(session)) return false;
     this.owner.removeHub(id);
-    for (const line of this.ctx.getWebSockets(PC_LINE)) if (!this.ctx.getTags(line).some((tag) => tag !== PC_LINE && this.owner.isHub(tag))) line.close(4001, 'Removed');
+    // What it told of itself goes with it. Another PC sends its own within the hour.
+    this.maps.erase();
+    for (const line of this.ctx.getWebSockets(PC_LINE)) {
+      if (this.ctx.getTags(line).some((tag) => tag !== PC_LINE && this.owner.isHub(tag))) continue;
+      this.pc.gone(line);
+      line.close(4001, 'Removed');
+    }
     return true;
   }
   /** The PC app's heartbeat, for a session that still holds. */

@@ -28,7 +28,8 @@ export class PcMaps {
     return this.sql.atomic(() => {
       const held = this.sql.all('SELECT v, n FROM pc_map WHERE k = 1')[0];
       if (held?.v !== v) {
-        if (!this.shared.spend(COST, now)) return { state: 'full' as const };
+        // Taking the map away always goes through, however much was written today.
+        if (!this.shared.spend(COST, now) && map.topics.length) return { state: 'full' as const };
         this.sql.all('INSERT INTO pc_map (k, v, at, n) VALUES (1, ?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, at = excluded.at, n = excluded.n', v, now, Number(held?.n ?? 0) + 1);
       }
       return { topics: map.topics.length, links: map.links.length };
@@ -48,10 +49,14 @@ export async function serveMap(request: Request, { scopeOf, maps }: { scopeOf: (
   const session = request.headers.get(SESSION_HEADER) ?? '';
   try {
     if (request.method === 'GET') return scopeOf(session) ? answer(maps.get(new URL(request.url).searchParams.get('have') ?? '')) : refuse(401, 'Sign in first.');
-    const body = await request.arrayBuffer();
+    // Who asks and how much is known before any of it is read.
     const scope = scopeOf(session);
     if (!scope) return refuse(401, 'Sign in first.');
     if (scope === 'pocket') return refuse(403, 'Only a hub sends the map.');
+    const length = request.headers.get('Content-Length');
+    if (length === null || Number(length) > MAP_SIZE) return refuse(400, 'That map could not be read, or is too large.');
+    const body = await request.arrayBuffer();
+    if (!scopeOf(session)) return refuse(401, 'Sign in first.');
     let value: unknown = null;
     try {
       if (body.byteLength <= MAP_SIZE) value = JSON.parse(new TextDecoder().decode(body));
