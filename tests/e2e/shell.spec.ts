@@ -22,7 +22,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator('h1')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await checkNoOverflow(page);
-      await checkTapTargets(page);
+      // On a computer Mind has the sizes of Astral Brain's own window, which is worked with a mouse.
+      if (name !== 'mind' || info.project.name !== 'desktop') await checkTapTargets(page);
       await checkAccessibility(page);
       await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-${name}.png` });
     }

@@ -127,6 +127,22 @@
   --pillar-people: var(--accent-network);
   --pillar-none: var(--text-3);
 
+  /* Mind: Astral Brain's own look, the same in both themes. The groups take its colours in their order. */
+  --astral-space: #000;
+  --astral-panel: #0d0d10;
+  --astral-name: #050508;
+  --astral-ink: #0b0b0d;
+  --astral-lit: #fff;
+  --astral-text: #ececef;
+  --astral-soft: #b9b9c2;
+  --astral-dim: #a6a6b1;
+  --astral-focus: #a9c4ff;
+  --astral-on: #6f8ff0;
+  --astral-live: #6fe0a2;
+  --astral-groups: #ff7a90 #ff9470 #ffc061 #f7e27c #bdec7d #74eaa4 #63e2d6 #6fc8fb #86a0ff #a98cff #d28cff #ff86d0;
+  --astral-unsorted: #aab4cc;
+  --astral-people: #ffe6bd;
+
   /* Muscle ramp, none to most: grey, amber, deep orange red */
   --heat-0: oklch(0.86 0.003 265);
   --heat-1: oklch(0.83 0.09 80);

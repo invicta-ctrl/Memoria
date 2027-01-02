@@ -8,11 +8,7 @@ test.use({ sample: false });
 const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['home', '/', 'Your workouts show here.', 'New workout'],
   ['pulse', '/#/pulse', 'Your sleep, your one thing and what is due show here.', 'Log sleep'],
-  ['mind', '/#/mind', 'Your notes, workouts and finished tasks become a map here.', 'Write a note'],
-  ['mind-brain', '/#/mind/brain', 'Your notes, workouts and finished tasks become a map here.', 'Write a note'],
-  ['mind-loops', '/#/mind/loops', 'Your notes, workouts and finished tasks become a map here.', 'Write a note'],
-  ['mind-treemap', '/#/mind/treemap', 'Your notes, workouts and finished tasks become a map here.', 'Write a note'],
-  ['mind-days', '/#/mind/days', 'Your notes, workouts and finished tasks become a map here.', 'Write a note'],
+  ['mind', '/#/mind', 'Your notes become a map here.', 'Write a note'],
   ['notes', '/#/notes', 'The thoughts you write or say show here.', 'New note'],
   ['notes-topics', '/#/notes/topics', 'The thoughts you write or say show here.', 'New note'],
   ['notes-people', '/#/notes/people', 'The thoughts you write or say show here.', 'New note'],

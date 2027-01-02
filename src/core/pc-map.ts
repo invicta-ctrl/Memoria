@@ -69,6 +69,31 @@ export function readMap(value: unknown, fit: (...names: string[]) => boolean = (
   return { topics: [...found.values()], links: kept.map(([a, b, n]) => [a, b, n]), living: readProjects(living, fit) };
 }
 
+/* The whole map: every note by its name, and every link, without a text. Pages of it come while the PC is on. */
+
+/** A note by its name, as Cortex sends it. What is shown of it is cleaned where it is drawn. */
+export interface WholeNote { engram_id: string; title?: string; display_title?: string; space_name?: string; subproject?: string; group_id?: string; source_app?: string; author_role: 'self' | 'ai'; created_at?: string; private?: true }
+export type WholePart = 'notes' | 'links';
+export const MOST_WHOLE = 200_000;
+
+/** One page with its own fields only, and where the next one starts. null for an answer that is no page. */
+export function readPage(part: 'notes', value: unknown): { rows: WholeNote[]; next: string | null } | null;
+export function readPage(part: 'links', value: unknown): { rows: [string, string][]; next: string | null } | null;
+export function readPage(part: WholePart, value: unknown): { rows: (WholeNote | [string, string])[]; next: string | null } | null {
+  const answer = (value ?? {}) as Record<string, unknown>;
+  const list = part === 'notes' ? answer.nodes : answer.edges;
+  if (!Array.isArray(list)) return null;
+  const next = typeof answer.next_cursor === 'string' && CURSOR.test(answer.next_cursor) ? answer.next_cursor : null;
+  if (part === 'links') return { next, rows: list.flatMap((one) => (isRecord(one?.from) && isRecord(one?.to) && one.from !== one.to ? [[one.from, one.to] as [string, string]] : [])) };
+  return { next, rows: list.flatMap((one) => {
+    if (!isRecord(one?.engram_id) || (one.author_role !== 'self' && one.author_role !== 'ai')) return [];
+    const row: WholeNote = { engram_id: one.engram_id, author_role: one.author_role };
+    for (const key of ['title', 'display_title', 'space_name', 'subproject', 'group_id', 'source_app', 'created_at'] as const) if (typeof one[key] === 'string' && one[key]) row[key] = (one[key] as string).slice(0, 300);
+    if (one.private === true) row.private = true;
+    return [row];
+  }) };
+}
+
 /* What a phone may ask the PC. Reading only, and nothing else can be asked. */
 
 export type Ask =
@@ -77,9 +102,13 @@ export type Ask =
   | { do: 'search'; words: string }
   | { do: 'read'; id: string }
   /** What is being worked on now. */
-  | { do: 'active' };
+  | { do: 'active' }
+  /** A page of the whole map, from where the one before it ended, or from the start. */
+  | { do: 'map'; part: WholePart; from: string };
 
 const RECORD = /^eng_[0-9A-HJKMNP-TV-Z]{26}$/;
+const isRecord = (v: unknown): v is string => typeof v === 'string' && RECORD.test(v);
+const CURSOR = /^[\x20-\x7e]{1,600}$/;
 /** A light card stands for a record, or for a whole saved chat, and opens it. */
 const CARD = /^card-[0-9a-f]{24}$/;
 export function readAsk(value: unknown): Ask | null {
@@ -88,6 +117,7 @@ export function readAsk(value: unknown): Ask | null {
   if (ask.do === 'search') return typeof ask.words === 'string' && ask.words.trim() && ask.words.length <= 200 ? { do: 'search', words: ask.words } : null;
   if (ask.do === 'read') return typeof ask.id === 'string' && (RECORD.test(ask.id) || CARD.test(ask.id)) ? { do: 'read', id: ask.id } : null;
   if (ask.do === 'active') return { do: 'active' };
+  if (ask.do === 'map') return (ask.part === 'notes' || ask.part === 'links') && typeof ask.from === 'string' && (ask.from === '' || CURSOR.test(ask.from)) ? { do: 'map', part: ask.part, from: ask.from } : null;
   return null;
 }
 

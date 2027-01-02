@@ -6,8 +6,7 @@ import type { Card } from './cards';
 import type { PcMap, PcNote, PcTopic } from './pc-map';
 import { fold } from './recall';
 import { href } from './router';
-import { PILLAR_LABELS, pillarToken } from './rules';
-import { PILLARS, type AppData, type MindEdge, type MindNode, type MindState, type Pillar } from './types';
+import type { AppData, MindEdge, MindNode, MindState, Pillar } from './types';
 
 export interface OneNode extends MindNode {
   /** The group it is listed and colored with: a pillar, or an area of its own. */
@@ -21,7 +20,6 @@ export interface OneNode extends MindNode {
   /** How many notes a topic of the map has. */
   notes?: number;
 }
-export interface Group { key: string; label: string; color: `--${string}`; nodes: OneNode[] }
 export interface One extends MindState {
   nodes: OneNode[];
   /** A topic of the map that is a saved topic, project or tag too: which. */
@@ -31,12 +29,11 @@ export interface One extends MindState {
 export const KIND: Record<PcTopic['kind'], string> = { area: 'Area', project: 'Project', subject: 'Topic', tag: 'Tag' };
 export const many = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 export const topicHref = (id: string) => href('mind', 'topic', id);
-export const allNotesHref = href('mind', 'notes');
 
 const UNSORTED = 'Unsorted';
 /** Areas that are one of the pillars by another name. */
 const PILLAR_OF: [RegExp, Pillar][] = [[/\bastral\b/, 'astral'], [/\bkawing\b/, 'kawing'], [/\b(?:stud(?:y|ies)|school|academ\w*|engineering)\b/, 'academic'], [/\b(?:body|health|fitness)\b/, 'body'], [/\b(?:people|family|relationships?)\b/, 'people']];
-const pillarOf = (area: string): Pillar => PILLAR_OF.find(([words]) => words.test(fold(area)))?.[1] ?? 'none';
+export const pillarOf = (area: string): Pillar => PILLAR_OF.find(([words]) => words.test(fold(area)))?.[1] ?? 'none';
 function groupOf(area: string): string {
   const pillar = pillarOf(area);
   return pillar !== 'none' || area === UNSORTED ? pillar : `area:${area}`;
@@ -121,45 +118,6 @@ export function joinMind(mind: MindState, map: PcMap | null, cards: Card[]): One
     for (const target of card.links) if (all.has(target)) link(id, target, 'links');
   }
   return { nodes, edges: [...edges.values()], alias };
-}
-
-/** As many dots as a phone can lay out at once. */
-export const DRAWN = 500;
-/**
- * What the graph draws: everything saved, every area, project and topic, then the newest cards as far as there is room,
- * and the tags that join any of these. The lists hold the rest.
- */
-export function drawnPart(one: One): MindState & { cards: number } {
-  const light = (node: OneNode) => node.kind === 'card' || (node.kind === 'tag' && node.to !== undefined);
-  const base = one.nodes.filter((node) => !light(node));
-  const cards = one.nodes.filter((node) => node.kind === 'card').slice(0, Math.max(60, DRAWN - base.length));
-  const shown = new Set([...base, ...cards].map((node) => node.id));
-  const joined = new Map<string, number>();
-  for (const { source, target } of one.edges) {
-    if (shown.has(source)) joined.set(target, (joined.get(target) ?? 0) + 1);
-  }
-  const tags = one.nodes.filter((node) => node.kind === 'tag' && light(node) && (joined.get(node.id) ?? 0) > 1);
-  for (const tag of tags) shown.add(tag.id);
-  return { nodes: one.nodes.filter((node) => shown.has(node.id)), edges: one.edges.filter((edge) => shown.has(edge.source) && shown.has(edge.target)), cards: cards.length };
-}
-
-/** Everything but the region hubs, by pillar and then by the other areas, the fullest first. What has no place is last. */
-export function groupsOf(nodes: OneNode[]): Group[] {
-  const groups = new Map<string, OneNode[]>();
-  for (const node of nodes) {
-    if (node.kind === 'hub') continue;
-    const key = node.group ?? node.pillar;
-    const list = groups.get(key);
-    if (list) list.push(node);
-    else groups.set(key, [node]);
-  }
-  // Topics lead, the fullest first; then what is saved, and the cards, each as it came.
-  const rank = (node: OneNode) => (node.notes !== undefined ? 0 : node.kind === 'card' ? 2 : 1);
-  const sorted = (list: OneNode[]) => (list.some((node) => rank(node) !== 1) ? [...list].sort((a, b) => rank(a) - rank(b) || (b.notes ?? 0) - (a.notes ?? 0)) : list);
-  const pillars = PILLARS.filter((pillar) => pillar !== 'none' && groups.has(pillar)).map((pillar): Group => ({ key: pillar, label: PILLAR_LABELS[pillar], color: pillarToken(pillar), nodes: sorted(groups.get(pillar)!) }));
-  const areas = [...groups].filter(([key]) => key.startsWith('area:')).sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).map(([key, list]): Group => ({ key, label: key.slice('area:'.length), color: list[0]!.color ?? pillarToken('none'), nodes: sorted(list) }));
-  const rest = groups.get('none');
-  return [...pillars, ...areas, ...(rest ? [{ key: 'none', label: PILLAR_LABELS.none, color: pillarToken('none'), nodes: sorted(rest) }] : [])];
 }
 
 /** Topics whose name holds every word asked for. What is saved is found by its own search. */

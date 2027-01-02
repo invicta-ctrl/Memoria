@@ -208,7 +208,7 @@ POST /api/map                       (a paired hub only; at most 512 KB)
 
 **Nothing on the PC listens.** The hub opens a WebSocket out to Memoria with its token and holds it: `GET /api/hub/live`, with the headers of every request. It says `ping` every 25 seconds and gets `pong`; one not heard for 70 seconds counts as off. A new line of the same hub ends the one before. Removing the hub, recovering the account or erasing everything closes it.
 
-A signed-in device asks with `POST /api/pc`, one of four, all reading:
+A signed-in device asks with `POST /api/pc`, one of five, all reading:
 
 | Question | Answer, from Cortex's read-only start |
 |---|---|
@@ -216,10 +216,11 @@ A signed-in device asks with `POST /api/pc`, one of four, all reading:
 | `{"do": "search", "words": "…"}` | `{"hits": […]}` |
 | `{"do": "read", "id": "…"}` | the record: by its own id, or by a card's, which stands for a record or for a whole saved chat |
 | `{"do": "active"}` | `{"projects": […], "recent": […]}`: what is worked on now, and what agents touched last, by name |
+| `{"do": "map", "part": "notes" or "links", "from": "<next_cursor of the page before, or empty>"}` | `{"nodes": […], "next_cursor": …}` or `{"edges": […], "next_cursor": …}`: the name, area, tags and days of every note, 2,000 at a time, and every link, 5,000 at a time. No text |
 
 Over the line that is `{"n": "<number>", "ask": {…}}`, and the hub answers in text: `<number> ok`, a new line and the answer's JSON (at most 2,000,000 characters), or `<number> no` with `gone` on the next line where the record is not there. Errors carry no more than that.
 
 - **One thing, shown once:** a record in any answer, and each of its links, may say in `memoria` what Memoria holds of it: `note:<id>` for a note written there, `card:<id>` for its light card. Where that note or card is on the device, the phone shows it in place of the record. A Cortex from before this says nothing, and then only a note whose id is `cortex-<record>` is known as the same.
-- **The hub decides for itself what it answers:** only these four questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
-- Memoria and the phone keep no question and no answer. Answers say `no-store`, the service worker leaves `/api/` alone and nothing is logged.
+- **The hub decides for itself what it answers:** only these five questions, never with tool activity, keys taken out by Cortex, and only while the owner's own setting on the PC allows it.
+- Memoria keeps no question and no answer. The phone keeps the names and links of `map` in its own database, and nothing of the other four. Answers say `no-store`, the service worker leaves `/api/` alone and nothing is logged.
 - For the phone: 503 the PC is off, 504 it did not answer within 25 seconds, 502 it could not read that, 404 the note is gone, 429 more than 8 questions at once. `GET /api/pc` says `{"on": true}` or `false`.

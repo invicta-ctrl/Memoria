@@ -8,7 +8,7 @@ export async function eraseDevice(): Promise<void> {
   // First, so that an answer still on its way is not kept in a store made anew.
   setSync(false);
   // An open connection closes itself when asked to make way (device-store.ts).
-  await Promise.all(['memoria', 'memoria-recordings', 'memoria-cards', 'memoria-pc'].map((name) => new Promise<void>((done) => {
+  await Promise.all(['memoria', 'memoria-recordings', 'memoria-cards', 'memoria-pc', 'memoria-whole'].map((name) => new Promise<void>((done) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = request.onerror = request.onblocked = () => done();
   })));

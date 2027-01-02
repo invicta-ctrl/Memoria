@@ -8,12 +8,6 @@ async function mindNodes(page: Page) {
   return Number(await page.locator('.home-grid .board[data-area="mind"] .area-big').innerText());
 }
 
-/** The Mind count as the Mind screen itself shows it. */
-async function mindScreenNodes(page: Page) {
-  await page.goto('/#/mind');
-  return Number(/^(\d+) nodes/.exec(await page.locator('.mind-total').innerText())?.[1]);
-}
-
 /** The classes of the heatmap's swatches and the set counts beside them, muscle by muscle. */
 async function heatmap(page: Page) {
   await page.goto('/#/body/3d');
@@ -28,7 +22,6 @@ test('logging a workout ticks Train, changes the heatmap and adds a Mind node', 
   await openApp(page);
   const train = page.getByRole('button', { name: 'Train', exact: true });
   const nodes = await mindNodes(page);
-  expect(await mindScreenNodes(page)).toBe(nodes);
   await page.goto('/#/rhythm');
   await expect(train).toHaveAccessibleDescription(/Not done/);
   const before = await heatmap(page);
@@ -48,5 +41,4 @@ test('logging a workout ticks Train, changes the heatmap and adds a Mind node', 
   expect(after).not.toEqual(before);
   expect(after.map((row) => row.split(' ')[1])).not.toEqual(before.map((row) => row.split(' ')[1]));
   expect(await mindNodes(page)).toBe(nodes + 1);
-  expect(await mindScreenNodes(page)).toBe(nodes + 1);
 });

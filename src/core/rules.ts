@@ -200,7 +200,7 @@ export const PILLAR_LABELS: Record<Pillar, string> = { academic: 'Academic', kaw
 /** The --pillar-* color token. */
 export const pillarToken = (pillar: Pillar): `--${string}` => `--pillar-${pillar}`;
 
-/** Every node except the region hubs, grouped by pillar. For the cluster view and the Treemap lens. */
+/** Every node except the region hubs, grouped by pillar. */
 /** What the Mind holds. The region hubs are structure, so no count includes them. */
 export const memoryNodes = (mind: MindState) => mind.nodes.filter((n) => n.kind !== 'hub');
 
@@ -216,7 +216,7 @@ export function mindByPillar(mind: MindState): Record<Pillar, MindNode[]> {
   return groups;
 }
 
-/** Notes, light cards, thoughts, workouts and finished tasks by local day, newest first. For the Days lens. */
+/** Notes, light cards, thoughts, workouts and finished tasks by local day, newest first. */
 export function mindByDay(mind: MindState): { day: DayKey; nodes: MindNode[] }[] {
   const days = new Map<DayKey, MindNode[]>();
   const memories = mind.nodes.filter((n) => n.kind === 'note' || n.kind === 'thought' || n.kind === 'workout' || n.kind === 'task' || n.kind === 'card');

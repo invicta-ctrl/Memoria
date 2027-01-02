@@ -24,8 +24,14 @@ export const CARD = { id: `card-${'a1'.repeat(12)}`, kind: 'chat', title: 'Made-
 export const WORDS = 'These made-up words are only on the PC.';
 
 /** What the PC says to a question. */
-export function madeUpAnswer(ask: { do: string; from?: number; id?: string }): string {
-  if (ask.do === 'notes') return `ok\n${JSON.stringify({ notes: Array.from({ length: Math.min(50, 60 - (ask.from ?? 0)) }, (_, i) => note(i + 1 + (ask.from ?? 0))), total: 60 })}`;
+export function madeUpAnswer(ask: { do: string; from?: number | string; id?: string; part?: string }): string {
+  if (ask.do === 'notes') return `ok\n${JSON.stringify({ notes: Array.from({ length: Math.min(50, 60 - Number(ask.from ?? 0)) }, (_, i) => note(i + 1 + Number(ask.from ?? 0))), total: 60 })}`;
+  // The whole map in two pages, by name alone, as the PC's own window reads it.
+  if (ask.do === 'map' && ask.part === 'notes') {
+    const rows = Array.from({ length: 60 }, (_, i) => note(i + 1)).map(({ snippet: _, title, ...one }) => ({ ...one, display_title: title }));
+    return `ok\n${JSON.stringify(ask.from ? { nodes: rows.slice(40), next_cursor: null } : { nodes: rows.slice(0, 40), next_cursor: '["made-up place"]' })}`;
+  }
+  if (ask.do === 'map') return `ok\n${JSON.stringify({ edges: Array.from({ length: 30 }, (_, i) => ({ from: note(i + 2).engram_id, to: note(1).engram_id, weight: 1, kind: 'x' })), next_cursor: null })}`;
   if (ask.do === 'active') return `ok\n${JSON.stringify({ projects: [{ space: 'Orchard', project: 'Orchard plan 1', last: Date.now(), files: [{ name: 'ladder.md', last: Date.now(), edited: true }] }], recent: [{ at: Date.now(), agent: 'An agent', action: 'edit', name: 'ladder.md', space: 'Orchard', project: 'Orchard plan 1' }] })}`;
   if (ask.do === 'search') return `ok\n${JSON.stringify({ hits: [note(7)] })}`;
   return `ok\n${JSON.stringify({ ...note(ask.id === CARD.id ? 2 : 1), text: WORDS, tags: ['harvest', 'layer:x'], links: [note(2)] })}`;
