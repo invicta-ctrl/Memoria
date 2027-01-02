@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES } from '../../src/core/catalogue';
 import { loadLibrary } from '../../src/regions/body/library';
-import { asWorkout, LIFT_PLANS, planMinutes, RUN_PLANS, stepAt } from '../../src/regions/body/plans';
+import { asWorkout, LIFT_PLANS, planMinutes, RUN_PLANS, stepAt } from '../../src/regions/body/workout-plans';
 import { between, end, kmOf, parseTrack, pause, ranFor, resume, startTrack, step, type Place, type Track } from '../../src/regions/body/track';
 import { run, seed } from './helpers';
 

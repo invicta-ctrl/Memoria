@@ -10,7 +10,7 @@ import type { AppData } from '../../core/types';
 import { Posed } from '../../figure/Figure';
 import { useAwake, useNow, useTop } from './Lift';
 import { formatPace, formatTime } from './logic';
-import { planMinutes, RUN_PLANS, stepAt, type RunPlan } from './plans';
+import { planMinutes, RUN_PLANS, stepAt, type RunPlan } from './workout-plans';
 import { end, kmOf, LOST_MS, parseTrack, pause, ranFor, resume, RUN_DRAFT, startTrack, step, type Place, type Track } from './track';
 
 const keep = (t: Track) => writeDraft(RUN_DRAFT, JSON.stringify(t));

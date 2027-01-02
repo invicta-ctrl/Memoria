@@ -8,7 +8,7 @@ import type { AppData } from '../../core/types';
 import { useTakeOver } from './AddExercise';
 import { useLibrary } from './library';
 import { ExercisePicture } from './Picture';
-import { asWorkout, LIFT_PLANS, planMinutes, RUN_PLANS, type LiftPlan } from './plans';
+import { asWorkout, LIFT_PLANS, planMinutes, RUN_PLANS, type LiftPlan } from './workout-plans';
 
 export function Plans({ data, runs }: { data: AppData; runs: boolean }) {
   return (

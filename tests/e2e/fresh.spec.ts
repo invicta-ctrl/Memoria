@@ -138,7 +138,9 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await page.goto('/#/body/workout/new');
   await page.getByRole('textbox', { name: 'Workout name' }).fill('First lift');
   await page.getByRole('button', { name: 'Add exercise' }).click();
-  await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Back squat' }).click();
+  const addSheet = page.getByRole('dialog', { name: 'Add exercise' });
+  await addSheet.getByLabel('Search or new name').fill('Back squat');
+  await addSheet.getByRole('button', { name: /^Back squat/ }).click();
   await page.getByRole('button', { name: 'Save workout' }).click();
   await page.goto('/#/body/train');
   await expect(page.getByText('First lift').first()).toBeVisible();

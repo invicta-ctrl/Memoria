@@ -6,7 +6,7 @@ import { dayKey, isDayKey } from '../../core/dates';
 import { splitFor } from '../../core/rules';
 import type { AppData, DayKey, RunLog, WorkoutSession } from '../../core/types';
 import { clock, formatPace, formatTime, parseTime, sameRun, shortDate, typed } from './logic';
-import { RUN_KINDS } from './plans';
+import { RUN_KINDS } from './workout-plans';
 import { Choices, Effort, Outcome, useSend } from './send';
 import { kmOf, ranFor, type Track } from './track';
 
