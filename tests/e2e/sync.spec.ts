@@ -154,7 +154,7 @@ const live = (made: Device) => made.page.evaluate(() => window.connections.made.
 
 test('1: a second device joins, and both have everything once', async ({ browser }) => {
   a = await device(browser);
-  await go(a.page, '#/notes');
+  await go(a.page, '#/notes/all');
   await writeNote(a.page, 'Made up on the first');
   await sent(a.page);
 
@@ -162,7 +162,7 @@ test('1: a second device joins, and both have everything once', async ({ browser
   b = await device(browser, { off: true });
   const asked: string[] = [];
   b.page.on('request', (made) => { if (new URL(made.url()).pathname.startsWith('/api/sync')) asked.push(made.url()); });
-  await go(b.page, '#/notes');
+  await go(b.page, '#/notes/all');
   await writeNote(b.page, 'Made up on the second');
   await b.page.reload();
   await expect(note(b.page, 'Made up on the second')).toBeVisible();
@@ -182,7 +182,7 @@ test('1: a second device joins, and both have everything once', async ({ browser
   await expect(toggle(b.page)).toBeChecked();
   await expect(row(b.page)).toContainText(/Up to date, \d/);
   await closeCore(b.page);
-  await go(b.page, '#/notes');
+  await go(b.page, '#/notes/all');
 
   const sample = createSeed(new Date()).focus.tasks.map((t) => t.title).sort();
   for (const made of [a, b]) {
@@ -278,8 +278,8 @@ test('4: a task deleted on one stays deleted after the other edited it offline',
 });
 
 test('5: a change still waiting is sent after a reload, and after closing the app', async () => {
-  await go(a.page, '#/notes');
-  await go(b.page, '#/notes');
+  await go(a.page, '#/notes/all');
+  await go(b.page, '#/notes/all');
   const before = (await readSync(a.page))!;
 
   await a.context.setOffline(true);
@@ -298,7 +298,7 @@ test('5: a change still waiting is sent after a reload, and after closing the ap
   await a.page.close();
   await a.context.setOffline(false);
   watch(a, await a.context.newPage());
-  await openApp(a.page, '/#/notes');
+  await openApp(a.page, '/#/notes/all');
   await expect(note(b.page, 'Made up before closing offline')).toBeVisible();
 
   // Closed right after saving, with the connection on: whether it went before the page did or after the next opening.
@@ -306,7 +306,7 @@ test('5: a change still waiting is sent after a reload, and after closing the ap
   await writeNote(a.page, 'Made up and closed at once');
   await a.page.close();
   watch(a, await a.context.newPage());
-  await openApp(a.page, '/#/notes');
+  await openApp(a.page, '/#/notes/all');
   await expect(note(b.page, 'Made up and closed at once')).toBeVisible();
   await sent(a.page);
   expect((await notes(b.page)).filter((text) => text === 'Made up and closed at once')).toHaveLength(1);
@@ -366,7 +366,7 @@ test('6b: turned off, a device sends and gets nothing and keeps what it has; on 
   await expect(core(a.page)).toBeVisible();
   await expect(toggle(a.page)).not.toBeChecked();
   await closeCore(a.page);
-  await go(a.page, '#/notes');
+  await go(a.page, '#/notes/all');
   await writeNote(a.page, 'Made up while turned off');
   await writeNote(b.page, 'Made up on the one still on');
   await sent(b.page);
@@ -383,7 +383,7 @@ test('6b: turned off, a device sends and gets nothing and keeps what it has; on 
 });
 
 test('7: signed out, the row says so, saving still works and signing in sends it', async () => {
-  await go(a.page, '#/notes');
+  await go(a.page, '#/notes/all');
   await expect.poll(() => live(a)).toBe(1);
   expect(await live(b)).toBe(1);
   await a.page.evaluate(() => { window.connections.codes.length = 0; });
@@ -581,7 +581,7 @@ test('11: a second device signs in by emailed code and gets the shared data, and
   const cookies = cookiesOf(answer);
   await request.dispose();
   const phone = await device(browser, { cookies });
-  await go(phone.page, '#/notes');
+  await go(phone.page, '#/notes/all');
   await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
   const state = await phone.page.evaluate(async () => (await fetch('/api/account')).json() as Promise<{ pcReady: boolean; email: string }>);
   expect(state).toMatchObject({ pcReady: true, email });
@@ -589,7 +589,7 @@ test('11: a second device signs in by emailed code and gets the shared data, and
 
 test('12: a light card is one of the notes on a phone: listed, found, opened and drawn, and gone when the PC takes it back', async ({ browser, playwright }) => {
   const phone = await device(browser);
-  await go(phone.page, '#/notes');
+  await go(phone.page, '#/notes/all');
   await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
   const { code } = await phone.page.evaluate(async () => (await fetch('/api/hubs', { method: 'POST' })).json() as Promise<{ code: string }>);
   const hub = await playwright.request.newContext({ baseURL: url });
@@ -602,7 +602,7 @@ test('12: a light card is one of the notes on a phone: listed, found, opened and
   // Fetched once a screen wants them, a minute apart at most, so the app is opened anew.
   await phone.page.reload();
   await go(phone.page, '#/notes/pc');
-  await expect(phone.page).toHaveURL(/#\/notes$/);
+  await expect(phone.page).toHaveURL(/#\/notes\/all$/);
   await expect(note(phone.page, 'Made up with a service worker in front')).toBeVisible();
   await expect(phone.page.getByText('On your PC')).toHaveCount(0);
   await phone.page.getByRole('link', { name: /Made-up talk about beams/ }).click();
@@ -633,7 +633,7 @@ test('12: a light card is one of the notes on a phone: listed, found, opened and
 
   await phone.page.clock.install();
   await phone.page.reload();
-  await go(phone.page, '#/notes');
+  await go(phone.page, '#/notes/all');
   await expect(phone.page.getByRole('link', { name: /Made-up long file/ })).toBeVisible();
   await hub.post('/api/cards', { headers, data: { cards: [], gone: ['card-made-2'] } });
   // The screen stays open: it asks again by itself once the minute is over.

@@ -253,7 +253,7 @@ test('silence gets no words, and is not sent again by itself', async ({ page }) 
 
 test('a discarded recording saves nothing, sends nothing and lets the microphone go', async ({ page }) => {
   const sent = await transcribes(page, words('never'));
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const hero = page.locator('.notes-hero');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   const start = sheet(page).getByRole('button', { name: 'Start recording' });
@@ -365,6 +365,7 @@ test('only Discard throws an unsaved recording away', async ({ page }) => {
   await page.reload();
   await record.click();
   await expect(sheet(page).getByRole('status').first()).toHaveText('Ready to record.');
+  await page.evaluate(() => { location.hash = '#/notes/all'; });
   await expect(page.locator('.notes-hero')).toContainText('10 notes');
   expect(sent).toHaveLength(0);
 });
@@ -398,6 +399,7 @@ test('Undo takes the note and its recording away', async ({ page }) => {
   expect(await count(page)).toBe(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page).toHaveURL(/#\/notes$/);
+  await page.evaluate(() => { location.hash = '#/notes/all'; });
   await expect(page.locator('.notes-hero')).toContainText('10 notes');
   await expect.poll(() => count(page)).toBe(0);
 
@@ -441,7 +443,7 @@ test('pictures of every state, light and dark', async ({ page, context, errors }
     ['11-nothing-heard', words(''), 'Nothing was heard.'],
   ] as const) {
     // A fresh page, so that nothing kept from the last state is sent along.
-    await page.goto('/#/notes');
+    await page.goto('/#/notes/all');
     await page.evaluate(() => new Promise((resolve) => { indexedDB.deleteDatabase('memoria-recordings').onsuccess = resolve; }));
     await page.reload();
     if (reply) next = reply;
@@ -456,7 +458,7 @@ test('pictures of every state, light and dark', async ({ page, context, errors }
       await expect(page.getByRole('region', { name: 'Words from your voice' })).toBeVisible();
     }
   }
-  await page.goto('/#/notes');
+  await page.goto('/#/notes/all');
   await shot('12-list');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Start recording' }).click();

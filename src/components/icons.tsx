@@ -57,6 +57,9 @@ import meal from '@phosphor-icons/core/assets/regular/fork-knife.svg?raw';
 import moon from '@phosphor-icons/core/assets/regular/moon.svg?raw';
 import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
 import caretDown from '@phosphor-icons/core/assets/regular/caret-down.svg?raw';
+import caretUp from '@phosphor-icons/core/assets/regular/caret-up.svg?raw';
+import cursorText from '@phosphor-icons/core/assets/regular/cursor-text.svg?raw';
+import sliders from '@phosphor-icons/core/assets/regular/sliders.svg?raw';
 import timer from '@phosphor-icons/core/assets/regular/timer.svg?raw';
 
 export interface IconProps {
@@ -121,4 +124,7 @@ export const MealIcon = icon(meal);
 export const MoonIcon = icon(moon);
 export const MinusIcon = icon(minus);
 export const CaretDownIcon = icon(caretDown);
+export const CaretUpIcon = icon(caretUp);
+export const TextCursorIcon = icon(cursorText);
+export const SlidersIcon = icon(sliders);
 export const TimerIcon = icon(timer);

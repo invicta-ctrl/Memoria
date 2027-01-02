@@ -9,7 +9,7 @@ const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['home', '/', 'Your workouts show here.', 'New workout'],
   ['pulse', '/#/pulse', 'Your sleep, your one thing and what is due show here.', 'Log sleep'],
   ['mind', '/#/mind', 'Your notes become a map here.', 'Write a note'],
-  ['notes', '/#/notes', 'The thoughts you write or say show here.', 'New note'],
+  ['notes', '/#/notes/all', 'The thoughts you write or say show here.', 'New note'],
   ['notes-topics', '/#/notes/topics', 'The thoughts you write or say show here.', 'New note'],
   ['notes-people', '/#/notes/people', 'The thoughts you write or say show here.', 'New note'],
   ['notes-dates', '/#/notes/dates', 'The thoughts you write or say show here.', 'New note'],

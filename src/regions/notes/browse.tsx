@@ -22,7 +22,7 @@ export function BrowseNav({ view, counts }: { view: BrowseView; counts: Record<B
   return (
     <nav className="notes-browse" aria-label="Browse notes">
       {VIEWS.map(([to, label]) => (
-        <a key={to} href={to === 'all' ? href('notes') : href('notes', to)} aria-current={to === view ? 'page' : undefined}>
+        <a key={to} href={href('notes', to)} aria-current={to === view ? 'page' : undefined}>
           {label} <span className="num">{counts[to].toLocaleString('en-US')}</span>
         </a>
       ))}
