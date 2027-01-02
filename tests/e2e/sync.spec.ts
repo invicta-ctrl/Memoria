@@ -672,7 +672,7 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   // Off: what is saved here and the light cards, on one map.
   await phone.page.reload();
   // Counted once the light card is here: it comes a moment after the page.
-  await go(phone.page, '#/notes');
+  await go(phone.page, '#/notes/all');
   await expect(phone.page.getByRole('link', { name: /Made-up talk about ladders/ })).toBeVisible({ timeout: 20_000 });
   await go(phone.page, '#/mind');
   await expect(counts).toContainText('PC off');
