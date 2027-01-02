@@ -141,6 +141,7 @@
   .state { position: absolute; left: calc(50% + 107px); top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 260px)); max-height: calc(100vh - 60px); overflow: auto; border-radius: 16px; padding: 22px 24px; }
   .state h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
   .state-actions { display: flex; gap: 8px; }
+  &[data-empty] .state { left: 50%; width: min(440px, calc(100% - 32px)); }
   .primary { display: inline-flex; align-items: center; min-height: 44px; background: var(--lit); color: var(--astral-ink); border-radius: 999px; padding: 6px 16px; font-weight: 600; }
 
   .private-sign { display: inline-flex; vertical-align: -2px; color: var(--dim); margin-left: 6px; }

@@ -734,6 +734,7 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   await sheet.getByRole('link', { name: /Made-up note 7/ }).click();
   // From the app's own search it opens on the map.
   await expect(phone.page.getByRole('heading', { name: 'Made-up note 7' })).toBeVisible();
+  await expect(phone.page.getByText(WORDS)).toBeVisible();
 
   // Only the five questions, only from a device that is signed in, and the PC's own token asks nothing.
   const before = pc.asked.length;
