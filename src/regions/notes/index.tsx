@@ -1,6 +1,6 @@
-import { MicrophoneIcon, NotePencilIcon, PencilIcon, SlidersIcon } from '../../components/icons';
+import { MicrophoneIcon, NotePencilIcon, PencilIcon } from '../../components/icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, EmptyState, GroupedList, GroupedRow, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
+import { Button, EmptyState, GroupedList, ScreenHeader, SelectField, Sheet, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { dayKey, daysBetween, fromDayKey } from '../../core/dates';
 import { returnToDraft, useDraft } from '../../core/drafts';
@@ -11,7 +11,7 @@ import { href, navigate } from '../../core/router';
 import { unlinkedNotes } from '../../core/topics';
 import { useToday } from '../../core/use-today';
 import { holdKeyboard } from '../../core/viewport';
-import { BrowseNav, Dates, People, Topics } from './browse';
+import { Dates, People, Topics } from './browse';
 import { useCards } from '../../core/card-store';
 import { searchCards } from '../../core/card-view';
 import { fold } from '../../core/recall';
@@ -57,7 +57,6 @@ export default function NotesRegion({ path }: RegionProps) {
   const reading = path[0] === DIARY;
   const diary = closed || reading;
   const today = useToday();
-  const [menu, setMenu] = useState(false);
   const view: BrowseView = path[0] === 'topics' || path[0] === 'people' || path[0] === 'dates' ? path[0] : 'all';
   const part = path[0] === 'topic' ? path[1] : undefined;
   const cardId = path[0] === 'card' ? path[1] : undefined;
@@ -137,7 +136,7 @@ export default function NotesRegion({ path }: RegionProps) {
   const blank = !diary && data !== null && !total && !data.topics.length && !id && !card && part === undefined && !(view === 'people' && data.people.some((p) => !p.is_self));
   const home = path[0] === ALL;
   useEffect(() => { if (home || view !== 'all' || closed) setFromDiary(false); }, [home, view, closed]);
-  useEffect(() => setMenu(false), [path]);
+ 
 
   const capture = (
     <>
@@ -172,10 +171,7 @@ export default function NotesRegion({ path }: RegionProps) {
       {diary ? (
         <>
           <h1 className="visually-hidden">Notes</h1>
-          <header className="diary-top">
-            <p className="num">{DAY.format(fromDayKey(today))}</p>
-            <button type="button" aria-label="Ways to browse" aria-haspopup="dialog" onClick={() => setMenu(true)}><SlidersIcon size={22} /></button>
-          </header>
+          <p className="diary-today num">{DAY.format(fromDayKey(today))}</p>
           {message}
           {!data || !known ? null : closed ? <Cover data={data} onRecord={() => open('voice')} onType={() => open('text')} /> : (
             <>
@@ -216,7 +212,6 @@ export default function NotesRegion({ path }: RegionProps) {
         )
       ) : (
         <>
-          <BrowseNav view={view} counts={{ all: total, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
           {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} saved={data.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
             <>
               <div className="notes-filters">
@@ -238,15 +233,6 @@ export default function NotesRegion({ path }: RegionProps) {
         </>
       )}
 
-      <Sheet open={menu} onOpenChange={setMenu} title="Ways to browse">
-        <GroupedList>
-          <GroupedRow href={href('notes', ALL)} title="All notes" trailing={<span className="num">{total.toLocaleString('en-US')}</span>} />
-          <GroupedRow href={href('notes', 'topics')} title="Topics" />
-          <GroupedRow href={href('notes', 'people')} title="People" />
-          <GroupedRow href={href('notes', 'dates')} title="Dates" />
-        </GroupedList>
-        <p className="notes-muted">The diary holds what you write or say in Memoria. Your chats, imports and what is on your PC are in All notes, and search looks through all of it.</p>
-      </Sheet>
       <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) { leave(); setSheet(null); } }} title={kind === 'voice' ? 'Voice note' : 'New note'}>
         {kind === 'voice'
           ? <VoiceCapture open={mode !== null} onSaved={onRecorded} onWriteInstead={() => { leave(); open('text'); }} />

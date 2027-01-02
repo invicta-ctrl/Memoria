@@ -1,7 +1,7 @@
 // The owner's profile: who, the figure lit by the last seven days, three real numbers and the life bar.
 import { useState, type CSSProperties } from 'react';
 import { Button, buttonVariants, SegmentedControl } from '../components';
-import { CaretLeftIcon, CaretRightIcon, PencilIcon } from '../components/icons';
+import { CaretRightIcon, PencilIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
 import { lastDays } from '../core/dates';
 import { card, life, LIFE_EXPECTANCY } from '../core/me';
@@ -21,12 +21,6 @@ export default function Me() {
   const { data } = useAppData();
   return (
     <div className="screen me">
-      <header className="page-bar me-bar-top">
-        <a className="round" href={href()} aria-label="Back"><CaretLeftIcon size={22} /></a>
-        <p className="page-bar-title">Profile</p>
-        {/* As wide as Back, so the title stays in the middle. */}
-        <span className="me-balance" />
-      </header>
       {data ? <Profile data={data} /> : <h1>Profile</h1>}
     </div>
   );

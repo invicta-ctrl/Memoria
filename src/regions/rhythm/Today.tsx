@@ -11,7 +11,7 @@ import type { AppData, DayKey, Habit } from '../../core/types';
 import { EditHabits } from './EditHabits';
 import { HabitForm } from './HabitForm';
 import { HabitSheet } from './HabitSheet';
-import { habitIcon, RepeatIcon, SlidersIcon, StatisticsIcon } from './icons';
+import { habitIcon, RepeatIcon, SlidersIcon } from './icons';
 import { allDoneText, count, dayShare, daysText, longDay, shortDay, spanText, subtitle, tapStep, weekdayName } from './logic';
 import { FillRow, type FillRowProps } from './parts/FillRow';
 import { Head } from './parts/Head';
@@ -125,7 +125,6 @@ export function Today({ data, today }: { data: AppData | null; today: DayKey }) 
   return (
     <div className="screen rhythm" data-area="rhythm">
       <div className="page-bar rhythm-bar">
-        <a className="round" href={href('rhythm', 'statistics')} aria-label="Statistics"><StatisticsIcon size={21} /></a>
         <div className="page-bar-end">
           <button type="button" className="round" aria-label="Edit habits" onClick={() => show({ kind: 'edit' })}><SlidersIcon size={21} /></button>
           <button type="button" className="round" aria-label="New habit" onClick={() => show({ kind: 'form' })}><PlusIcon size={21} /></button>

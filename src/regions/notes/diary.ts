@@ -4,7 +4,7 @@ import { lead, thoughts } from '../../core/notes';
 import { parseInput } from '../../core/parse-input';
 import type { DayKey, Note } from '../../core/types';
 
-/** What the person wrote or said in Memoria. Conversations, and what came from the PC, are in All notes only. */
+/** What the person wrote or said in Memoria. Conversations, and what came from the PC, are only under All. */
 export const inDiary = (note: Note): boolean =>
   !note.id.startsWith('cortex-') && note.blocks[0]?.by === 'me' && note.blocks.every((b) => b.kind !== 'original' || b.by === 'me');
 

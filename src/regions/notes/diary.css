@@ -19,9 +19,8 @@
 /* The book is measured as it stands, so nothing around it slides in. */
 .notes-screen[data-diary='open'] > * { animation: none; }
 
-.diary-top { display: grid; grid-template-columns: var(--tap) 1fr var(--tap); align-items: center; width: 100%; color: var(--text-2); font-family: var(--serif); font-size: var(--text-md); text-align: center; }
-.diary-top p { grid-column: 2; }
-.diary-top button { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.diary-today { color: var(--text-2); font-family: var(--serif); font-size: var(--text-md); text-align: center; }
+.diary-note { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--text-2); font-size: var(--text-sm); text-align: center; text-wrap: balance; }
 .diary-headline { font-family: var(--headline); font-size: clamp(1.65rem, 7.4vw, 2.1rem); font-weight: 500; line-height: 1.2; text-align: center; text-wrap: balance; }
 
 /* Closed */

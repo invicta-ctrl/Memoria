@@ -49,6 +49,9 @@ export const heading = (page: Page, name: string) => page.getByRole('heading', {
 /** Home's heading is a greeting for the time of day. */
 export const homeHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ });
 
+/** One of an app's own screens, in the bar that only that app has. */
+export const screenLink = (page: Page, app: string, name: string) => page.getByRole('navigation', { name: app, exact: true }).getByRole('link', { name, exact: true });
+
 /** Waits until the data has loaded and the screen's heading is up, whatever the screen shows. */
 export async function openApp(page: Page, path = '/') {
   await page.goto(path);

@@ -1,12 +1,39 @@
-# Handoff, 2026-12-31
+# Handoff, 2027-01-02
 
-**Status: ready.** The first section is of the evening of 2026-12-31 (Asia/Manila); the rest is older. `git log` on a branch wins over this file.
+**Status: ready.** The first section is of the evening of 2027-01-02 (Asia/Manila); the rest is older. `git log` on a branch wins over this file.
 
 For one Claude Code session on Earl's laptop, in the Memoria folder, that builds the rest of the app region by region. Rules: [AGENTS.md](../AGENTS.md). What each picture governs: [looks/PICTURES.md](looks/PICTURES.md).
 
+## Checkpoint, 2027-01-02, evening (Asia/Manila)
+
+This section is newer than everything below it, and wins over it. Earl asked for three improvements tonight and for them to be written here and in [PLAN.md](PLAN.md) (tasks 18 to 20). Each is built on its own branch by its own session, and its pull request says how far it is.
+
+| Order | What | Branch | State on 2027-01-02, 22:30 |
+|---|---|---|---|
+| 1 | Memoria as a launcher of apps | `feat/app-launcher` | Built: pull request 76. On `main` once that is merged |
+| 2 | Any run or lift can be logged | `feat/workout-library` | Being built. Merges after the launcher |
+| 3 | Notes as a diary | `feat/notes-diary` | Being built on the launcher's branch. Waits for Earl's yes to pictures before it goes live |
+
+**1. Launcher.** Memoria opens on a screen of app icons. Each region is an app of its own, with its own navigation and a way back to the icons. It stays one install, one sign-in and one database. Each region names its own screens in `src/core/regions.manifest.ts`, and the other two branches change only their own list there, not the shell or the router.
+
+**2. Workouts.** An open library of exercises, with its licence, so that every workout can be entered; running and lifting for now, in the way of Strava and Hevy, with a simpler screen from design that is known to work. The look Earl sent, in words: a dark fitness app with a week strip, a photo card, a ring for the goal, rows of exercises with ticks, and one wide Start button. Keeping Memoria's orange on it is the session's reading, not Earl's word.
+
+**3. Notes as a diary.** The look Earl sent, in words, is two dark and quiet screens:
+
+- *Cover:* the date on top, a large serif headline, a closed book in the middle with a title and its owner's name, one line of help, and a wide button in two halves, Record and Type.
+- *Browse:* a headline, an open page on a stack of pages with the entry's date, serif text on light lined paper, a fold across the middle, "Tap to edit" and a page count; below it a search field and a week in which the days with entries are marked.
+
+Earl wants it exactly so, with a smooth, animated page turn that shows past and current entries. The book and the paper are drawn here, the fonts have a free licence, and the other designer's name, words and pictures are not used. What holds while building it: everything Notes does today stays within reach (topics, people, dates, links, voice with its sound, sync, old addresses), opening a note never changes it, and saved data keeps its version; if it ever has to change, agree the number with the workouts' branch first.
+
+**Live since earlier on 2 January:** Mind looks and works as Astral Brain does, with the whole map on the phone (pull request 74).
+
+**Earl's rules from these days:** notes get no Delete button on the phone. It is all one database: what is on the PC and what is on the phone are not shown apart.
+
+**The PC was asleep** when this was written, so the files beside this repository do not have these facts yet.
+
 ## Checkpoint, 2026-12-31, evening (Asia/Manila)
 
-This section is newer than everything below it, and wins over it. Earl, 15:41: "Nevermind, finish the entire memoria + astral brain. Deliver finish products and dont over engineer anymore." This takes back his stop of 15:34. Cortex and Astral Brain have handoffs of their own.
+This section is newer than what stands below it. Earl, 15:41: "Nevermind, finish the entire memoria + astral brain. Deliver finish products and dont over engineer anymore." This takes back his stop of 15:34. Cortex and Astral Brain have handoffs of their own.
 
 ### Live
 

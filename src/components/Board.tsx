@@ -17,8 +17,6 @@ export interface BoardProps {
   status?: string;
   /** Edges the board; `status` must say the same in words. */
   state?: 'attention' | 'done' | 'empty';
-  /** The current mission, on Home only. */
-  mission?: boolean;
   /** Secondary controls. Each name says what it acts on. */
   actions?: ReactNode;
   /** Placement only. */
@@ -27,13 +25,13 @@ export interface BoardProps {
   children?: ReactNode;
 }
 
-export function Board({ href, title, area, icon: Icon, level = 3, status, state, mission, actions, className, children }: BoardProps) {
+export function Board({ href, title, area, icon: Icon, level = 3, status, state, actions, className, children }: BoardProps) {
   const id = useId();
   const Heading: 'h2' | 'h3' = level === 2 ? 'h2' : 'h3';
   const statusId = status ? `${id}-status` : undefined;
   const bodyId = children ? `${id}-body` : undefined;
   return (
-    <article className={cn('board', className)} data-area={area} data-state={state} data-mission={mission ? '' : undefined}>
+    <article className={cn('board', className)} data-area={area} data-state={state}>
       <Heading className="board-title">
         {Icon && <Icon size={20} />}
         <a className="board-link" href={href} aria-describedby={statusId ?? bodyId}>{title}</a>

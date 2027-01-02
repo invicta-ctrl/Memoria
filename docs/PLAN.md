@@ -45,6 +45,11 @@ This file holds the order of work and what done means. [CURRENT.md](CURRENT.md) 
 | 2026-12-27 | Order: finish the launcher's checks, then sync between devices, then the connection to Cortex |
 | 2026-12-28 | Automatic sync has a switch, and is off on each device until it is turned on there: "i want a button to turn on automatic syncing on and off. Just like how apple photos do it" |
 | 2026-12-28 | The whole app gets the glass look over a real photograph, from the theme's tokens, keeping the orange: "i want this to be applied to the entire memoria", "use real assets as much as possible, like a real mountain in the backgrond". Rules: [glass/direction.md](looks/glass/direction.md) |
+| 2027-01-01 | It is one Mind: "Dont separate the whats on my pc, and on my phone. Its all in one database, my phone just happened to see the indexed and lightweight files" |
+| 2027-01-02 | Mind on the phone looks and works like the desktop app, and notes get no Delete button: "Dont add delete button, make the “mind” region in the phone exactly how the desktop app look like and how it works" |
+| 2027-01-02 | Memoria becomes a launcher: "separate the different region of the memoria app into standalone apps that you can press. Basically turning Memoria into a launcher". It goes live before the new workouts |
+| 2027-01-02 | Workouts: "every workout i can input. Basically strava but for running and lifting for now", with real exercises from an open database and a simpler screen in the look of a picture Earl sent ([HANDOFF.md](HANDOFF.md), first section) |
+| 2027-01-02 | Notes is a diary: "apply this exact design with an animated and smooth diary page flipping that shows past and current entries" ([HANDOFF.md](HANDOFF.md), first section) |
 
 ## Tasks now
 
@@ -65,6 +70,9 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 15 | Sync between the iPhone, iPad and PC | Built (`feat/device-sync`) | SPEC.md, "Sync", works on two devices, offline edits and clashes included | Trying it on the real devices |
 | 16 | The connection to Astral Cortex | Not started. Contract 1.2.1 settles how the desktop app talks to Cortex and how Earl approves or rejects a proposal; its live events need a change in Cortex first ([DESKTOP.md](DESKTOP.md)) | Memoria's types match the contract, and the web app is no larger for it | Nothing |
 | 17 | The glass look on every screen ([direction](looks/glass/direction.md)) | Built (`feat/glass-look`) | Every area is on the photograph and the glass, Body matches its drawing, light and dark, in the checks' three sizes | Trying it on the live address |
+| 18 | Memoria as a launcher of apps | Built (`feat/app-launcher`, pull request 76) | Memoria opens on app icons, each region is an app with its own navigation and a way back, old addresses still open, and it is still one install, one sign-in and one database | Trying it on a real iPhone |
+| 19 | Log any run or lift | In progress, `feat/workout-library`. Merges after task 18 | Any exercise of an open library, or one of your own, can be logged for lifting, and any run; the screen is simpler and follows Earl's picture; the library's licence is met | Nothing |
+| 20 | Notes as a diary | In progress, `feat/notes-diary`, on top of task 18 | The cover and the pages follow Earl's picture in light and dark; a page follows the finger both ways, between past and current entries, with buttons, keys and a calm version; everything Notes did is still within reach; no note changes by being opened | A look at pictures before it goes live |
 
 ## Later
 

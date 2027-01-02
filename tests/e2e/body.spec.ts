@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/core/data-adapter';
 import { createSeed } from '../fixtures/sample';
-import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
+import { checkAccessibility, checkFigures, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved, screenLink } from './support';
 
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+const tab = (page: Page, name: string) => screenLink(page, 'Body', name);
 const meter = (page: Page, name: string) => page.getByRole('meter', { name });
 const now = async (page: Page, name: string) => Number(await meter(page, name).getAttribute('aria-valuenow'));
 const checkAll = async (page: Page) => {
@@ -48,7 +48,7 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await page.clock.setFixedTime(new Date(2026, 2, 9, 12));
   await openApp(page, '/#/body');
   await expect(heading(page, 'Body')).toBeVisible();
-  await expect(tab(page, 'Today')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Today')).toHaveAttribute('aria-current', 'page');
   await tab(page, 'Train').click();
   await expect(page).toHaveURL(/#\/body\/train$/);
   await expect(page.getByText('5 workouts', { exact: true })).toBeVisible();
@@ -64,7 +64,7 @@ test('four tabs that have links, and Train holds the workouts and the rest of th
   await tab(page, 'Eat').click();
   await expect(page).toHaveURL(/#\/body\/fuel$/);
   await page.reload();
-  await expect(tab(page, 'Eat')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Eat')).toHaveAttribute('aria-current', 'page');
 });
 
 test('the filters show only the groups that are there, and a card opens its workout', async ({ page }) => {
@@ -82,7 +82,6 @@ test('the filters show only the groups that are there, and a card opens its work
   await workoutRow(page, 'Upper A').locator('article').click({ position: { x: 40, y: 60 } });
   await expect(page).toHaveURL(/#\/body\/workout\/workout-upper-a\/details$/);
   await expect(heading(page, 'Upper A')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(0);
   const about = page.getByRole('region', { name: 'Upper A' });
   await expect(about.locator('dl > div')).toHaveText([/Sets17/, /Minutes\d+/, /Exercises5/]);
   await expect(about.getByRole('list', { name: 'Muscles' }).getByRole('listitem')).toHaveText(['Chest', 'Triceps', 'Biceps', 'Back']);
@@ -319,7 +318,6 @@ test('a workout is built from nothing, keeps its draft, and is saved, changed, c
   await openApp(page, '/#/body/train');
   await page.getByRole('link', { name: 'New workout' }).click();
   await expect(heading(page, 'New workout')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(total(page)).toContainText('No time yet');
 
   await page.getByRole('button', { name: 'Save workout' }).click();
@@ -497,7 +495,6 @@ test('a whole session, set by set, to Finish', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 2, 11, 12) });
   await openApp(page, '/#/body/train/upper-b');
   await expect(heading(page, 'Upper B')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByText(/Exercise 1 of 4/)).toBeVisible();
   await expect(page.getByText(/^Last time/)).toBeVisible();
   await expect(field(page, 'Weight in kg')).toHaveValue('40');

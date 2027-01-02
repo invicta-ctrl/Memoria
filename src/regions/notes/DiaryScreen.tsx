@@ -131,6 +131,7 @@ export function DiaryScreen({ data, today, asked, show, onWrite, searching, chil
                 );
               })}
             </div>
+            <p className="diary-note">The diary holds what you write or say here. Chats and what is on your PC are under All.</p>
           </section>
         )}
       </div>

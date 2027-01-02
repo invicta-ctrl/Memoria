@@ -31,8 +31,8 @@ describe('Board', () => {
   });
 
   it('leaves out what it was not given', () => {
-    const html = renderToStaticMarkup(h(Board, { href: '#/mind', title: 'Mind', level: 2, mission: true }));
-    expect(html).toBe('<article class="board" data-mission=""><h2 class="board-title"><a class="board-link" href="#/mind">Mind</a></h2></article>');
+    const html = renderToStaticMarkup(h(Board, { href: '#/mind', title: 'Mind', level: 2 }));
+    expect(html).toBe('<article class="board"><h2 class="board-title"><a class="board-link" href="#/mind">Mind</a></h2></article>');
   });
 });
 

@@ -2,10 +2,10 @@
 import type { Page } from '@playwright/test';
 import { expect, openApp, test } from './support';
 
-/** The Mind count as Home's Mind board shows it. */
+/** The Mind count under its icon on the launcher. */
 async function mindNodes(page: Page) {
   await page.goto('/#/');
-  return Number(await page.locator('.home-grid .board[data-area="mind"] .area-big').innerText());
+  return Number(await page.locator('.app-icon[data-area="mind"] .app-line').innerText().then((line) => parseInt(line, 10)));
 }
 
 /** The classes of the heatmap's swatches and the set counts beside them, muscle by muscle. */

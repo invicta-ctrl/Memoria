@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, readSaved, test, writeSaved, screenLink } from './support';
 
 /** A Wednesday, so the sample's days are known: nothing is due today, the quotation is due tomorrow. */
 const sample = (day: number) => new Date(2026, 2, day, 12);
@@ -13,7 +13,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const row = (page: Page, title: string, list = 'Tasks') => page.getByRole('list', { name: list, exact: true }).getByRole('listitem').filter({ has: button(page, title) });
 const titles = (page: Page) => page.getByRole('list', { name: 'Tasks', exact: true }).locator('.ui-row-open').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
 const active = (page: Page) => page.getByRole('meter', { name: 'Active tasks' });
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+const tab = (page: Page, name: string) => screenLink(page, 'Focus', name);
 
 async function checkScreen(page: Page) {
   await checkNoOverflow(page);
@@ -361,11 +361,9 @@ test('projects open into their tasks, hold the Astral pointers and take a new ta
 
 test('the calendar tab shows a month and what is on the chosen day', async ({ page }) => {
   await open(page);
-  await tab(page, 'Today').press('ArrowRight');
-  await expect(page).toHaveURL(/#\/focus\/projects$/);
-  await tab(page, 'Projects').press('ArrowRight');
+  await tab(page, 'Calendar').press('Enter');
   await expect(page).toHaveURL(/#\/focus\/calendar$/);
-  await expect(tab(page, 'Calendar')).toBeFocused();
+  await expect(tab(page, 'Calendar')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();
   await expect(page.locator('.focus-day')).toHaveCount(31);
   await expect(page.locator('[data-day="2026-03-11"]')).toHaveAttribute('aria-current', 'date');
@@ -396,7 +394,7 @@ test('the calendar tab shows a month and what is on the chosen day', async ({ pa
 test('statistics count all projects or one, over a period, a week and a year', async ({ page }) => {
   await open(page);
   await button(page, 'Finish Send the sample quotation').click();
-  await page.getByRole('link', { name: 'Statistics', exact: true }).click();
+  await tab(page, 'Statistics').click();
   await expect(heading(page, 'Focus Statistics')).toBeVisible();
   const numbers = page.getByRole('list', { name: 'In numbers' }).filter({ visible: true });
   // The quotation today and the receipts two days ago; the receipts had no due date.
@@ -427,7 +425,7 @@ for (const theme of ['dark', 'light'] as const) {
     for (const screen of ['', '/projects', '/calendar', '/statistics']) {
       await page.goto(`/#/focus${screen}`);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(page.getByRole('link', { name: screen === '/statistics' ? 'Close statistics' : 'Statistics', exact: true })).toBeVisible();
+      await expect(tab(page, 'Statistics')).toBeVisible();
       await checkScreen(page);
       await page.screenshot({ path: `test-results/screens/${info.project.name}-${theme}-focus${screen.replace('/', '-')}.png`, fullPage: true });
     }

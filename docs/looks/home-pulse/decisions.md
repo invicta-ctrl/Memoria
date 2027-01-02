@@ -1,5 +1,7 @@
 # Where the redesign goal differs from the current spec
 
+**Choices 1, 3 and 6 are overtaken** (Earl, 2027-01-02): Memoria opens on a launcher, and each region is an app with its own bar. See SPEC.md, "Regions".
+
 Each line has the recommended choice. Say which ones to change.
 
 1. **Phone tabs:** Home, Pulse, Focus and Body, with Notes, Rhythm, Mind, Network and Core under More, and capture on the + button. Today the dock holds all eight entries.

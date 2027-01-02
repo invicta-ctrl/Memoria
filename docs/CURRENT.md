@@ -1,8 +1,10 @@
 # Current state
 
-**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2026-12-31**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2027-01-02**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
+
+**Since 2027-01-02:** the launcher of apps, the workout library and Notes as a diary are being built, in that order of merging: tasks 18 to 20 in [PLAN.md](PLAN.md).
 
 **Since 2026-12-31:** light cards and Astral Brain's import window are done. What is left waits for Earl's word: [HANDOFF.md](HANDOFF.md), first section, "Later". What follows is older.
 
@@ -17,6 +19,7 @@
 ## On `main`
 
 - **Notes as a diary** (`feat/notes-diary`, 2027-01-02; SPEC.md, "The diary"): the closed book at `#/notes`, the pages at `#/notes/diary`, and the list that was at `#/notes` at `#/notes/all`. Saved data is unchanged. Made and measured in Chromium with software drawing: with 4,000 made-up notes and the processor slowed four times, a frame of the turn takes about 1 ms of script and nothing blocks for 50 ms. Not tried on a real iPhone or in Safari. Skills: `ui-ux-pro-max`, `installed-web-app` and `writing-plans` read through Astral Router; no separate design audit was run.
+- **Launcher of apps** (`feat/app-launcher`, 2027-01-02; SPEC.md, "Regions"): `src/shell/Launcher.tsx` and `AppBar` in `src/shell/Nav.tsx`, drawn from `screens` in `src/core/regions.manifest.ts`. It replaces the dashboard, the shared tab bar, the sidebar and More; what this file says of Home further down is history. Saved data is unchanged. Tested with made-up data in Chromium, not on a real iPhone.
 - **Mind like Astral Brain** (`feat/mind-like-brain`, 2027-01-02; SPEC.md, "Mind's map"): `src/regions/mind/astral/`, with the PC's names and links kept by `src/core/pc-whole.ts`. The earlier Brain, Map, Treemap and Days views, `brain.ts`, `measure-picking.mjs` and the `brain-*` specs are gone; what this file says of them further down is history. Needs an Astral Brain that answers `map`. Tested with made-up data, not on a real iPhone.
 - **One Mind** (`feat/one-mind`, 2027-01-01; Earl: "Its all in one database, my phone just happened to see the indexed and lightweight files"). `src/core/one-mind.ts` joins what is saved, the light cards and the map of topics, and every screen draws, lists and searches that; nothing of it is saved. Pages: `#/mind/topic/<id>`, `/notes`, `/note/<id>`, `/active/<area>/<project>` in `src/regions/mind/`, and the one list of notes in `src/regions/notes/all.tsx`. The server's side is `worker/pc.ts` ([sync/hub.md](sync/hub.md), sections 6 to 8). Live with Earl's topics since 2027-01-01. Tested with made-up data, not on a real iPhone.
 
@@ -357,5 +360,6 @@ From the session records on the laptop, and Body's cloud session for its own row
 | Voice to words, finished for merge (laptop), 2026-12-27 | `security-review` (loaded; its categories applied by hand, without its sub-agents), by the Sonnet 5.6 writer. No separate design audit | `ponytail` |
 | The glass look on every screen (cloud), 2026-12-28 | `dataviz`, for the charts | From the Astral Router: `finish-a-screen` |
 | Design audit of the glass look (cloud), 2026-12-29 | None run: their scripts are not in cloud sessions | By a separate agent that built none of it, by hand, on pictures of every area on a phone and five on a PC. Findings and answers are on pull request 50 |
+| The launcher of apps (cloud), 2027-01-02 | From the Astral Router: `land-and-deploy`, `ui-ux-pro-max`, `git-workflow-and-versioning`. No separate design audit | |
 
 The baseline of `main` is still task 4. In the shell and Home finishing pass the Impeccable detector reported one advisory, "bounce easing" on `--ease-spring` in `src/styles/shell.css`; that curve does not overshoot, so it stays.

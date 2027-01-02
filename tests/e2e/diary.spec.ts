@@ -29,7 +29,7 @@ for (const theme of ['dark', 'light'] as const) {
     await openApp(page, '/#/notes');
     await expect(heading(page, 'Notes')).toBeAttached();
     await check(page);
-    await page.getByRole('link', { name: /^Diary/ }).click();
+    await page.locator('.diary-closed').click();
     await expect(page).toHaveURL(/#\/notes\/diary$/);
     await expect(book(page)).toBeVisible();
     await check(page);
@@ -122,7 +122,7 @@ test('an entry opens its note, Back finds the same page, and reading changes not
   await expect(book(page)).toBeVisible();
   expect(await at(page)).toBe(here);
   await book(page).getByRole('link').first().click();
-  await page.getByRole('link', { name: 'Diary', exact: true }).click();
+  await page.locator('main').getByRole('link', { name: 'Diary', exact: true }).click();
   await expect(book(page)).toBeVisible();
   expect(await at(page)).toBe(here);
   expect(JSON.stringify(await readSaved(page, 'notes'))).toBe(saved);
@@ -138,12 +138,13 @@ test('search from the diary looks through every note, and every way to browse is
   await check(page);
   await box.fill('');
   await expect(book(page)).toBeVisible();
-  for (const [name, hash] of [['All notes', 'all'], ['Topics', 'topics'], ['People', 'people'], ['Dates', 'dates']] as const) {
-    await page.getByRole('button', { name: 'Ways to browse' }).click();
-    await page.getByRole('dialog', { name: 'Ways to browse' }).getByRole('link', { name: new RegExp(`^${name}`) }).click();
+  const bar = page.getByRole('navigation', { name: 'Notes', exact: true });
+  for (const [name, hash] of [['All', 'all'], ['Topics', 'topics'], ['People', 'people'], ['Dates', 'dates']] as const) {
+    await bar.getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/notes/${hash}$`));
     await expect(heading(page, 'Notes')).toBeVisible();
-    await page.goBack();
-    await expect(book(page)).toBeVisible();
   }
+  // Diary in the bar closes the book.
+  await bar.getByRole('link', { name: 'Diary', exact: true }).click();
+  await expect(page.locator('.diary-closed')).toBeVisible();
 });

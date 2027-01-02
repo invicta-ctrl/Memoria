@@ -1,6 +1,15 @@
 // Phosphor icons (MIT), outline when idle and filled when selected. Only what is used here is bundled.
-import house from '@phosphor-icons/core/assets/regular/house.svg?raw';
-import houseFill from '@phosphor-icons/core/assets/fill/house-fill.svg?raw';
+import apps from '@phosphor-icons/core/assets/regular/squares-four.svg?raw';
+import chart from '@phosphor-icons/core/assets/regular/chart-line-up.svg?raw';
+import chartFill from '@phosphor-icons/core/assets/fill/chart-line-up-fill.svg?raw';
+import folder from '@phosphor-icons/core/assets/regular/folder.svg?raw';
+import folderFill from '@phosphor-icons/core/assets/fill/folder-fill.svg?raw';
+import calendar from '@phosphor-icons/core/assets/regular/calendar-blank.svg?raw';
+import calendarFill from '@phosphor-icons/core/assets/fill/calendar-blank-fill.svg?raw';
+import calendarDotFill from '@phosphor-icons/core/assets/fill/calendar-dot-fill.svg?raw';
+import usersFill from '@phosphor-icons/core/assets/fill/users-fill.svg?raw';
+import mealFill from '@phosphor-icons/core/assets/fill/fork-knife-fill.svg?raw';
+import hashFill from '@phosphor-icons/core/assets/bold/hash-bold.svg?raw';
 import heartbeat from '@phosphor-icons/core/assets/regular/heartbeat.svg?raw';
 import heartbeatFill from '@phosphor-icons/core/assets/fill/heartbeat-fill.svg?raw';
 import crosshair from '@phosphor-icons/core/assets/regular/crosshair.svg?raw';
@@ -59,7 +68,8 @@ import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
 import caretDown from '@phosphor-icons/core/assets/regular/caret-down.svg?raw';
 import caretUp from '@phosphor-icons/core/assets/regular/caret-up.svg?raw';
 import cursorText from '@phosphor-icons/core/assets/regular/cursor-text.svg?raw';
-import sliders from '@phosphor-icons/core/assets/regular/sliders.svg?raw';
+import book from '@phosphor-icons/core/assets/regular/book-open.svg?raw';
+import bookFill from '@phosphor-icons/core/assets/fill/book-open-fill.svg?raw';
 import timer from '@phosphor-icons/core/assets/regular/timer.svg?raw';
 
 export interface IconProps {
@@ -79,7 +89,10 @@ const icon = (regular: string, fill = regular): IconType =>
     return <svg aria-hidden width={size} height={size} viewBox="0 0 256 256" fill="currentColor" className={className} dangerouslySetInnerHTML={{ __html: shapes(filled ? fill : regular) }} />;
   };
 
-export const HouseIcon = icon(house, houseFill);
+export const AppsIcon = icon(apps);
+export const ChartIcon = icon(chart, chartFill);
+export const FolderIcon = icon(folder, folderFill);
+export const CalendarIcon = icon(calendar, calendarFill);
 export const HeartbeatIcon = icon(heartbeat, heartbeatFill);
 export const CrosshairIcon = icon(crosshair, crosshairFill);
 export const BarbellIcon = icon(barbell, barbellFill);
@@ -110,21 +123,21 @@ export const WarningIcon = icon(warning);
 export const DesktopIcon = icon(desktop);
 export const PhoneIcon = icon(phone);
 export const WatchIcon = icon(watch);
-export const CalendarDotIcon = icon(calendarDot);
+export const CalendarDotIcon = icon(calendarDot, calendarDotFill);
 export const FlagIcon = icon(flag);
 export const RunIcon = icon(run);
-export const UsersIcon = icon(users);
+export const UsersIcon = icon(users, usersFill);
 export const UserIcon = icon(user);
-export const HashIcon = icon(hash);
+export const HashIcon = icon(hash, hashFill);
 export const CommentIcon = icon(comment);
 export const CheckSquareIcon = icon(checkSquare);
 export const CircleIcon = icon(circle);
 export const CheckCircleIcon = icon(checkCircle, checkCircleFill);
-export const MealIcon = icon(meal);
+export const MealIcon = icon(meal, mealFill);
 export const MoonIcon = icon(moon);
 export const MinusIcon = icon(minus);
 export const CaretDownIcon = icon(caretDown);
 export const CaretUpIcon = icon(caretUp);
 export const TextCursorIcon = icon(cursorText);
-export const SlidersIcon = icon(sliders);
+export const BookIcon = icon(book, bookFill);
 export const TimerIcon = icon(timer);

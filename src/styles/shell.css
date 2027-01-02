@@ -1,4 +1,4 @@
-/* The launcher shell: header, dock below 768px, sidebar from 768px. */
+/* The frame around an open app: its top row, and the bar with the way back and its own screens, at the bottom of a phone and at the top from 768px. */
 
 .column {
   display: flex;
@@ -28,7 +28,6 @@
   backdrop-filter: var(--blur);
 }
 
-.topbar-mark { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--text); }
 .topbar-title { grid-column: 2; overflow: hidden; font-size: var(--text-lg); font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; transition: transform var(--dur-slow) var(--ease-spring); }
 @starting-style { .topbar-title { transform: translateY(6px); } }
 .search-button { grid-column: 3; }
@@ -83,59 +82,62 @@ main:focus { outline: none; }
 
 .banner-warning { color: var(--warning); }
 
-/* Navigation: a phone has a tab bar with the add button beside it, a wide screen a sidebar. */
-.dock ul,
-.sidebar ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nav-link {
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-spring), transform var(--dur-base) var(--ease-spring);
-}
-
-.nav-link:active, .fab:active, .round:active { transform: scale(var(--press-scale)); }
-
-/* A floating bar of round buttons, the current one filled. The names are for screen readers: five do not fit at 320 px. */
+/* The bar of an open app: the way back to the launcher, then the app's own screens. Two pieces of glass side by side. */
 .dock {
   position: fixed;
-  right: calc(max(var(--space-2), env(safe-area-inset-right)) + var(--dock-height) + var(--space-1));
+  right: calc(max(var(--space-3), env(safe-area-inset-right)) + var(--dock-height) + var(--space-2));
   bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + var(--vv-keyboard-offset));
-  left: max(var(--space-2), env(safe-area-inset-left));
+  left: max(var(--space-3), env(safe-area-inset-left));
   z-index: var(--z-dock);
-  max-width: 30rem;
+  display: flex;
+  gap: var(--space-2);
   height: var(--dock-height);
+  pointer-events: none;
+}
+
+.dock > * {
+  border: 0;
   border-radius: var(--radius-pill);
   background: var(--glass);
   box-shadow: inset 0 0 0 1px var(--card-line), 0 0 0 var(--hairline-width) var(--hairline), var(--shadow-2);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
+  color: var(--text);
+  pointer-events: auto;
 }
 
-.dock ul { display: flex; height: 100%; padding: var(--space-1) 2px; }
-.dock li { display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-width: 0; }
+.dock ul { display: flex; flex: 1; gap: 2px; max-width: 26rem; min-width: 0; margin: 0; padding: var(--space-1); list-style: none; }
+.dock li { display: flex; flex: 1 1 0; min-width: 0; }
 
-.dock .nav-link {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--tab);
-  height: var(--tab);
-  padding: 0;
-  border-radius: 50%;
+.dock :is(.dock-apps, .nav-link) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+.dock-apps { flex: none; width: var(--dock-height); }
+.nav-link { flex: 1; min-width: 0; border-radius: var(--radius-pill); color: var(--text); white-space: nowrap; }
+.nav-link[aria-current] { background: var(--accent-fill); color: var(--on-accent); }
+:is(.dock-apps, .nav-link) > svg { flex: none; }
+.nav-link:focus-visible { outline-offset: -2px; }
+.nav-link:active, .dock-apps:active, .dock-search:active, .fab:active, .round:active { transform: scale(var(--press-scale)); }
+
+/* Four names do not fit here; they stay for screen readers. */
+@media (max-width: 359.98px) {
+  .dock { right: calc(var(--dock-height) + var(--space-3)); left: var(--space-2); gap: var(--space-1); }
+  .dock ul { padding-inline: 2px; gap: 0; }
+  .dock .nav-link > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fab { right: var(--space-2); }
 }
 
-.dock .nav-link[aria-current] { background: var(--accent-fill); color: var(--on-accent); }
-.dock .nav-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.dock .nav-link:focus-visible { outline-offset: -2px; }
+/* The launcher's own bar: one wide search beside Add. */
+.dock-search { display: flex; flex: 1; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); color: var(--text-2); font-size: var(--text-lg); cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
 
 .fab {
   position: fixed;
@@ -193,77 +195,35 @@ main:focus { outline: none; }
 .add-note { display: flex; flex-direction: column; gap: var(--space-2); }
 .row-tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--fill); }
 
-.sidebar { display: none; }
-
-/* More: the other areas as tiles, each one way in */
-.more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--box-gap); margin: 0; padding: 0; list-style: none; }
-.more-grid li { display: flex; min-width: 0; }
-.more-grid li > * { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: 108px; padding: var(--box-pad); border: 0; border-radius: var(--box-radius); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); color: var(--text); text-align: start; text-decoration: none; white-space: normal; cursor: pointer; transition: transform var(--dur-base) var(--ease-spring); }
-.more-grid li > *:active { transform: scale(var(--press-scale)); transition-duration: var(--dur-press); }
-.more-grid span:last-child { color: var(--text-2); font-size: var(--text-sm); }
-.more-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--fill); }
-.more-core { grid-column: 1 / -1; }
-/* One short row: the icon beside its two lines. */
-.more-grid .more-core > * { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); min-height: 0; }
-.more-core .more-icon { grid-row: span 2; }
-@media (hover: hover) { .more-grid li > *:hover { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-1); } }
-
+/* From a tablet up, an open app has one row at the top: the way back, its screens, then search, Core and Add. */
 @media (min-width: 768px) {
-  .dock, .topbar-mark, .core-button { display: none; }
-
-  .sidebar {
-    position: fixed;
-    /* A pane of glass that floats beside the page. */
-    top: max(var(--sidebar-inset), env(safe-area-inset-top));
-    bottom: max(var(--sidebar-inset), env(safe-area-inset-bottom));
-    left: max(var(--sidebar-inset), env(safe-area-inset-left));
-    z-index: var(--z-dock);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: calc(var(--sidebar-width) - 2 * var(--sidebar-inset));
-    overflow-y: auto;
-    padding: var(--space-4) var(--space-2);
-    border-radius: var(--radius-sheet);
-    background: var(--box-bg);
-    box-shadow: var(--box-shadow);
-    -webkit-backdrop-filter: var(--box-blur);
-    backdrop-filter: var(--box-blur);
-  }
-
-  .brand { padding: 0 var(--space-3); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; }
-  .sidebar ul { display: flex; flex-direction: column; gap: 2px; }
-
-  .sidebar .nav-link {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    width: 100%;
-    min-height: var(--tap);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
-    text-align: start;
-  }
-
-  .sidebar .nav-link:hover:not([aria-current]) { background: var(--fill); }
-  .sidebar .nav-link[aria-current] { background: var(--quiet); box-shadow: var(--quiet-shadow); }
-  .sidebar .nav-link[aria-current] > span:first-child { color: var(--tint); }
-  .sidebar .nav-link > span:first-child { display: flex; flex: none; }
-  .sidebar .nav-name { flex: 1; white-space: nowrap; }
-  .nav-badge { color: var(--text-3); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
-  .nav-link[aria-current] .nav-badge { color: var(--text-2); }
-  .sidebar .sidebar-core { margin-top: auto; flex: none; }
-
-  .column { margin-left: var(--sidebar-width); }
-  main { padding: var(--space-4) var(--space-8) var(--space-10) var(--space-3); }
+  .column { min-height: 100svh; }
+  main { padding: var(--space-4) max(var(--space-8), env(safe-area-inset-right)) var(--space-10) max(var(--space-8), env(safe-area-inset-left)); }
   .toast { bottom: var(--space-6); }
 
-  /* Search and Add stand at the top right, level with the headline, so that no card lies under them. The bar takes no
-     room of its own, and only its button can be pressed until it holds the title. */
-  .topbar { min-height: var(--topbar); margin-bottom: calc(-1 * var(--topbar)); padding-right: calc(var(--space-8) + var(--tap) + var(--space-2)); --topbar: calc(var(--tap) + 2 * var(--space-4)); }
-  .topbar:not([data-scrolled]) { pointer-events: none; }
-  .topbar .round { pointer-events: auto; }
-  .search-button { grid-column: 4; }
-  .fab { top: var(--space-4); right: var(--space-8); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
-  :is(.headline, .screen-header), .page-bar, .banner { padding-right: calc(2 * var(--tap) + var(--space-6)); }
+  .app:not([data-home]) {
+    --bar-top: calc(var(--space-4) + env(safe-area-inset-top));
+    .topbar { min-height: calc(var(--tap) + 2 * var(--space-4) + env(safe-area-inset-top)); padding-right: calc(max(var(--space-8), env(safe-area-inset-right)) + var(--tap) + var(--space-2)); }
+    /* The app's screens stand where the title would. */
+    .topbar-title { display: none; }
+    .dock { top: var(--bar-top); right: auto; bottom: auto; left: max(var(--space-8), env(safe-area-inset-left)); height: var(--tap); }
+    .dock > * { background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
+    .dock ul { max-width: none; padding: 0; gap: 0; }
+    .dock li { flex: none; }
+    .dock :is(.dock-apps, .nav-link) { flex-direction: row; gap: var(--space-2); width: auto; min-width: var(--tap); padding: 0 var(--space-4); font-size: var(--text-md); }
+    .fab { top: var(--bar-top); right: max(var(--space-8), env(safe-area-inset-right)); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
+  }
+
+  /* Four names beside the buttons at the other end: on a tablet they stand closer. */
+  @media (max-width: 899.98px) {
+    .app:not([data-home]) .dock :is(.dock-apps, .nav-link) { gap: 6px; padding-inline: var(--space-3); }
+  }
+
+  /* On the launcher, search and Add stand together in the middle. */
+  .app[data-home] {
+    .dock { right: auto; bottom: var(--space-8); left: calc(50% - 15rem); width: calc(30rem - var(--dock-height) - var(--space-2)); }
+    .fab { right: auto; bottom: var(--space-8); left: calc(50% + 15rem - var(--dock-height)); }
+    main { padding-bottom: calc(var(--dock-height) + 2 * var(--space-8)); }
+    .toast { bottom: calc(var(--dock-height) + var(--space-10) + var(--space-4)); }
+  }
 }
