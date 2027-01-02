@@ -19,7 +19,7 @@ async function checkNarrow(page: Page) {
 }
 
 async function write(page: Page, text: string) {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'New note' }).click();
   const dialog = page.getByRole('dialog', { name: 'New note' });
   await dialog.getByRole('textbox', { name: 'Note' }).fill(text);
@@ -157,9 +157,9 @@ test('a note has a still map of what it is joined to, and a press on it opens th
 });
 
 test('notes are browsed by topic, person and date, and filtered to those with no links', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const browse = page.getByRole('navigation', { name: 'Notes', exact: true });
-  await expect(browse.getByRole('link')).toHaveText(['Apps', 'All', 'Topics', 'People', 'Dates']);
+  await expect(browse.getByRole('link')).toHaveText(['Apps', 'Diary', 'All', 'Topics', 'People', 'Dates']);
   await check(page);
   await checkNarrow(page);
 
@@ -206,7 +206,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.locator(hash.endsWith('note-3') ? '.notes-map canvas' : '.group').first()).toBeVisible();
       await check(page);
     }
-    await page.evaluate(() => { location.hash = '#/notes'; });
+    await page.evaluate(() => { location.hash = '#/notes/all'; });
     await open(page, /Ask Lola/);
     await expect(group(page, 'Suggested links')).toBeVisible();
     await check(page);
@@ -239,7 +239,7 @@ test('notes about the same thing suggest a topic, which can be made, taken back 
   await expect(possible).toHaveCount(0);
 
   // The same words suggest a link between two of them.
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await open(page, /Beam strength after/);
   await expect(group(page, 'Suggested links')).toContainText(/Both say \w+, \w+/);
   await check(page);
@@ -249,7 +249,7 @@ test('two notes opened together twice in a day are listed on each other, until t
   for (const minute of [0, 10]) {
     await page.clock.setFixedTime(new Date(2026, 2, 10, 12, minute));
     for (const words of [/Good roll today/, /Tawagan si Lola/]) {
-      await openApp(page, '/#/notes');
+      await openApp(page, '/#/notes/all');
       await open(page, words);
       await expect(page.locator('.notes-words')).toBeVisible();
     }
@@ -266,7 +266,7 @@ test('two notes opened together twice in a day are listed on each other, until t
   await page.reload();
   await expect(page.locator('.notes-words')).toBeVisible();
   await expect(page.getByText('Often opened together')).toHaveCount(0);
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await open(page, /Good roll today/);
   await expect(page.locator('.notes-words')).toBeVisible();
   await expect(page.getByText('Often opened together')).toHaveCount(0);
@@ -285,7 +285,7 @@ test('a link that was made can be taken away again, with Undo, on either note', 
   for (const minute of [0, 10]) {
     await page.clock.setFixedTime(new Date(2026, 2, 10, 12, minute));
     for (const words of [/Good roll today/, /Tawagan si Lola/]) {
-      await openApp(page, '/#/notes');
+      await openApp(page, '/#/notes/all');
       await open(page, words);
       await expect(page.locator('.notes-words')).toBeVisible();
     }
@@ -303,7 +303,7 @@ test('a link that was made can be taken away again, with Undo, on either note', 
   await expect(linked.getByRole('link', { name: /Good roll today/ })).toBeVisible();
 
   // The same link, from the other note, where it was never said.
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await open(page, /Good roll today/);
   await group(page, 'Linked').getByRole('button', { name: /^Unlink: Tawagan si Lola/ }).click();
   await expect.poll(() => links(page)).toEqual([]);

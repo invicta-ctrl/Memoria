@@ -1,0 +1,111 @@
+/* Notes as a diary: the closed book, and the open page. Its colors are the --diary- tokens. */
+/* Lora and Playfair Display, both under the SIL Open Font License (fonts/*-OFL.txt), unchanged. */
+@font-face { font-family: 'Lora'; font-weight: 400 700; font-display: swap; src: url('./fonts/lora.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 400 900; font-display: swap; src: url('./fonts/playfair-display.woff2') format('woff2'); }
+
+.notes-screen[data-diary] {
+  --serif: 'Lora', 'Iowan Old Style', Georgia, serif;
+  --headline: 'Playfair Display', 'Iowan Old Style', Georgia, serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 32rem;
+  min-height: calc(100svh - var(--diary-around, 9rem));
+  padding-bottom: calc(var(--dock-height) + max(var(--space-4), env(safe-area-inset-bottom)) + var(--space-5));
+  margin-inline: auto;
+}
+/* The diary's own ground takes the photograph's place. */
+.notes-screen[data-diary]::before { content: ''; position: fixed; z-index: -1; inset: 0; background: var(--diary-ground); }
+/* The book is measured as it stands, so nothing around it slides in. */
+.notes-screen[data-diary='open'] > * { animation: none; }
+
+.diary-today { color: var(--text-2); font-family: var(--serif); font-size: var(--text-md); text-align: center; }
+.diary-note { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--text-2); font-size: var(--text-sm); text-align: center; text-wrap: balance; }
+.diary-headline { font-family: var(--headline); font-size: clamp(1.65rem, 7.4vw, 2.1rem); font-weight: 500; line-height: 1.2; text-align: center; text-wrap: balance; }
+
+/* Closed */
+.diary-cover { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: space-between; gap: var(--space-5); width: 100%; }
+.diary-stand { display: grid; place-items: center; width: 100%; perspective: 1400px; }
+.diary-closed { position: relative; display: block; width: min(68%, 17rem, 34svh); aspect-ratio: 0.715; color: var(--diary-on-cloth); text-decoration: none; border-radius: 4px 18px 18px 4px; transition: transform var(--dur-slow) var(--ease-spring); -webkit-tap-highlight-color: transparent; }
+.diary-closed:active { transform: scale(var(--press-scale)); }
+/* The pages inside, seen once the board swings open. */
+.diary-block { position: absolute; inset: 3px 4px 3px 2px; border-radius: 3px 15px 15px 3px; background: linear-gradient(90deg, var(--diary-paper-low), var(--diary-paper) 18%); box-shadow: var(--diary-shadow); }
+.diary-board { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 20% 12% 9% 15%; border-radius: inherit; background: var(--diary-hinge) left / 7.5% 100% no-repeat, var(--diary-cloth); box-shadow: var(--diary-shadow), inset 0 1px 0 var(--card-line); text-align: center; transform-origin: left center; backface-visibility: hidden; }
+.diary-title { font-family: var(--serif); font-size: 1.75rem; line-height: 1.2; }
+.diary-by { max-width: 100%; margin-top: 2px; overflow-wrap: anywhere; font-family: var(--serif); font-size: var(--text-sm); }
+.diary-mark { margin-top: auto; }
+.diary-closed[data-opening] { transform: scale(1.12); transition: transform 520ms var(--ease-spring); }
+.diary-closed[data-opening] .diary-board { transform: rotateY(-105deg); opacity: 0.9; transition: transform 520ms cubic-bezier(0.45, 0.05, 0.4, 1); }
+.diary-help { max-width: 18rem; color: var(--text-2); font-family: var(--serif); font-size: var(--text-md); line-height: 1.35; text-align: center; text-wrap: balance; }
+
+.diary-add { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 22rem); overflow: hidden; border-radius: var(--radius-pill); background: var(--diary-button); box-shadow: var(--diary-shadow), inset 0 1px 0 var(--card-line); color: var(--diary-on-button); }
+.diary-add button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; border: 0; background: none; font-family: var(--serif); font-size: var(--text-lg); cursor: pointer; }
+.diary-add button + button { border-left: 1px solid var(--diary-dark); }
+.diary-add button:active { background: var(--fill); }
+.diary-add button:focus-visible { outline-offset: -6px; border-radius: var(--radius-pill); }
+
+/* Open — horizontal left-to-right book sheet hinged at the left spine */
+.diary-room { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; max-width: 100%; padding-inline: 10px; box-sizing: border-box; overflow: visible; min-height: clamp(16rem, 42svh, 30rem); font-family: var(--serif); font-size: 1.0625rem; font-weight: 400; }
+.diary-room[hidden] { display: none; }
+.diary-book { position: relative; flex: none; max-width: 100%; color: var(--diary-ink); line-height: var(--line); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.diary-book:active { cursor: grabbing; }
+.diary-book:focus-visible { outline-offset: 6px; border-radius: 16px; }
+/* Page stack peeking gently along the right fore-edge */
+.diary-under::before, .diary-under::after { content: ''; position: absolute; inset: 4px -4px 4px 10px; border-radius: 4px 14px 14px 4px; background: var(--diary-under); box-shadow: var(--diary-shadow); }
+.diary-under::before { inset: 8px -8px 8px 16px; opacity: 0.55; }
+.diary-pages { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 0% 50%; animation: diary-lay 180ms ease-out; }
+@keyframes diary-lay { from { opacity: 0.4; } }
+
+.diary-sheet { position: relative; width: 100%; overflow: hidden; border-radius: 4px 16px 16px 4px; background: var(--diary-paper); box-shadow: inset 3px 0 0 var(--diary-paper-low), inset 4px 0 0 var(--diary-rule), var(--diary-shadow); }
+.diary-lines { width: 100%; }
+.diary-piece { box-sizing: border-box; padding-inline: 22px; overflow: hidden; white-space: pre; }
+.diary-piece[data-kind='line'] { display: flex; align-items: center; box-shadow: inset 0 -1px 0 var(--diary-rule); }
+.diary-piece[data-kind='line'] > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diary-piece[data-kind='edge'] { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 22px; color: var(--diary-ink-2); font-size: var(--text-md); }
+.diary-piece[data-kind='edge'][data-up] { padding-inline: 52px; justify-content: center; }
+.diary-piece[data-kind='edge'] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.diary-piece strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.diary-piece b { color: var(--diary-mark); font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.diary-when { color: var(--diary-ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.diary-aside { color: var(--diary-ink-2); font-style: italic; }
+.diary-shade { position: absolute; inset: 0; background: linear-gradient(to right, color-mix(in oklch, var(--diary-dark) 52%, transparent), transparent 65%); opacity: 0; pointer-events: none; }
+
+/* Horizontal turning leaf hinged strictly at the left spine (rotateY) */
+.diary-leaf-book { position: absolute; inset: 0; transform-origin: left center; backface-visibility: hidden; will-change: transform, opacity; z-index: 2; }
+
+.diary-open { position: absolute; inset-inline: 16px; border-radius: var(--radius-sm); }
+.diary-write { display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--diary-ink-2); font: inherit; cursor: pointer; }
+.diary-write span { padding: 0 var(--space-3) 2rem; }
+.diary-step { position: absolute; bottom: 2px; display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--diary-ink-2); cursor: pointer; transition: opacity var(--dur-fast); z-index: 3; }
+.diary-step[data-prev] { left: 4px; top: 2px; bottom: auto; }
+.diary-step[data-next] { right: 4px; top: 2px; bottom: auto; }
+.diary-step:disabled { opacity: 0.28; cursor: default; }
+.diary-book[data-turning] .diary-step { opacity: 0; }
+
+.diary-panel { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; padding: var(--space-3); border-radius: var(--radius-sheet); background: var(--diary-panel); border: 1px solid var(--hairline); box-shadow: none; }
+.diary-find { position: relative; }
+.diary-find label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.diary-find input { border-radius: var(--radius-pill); padding-inline: var(--space-4); background: var(--fill); color: var(--text); font-family: var(--serif); }
+.diary-find input::placeholder { color: var(--text-2); opacity: 1; }
+.diary-month { display: grid; grid-template-columns: var(--tap) 1fr var(--tap); align-items: center; color: var(--text-2); font-family: var(--serif); font-size: var(--text-sm); text-align: center; }
+.diary-month button { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.diary-month button:disabled { opacity: 0.3; cursor: default; }
+.diary-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.diary-week button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-2); font-family: var(--serif); cursor: pointer; }
+.diary-week button:disabled { cursor: default; }
+.diary-week span { font-size: var(--text-xs); }
+.diary-week strong { position: relative; font-size: var(--text-lg); font-weight: 400; }
+.diary-week [data-written] { color: var(--text); }
+.diary-week [data-written] strong { font-weight: 600; }
+/* A day with an entry has a dot, so it is not told by weight alone. */
+.diary-week [data-written] strong::after { content: ''; position: absolute; top: 2px; right: -6px; width: 5px; height: 5px; border-radius: 50%; background: var(--tint); }
+.diary-week [aria-current] { background: var(--fill-strong); }
+
+/* A low window scrolls, and there only a sideways pull turns the page. */
+@media (max-height: 620px) { .diary-book { touch-action: pan-y; } }
+@media (prefers-contrast: more) { .diary-piece[data-kind='line'] { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .diary-closed[data-opening], .diary-closed[data-opening] .diary-board, .diary-step { transition: none; transform: none; }
+  .diary-pages { animation: none; }
+}

@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a note is captured with live parsing, found by search and tag, and kept after reload', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'New note' }).click();
   const dialog = sheet(page, 'New note');
   await expect(dialog.getByRole('textbox', { name: 'Note' })).toBeFocused();
@@ -66,7 +66,7 @@ test('a note is captured with live parsing, found by search and tag, and kept af
 });
 
 test('an unsent thought survives leaving the note and the region', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('link', { name: /column interaction/ }).click();
   const box = page.getByRole('textbox', { name: 'Add a thought' });
   await box.fill('Half a thought');
@@ -82,7 +82,7 @@ test('an unsent thought survives leaving the note and the region', async ({ page
 });
 
 test('a derived version is labelled, and added thoughts append to the timeline', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('link', { name: /column interaction/ }).click();
   await expect(heading(page, 'Notes')).toBeVisible();
   const entries = page.locator('.notes-entry');
@@ -112,7 +112,7 @@ test('a derived version is labelled, and added thoughts append to the timeline',
 });
 
 test('an unsent note survives a reload, is the same in the add sheet, and is gone once saved', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'New note' }).click();
   await sheet(page, 'New note').getByRole('textbox', { name: 'Note' }).fill('Ask about the formwork');
   // As when the phone closes the app in the background.
@@ -130,7 +130,7 @@ test('an unsent note survives a reload, is the same in the add sheet, and is gon
 });
 
 test('search takes words in any order and says when they are not the person’s own', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const box = page.getByRole('searchbox', { name: 'Search notes' });
   const rows = page.locator('a.row[href^="#/notes/"]');
   const hero = page.getByRole('region', { name: 'Capture' });
@@ -148,7 +148,7 @@ test('search takes words in any order and says when they are not the person’s 
 });
 
 test('a note shows what it shares with others, and nothing when it shares nothing', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('link', { name: /column interaction/ }).click();
   const related = page.getByRole('region', { name: 'Related notes' });
   await expect(related.getByRole('link')).toHaveCount(1);
@@ -163,7 +163,7 @@ test('a note shows what it shares with others, and nothing when it shares nothin
 });
 
 test('a note’s marks open what they name, and a person’s opens their profile', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const marks = page.getByRole('list', { name: 'Tags, people and links' });
   await page.getByRole('link', { name: /Price sheet/ }).click();
   await expect(marks).toContainText('#kawing');
@@ -231,7 +231,7 @@ test('the voice link works with the app already open, and closing it leaves the 
 
 test('the voice link wins over an open text note, which keeps its words', async ({ page }) => {
   await page.addInitScript(countingMicrophone);
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'New note', exact: true }).click();
   await sheet(page, 'New note').getByLabel('Note').fill('half a thought');
   await go(page, '#/notes/voice');
@@ -239,7 +239,7 @@ test('the voice link wins over an open text note, which keeps its words', async 
   await expect(sheet(page, 'New note')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(/#\/notes$/);
+  await expect(page).toHaveURL(/#\/notes\/all$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect(sheet(page, 'New note').getByLabel('Note')).toHaveValue('half a thought');
@@ -257,7 +257,7 @@ test('a denied microphone says nothing was recorded and offers typing', async ({
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); };
   });
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   const dialog = sheet(page, 'Voice note');
   await dialog.getByRole('button', { name: 'Start recording' }).click();
@@ -271,7 +271,7 @@ test('a denied microphone says nothing was recorded and offers typing', async ({
 
 test('a browser that cannot record says so', async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(window, 'MediaRecorder', { value: undefined }); });
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   const dialog = sheet(page, 'Voice note');
   await expect(dialog.getByRole('status').first()).toContainText('cannot record audio');

@@ -31,7 +31,7 @@ describe("an app's own screens", () => {
   const on = (hash: string) => { const { region, path } = parseHash(hash); return screenAt(REGIONS.find((r) => r.id === region)!.screens!, path).name; };
   it('a page opened from a screen belongs to it, and an address no screen names belongs to the first', () => {
     expect(['#/body', '#/body/train/upper-a', '#/body/session/x', '#/body/workout/new', '#/body/cook/x', '#/body/3d'].map(on)).toEqual(['Today', 'Train', 'Train', 'Train', 'Eat', 'Progress']);
-    expect(['#/notes/topic/x', '#/notes/some-note', '#/focus/task/x', '#/rhythm/statistics/read'].map(on)).toEqual(['Topics', 'All', 'Today', 'Statistics']);
+    expect(['#/notes/topic/x', '#/notes/some-note', '#/notes/card/x', '#/focus/task/x', '#/rhythm/statistics/read'].map(on)).toEqual(['Topics', 'Diary', 'All', 'Today', 'Statistics']);
   });
 });
 

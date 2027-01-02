@@ -292,21 +292,21 @@ test('the add button captures a note from any screen', async ({ page }) => {
   expect(JSON.stringify(await readSaved(page, 'notes'))).not.toContain('captured from the plus button');
   await sheet.getByRole('button', { name: 'Save note' }).click();
   await expect(sheet).toBeHidden();
-  await page.goto('/#/notes');
+  await page.goto('/#/notes/all');
   await expect(page.getByText('captured from the plus button').first()).toBeVisible();
 });
 
 test('the Core sheet closes with Escape, its button or back, and returns focus', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const pill = page.getByRole('button', { name: 'Core' });
   const sheet = page.getByRole('dialog', { name: 'Core' });
   for (const close of [() => page.keyboard.press('Escape'), () => sheet.getByRole('button', { name: 'Close' }).click(), () => page.goBack()]) {
     await pill.click();
     await expect(sheet).toBeVisible();
-    await expect(page).toHaveURL(/#\/notes\?core$/);
+    await expect(page).toHaveURL(/#\/notes\/all\?core$/);
     await close();
     await expect(sheet).toBeHidden();
-    await expect(page).toHaveURL(/#\/notes$/);
+    await expect(page).toHaveURL(/#\/notes\/all$/);
     await expect(heading(page, 'Notes')).toBeVisible();
   }
   await pill.click();
@@ -377,7 +377,7 @@ test('damaged saved data is kept aside and said so', async ({ page }) => {
 });
 
 test('a sheet takes the focus and gives it back', async ({ page }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const pill = page.getByRole('button', { name: 'Core' });
   await pill.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Core' });
