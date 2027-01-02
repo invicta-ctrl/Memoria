@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { buttonVariants } from '../components';
 import { CheckIcon, CoreIcon, FlagIcon, PlayIcon, RunIcon, BarbellIcon } from '../components/icons';
 import { useAppData } from '../core/data-context';
+import { greeting } from '../core/dates';
 import { card } from '../core/me';
 import { REGIONS } from '../core/regions.manifest';
 import { href, ME, openCore } from '../core/router';
@@ -14,7 +15,6 @@ import { timeLabel } from '../core/workouts';
 import { Portrait } from '../me/Portrait';
 import './launcher.css';
 
-const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 const DAY_KINDS = { lift: 'Lift day', run: 'Run day', bjj: 'Mat day' } as const;
 
 export default function Launcher() {

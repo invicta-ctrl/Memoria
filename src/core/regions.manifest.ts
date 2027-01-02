@@ -43,7 +43,7 @@ const NOTES: AppScreen[] = [
 ];
 const BODY: AppScreen[] = [
   { name: 'Today', icon: CalendarDotIcon, path: '' },
-  { name: 'Train', icon: BarbellIcon, path: 'train', also: ['run', 'session', 'workout'] },
+  { name: 'Train', icon: BarbellIcon, path: 'train', also: ['run', 'session', 'workout', 'exercises', 'exercise', 'plans', 'go'] },
   { name: 'Eat', icon: MealIcon, path: 'fuel', also: ['meal', 'cook', 'kitchen', 'learned'] },
   { name: 'Progress', icon: ChartIcon, path: '3d' },
 ];
