@@ -10,25 +10,11 @@ import { byDate } from '../../core/topics';
 import type { Note, Person } from '../../core/types';
 import { PersonForm } from '../network/PersonForm';
 import { PossibleTopics } from './possible';
-import { PAGE, subjectHref, type Browsed, type BrowseView } from './logic';
+import { PAGE, subjectHref, type Browsed } from './logic';
 import { NoteRow } from './parts';
 
-const VIEWS: [BrowseView, string][] = [['all', 'All'], ['topics', 'Topics'], ['people', 'People'], ['dates', 'Dates']];
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const write = <a className={buttonVariants({ variant: 'primary' })} href={href('notes', 'new')}>New note</a>;
-
-/** Links, since each view has its own address. */
-export function BrowseNav({ view, counts }: { view: BrowseView; counts: Record<BrowseView, number> }) {
-  return (
-    <nav className="notes-browse" aria-label="Browse notes">
-      {VIEWS.map(([to, label]) => (
-        <a key={to} href={to === 'all' ? href('notes') : href('notes', to)} aria-current={to === view ? 'page' : undefined}>
-          {label} <span className="num">{counts[to].toLocaleString('en-US')}</span>
-        </a>
-      ))}
-    </nav>
-  );
-}
 
 function Things({ header, list }: { header: string; list: Browsed[] }) {
   if (!list.length) return null;

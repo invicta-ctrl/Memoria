@@ -41,29 +41,22 @@ for (const theme of ['dark', 'light'] as const) {
   });
 }
 
-test('home lists the seven regions by name, without the brain names', async ({ page }) => {
-  await openApp(page);
-  await expect(page.locator('.home-grid a')).toHaveCount(7);
-  await expect(page.locator('.home-grid h3')).toHaveText(['Pulse', 'Body', 'Rhythm', 'Focus', 'Network', 'Mind', 'Notes']);
-  await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
-  // The three numbers stand on the page itself, with no box around each.
-  await expect(page.locator('.home .stats a').first()).toHaveCSS('box-shadow', 'none');
-});
+const apps = (page: Page) => page.getByRole('navigation', { name: 'Apps' });
 
-test('the area tiles are read in the order they are seen', async ({ page }) => {
+test('the launcher has one icon for each app, large enough and named, without the brain names', async ({ page }) => {
   await openApp(page);
-  const seen = await page.locator('.home-grid > li').evaluateAll((tiles) => tiles.map((tile) => {
-    const { top, left } = tile.getBoundingClientRect();
-    return { top: Math.round(top), left: Math.round(left) };
-  }));
-  expect(seen).toEqual([...seen].sort((a, b) => a.top - b.top || a.left - b.left));
+  await expect(page.locator('.app-icon b')).toHaveText(['Pulse', 'Mind', 'Notes', 'Body', 'Rhythm', 'Focus', 'Network', 'Profile', 'Core']);
+  for (const tile of await page.locator('.app-tile').all()) expect((await tile.boundingBox())!.width).toBeGreaterThanOrEqual(68);
+  await expect(page.getByText(/Cortex|Connectome|Gyrus|Ganglia|Hippocampus|Prefrontal/)).toHaveCount(0);
+  // Nothing of an open app's frame stands here.
+  await expect(page.getByRole('link', { name: 'All apps' })).toHaveCount(0);
+  await expect(page.locator('.topbar')).toHaveCount(0);
 });
 
 // A fade draws text below AA contrast for a moment, so each value is read the moment the element is added.
 test('the bar title and a new place are never drawn faded', async ({ page }) => {
-  // Short enough that Home's heading can be scrolled under the bar: on a PC the whole of Home nearly fits.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
-  await openApp(page);
+  await openApp(page, '/#/pulse');
   const bar = await page.evaluate(() => new Promise<{ opacity: string; glass: string }>((resolve) => {
     const topbar = document.querySelector('.topbar')!;
     new MutationObserver((_, observer) => {
@@ -81,7 +74,7 @@ test('the bar title and a new place are never drawn faded', async ({ page }) => 
   const entrance = await page.evaluate(() => new Promise<string>((resolve) => {
     const main = document.getElementById('main')!;
     new MutationObserver((_, observer) => {
-      const screen = main.querySelector('.screen:not(.home)');
+      const screen = main.querySelector('.screen:not(.pulse)');
       if (!screen) return;
       observer.disconnect();
       resolve(getComputedStyle(screen).opacity);
@@ -91,12 +84,40 @@ test('the bar title and a new place are never drawn faded', async ({ page }) => 
   expect(entrance).toBe('1');
 });
 
-test('the dock is for narrow screens and the sidebar for wide ones', async ({ page }) => {
+test('an open app has its own bar with its own screens, at the bottom of a phone and at the top of a wide screen', async ({ page }) => {
+  await openApp(page, '/#/body');
+  const bar = page.getByRole('navigation', { name: 'Body', exact: true });
+  await expect(bar.getByRole('link')).toHaveText(['Apps', 'Today', 'Train', 'Eat', 'Progress']);
+  await expect(page.getByRole('navigation', { name: 'Apps' })).toHaveCount(0);
+  const narrow = page.viewportSize()!.width < 768;
+  const { y } = (await bar.boundingBox())!;
+  expect(y > page.viewportSize()!.height / 2).toBe(narrow);
+  // None of it lies under the buttons at its end.
+  const ends = await page.evaluate(() => ({ bar: document.querySelector('.dock ul')!.getBoundingClientRect().right, next: Math.min(...[...document.querySelectorAll('.fab, .search-button')].filter((el) => Math.abs(el.getBoundingClientRect().top - document.querySelector('.dock')!.getBoundingClientRect().top) < 20).map((el) => el.getBoundingClientRect().left)) }));
+  expect(ends.bar).toBeLessThan(ends.next);
+
+  // Its screens take each other's place, so Back leaves the app.
+  await page.goto('/#/');
+  await apps(page).getByRole('link', { name: /^Body/ }).click();
+  await bar.getByRole('link', { name: 'Train' }).click();
+  await expect(page).toHaveURL(/#\/body\/train$/);
+  await expect(bar.getByRole('link', { name: 'Train' })).toHaveAttribute('aria-current', 'page');
+  await bar.getByRole('link', { name: 'Eat' }).click();
+  await expect(page).toHaveURL(/#\/body\/fuel$/);
+  await page.goBack();
+  await expect(homeHeading(page)).toBeVisible();
+});
+
+test('an app that fails leaves the launcher and the other apps working', async ({ page, errors }) => {
+  await page.route(/\/assets\/rhythm-[^/]+\.js$/, (route) => route.abort());
   await openApp(page);
-  const narrow = (page.viewportSize()?.width ?? 0) < 768;
-  await expect(page.locator('.dock')).toBeVisible({ visible: narrow });
-  await expect(page.locator('.sidebar')).toBeVisible({ visible: !narrow });
-  await expect(page.getByRole('navigation', { name: 'Regions' })).toHaveCount(1);
+  await apps(page).getByRole('link', { name: /^Rhythm/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Your other apps still work.');
+  await page.getByRole('link', { name: 'All apps' }).click();
+  await apps(page).getByRole('link', { name: /^Notes/ }).click();
+  await expect(heading(page, 'Notes')).toBeVisible();
+  expect(errors.length).toBeGreaterThan(0);
+  errors.splice(0, errors.length);
 });
 
 test.describe('the first screens', () => {
@@ -116,7 +137,7 @@ test.describe('the first screens', () => {
     return async () => (await Promise.all(scripts)).filter((text) => /THREE\.|WebGLRenderer|forceEngine|nodeThreeObject/.test(text)).length;
   }
 
-  test('Home, the profile and Pulse ask for no 3D library or model, and Network does', async ({ page }) => {
+  test('the launcher, the profile and Pulse ask for no 3D library or model, and Network does', async ({ page }) => {
     const threeD = watch3d(page);
     const models: string[] = [];
     page.on('request', (request) => { if (request.url().endsWith('.glb')) models.push(request.url()); });
@@ -132,68 +153,51 @@ test.describe('the first screens', () => {
   });
 });
 
-test('every Home box goes into its place', async ({ page }) => {
+test('every icon opens its app, and Apps comes back', async ({ page }) => {
   await openApp(page);
-  const home = async () => {
-    await page.goto('/#/');
-    await expect(page.locator('.home-grid a')).toHaveCount(7);
-  };
-  // The whole tile is the target, not just its title.
   for (const [id, name] of REGIONS) {
-    await page.locator(`.home-grid .area-${id} .board`).click();
-    await expect(heading(page, name)).toBeVisible();
-    await home();
+    await page.locator(`.app-icon[data-area="${id}"] .app-tile`).click();
+    await expect(page).toHaveURL(new RegExp(`#/${id}$`));
+    await expect(page.locator('main h1')).toHaveText(new RegExp(name));
+    await page.getByRole('link', { name: 'All apps' }).click();
+    await expect(homeHeading(page)).toBeVisible();
   }
-  await page.locator('.home-mission .board').click({ position: { x: 8, y: 8 } });
-  await expect(heading(page, 'Pulse')).toBeVisible();
-  await home();
-  const numbers = page.getByRole('list', { name: 'Today in numbers' });
-  for (const [label, name] of [['Day streak', 'Rhythm'], ['Due soon', 'Focus'], ['Workouts', 'Body']] as const) {
-    await numbers.getByRole('link', { name: new RegExp(label) }).click();
-    await expect(heading(page, name)).toBeVisible();
-    await home();
-  }
-  await page.getByRole('link', { name: /, your profile$/ }).click();
+  await apps(page).getByRole('link', { name: 'Profile' }).click();
   await expect(page).toHaveURL(/#\/me$/);
-  await page.getByRole('link', { name: 'Back' }).click();
-  await expect(homeHeading(page)).toBeVisible();
+  await page.getByRole('link', { name: 'All apps' }).click();
+  await apps(page).getByRole('button', { name: 'Core' }).click();
+  await expect(page.getByRole('dialog', { name: 'Core' })).toBeVisible();
 });
 
-test("today's workout has the one orange button, and a day done or a rest day has no Start", async ({ page }) => {
+const todayCard = (page: Page) => page.getByRole('region', { name: 'Today' });
+
+test('the launcher starts the next workout, and has no Start on a day done', async ({ page }) => {
   // A Monday morning: Upper A, then BJJ.
   await page.clock.setFixedTime(new Date(2026, 2, 16, 8));
   await openApp(page);
-  const hero = page.getByRole('region', { name: "Today's workout" });
-  const mark = page.getByRole('button', { name: /^Mark done: / }).first();
-  await expect(hero.getByRole('heading', { name: 'Upper A' })).toBeVisible();
-  await expect(hero).toContainText(/About \d+ min/);
-  await expect(hero.getByRole('link', { name: 'Start Upper A' })).toHaveAttribute('href', '#/body/train/upper-a');
-  await expect(page.getByRole('region', { name: 'Up next' }).getByRole('link', { name: 'Log BJJ, 6 to 8 PM' })).toHaveAttribute('href', '#/body/train/bjj-mon');
+  await expect(todayCard(page)).toContainText(/Upper A.*About \d+ min/);
+  await expect(todayCard(page).getByRole('link', { name: 'Start Upper A' })).toHaveAttribute('href', '#/body/train/upper-a');
   await expect(page.locator('main .btn-primary')).toHaveCount(1);
-  await expect(mark).toHaveClass(/btn-secondary/);
 
   const done = (p: number, splitId: string, title: string) => ({ c: 'body.sessions', p, v: { id: `made-${p}`, date: '2026-03-16', completedAt: '2026-03-16T09:00:00.000Z', splitId, type: 'lift', title, sets: [], durationMin: 30, muscles: { chest: 4 }, intensity: 'moderate' } });
-  await writeSaved(page, [done(900, 'upper-a', 'Upper A'), done(901, 'bjj-mon', 'BJJ, 6 to 8 PM')]);
+  await writeSaved(page, [done(900, 'upper-a', 'Upper A')]);
   await page.reload();
-  await expect(hero.getByRole('heading', { name: 'Done for today' })).toBeVisible();
-  await expect(hero.getByRole('link')).toHaveCount(0);
-  await expect(hero.getByRole('img', { name: 'Body figure. Worked today: chest.' })).toBeVisible();
-  await expect(mark).toHaveClass(/btn-primary/);
+  await expect(todayCard(page).getByRole('link', { name: /^Start BJJ/ })).toBeVisible();
+  await writeSaved(page, [done(901, 'bjj-mon', 'BJJ, 6 to 8 PM')]);
+  await page.reload();
+  await expect(page.getByText('Nicely done')).toBeVisible();
+  await expect(todayCard(page).getByRole('link', { name: /^Start/ })).toHaveCount(0);
 
-  // Nothing is planned before its first day.
-  await openApp(page);
-  const rows = await readSaved(page, 'body.split');
-  await writeSaved(page, rows.map((row) => ({ ...row, v: { ...(row.v as object), since: '2999-01-01' } })));
-  await page.clock.setFixedTime(new Date(2026, 2, 17, 8));
+  // A Saturday noon: the interval run.
+  await page.clock.setFixedTime(new Date(2026, 2, 21, 12));
   await page.reload();
-  await expect(hero.getByRole('heading', { name: 'Rest day' })).toBeVisible();
-  await expect(hero.getByRole('link')).toHaveCount(0);
-  await expect(hero.getByRole('img', { name: 'Body figure.' })).toBeVisible();
+  await expect(todayCard(page).getByRole('link', { name: 'Start Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
+  await expect(todayCard(page)).toContainText('6 km at 06:00');
   await checkNoOverflow(page);
   await checkAccessibility(page);
 });
 
-test('a very long workout name stays whole on the narrowest screen', async ({ page }) => {
+test('a very long workout name fits the narrowest screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.clock.setFixedTime(new Date(2026, 2, 16, 8));
   await openApp(page);
@@ -201,50 +205,35 @@ test('a very long workout name stays whole on the narrowest screen', async ({ pa
   const rows = await readSaved(page, 'body.split');
   await writeSaved(page, rows.map((row) => ({ ...row, v: { ...(row.v as object), ...((row.v as { id: string }).id === 'upper-a' && { title }) } })));
   await page.reload();
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(todayCard(page).getByText(title)).toBeVisible();
   await checkNoOverflow(page);
   await checkTapTargets(page);
 });
 
 test('the mission can be marked done and undone, and an empty day opens Pulse', async ({ page }) => {
   await openApp(page);
-  const mission = page.getByRole('region', { name: 'Current mission' });
-  await mission.getByRole('button', { name: /^Mark done: / }).click();
-  await expect(mission.getByText('Done. Nice work.')).toBeVisible();
-  await mission.getByRole('button', { name: /^Undo done: / }).click();
-  await expect(mission.getByRole('button', { name: /^Mark done: / })).toBeVisible();
+  const check = todayCard(page).getByRole('button', { name: /^Done: / });
+  await expect(check).toHaveAttribute('aria-pressed', 'false');
+  await check.click();
+  await expect(check).toHaveAttribute('aria-pressed', 'true');
+  await expect(todayCard(page)).toContainText('Done. Nice work.');
+  await check.click();
+  await expect(check).toHaveAttribute('aria-pressed', 'false');
 
   await writeSaved(page, [{ c: 'priority', p: 0, v: null }]);
   await page.reload();
-  await mission.getByRole('link', { name: 'No mission yet' }).click();
+  await todayCard(page).getByRole('link', { name: 'Pick your one thing for today' }).click();
   await expect(heading(page, 'Pulse')).toBeVisible();
-});
-
-test('completing a task on Home leaves the focus on the list', async ({ page }) => {
-  await openApp(page);
-  const attention = page.getByRole('region', { name: 'Up next' });
-  const checks = attention.getByRole('button', { name: /^Mark done: / });
-  const first = await checks.first().getAttribute('aria-label');
-  await checks.first().press('Enter');
-  await expect(attention.getByRole('button', { name: first!, exact: true })).toHaveCount(0);
-  await expect(attention.getByRole('heading', { name: 'Up next' })).toBeFocused();
 });
 
 test('navigation is linkable and the back button works', async ({ page }) => {
   await openApp(page);
-  await page.locator('.home-grid').getByRole('link', { name: /Body/ }).click();
+  await apps(page).getByRole('link', { name: /^Body/ }).click();
   await expect(page).toHaveURL(/#\/body$/);
   await expect(heading(page, 'Body')).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
   await expect(page).toHaveTitle('Body · Memoria');
 
-  const nav = page.getByRole('navigation', { name: 'Regions' });
-  await nav.getByRole('link', { name: /Focus/ }).click();
-  await expect(heading(page, 'Focus')).toBeVisible();
-  await expect(nav.getByRole('link', { name: /Focus/ })).toHaveAttribute('aria-current', 'page');
-
-  await page.goBack();
-  await expect(heading(page, 'Body')).toBeVisible();
   await page.goBack();
   await expect(heading(page, 'Good morning').or(heading(page, 'Good afternoon')).or(heading(page, 'Good evening'))).toBeVisible();
   await page.goForward();
@@ -256,27 +245,22 @@ test('navigation is linkable and the back button works', async ({ page }) => {
   await expect(page.locator('main h1')).toHaveText('Network');
 });
 
-test('the narrowest phones reach every region from the tab bar or More', async ({ page }) => {
+test('the narrowest phones reach every app, and every screen of the widest one', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openApp(page);
-  const tabs = page.locator('.dock a, .dock button');
-  await expect(tabs).toHaveCount(5);
-  for (const tab of [...(await tabs.all()), page.getByRole('button', { name: 'Add' })]) await expect(tab).toBeInViewport({ ratio: 1 });
-  await checkNoOverflow(page);
-  await checkTapTargets(page);
-
-  const more = page.getByRole('dialog', { name: 'More' });
-  await page.locator('.dock').getByRole('button', { name: 'More' }).click();
-  await expect(more.getByRole('link')).toHaveText([/^Notes/, /^Rhythm/, /^Mind/, /^Network/]);
-  await expect(more.getByRole('button', { name: /^Core/ })).toBeVisible();
-  await page.waitForTimeout(500);
   await checkNoOverflow(page);
   await checkTapTargets(page);
   await checkAccessibility(page);
-  await more.getByRole('link', { name: /Rhythm/ }).click();
-  await expect(more).toBeHidden();
-  await expect(heading(page, 'Rhythm')).toBeVisible();
-  await expect(page.locator('main')).toBeFocused();
+  await expect(page.locator('.app-icon')).toHaveCount(9);
+
+  await page.goto('/#/focus');
+  await expect(heading(page, 'Focus')).toBeVisible();
+  const links = page.getByRole('navigation', { name: 'Focus', exact: true }).getByRole('link');
+  await expect(links).toHaveCount(5);
+  for (const link of [...(await links.all()), page.getByRole('button', { name: 'Add', exact: true })]) await expect(link).toBeInViewport({ ratio: 1 });
+  await checkNoOverflow(page);
+  await checkTapTargets(page);
+  await checkAccessibility(page);
 });
 
 test('the add button captures a note from any screen', async ({ page }) => {
@@ -400,33 +384,6 @@ test('a sheet takes the focus and gives it back', async ({ page }) => {
   await expect(sheet).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(pill).toBeFocused();
-});
-
-test('Home links a due run and a task to their own screens, and a finished task can be undone', async ({ page }) => {
-  // A Saturday noon: the interval run is set and unlogged, and sample tasks are due.
-  await page.clock.setFixedTime(new Date(2026, 2, 14, 12));
-  await openApp(page);
-  const attention = page.getByRole('region', { name: 'Up next' });
-  const hero = page.getByRole('region', { name: "Today's workout" });
-  await expect(hero.getByRole('link', { name: 'Start Interval run' })).toHaveAttribute('href', '#/body/train/run-intervals');
-  await expect(hero).toContainText('6 km at 06:00');
-  await expect(hero.getByRole('img', { name: 'Figure mid-stride in a run.' })).toBeVisible();
-  await expect(attention.getByText('Interval run')).toHaveCount(0);
-
-  const check = attention.getByRole('button', { name: /^Mark done: / }).first();
-  const title = (await check.getAttribute('aria-label'))!.replace('Mark done: ', '');
-  await expect(attention.getByRole('link', { name: title })).toHaveAttribute('href', /^#\/focus\/task\/[^/]+$/);
-  await check.click();
-  await expect(attention.getByRole('status')).toHaveText(`Finished: ${title}`);
-  await expect(attention.getByRole('button', { name: `Mark done: ${title}`, exact: true })).toHaveCount(0);
-  await checkNoOverflow(page);
-  await checkTapTargets(page);
-  await checkAccessibility(page);
-
-  await attention.getByRole('button', { name: `Undo: ${title}`, exact: true }).click();
-  await expect(attention.getByRole('button', { name: `Mark done: ${title}`, exact: true })).toBeVisible();
-  await expect(attention.getByRole('status')).toBeEmpty();
-  await expect(attention.getByRole('heading', { name: 'Up next' })).toBeFocused();
 });
 
 // The closing Add sheet hands the focus to the page after the form has taken it, so the form must end up with it.

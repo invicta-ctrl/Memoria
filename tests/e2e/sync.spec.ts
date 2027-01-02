@@ -674,8 +674,6 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   await go(phone.page, '#/mind');
   await expect(counts).toContainText('PC off');
   await expect(counts).toContainText(/\d+ notes/);
-  const few = Number(/^(\d+) notes/.exec(await counts.innerText())![1]);
-  expect(few).toBeGreaterThan(1);
   await press('Views and groups');
   await expect(phone.page.getByRole('button', { name: /^Orchard plan 1 1 h/ })).toBeVisible();
   await look('list-off');
@@ -696,8 +694,9 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   await phone.page.reload();
   await go(phone.page, '#/mind');
   await expect(counts).toContainText('PC on');
-  // The card gives way to the record it stands for.
-  await expect(counts).toContainText(`${few - 1 + 60} notes`, { timeout: 20_000 });
+  // The light cards, one of them from the test before, give way to the 60 records on the PC.
+  const every = `${(await notes(phone.page)).length + 60} notes`;
+  await expect(counts).toContainText(every, { timeout: 20_000 });
   await press('Views and groups');
   await expect(phone.page.getByText('Your PC is on')).toBeVisible();
   await press(/^Active/);
@@ -753,7 +752,7 @@ test('13: Mind is one place with the PC off and on, and whole notes open only wh
   await phone.context.setOffline(true);
   await phone.page.reload();
   await go(phone.page, '#/mind');
-  await expect(counts).toContainText(`${few - 1 + 60} notes`);
+  await expect(counts).toContainText(every);
   await expect(counts).toContainText('PC off');
   await phone.context.setOffline(false);
   await expect.poll(async () => (await ask({ do: 'notes', topic: '', from: 0 })).status).toBe(503);

@@ -233,10 +233,6 @@ button.row { white-space: normal; }
 .board[data-state="done"] { box-shadow: 0 0 0 1.5px var(--success), var(--shadow-1); }
 .board[data-state="attention"] .board-status { color: var(--warning); font-weight: 600; }
 .board[data-state="done"] .board-status { color: var(--success); font-weight: 600; }
-/* The mission is a card like any other: a large title, and the orange on its main button. */
-.board[data-mission] .board-title { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
-.board[data-mission] .board-status { margin-top: 0; }
-.board[data-mission] .board-actions .btn-primary { flex: 1 0 auto; min-height: var(--control-main); }
 /* Only the link presses the board; an action leaves it still. */
 .board:has(.board-link:active) { background: var(--box-press); scale: var(--press-scale); transition-duration: var(--dur-press); }
 

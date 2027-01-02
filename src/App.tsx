@@ -13,11 +13,11 @@ import { returnToDraft } from './core/drafts';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, useUpdateReady } from './pwa';
 import { useSignedOut } from './session';
-import { Dock, Sidebar } from './shell/Nav';
+import { AppBar, SearchBar } from './shell/Nav';
 import { TopBar } from './shell/TopBar';
 
 const SCREENS = Object.fromEntries(REGIONS.map((r) => [r.id, lazy(r.load)])) as unknown as Record<RegionId, ComponentType<RegionProps>>;
-const Home = lazy(() => import('./shell/Home'));
+const Launcher = lazy(() => import('./shell/Launcher'));
 const Me = lazy(() => import('./me/Me'));
 const CoreSheet = lazy(() => import('./regions/core-hub'));
 // It stands outside the screens' own error boundary, so a file that cannot be loaded must not take the app with it.
@@ -25,7 +25,6 @@ const Erased = lazy(() => import('./shell/Erased').catch(() => ({ default: () =>
 const loadAdd = () => import('./shell/AddSheet');
 const AddSheet = lazy(loadAdd);
 const SearchSheet = lazy(() => import('./shell/SearchSheet'));
-const MoreSheet = lazy(() => import('./shell/MoreSheet'));
 const Setup = lazy(() => import('./setup/Setup'));
 // Only the desktop app's build has it: the web build drops the whole import.
 const DesktopHost = import.meta.env.DESKTOP_VERSION ? lazy(() => import('./desktop/DesktopHost')) : null;
@@ -67,7 +66,7 @@ function Banners({ onCapture }: { onCapture: () => void }) {
 }
 
 /** The sheets of the shell. Core has its own, because its address can be linked to. */
-type Shown = 'add' | 'more' | 'search';
+type Shown = 'add' | 'search';
 
 export function App() {
   const route = useRoute();
@@ -77,6 +76,7 @@ export function App() {
   useToday();
   const screen = `${route.me ? 'me' : route.region ?? ''}/${route.path.join('/')}/${route.notFound}`;
   const previous = useRef(screen);
+  const app = REGIONS.find((r) => r.id === route.region);
   const [coreMounted, setCoreMounted] = useState(route.core);
   if (route.core && !coreMounted) setCoreMounted(true);
 
@@ -100,7 +100,7 @@ export function App() {
     setMounted((m) => ({ ...m, [which]: true }));
     setSaved(null);
     setSheet(which);
-    if (which !== 'more') holdKeyboard();
+    holdKeyboard();
   };
   // Ready before the first tap on Add, and out of the way of opening the app.
   const ready = data !== null;
@@ -138,8 +138,7 @@ export function App() {
   }, [saved]);
 
   useEffect(() => {
-    const region = REGIONS.find((r) => r.id === route.region);
-    document.title = region ? `${region.name} · Memoria` : route.me ? 'Profile · Memoria' : 'Memoria';
+    document.title = app ? `${app.name} · Memoria` : route.me ? 'Profile · Memoria' : 'Memoria';
     if (previous.current === screen) return;
     previous.current = screen;
     // A tab or a list that stays on screen keeps the focus and the scroll position.
@@ -148,7 +147,7 @@ export function App() {
     // Moving to another screen starts at its top, and screen readers follow.
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [screen, route.region, route.me]);
+  }, [screen, app, route.me]);
 
   if (route.setup) {
     return (
@@ -156,30 +155,30 @@ export function App() {
     );
   }
 
-  const active = route.notFound || route.me ? undefined : route.region;
-  const Screen = route.region && SCREENS[route.region];
+  const Screen = app && SCREENS[app.id];
+  const home = !app && !route.me && !route.notFound;
 
   return (
-    <div className="app" data-ready={data ? '' : undefined} data-area={active ?? undefined}>
-      <Sidebar active={active} data={data} />
+    <div className="app" data-ready={data ? '' : undefined} data-area={app?.id} data-home={home ? '' : undefined}>
       <div className="column">
-        <TopBar onSearch={() => open('search')} />
+        {!home && <TopBar onSearch={() => open('search')} />}
         <main id="main" ref={main} tabIndex={-1}>
           {/* A sheet that is open keeps its place and its unsaved words, as with the search shortcut. */}
           <Banners onCapture={() => { if (!document.querySelector('[role="dialog"]')) open('add'); }} />
+          {/* One for each app, so that one that fails leaves the launcher and the others as they were. */}
           <ErrorBoundary key={route.me ? 'me' : route.region ?? 'home'}>
             <Suspense fallback={loading}>
               {route.notFound ? (
                 <div className="screen">
                   <ScreenHeader title="Page not found" />
-                  <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>Go home</a>} />
+                  <EmptyState title="Nothing lives at this address" action={<a className={buttonVariants({ variant: 'primary' })} href={href()}>All apps</a>} />
                 </div>
-              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Home onSearch={() => open('search')} />}
+              ) : Screen ? <Screen path={route.path} /> : route.me ? <Me /> : <Launcher />}
             </Suspense>
           </ErrorBoundary>
         </main>
       </div>
-      <Dock active={active} onMore={() => open('more')} />
+      {home ? <SearchBar onSearch={() => open('search')} /> : <AppBar app={app} path={route.path} />}
       <button type="button" className="fab" aria-label="Add" aria-haspopup="dialog" onClick={() => open('add')}>
         <PlusIcon size={28} />
       </button>
@@ -190,7 +189,6 @@ export function App() {
       <Suspense fallback={null}>
         {mounted.add && <AddSheet open={sheet === 'add'} onClose={() => setSheet(null)} onSaved={(id, text) => { setSheet(null); setSaved({ id, text }); }} />}
         {mounted.search && <SearchSheet open={sheet === 'search'} onClose={() => setSheet(null)} />}
-        {mounted.more && <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} onSearch={() => open('search')} />}
       </Suspense>
       {coreMounted && (
         <ErrorBoundary>

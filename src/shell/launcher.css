@@ -1,0 +1,39 @@
+/* The launcher: a greeting, today in one card, then the apps as icons with their names, like a phone's home screen. */
+.launcher { gap: var(--space-5); width: 100%; max-width: var(--column-max); padding-top: calc(var(--space-6) + env(safe-area-inset-top)); }
+.launcher > .headline { padding: 0 var(--space-1); }
+
+.launcher-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.launcher-row + .launcher-row { border-top: 1px solid var(--hairline); }
+.launcher-row > .row-tile { flex: none; }
+.launcher-row > .field-error { flex-basis: 100%; }
+.launcher-text { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: var(--tap); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.launcher-text b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; line-height: 1.3; }
+.launcher-text span { color: var(--text-2); font-size: var(--text-sm); }
+.launcher-start { flex: none; }
+
+.launcher-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-2); margin: 0; padding: 0; list-style: none; }
+.launcher-apps > li { display: flex; min-width: 0; }
+.app-icon { display: flex; flex: 1; flex-direction: column; align-items: center; min-width: 0; padding: var(--space-1) 0; border: 0; border-radius: var(--radius-xl); background: none; color: var(--text); font: inherit; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; }
+.app-icon b { margin-top: var(--space-2); font-size: var(--text-md); font-weight: 600; }
+.app-line { max-width: 100%; color: var(--text-2); font-size: var(--text-sm); }
+.app-tile { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 22px; background: linear-gradient(160deg, var(--pane), transparent 60%), var(--row); box-shadow: inset 0 0 0 1px var(--card-line), inset 0 1px 0 var(--card-line), var(--shadow-1); color: var(--accent); transition: transform var(--dur-base) var(--ease-spring); }
+.app-tile .portrait { width: 100%; height: 100%; border-radius: inherit; background: none; color: inherit; font-size: var(--text-2xl); }
+.app-icon:active .app-tile { transform: scale(0.94); transition-duration: var(--dur-press); }
+@media (prefers-reduced-motion: reduce) { .app-icon:active .app-tile { transform: none; background: var(--box-press); } }
+@media (hover: hover) { .app-icon:hover .app-tile { background: linear-gradient(160deg, var(--pane), transparent 60%), var(--box-press); } }
+
+@media (max-width: 359.98px) { .app-tile { width: 68px; height: 68px; } }
+
+@media (min-width: 768px) {
+  .launcher { gap: var(--space-8); padding-top: max(var(--space-10), 7svh); }
+  .launcher-apps { gap: var(--space-6) var(--space-4); }
+  .app-tile { width: 96px; height: 96px; border-radius: 28px; }
+  .app-tile > svg { width: 46px; height: 46px; }
+  .app-icon b { font-size: var(--text-lg); }
+}
+
+/* A wide, low window: today at the left, the apps at the right. */
+@media (min-width: 1100px) {
+  .launcher { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 34rem); grid-template-rows: auto 1fr; justify-content: center; align-items: start; gap: var(--space-6) 5rem; max-width: var(--content-max); padding-top: 14svh; }
+  .launcher > nav { grid-column: 2; grid-row: 1 / 3; }
+}

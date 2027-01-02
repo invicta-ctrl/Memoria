@@ -88,11 +88,6 @@
   .notes-composer { bottom: calc(var(--vv-keyboard-offset) + var(--space-4)); }
 }
 
-/* Four ways in, each with its count, in the segmented look and still four across at 320px. */
-.notes-browse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
-.notes-browse a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--tap); border-radius: var(--radius-pill); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; line-height: 1.25; text-decoration: none; }
-.notes-browse a[aria-current] { background: var(--current); color: var(--on-current); }
-.notes-browse .num { font-size: var(--text-xs); }
 .notes-loose { align-self: flex-start; }
 .notes-loose[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
 

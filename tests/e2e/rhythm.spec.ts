@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test } from './support';
+import { checkAccessibility, checkNoOverflow, checkTapTargets, expect, heading, openApp, test, screenLink } from './support';
 
 // A Wednesday at noon, so the week has days behind it and ahead, and all ten sample habits are planned.
 const NOON = new Date(2026, 2, 11, 12);
@@ -210,7 +210,7 @@ test('adds a habit with an amount and days, edits it, archives it and brings it 
 
 test('shows statistics for all habits and for one', async ({ page }) => {
   await open(page);
-  await page.getByRole('link', { name: 'Statistics' }).click();
+  await screenLink(page, 'Rhythm', 'Statistics').click();
   await expect(page).toHaveURL(/#\/rhythm\/statistics$/);
   await expect(heading(page, 'Rhythm Statistics')).toBeAttached();
   await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();

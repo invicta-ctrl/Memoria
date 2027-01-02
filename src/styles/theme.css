@@ -215,13 +215,9 @@
 
   /* Layout */
   --tap: 44px;
-  --tab: 48px;
   --control-main: 50px;
   --dock-height: 56px;
   --header-height: 52px;
-  --sidebar-width: 236px;
-  /* The gap around the sidebar, which floats. */
-  --sidebar-inset: 14px;
   --content-max: 84rem;
   --column-max: 36rem;
   --sheet-max: 30rem;

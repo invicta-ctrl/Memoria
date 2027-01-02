@@ -301,8 +301,12 @@
 .column:has(.astral) > .topbar { display: none; }
 main:has(.astral) > .banner { position: relative; z-index: 1; margin-top: calc(56px + var(--safe-top)); }
 @media (min-width: 768px) {
-  .astral { left: var(--sidebar-width); }
+  /* The way back stands at the top left, and the map's own list and its button give it that place. */
+  .app:has(.astral) > .dock { top: calc(10px + var(--safe-top)); left: calc(10px + var(--safe-left)); }
+  .astral .side-list { top: 64px; }
   .astral[data-narrow] { --under: 12px; }
+  .astral[data-narrow] .menu-button { left: calc(10px + 7rem + var(--safe-left)); }
+  .astral[data-narrow] .side-list { top: calc(64px + var(--safe-top)); }
   /* Add leaves the corner to the map's own buttons, and the room to a panel. */
   .app:has(.astral) > .fab { top: auto; right: 24px; bottom: 108px; }
   .app:has(.astral .panel) > .fab { display: none; }

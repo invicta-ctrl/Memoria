@@ -6,15 +6,15 @@ For one Claude Code session on Earl's laptop, in the Memoria folder, that builds
 
 ## Checkpoint, 2027-01-02, evening (Asia/Manila)
 
-This section is newer than everything below it, and wins over it. Earl asked for three improvements tonight and for them to be written here and in [PLAN.md](PLAN.md) (tasks 18 to 20). **None of the three is live yet.** Each is built on its own branch by its own session, and its pull request says how far it is.
+This section is newer than everything below it, and wins over it. Earl asked for three improvements tonight and for them to be written here and in [PLAN.md](PLAN.md) (tasks 18 to 20). Each is built on its own branch by its own session, and its pull request says how far it is.
 
 | Order | What | Branch | State on 2027-01-02, 22:30 |
 |---|---|---|---|
-| 1 | Memoria as a launcher of apps | `feat/app-launcher` | Being built. Goes live first |
+| 1 | Memoria as a launcher of apps | `feat/app-launcher` | Built: pull request 76. On `main` once that is merged |
 | 2 | Any run or lift can be logged | `feat/workout-library` | Being built. Merges after the launcher |
 | 3 | Notes as a diary | `feat/notes-diary` | Being built on the launcher's branch. Waits for Earl's yes to pictures before it goes live |
 
-**1. Launcher.** Memoria opens on a screen of app icons. Each region is an app of its own, with its own navigation and a way back to the icons. It stays one install, one sign-in and one database. This branch owns the shell, the router and the manifest: the other two do not change them.
+**1. Launcher.** Memoria opens on a screen of app icons. Each region is an app of its own, with its own navigation and a way back to the icons. It stays one install, one sign-in and one database. Each region names its own screens in `src/core/regions.manifest.ts`, and the other two branches change only their own list there, not the shell or the router.
 
 **2. Workouts.** An open library of exercises, with its licence, so that every workout can be entered; running and lifting for now, in the way of Strava and Hevy, with a simpler screen from design that is known to work. The look Earl sent, in words: a dark fitness app with a week strip, a photo card, a ring for the goal, rows of exercises with ticks, and one wide Start button. Keeping Memoria's orange on it is the session's reading, not Earl's word.
 

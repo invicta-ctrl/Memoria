@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     const offline = !navigator.onLine;
     return (
       <div className="screen" role="alert">
-        <EmptyState icon={WarningIcon} title={offline ? 'You are offline' : 'This screen stopped'} description={offline ? 'This screen opens once you are connected. Your saved data is not affected.' : 'The rest of the app still works. Your saved data is not affected.'} action={<Button variant="primary" onClick={() => window.location.reload()}>Reload</Button>} />
+        <EmptyState icon={WarningIcon} title={offline ? 'You are offline' : 'This screen stopped'} description={offline ? 'This screen opens once you are connected. Your saved data is not affected.' : 'Your other apps still work. Your saved data is not affected.'} action={<Button variant="primary" onClick={() => window.location.reload()}>Reload</Button>} />
       </div>
     );
   }
