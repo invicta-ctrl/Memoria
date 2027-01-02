@@ -263,7 +263,8 @@ test('the owner sets Memoria up on a PC, signs a phone in, and gets back in with
   await expect(devices.getByText('iPhone', { exact: true })).toBeVisible();
   await expect(devices.getByText(link)).toHaveCount(0);
   // The profile followed; the setup does not come back.
-  await expect(phone.getByRole('link', { name: /^Sample/ })).toBeVisible();
+  await phone.getByRole('link', { name: 'Profile' }).click();
+  await expect(phone.getByRole('heading', { level: 1, name: /^Sample/ })).toBeVisible();
 
   // Signing out locks the saved app too, and reaches the screen that was open after signing in again.
   await page.goto('/#/focus?core');
