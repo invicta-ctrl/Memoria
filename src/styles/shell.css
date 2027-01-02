@@ -124,6 +124,7 @@ main:focus { outline: none; }
 .dock-apps { flex: none; width: var(--dock-height); }
 .nav-link { flex: 1; min-width: 0; border-radius: var(--radius-pill); color: var(--text); white-space: nowrap; }
 .nav-link[aria-current] { background: var(--accent-fill); color: var(--on-accent); }
+:is(.dock-apps, .nav-link) > svg { flex: none; }
 .nav-link:focus-visible { outline-offset: -2px; }
 .nav-link:active, .dock-apps:active, .dock-search:active, .fab:active, .round:active { transform: scale(var(--press-scale)); }
 
@@ -207,9 +208,15 @@ main:focus { outline: none; }
     .topbar-title { display: none; }
     .dock { top: var(--bar-top); right: auto; bottom: auto; left: max(var(--space-8), env(safe-area-inset-left)); height: var(--tap); }
     .dock > * { background: var(--box-bg); box-shadow: var(--box-shadow); -webkit-backdrop-filter: var(--box-blur); backdrop-filter: var(--box-blur); }
-    .dock ul { padding: 0; gap: 0; }
+    .dock ul { max-width: none; padding: 0; gap: 0; }
+    .dock li { flex: none; }
     .dock :is(.dock-apps, .nav-link) { flex-direction: row; gap: var(--space-2); width: auto; min-width: var(--tap); padding: 0 var(--space-4); font-size: var(--text-md); }
     .fab { top: var(--bar-top); right: max(var(--space-8), env(safe-area-inset-right)); bottom: auto; width: var(--tap); height: var(--tap); background: var(--box-bg); box-shadow: var(--box-shadow); }
+  }
+
+  /* Four names beside the buttons at the other end: on a tablet they stand closer. */
+  @media (max-width: 899.98px) {
+    .app:not([data-home]) .dock :is(.dock-apps, .nav-link) { gap: 6px; padding-inline: var(--space-3); }
   }
 
   /* On the launcher, search and Add stand together in the middle. */
