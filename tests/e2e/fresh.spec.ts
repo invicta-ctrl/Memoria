@@ -13,10 +13,10 @@ const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['notes-topics', '/#/notes/topics', 'The thoughts you write or say show here.', 'New note'],
   ['notes-people', '/#/notes/people', 'The thoughts you write or say show here.', 'New note'],
   ['notes-dates', '/#/notes/dates', 'The thoughts you write or say show here.', 'New note'],
-  ['body-today', '/#/body', 'Write your first workout and it shows here.', 'New workout'],
-  ['body-train', '/#/body/train', 'The workouts you write and the runs you log show here.', 'New workout'],
+  ['body-today', '/#/body', 'Your lifts and runs show here.', 'Start a lift'],
+  ['body-train', '/#/body/train', 'Your lifts and runs show here.', 'Start a run'],
   ['body-eat', '/#/body/fuel', 'Say what you have', 'Set food targets'],
-  ['body-progress', '/#/body/3d', 'Your muscles light up here as you log workouts.', 'New workout'],
+  ['body-progress', '/#/body/3d', 'Your muscles light up here as you log workouts.', 'Start a lift'],
   ['rhythm', '/#/rhythm', 'The habits you keep show here.', 'New habit'],
   ['rhythm-statistics', '/#/rhythm/statistics', 'Your streaks and months show here once you keep a habit.', 'Start a habit'],
   ['focus', '/#/focus', 'Your projects and their next steps show here.', 'New project'],
@@ -138,7 +138,9 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await page.goto('/#/body/workout/new');
   await page.getByRole('textbox', { name: 'Workout name' }).fill('First lift');
   await page.getByRole('button', { name: 'Add exercise' }).click();
-  await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Back squat' }).click();
+  const addSheet = page.getByRole('dialog', { name: 'Add exercise' });
+  await addSheet.getByLabel('Search or new name').fill('Back squat');
+  await addSheet.getByRole('button', { name: /^Back squat/ }).click();
   await page.getByRole('button', { name: 'Save workout' }).click();
   await page.goto('/#/body/train');
   await expect(page.getByText('First lift').first()).toBeVisible();

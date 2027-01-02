@@ -47,21 +47,31 @@ test('the map opens with every note, the groups of the PC and how the PC stands'
   await page.screenshot({ path: `test-results/screens/mind-list-${info.project.name}.png` });
 });
 
-test('every view draws, and its panel passes', async ({ page }, info) => {
+test('Brain and Shapes draw, and their panel passes', async ({ page }, info) => {
   const touch = info.project.name !== 'desktop';
   test.slow();
   await open(page);
   await check(page, touch);
   await view(page, 'Brain');
   await expect(page.locator('.astral .panel')).toHaveCount(0);
-  for (const [name, choices] of [['Shapes', ['Planet', 'Time spiral', 'Tree']], ['Arrange', ['Timeline', 'Areas', 'Branches', 'Clusters']]] as const) {
-    await view(page, name);
-    for (const choice of choices) {
-      await press(page, choice);
-      await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    }
-    await check(page, touch);
+  await view(page, 'Shapes');
+  for (const choice of ['Planet', 'Time spiral', 'Tree'] as const) {
+    await press(page, choice);
+    await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
   }
+  await check(page, touch);
+});
+
+test('Arrange draws, and its panel passes', async ({ page }, info) => {
+  const touch = info.project.name !== 'desktop';
+  test.slow();
+  await open(page);
+  await view(page, 'Arrange');
+  for (const choice of ['Timeline', 'Areas', 'Branches', 'Clusters'] as const) {
+    await press(page, choice);
+    await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await check(page, touch);
   await press(page, 'Author');
   await press(page, 'Close shape panel');
   await expect(counts(page)).toBeVisible();

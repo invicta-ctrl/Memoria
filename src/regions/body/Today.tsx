@@ -1,44 +1,29 @@
-// The Today tab: the week, today's sessions with Start first, food left and last night's sleep, then the day in time order. On a PC the next session stands tall beside the rest.
+// The Today tab: the week, the next session with Start on it, how much of the week is done, the two ways to start, then
+// food left and last night's sleep. On a PC the next session stands tall beside the rest.
 import { useState } from 'react';
 import { Button, buttonVariants, GroupedList, GroupedRow } from '../../components';
-import { BarbellIcon, CheckCircleIcon, CheckIcon, PlusIcon, RunIcon, UsersIcon, type IconType } from '../../components/icons';
-import { fromDayKey } from '../../core/dates';
+import { CheckCircleIcon, CheckIcon } from '../../components/icons';
+import { fromDayKey, weekStart } from '../../core/dates';
 import { useDraft } from '../../core/drafts';
 import { fuelTarget, fuelTotals, hasTargets, latestSleep } from '../../core/rules';
 import { href } from '../../core/router';
-import type { AppData, DayKey, SessionType } from '../../core/types';
+import type { AppData, DayKey } from '../../core/types';
 import { planFace, WorkoutCard, workoutFace } from './Card';
 import { ChangeSheet, slotKey } from './ChangeSheet';
 import { Bars, letter, Top } from './charts';
-import { ContinueSession } from './Lift';
-import { outcome, plannedLine, timeline, weekStrip, type TimelineItem } from './logic';
-import { dayName, type WeekSession } from './plan';
+import { MUSCLE_LABELS, outcome, plannedLine, timeline, weekStrip, worked } from './logic';
+import { dayName, weekPlan, type WeekSession } from './plan';
 import { sleepWeek } from './progress';
+import { Beginning, ICONS, nothingYet, Starts } from './Starts';
 import { Ring } from '../rhythm/parts/Ring';
 import { parseLift, SESSION_DRAFT } from './session';
-
-export const ICONS: Record<SessionType, IconType> = { lift: BarbellIcon, run: RunIcon, bjj: UsersIcon };
-
-/** One row of "Your day": a name and one fact. */
-const dayRow = (item: TimelineItem) =>
-  item.kind === 'done' ? { title: item.session.title, subtitle: 'Done' }
-    : item.kind === 'meals' ? { title: item.names.join(', '), subtitle: `${item.kcal.toLocaleString('en-US')} kcal` }
-      : { title: item.plan.split.title, subtitle: 'Planned' };
 
 export function Today({ data, today }: { data: AppData; today: DayKey }) {
   const [changing, setChanging] = useState<{ session: WeekSession; open: boolean } | null>(null);
   const [draft] = useDraft(SESSION_DRAFT);
   const items = timeline(data, today);
 
-  if (!data.body.split.length && !data.body.workouts.length && !items.length) {
-    return (
-      <div className="body-column body-narrow">
-        <ContinueSession />
-        <p className="card body-rest-day">Write your first workout and it shows here.</p>
-        <a className={buttonVariants({ variant: 'primary', block: true })} href={href('body', 'workout', 'new')}><PlusIcon size={18} />New workout</a>
-      </div>
-    );
-  }
+  if (nothingYet(data) && !items.length) return <Beginning />;
 
   const food = fuelTotals(data, today);
   const target = fuelTarget(data, today);
@@ -49,6 +34,9 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
   const slept = nights.at(-1)!.value;
   const protein = Math.max(0, data.settings.proteinTargetG - food.proteinG);
 
+  // The week's own plan is the goal. Without one, only what was done is counted.
+  const week = weekPlan(data, today).filter((s) => s.state !== 'skipped');
+  const finished = week.length ? week.filter((s) => s.state === 'done').length : data.body.sessions.filter((s) => s.date >= weekStart(today) && s.date <= today).length;
   const done = items.filter((i) => i.kind === 'done').length;
   const planned = items.flatMap((i) => (i.kind === 'planned' ? [i.plan] : []));
   const next = planned[0];
@@ -67,13 +55,13 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
     const { split } = next!;
     const workout = data.body.workouts.find((w) => w.id === split.workoutId);
     const face = workout ? workoutFace(data, workout) : planFace(split);
-    const count = split.exercises.length ? `${split.exercises.length} ${split.exercises.length === 1 ? 'exercise' : 'exercises'}` : '';
-    const note = [moved(next!), count || face.note, count ? '' : split.time].filter(Boolean).join(', ');
+    // "Chest, shoulders, triceps", or what a run is.
+    const about = workout ? worked(data, workout.items).primary.slice(0, 3).map((m, i) => (i ? MUSCLE_LABELS[m].toLowerCase() : MUSCLE_LABELS[m])).join(', ') : split.exercises.length ? '' : face.note;
+    const note = [moved(next!), about, workout ? '' : split.time].filter(Boolean).join(', ');
     const start = href('body', 'train', split.id);
-    const lifts = split.exercises.flatMap(({ exerciseId }) => data.body.exercises.find((e) => e.id === exerciseId)?.name ?? []);
     return (
-      // While a session is open, Continue above is the one main action.
-      <WorkoutCard face={{ ...face, note }} title={split.title} href={workout ? href('body', 'workout', workout.id, 'details') : start} start={start} lifts={lifts} main quiet={parseLift(draft) !== null}>
+      // While a session is open, Continue is the one main action.
+      <WorkoutCard face={{ ...face, note }} title={split.title} href={workout ? href('body', 'workout', workout.id, 'details') : start} start={start} quiet={parseLift(draft) !== null}>
         <Button variant="plain" className="wcard-change" onClick={() => setChanging({ session: next!, open: true })} aria-label={`Change ${split.title}`}>Change</Button>
       </WorkoutCard>
     );
@@ -81,8 +69,6 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
 
   return (
     <div className="body-column body-day">
-      <ContinueSession />
-
       <ol className="body-week" aria-label="This week">
         {weekStrip(data, today).map(({ day, marks }) => {
           const date = fromDayKey(day).getDate();
@@ -108,11 +94,21 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
         {others.length > 0 && <GroupedList>{others}</GroupedList>}
         {!done && !next && (
           <>
-            <p className="card body-rest-day">A rest day.</p>
-            <a className={buttonVariants({ variant: 'plain' })} href={data.body.workouts.length ? href('body', 'train') : href('body', 'workout', 'new')}>{data.body.workouts.length ? 'Start a workout' : 'New workout'}</a>
+            <p className="card body-rest-day">{data.body.split.length ? 'A rest day.' : 'Nothing planned. Start anything you like, or pick a ready-made workout.'}</p>
+            {!data.body.workouts.length && <a className={buttonVariants({ block: true })} href={href('body', 'plans')}>Ready-made workouts</a>}
           </>
         )}
       </section>
+
+      {(week.length > 0 || finished > 0) && <section className="body-goal" aria-labelledby="body-goal">
+        <div className="head"><h2 id="body-goal">Your progress</h2><a href={href('body', '3d')}>See all</a></div>
+        <div className="card">
+          <p><span>This week</span><span className="num"><b>{week.length ? `${finished} / ${week.length}` : finished}</b> {finished === 1 && !week.length ? 'workout' : 'workouts'}</span></p>
+          {week.length > 0 && <Ring size={84} width={9} share={finished / week.length} className="is-goal"><b className="num">{Math.round((finished / week.length) * 100)}%</b></Ring>}
+        </div>
+      </section>}
+
+      <Starts />
 
       <div className="body-two">
         <a className="card body-food" href={href('body', 'fuel')}>
@@ -131,17 +127,6 @@ export function Today({ data, today }: { data: AppData; today: DayKey }) {
         )}
       </div>
 
-      <div className="body-column body-rest">
-        {items.length > 0 && (
-          <GroupedList header="Your day">
-            {items.map((item) => <GroupedRow key={item.id} leading={<time className="num">{item.time}</time>} {...dayRow(item)} />)}
-          </GroupedList>
-        )}
-        <div className="body-buttons body-add">
-          <a className={buttonVariants()} href={href('body', 'fuel', 'log')}><PlusIcon size={18} />Log food</a>
-          <a className={buttonVariants()} href={href('body', 'run')}><PlusIcon size={18} />Add a run</a>
-        </div>
-      </div>
       {changing && <ChangeSheet key={slotKey(changing.session)} data={data} today={today} session={changing.session} open={changing.open} onClose={() => setChanging({ ...changing, open: false })} />}
     </div>
   );

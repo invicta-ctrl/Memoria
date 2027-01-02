@@ -41,7 +41,8 @@ export type Command =
   | { type: 'workout.complete'; key?: string; splitId?: string; workoutId?: string; sessionType: SessionType; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.edit'; sessionId: string; title: string; sets: SetLog[]; run?: RunLog; durationMin: number; effort?: number; note?: string; date?: DayKey }
   | { type: 'workout.remove'; sessionId: string }
-  | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string } }
+  /** `add` takes one over from the library under the library's own id, so that two devices add the same one. */
+  | { type: 'exercise.save'; exercise: Omit<Exercise, 'id'> & { id?: string }; add?: true }
   | { type: 'exercise.remove'; exerciseId: string }
   | ({ type: 'meal.log'; usualId?: string; recipeId?: string; date?: DayKey } & MealFields)
   | ({ type: 'meal.edit'; mealId: string; date?: DayKey } & MealFields)
@@ -383,11 +384,13 @@ export function applyCommand(data: AppData, command: Command, ctx: CommandContex
       const name = command.exercise.name.trim();
       if (!name) return fail('invalid', 'Name the exercise.');
       if (!primary.length || [...primary, ...secondary].some((m) => !MUSCLE_GROUPS.includes(m))) return fail('invalid', 'Pick the muscles it works.');
-      if (id && !data.body.exercises.some((e) => e.id === id)) return fail('not_found', 'That exercise no longer exists.');
+      const known = data.body.exercises.some((e) => e.id === id);
+      if (id && known && command.add) return done(data, [], id);
+      if (id && !known && !command.add) return fail('not_found', 'That exercise no longer exists.');
       // Two devices may each have added it, and each may have logged it.
       if (!ctx.replay && data.body.exercises.some((e) => e.id !== id && e.name.toLowerCase() === name.toLowerCase())) return fail('invalid', 'An exercise already has that name.');
       const exercise = { id: id ?? ctx.newId('exercise'), name, primary: [...new Set(primary)], secondary: [...new Set(secondary)].filter((m) => !primary.includes(m)) };
-      const exercises = id ? data.body.exercises.map((e) => (e.id === id ? exercise : e)) : [...data.body.exercises, exercise];
+      const exercises = known ? data.body.exercises.map((e) => (e.id === id ? exercise : e)) : [...data.body.exercises, exercise];
       return done({ ...data, body: { ...data.body, exercises } }, [], exercise.id);
     }
     case 'exercise.remove': {

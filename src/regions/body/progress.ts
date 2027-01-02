@@ -1,6 +1,6 @@
 // What Body's charts are drawn from: counted from what was logged, nothing estimated.
 import { addDays, daysBetween, lastDays, weekStart } from '../../core/dates';
-import { MUSCLE_GROUPS, type AppData, type DayKey, type MuscleSets, type RunLog, type WorkoutSession } from '../../core/types';
+import { MUSCLE_GROUPS, type AppData, type DayKey, type MuscleSets, type RunLog, type SetLog, type WorkoutSession } from '../../core/types';
 
 /** What the last seven days worked, in weighted sets. */
 export function lastWeekSets(data: AppData, today: DayKey): MuscleSets {
@@ -40,6 +40,16 @@ export function lifts(data: AppData, count = 4): Lift[] {
       return name ? [{ id, name, reps: last.at(-1)!.reps, loads: last.map((x) => x.load), since: last[0]!.day }] : [];
     });
 }
+
+export interface Past { session: WorkoutSession; sets: SetLog[]; load: number }
+/** Every session that did an exercise, newest first, with its sets and the heaviest of them. */
+export const history = (data: AppData, exerciseId: string): Past[] =>
+  data.body.sessions
+    .flatMap((session) => {
+      const sets = session.sets.filter((s) => s.exerciseId === exerciseId);
+      return sets.length ? [{ session, sets, load: Math.max(...sets.map((s) => s.loadKg)) }] : [];
+    })
+    .sort((a, b) => b.session.date.localeCompare(a.session.date) || b.session.completedAt.localeCompare(a.session.completedAt));
 
 export type Run = WorkoutSession & { run: RunLog };
 /** Every run, newest first. */

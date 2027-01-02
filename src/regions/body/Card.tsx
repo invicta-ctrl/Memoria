@@ -1,20 +1,20 @@
-// A workout or a run as a tall card, for Train and Today, and the small picture of what one exercise works.
+// The next session as a large card for Today, and the small picture of what one exercise works.
 import type { CSSProperties, ReactNode } from 'react';
-import { buttonVariants } from '../../components';
 import { PlayIcon, TimerIcon } from '../../components/icons';
 import type { AppData, Exercise, MuscleGroup, SplitSession, Workout } from '../../core/types';
 import { Figure, Posed } from '../../figure/Figure';
 import { bestView, type Lit } from '../../figure/layers';
-import { poseWords, workoutPose, type PoseId } from '../../figure/poses';
-import { minutesLabel, MUSCLE_LABELS, SPOT, worked } from './logic';
+import { poseWords, type PoseId } from '../../figure/poses';
+import { groupOf, minutesLabel, SPOT, worked } from './logic';
 
 /** What a card shows of the thing it stands for. */
 export interface CardFace {
-  tag?: string;
   lit: Lit;
   view: 'front' | 'back';
-  /** The picture of the exercise that shows its tag, or of its kind of session; the standing figure without one. */
+  /** The picture of its kind of session, for a run or a class. */
   pose: PoseId | null;
+  /** It works the legs, so they are what the picture shows. */
+  legs?: boolean;
   /** What the picture shows, for a screen reader. */
   alt: string;
   time?: string;
@@ -22,57 +22,33 @@ export interface CardFace {
 }
 
 export function workoutFace(data: AppData, workout: Workout): CardFace {
-  const { muscles, primary, lit } = worked(data, workout.items);
-  const { exercise, pose } = workoutPose(workout.items.map((item) => data.body.exercises.find((e) => e.id === item.exerciseId)), muscles[0]);
-  return { tag: muscles[0] && MUSCLE_LABELS[muscles[0]], lit, view: bestView(primary), pose, alt: poseWords(pose, pose ? (exercise?.primary ?? []) : muscles), time: minutesLabel(workout) };
+  const { sets, muscles, primary, lit } = worked(data, workout.items);
+  return { lit, view: bestView(primary), pose: null, legs: groupOf(sets) === 'Lower body', alt: poseWords(null, muscles), time: minutesLabel(workout) };
 }
 
 /** A run or a class of the weekly plan: neither names a muscle of its own, so no figure of theirs is lit. */
 export const planFace = (split: SplitSession): CardFace => {
   const pose = split.type === 'lift' ? null : split.type;
-  return { tag: split.run ? 'Run' : pose ? 'BJJ' : undefined, lit: {}, view: 'front', pose, alt: poseWords(pose, []), note: split.run && `${split.run.distanceKm} km` };
+  return { lit: {}, view: 'front', pose, alt: poseWords(pose, []), note: split.run && `${split.run.distanceKm} km` };
 };
 
 /**
- * The card itself opens href, and Start stands beside that link, never inside it. `main` is the screen's one next
- * session, whose Start is spelled out in both themes. `quiet` while a session is open, when Continue is the main action.
+ * The next session as one large picture: the body it works, from the waist up, its name over it and a round Start. The
+ * card itself opens href, and Start stands beside that link, never inside it. `quiet` while a session is open.
  */
-export function WorkoutCard({ face, title, href, start, main, quiet, mark, lifts = [], children }: {
-  face: CardFace;
-  title: string;
-  href: string;
-  start: string;
-  main?: boolean;
-  quiet?: boolean;
-  mark?: ReactNode;
-  /** What it is made of, in order, where there is room to say it. */
-  lifts?: string[];
-  children?: ReactNode;
-}) {
+export function WorkoutCard({ face, title, href, start, quiet, children }: { face: CardFace; title: string; href: string; start: string; quiet?: boolean; children?: ReactNode }) {
   return (
-    <article className="wcard" data-main={main || undefined}>
-      <div className="wcard-art posed-place">
-        <Posed pose={face.pose} view={face.view} lit={face.lit} alt={face.alt} />
+    <article className="wcard" data-legs={face.legs || undefined}>
+      <div className={face.pose ? 'wcard-art posed-place' : 'wcard-art'}>
+        {face.pose ? <Posed pose={face.pose} alt={face.alt} /> : <Figure view={face.view} lit={face.lit} alt={face.alt} />}
       </div>
       <div className="wcard-text">
-        <div className="wcard-words">
-          {(face.tag || mark) && <p className="wcard-tags">{face.tag && <span className="wcard-tag">{face.tag}</span>}{mark}</p>}
-          <h3><a className="wcard-link" href={href}><span>{title}</span></a></h3>
-          {(face.time || face.note) && (
-            <p className="wcard-facts num">
-              {face.time && <span><TimerIcon size={16} />{face.time}</span>}
-              {face.note && <span>{face.note}</span>}
-            </p>
-          )}
-          {lifts.length > 0 && <ul className="wcard-lifts" aria-label="Exercises">{lifts.map((name, i) => <li key={i}>{name}</li>)}</ul>}
-        </div>
-        <div className="wcard-actions">
-          <a className={buttonVariants({ variant: quiet ? 'secondary' : 'primary', className: 'wcard-start' })} href={start} aria-label={`Start ${title}`}>
-            <PlayIcon size={18} filled /><span>Start</span>
-          </a>
-          {children}
-        </div>
+        <h3><a className="wcard-link" href={href}><span>{title}</span></a></h3>
+        {face.note && <p className="wcard-facts num">{face.note}</p>}
+        {face.time && <p className="wcard-facts num"><TimerIcon size={16} />{face.time}</p>}
       </div>
+      {children}
+      <a className="wcard-start" data-quiet={quiet || undefined} href={start} aria-label={`Start ${title}`}><PlayIcon size={24} filled /></a>
     </article>
   );
 }

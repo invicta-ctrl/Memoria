@@ -191,6 +191,7 @@ button.row { white-space: normal; }
 
 /* The one main action is orange everywhere; the next one is white in light and outlined in dark. */
 .btn-primary { background: var(--accent-fill); }
+.btn-primary:disabled { background: var(--fill-strong); color: var(--text-2); opacity: 1; cursor: default; }
 .btn-secondary { background: var(--secondary); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .btn-primary.w-full { min-height: var(--control-main); }
 

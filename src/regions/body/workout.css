@@ -1,0 +1,192 @@
+/* Starting, doing and looking back at a workout: Today's and Train's own pieces, a saved workout, the exercises, the
+   lift and the run. The look is docs/looks/workouts/direction.md. */
+
+.body-rest-day { padding: var(--space-4); color: var(--text-2); }
+.body-page, .body-detail { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: var(--column-max); margin: 0 auto; }
+:is(.body-page, .body-detail) > .page-bar .round { color: var(--text); }
+:is(.body-page, .body-detail) h1:focus { outline: none; }
+.body-muscles li[data-less] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
+
+/* Who it is for, in the place and size of a screen's name. */
+.headline-hi { font-family: var(--font-display); font-size: var(--text-headline); font-weight: var(--weight-light); line-height: 1.12; letter-spacing: var(--track-tight); }
+
+.body-note > a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* The week: a tile for each day, today's in orange. */
+.body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; font-size: var(--text-sm); text-align: center; list-style: none; }
+.body-week li { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 0 9px; border-radius: var(--radius-lg); background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); color: var(--text-2); }
+.body-week b { color: var(--text); font-size: var(--text-lg); font-weight: 600; }
+.body-week li[aria-current] { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
+.body-week li[aria-current] b { color: inherit; font-weight: 700; }
+.body-marks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; min-height: var(--space-4); font-size: var(--text-xs); }
+.body-marks i { display: grid; place-items: center; width: 0.625rem; height: 0.625rem; border: 2px solid currentColor; border-radius: 50%; }
+.body-marks i[data-done] { width: 0.75rem; height: 0.75rem; border: 0; }
+
+/* The next session: the body it works as one large picture, its name on it, and a round Start in the corner. */
+.wcard { position: relative; isolation: isolate; display: grid; min-width: 0; min-height: 21rem; overflow: hidden; border-radius: var(--radius-sheet); background: var(--hero); box-shadow: inset 0 0 0 1px var(--card-line), var(--shadow-1); }
+.wcard-art { position: absolute; inset: 0; z-index: -1; }
+.wcard-art::after { content: ""; position: absolute; inset: 45% 0 0; background: var(--hero-shade); }
+.wcard-art > .figure { position: absolute; top: 1rem; left: 50%; width: min(21rem, 100%); translate: -50% 0; }
+.wcard[data-legs] .wcard-art > .figure { top: -12.5rem; width: min(19rem, 100%); }
+.wcard-art.posed-place > .posed { bottom: 3.5rem; }
+.wcard-text { display: flex; flex-direction: column; align-self: end; gap: 2px; min-width: 0; padding: var(--space-5) 5.5rem var(--space-5) var(--space-5); }
+.wcard h3 { font-size: var(--text-2xl); font-weight: 700; line-height: 1.12; letter-spacing: -0.025em; }
+.wcard-link { display: flex; align-items: center; min-height: var(--tap); color: var(--text); text-decoration: none; }
+.wcard-link span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* The link covers the card; what can be pressed beside it stands above. */
+.wcard-link::after { content: ""; position: absolute; inset: 0; }
+.wcard-link:focus-visible { outline: none; }
+.wcard:has(.wcard-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wcard-facts { display: flex; align-items: center; gap: var(--space-1); color: var(--text-2); font-size: var(--text-sm); }
+.wcard-start { position: absolute; right: var(--space-4); bottom: var(--space-4); display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent-fill); box-shadow: var(--shadow-2); color: var(--on-accent); transition: scale var(--dur-base) var(--ease-spring); }
+.wcard-start[data-quiet] { background: var(--fill-strong); color: var(--text); }
+.wcard-start:active, .body-start:active, .body-play:active, .lift-tick:active { scale: var(--press-scale); }
+.wcard-change { position: absolute; top: var(--space-3); right: var(--space-3); background: var(--glass); color: var(--text); }
+
+/* How much of the week is done. */
+.body-goal { display: flex; flex-direction: column; gap: var(--space-3); }
+.body-goal .head { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.body-goal .head a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-1); font-weight: 600; text-decoration: none; }
+.body-goal .card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 7rem; padding: var(--space-4) var(--space-5); }
+.body-goal p { display: flex; flex-direction: column; gap: 2px; color: var(--text-2); }
+.body-goal p b { color: var(--text); font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.02em; }
+.is-goal .ui-ring-arc { stroke: var(--accent); animation: ring-draw 700ms var(--ease-out) 160ms backwards; }
+@media (prefers-reduced-motion: reduce) { .is-goal .ui-ring-arc { animation: none; } }
+
+/* The two ways to start. */
+.body-start { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4); min-height: 6.5rem; padding: var(--space-4); border-radius: var(--box-radius); background: var(--card); box-shadow: var(--box-shadow); color: var(--text); font-size: var(--text-lg); text-decoration: none; transition: scale var(--dur-base) var(--ease-spring); }
+.body-start svg { color: var(--tint); }
+.body-start[data-main] { background: var(--accent-fill); color: var(--on-accent); }
+.body-start[data-main] svg { color: inherit; }
+/* On Today the round Start on the picture is the main one. */
+.body-day:has(.wcard) .body-start[data-main] { background: var(--card); color: var(--text); }
+.body-day:has(.wcard) .body-start[data-main] svg { color: var(--tint); }
+
+/* What an exercise looks like: its drawing at the start, or the body cut to the muscle. */
+.ex-pic { position: relative; display: block; flex: none; width: 56px; height: 56px; overflow: hidden; border-radius: var(--radius-md); background: var(--well); }
+.ex-pic > img { display: block; width: 200%; max-width: none; height: 100%; object-fit: cover; object-position: 0 50%; filter: var(--drawing); mix-blend-mode: multiply; }
+:root[data-theme="dark"] .ex-pic > img, :root[data-theme="dark"] .ex-how > img { mix-blend-mode: screen; }
+.ex-pic .thumb .figure img { object-position: 50% min(0px, calc(1.75rem - var(--spot) * 3.5rem * 2.9)); }
+.ex-how { display: grid; place-items: center; overflow: hidden; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--well); }
+.ex-how > img { display: block; width: 100%; height: auto; filter: var(--drawing); mix-blend-mode: multiply; }
+.ex-how > .figure { width: auto; height: 18rem; }
+.ex-list .row-leading { min-width: 56px; }
+
+/* My workouts: a picture, a name and a round Start. */
+.body-routines { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.body-routines li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); border-radius: var(--box-radius); }
+.body-routines .ex-pic { width: 64px; height: 64px; border-radius: var(--radius-lg); }
+.body-routines li > a:not(.body-play) { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: 64px; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
+.body-routines b { font-weight: 600; }
+.body-routines a > .num { color: var(--text-2); font-size: var(--text-sm); }
+.body-play { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); border-radius: 50%; background: var(--fill); color: var(--tint); transition: scale var(--dur-base) var(--ease-spring); }
+
+/* One saved workout: its name, the body it works, its exercises, and one wide Start that stays in reach. */
+.body-about { margin-top: calc(-1 * var(--space-3)); }
+.body-detail > .body-stage { height: 15rem; border-radius: var(--radius-sheet); background: var(--hero); }
+.body-detail > .body-stage .figure { position: absolute; top: 0.75rem; left: 50%; width: 17rem; height: auto; translate: -50% 0; }
+.body-detail > .body-stage[data-legs] .figure { top: -13.5rem; }
+.body-detail > .body-stage > .segmented { position: absolute; top: var(--space-2); right: var(--space-2); flex-direction: column; gap: 0; padding: 0; background: var(--glass); }
+.body-detail > .body-stage > .segmented .segment { flex: none; font-size: var(--text-xs); }
+.body-lines { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.body-lines a { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
+.body-lines a > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.body-lines b { font-weight: 600; }
+.body-lines .num { color: var(--text-2); font-size: var(--text-sm); }
+.body-go-bar { position: sticky; z-index: 2; bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + var(--dock-height) + var(--space-2)); margin-top: var(--space-2); }
+.body-go-bar > a { box-shadow: 0 0 0 6px var(--bg); }
+
+/* A ready-made routine: its days fold out. */
+.plan-day { border-top: 1px solid var(--hairline); }
+.plan-day summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; font-weight: 600; cursor: pointer; list-style: none; }
+.plan-day summary::-webkit-details-marker { display: none; }
+.plan-day ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0 0 var(--space-3); list-style: none; }
+.plan-day li { display: flex; align-items: center; gap: var(--space-3); }
+.plan-day li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-day li > .num { color: var(--text-2); font-size: var(--text-sm); }
+:is(.body-page, .body-detail, .body-lift) > .card:not(.body-rest-day) { padding: var(--space-4); }
+
+/* A lift: what it came to so far, then a card for each exercise with a row for each set. */
+.lift-sum { display: flex; gap: var(--space-2); margin: 0; }
+.lift-sum > div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.lift-sum dt { color: var(--text-2); font-size: var(--text-sm); }
+.lift-sum dd { margin: 0; font-size: var(--text-title); font-weight: 600; letter-spacing: -0.02em; }
+.lift-sum small { margin-left: 4px; color: var(--text-2); font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; }
+.body-lift > .lift-item { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-2); }
+.lift-item > header { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-1); }
+.lift-item > header > div { flex: 1; min-width: 0; }
+.lift-item h2 { font-size: var(--text-lg); font-weight: 650; }
+.lift-item h2:focus { outline: none; }
+.lift-pic { flex: none; padding: 0; border: 0; border-radius: var(--radius-md); background: none; cursor: pointer; }
+.lift-menu { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--well); }
+.lift-head, .lift-sets li { display: grid; grid-template-columns: 2.25rem minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) 3rem; align-items: center; gap: 6px; text-align: center; }
+.lift-head { padding: 0 var(--space-1); color: var(--text-2); font-size: var(--text-xs); font-weight: 600; }
+.lift-sets { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lift-sets li { min-height: 52px; padding: 2px var(--space-1); border-radius: var(--radius-md); font-weight: 600; }
+.lift-sets li[aria-current] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lift-sets li[data-done] { background: var(--accent-soft); }
+.lift-sets input { width: 100%; min-width: 0; height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-md); background: var(--well); font-size: var(--text-lg); font-weight: 600; text-align: center; }
+.lift-sets li[data-done] input { background: transparent; }
+.lift-sets input::placeholder { color: var(--text-3); }
+.lift-was { min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-2); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+span.lift-was { display: grid; place-items: center; }
+button.lift-was { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+/* Large, because it is pressed standing up and out of breath. */
+.lift-tick { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--fill); color: var(--text-3); cursor: pointer; transition: scale var(--dur-base) var(--ease-spring), background-color var(--dur-fast); }
+.lift-tick[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
+.lift-out { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--danger); cursor: pointer; }
+.lift-work { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.lift-work p { font-size: var(--text-2xl); font-weight: 600; }
+.lift-more { align-self: center; }
+/* The rest stands over the page, above the bar, in reach of the thumb. */
+.lift-rest { position: sticky; z-index: 2; bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + var(--dock-height) + var(--space-2)); display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.lift-rest:not([data-on]):not(:has(.body-note:not(:empty))) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.lift-rest > .body-note:not(:empty) { padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--glass); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-weight: 600; }
+.lift-rest > div { display: flex; align-items: center; gap: var(--space-1); width: 100%; padding: 6px; border-radius: var(--radius-pill); background: var(--accent-fill); box-shadow: var(--shadow-2); color: var(--on-accent); }
+.lift-rest > div p { flex: 1; font-size: var(--text-title); font-weight: 700; text-align: center; }
+.lift-rest button { min-width: 52px; min-height: 48px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-weight: 650; cursor: pointer; }
+.lift-rest .lift-skip { padding: 0 var(--space-4); background: var(--on-accent); color: var(--accent); }
+.lift-done { display: flex; flex-direction: column; gap: var(--space-4); }
+.lift-body { display: flex; justify-content: center; gap: var(--space-6); overflow: hidden; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; padding-top: var(--space-4); border-radius: var(--box-radius) var(--box-radius) 0 0; background: var(--hero); }
+.lift-body .figure { width: 8.5rem; }
+.lift-best { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.lift-best li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--accent-soft); text-align: start; }
+
+/* A run: the clock as large as the screen lets it be, to be read at arm's length. */
+.run-page { text-align: center; }
+.run-art { position: relative; width: 100%; max-width: 30rem; height: 18rem; margin-inline: auto; border-radius: var(--radius-sheet); background: var(--hero); overflow: hidden; }
+.run-art > .posed { height: 92%; width: auto; max-width: 92%; object-fit: contain; }
+.run-start, .run-buttons .btn { min-height: 64px; font-size: var(--text-xl); }
+.run-page .card, .run-page .group { text-align: start; }
+.run-page .run-tell { text-wrap: balance; }
+.run-big { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) 0; }
+.run-big p { display: flex; flex-direction: column; color: var(--text-2); }
+.run-big p b { color: var(--text); font-family: var(--font-num); font-size: clamp(4rem, 24vw, 7rem); font-weight: 600; line-height: 1; letter-spacing: -0.05em; }
+.run-big dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.run-big dl > div { display: flex; flex-direction: column-reverse; }
+.run-big dt { color: var(--text-2); }
+.run-big dd { margin: 0; font-size: 2.75rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
+.run-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.run-page > .card.run-now { padding: var(--space-5); text-align: center; }
+.run-now[data-move="Run"] { background: var(--accent-fill); color: var(--on-accent); }
+.run-now[data-move="Run"] .body-note { color: inherit; }
+.run-move { font-size: var(--text-title); font-weight: 700; }
+.run-left { font-size: var(--text-4xl); font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; }
+.run-steps { display: flex; flex-direction: column; margin: var(--space-2) 0; padding: 0; list-style: none; }
+.run-steps li { display: flex; justify-content: space-between; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--text-2); }
+.run-steps li[data-move="Run"] { color: var(--text); font-weight: 600; }
+.run-steps li[aria-current] { background: var(--accent-fill); color: var(--on-accent); }
+
+@media (min-width: 768px) {
+  .body-go-bar, .lift-rest { bottom: var(--space-4); }
+  .wcard { min-height: 27rem; }
+  .wcard-art > .figure { width: 27rem; }
+  .wcard[data-legs] .wcard-art > .figure { top: -17rem; width: 25rem; }
+}
+@media (min-width: 1100px) {
+  .body-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; }
+  .body-day > .body-today { grid-column: 1; grid-row: 1 / span 4; }
+  .wcard { min-height: clamp(30rem, 100svh - 20rem, 44rem); }
+  .wcard-art > .figure { width: 32rem; }
+  .wcard[data-legs] .wcard-art > .figure { top: -18rem; width: 30rem; }
+}

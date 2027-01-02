@@ -654,7 +654,8 @@ function aimsOf(command: Command, now: Date, today = dayKey(now)): Aim[] {
     case 'workout.remove':
       return [deletion('body.sessions', command.sessionId)];
     case 'exercise.save':
-      return command.exercise.id ? [aim('body.exercises', command.exercise.id, ['name', 'primary', 'secondary'])] : [];
+      // One added from the library is the same on every device, so nothing of it can clash.
+      return command.exercise.id && !command.add ? [aim('body.exercises', command.exercise.id, ['name', 'primary', 'secondary'])] : [];
     case 'exercise.remove':
       return [deletion('body.exercises', command.exerciseId)];
     case 'routine.save': {

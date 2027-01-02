@@ -82,6 +82,9 @@ export function lastSession(data: AppData, exerciseId: string, before?: DayKey):
     .sort((a, b) => b.date.localeCompare(a.date) || b.completedAt.localeCompare(a.completedAt))[0];
 }
 
+/** The sets of an exercise from the newest session that did it. */
+export const lastSets = (data: AppData, exerciseId: string): SetLog[] => lastSession(data, exerciseId)?.sets.filter((s) => s.exerciseId === exerciseId) ?? [];
+
 export const amount = (set: { reps?: number; seconds?: number }) => (set.seconds === undefined ? String(set.reps) : `${set.seconds} s`);
 
 /** "Last time 20 kg: 10, 10, 10". Empty when there are no sets. */
@@ -96,15 +99,15 @@ export function lastLine(sets: SetLog[]): string {
 export const itemLine = (item: WorkoutItem, restSec: number): string =>
   [`${item.sets} × ${amount(item)}`, item.loadKg === undefined ? '' : `${item.loadKg} kg`, `rest ${formatClock(item.restSec ?? restSec)}`].filter(Boolean).join(', ');
 
-/** An exercise as it is added: 3 × 10 with no weight, or the numbers of the last logged sets. */
-export function newItem(id: string, exerciseId: string, last: SetLog[]): WorkoutItem {
+/** An exercise as it is added: 3 × 10 with no weight, 3 of 30 seconds when it is held, or the numbers of the last logged sets. */
+export function newItem(id: string, exerciseId: string, last: SetLog[], hold = false): WorkoutItem {
   const set = last.at(-1);
   const within = (key: 'sets' | 'reps' | 'seconds', n: number) => Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Math.round(n)));
   return {
     id,
     exerciseId,
     sets: set ? within('sets', last.length) : 3,
-    ...(set?.seconds === undefined ? { reps: set ? within('reps', set.reps) : 10 } : { seconds: within('seconds', set.seconds) }),
+    ...(!set && hold ? { seconds: 30 } : set?.seconds === undefined ? { reps: set ? within('reps', set.reps) : 10 } : { seconds: within('seconds', set.seconds) }),
     ...(set?.loadKg ? { loadKg: set.loadKg } : {}),
   };
 }

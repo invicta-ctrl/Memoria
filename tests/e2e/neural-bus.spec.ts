@@ -27,12 +27,12 @@ test('logging a workout ticks Train, changes the heatmap and adds a Mind node', 
   const before = await heatmap(page);
 
   await page.goto('/#/body/train/upper-a');
-  // Every set, one press each, until the finish screen.
-  const done = page.getByRole('button', { name: /^Done/ });
-  const finish = page.getByRole('button', { name: 'Finish', exact: true });
-  await expect(done).toBeVisible();
-  while (await done.count()) await done.click();
-  await finish.click();
+  // Every set, one tick each, then the finish screen.
+  const ticks = page.getByRole('button', { name: /, set \d+ done$/ });
+  await expect(ticks.first()).toBeVisible();
+  for (const tick of await ticks.all()) await tick.click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('button', { name: 'Save workout' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Upper A saved.' })).toBeVisible();
 
   await page.goto('/#/rhythm');

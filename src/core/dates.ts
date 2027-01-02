@@ -2,6 +2,9 @@ import type { DayKey } from './types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** "Good morning", by the hour. */
+export const greeting = (hour: number): string => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
+
 /** The local calendar day of a date. */
 export const dayKey = (date: Date): DayKey => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
