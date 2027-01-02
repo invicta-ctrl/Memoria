@@ -1,8 +1,10 @@
 # Current state
 
-**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2026-12-31**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
+**Newest: the first section of [HANDOFF.md](HANDOFF.md), 2027-01-02**, which wins over this file: what is live, Earl's rules and what is for later. Below, as of 2026-12-28 (Asia/Manila) for what is on `main`; the rest is from 2026-12-26. Branches move faster than this file, so check first: `git fetch --prune && git branch -r`, then the open pull requests. A branch's own copy of its section is newer than the one here: `git show origin/<branch>:docs/CURRENT.md`.
 
 ## Next step
+
+**Since 2027-01-02:** the launcher of apps, the workout library and Notes as a diary are being built, in that order of merging: tasks 18 to 20 in [PLAN.md](PLAN.md).
 
 **Since 2026-12-31:** light cards and Astral Brain's import window are done. What is left waits for Earl's word: [HANDOFF.md](HANDOFF.md), first section, "Later". What follows is older.
 
