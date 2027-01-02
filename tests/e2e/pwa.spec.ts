@@ -35,14 +35,11 @@ test('the app reloads without a connection and never caches the API', async ({ p
   await context.setOffline(true);
   await page.reload();
   await expect(homeHeading(page)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Today in numbers' })).toBeVisible();
   // A screen and the Core sheet that were never opened online. Not a 3D one: those libraries are large and
   // saved on first use, so offline their screens fall back to 2D.
-  await page.getByRole('navigation', { name: 'Regions' }).getByRole('link', { name: /Focus/ }).click();
+  await page.getByRole('navigation', { name: 'Apps' }).getByRole('link', { name: /Focus/ }).click();
   await expect(heading(page, 'Focus')).toBeVisible();
-  // On a phone Focus has its own top row, so Core is under More.
-  const more = page.locator('.dock').getByRole('button', { name: 'More' });
-  if (await more.isVisible()) await more.click();
+  await page.getByRole('link', { name: 'All apps' }).click();
   await page.getByRole('button', { name: /^Core/ }).click();
   await expect(page.getByRole('dialog', { name: 'Core' })).toBeVisible();
   expect(errors).toEqual([]);

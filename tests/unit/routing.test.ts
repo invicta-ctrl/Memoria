@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REGIONS, screenAt } from '../../src/core/regions.manifest';
 import { href, parseHash } from '../../src/core/router';
 import { SIGN_IN_PATH, sessionState } from '../../src/core/session';
 import { isLiveOnly, staleCaches, strategyFor } from '../../src/core/sw-routes';
@@ -23,6 +24,14 @@ describe('hash routes', () => {
   it('builds links it can parse back', () => {
     expect(href()).toBe('#/');
     expect(parseHash(href('network', 'person', 'a b/c?')).path).toEqual(['person', 'a b/c?']);
+  });
+});
+
+describe("an app's own screens", () => {
+  const on = (hash: string) => { const { region, path } = parseHash(hash); return screenAt(REGIONS.find((r) => r.id === region)!.screens!, path).name; };
+  it('a page opened from a screen belongs to it, and an address no screen names belongs to the first', () => {
+    expect(['#/body', '#/body/train/upper-a', '#/body/session/x', '#/body/workout/new', '#/body/cook/x', '#/body/3d'].map(on)).toEqual(['Today', 'Train', 'Train', 'Train', 'Eat', 'Progress']);
+    expect(['#/notes/topic/x', '#/notes/some-note', '#/focus/task/x', '#/rhythm/statistics/read'].map(on)).toEqual(['Topics', 'All', 'Today', 'Statistics']);
   });
 });
 

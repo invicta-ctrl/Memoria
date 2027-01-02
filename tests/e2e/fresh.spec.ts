@@ -6,7 +6,7 @@ test.use({ sample: false });
 
 /** Address, the line that says what will be here, and the button that starts it. */
 const SCREENS: [name: string, path: string, line: string, button: string][] = [
-  ['home', '/', 'Your workouts show here.', 'New workout'],
+  ['home', '/', 'Pick your one thing for today', 'Pick your one thing for today'],
   ['pulse', '/#/pulse', 'Your sleep, your one thing and what is due show here.', 'Log sleep'],
   ['mind', '/#/mind', 'Your notes become a map here.', 'Write a note'],
   ['notes', '/#/notes', 'The thoughts you write or say show here.', 'New note'],
@@ -51,13 +51,13 @@ for (const [name, path, line, button] of SCREENS) {
     await expect(where.getByRole(/Back|Write|Start/.test(button) ? 'link' : 'button', { name: button }).or(where.getByRole('link', { name: button })).first()).toBeVisible();
     await expect(where).not.toHaveText(ZEROS);
     // No count beside an area with nothing in it, and no chart or map of nothing.
-    await expect(page.locator('.nav-badge')).toHaveCount(0);
+    await expect(page.locator('.app-line')).toHaveCount(0);
     await expect(page.locator('main canvas, main .day-strip, main .ui-year, main table')).toHaveCount(0);
     await look(page, name, info.project.name);
   });
 }
 
-test('empty search and More say what they are for', async ({ page }, info) => {
+test('empty search says what it is for', async ({ page }, info) => {
   await openApp(page);
   await page.keyboard.press('Control+k');
   const search = page.getByRole('dialog', { name: 'Search' });
@@ -67,15 +67,6 @@ test('empty search and More say what they are for', async ({ page }, info) => {
   await search.getByRole('link', { name: 'Write a note' }).click();
   await expect(page.getByRole('dialog', { name: 'New note' })).toBeVisible();
   await page.keyboard.press('Escape');
-
-  const more = page.locator('.dock').getByRole('button', { name: 'More' });
-  if (!(await more.isVisible())) return;
-  await openApp(page);
-  await more.click();
-  const sheet = page.getByRole('dialog', { name: 'More' });
-  await expect(sheet.getByRole('link', { name: /Notes/ })).toBeVisible();
-  await expect(sheet).not.toHaveText(ZEROS);
-  await look(page, 'more', info.project.name);
 });
 
 test('each empty screen’s button starts it', async ({ page }, info) => {
@@ -144,8 +135,7 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   await task.getByRole('button', { name: /^Add/ }).click();
   await expect(page.getByText('Water the beds').first()).toBeVisible();
 
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'New workout' }).click();
+  await page.goto('/#/body/workout/new');
   await page.getByRole('textbox', { name: 'Workout name' }).fill('First lift');
   await page.getByRole('button', { name: 'Add exercise' }).click();
   await page.getByRole('dialog', { name: 'Add exercise' }).getByRole('button', { name: 'Back squat' }).click();
