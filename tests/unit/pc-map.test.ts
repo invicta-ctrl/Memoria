@@ -1,8 +1,7 @@
 // The light map of the PC and the questions a phone may put to it (docs/sync/hub.md, sections 7 and 8). All made up.
 import { describe, expect, it, vi } from 'vitest';
-import { MOST_TOPICS, readActive, readAsk, readMap, readNote, readText, type PcTopic } from '../../src/core/pc-map';
+import { MOST_TOPICS, readActive, readAsk, readNote, readPage, readText, type PcTopic } from '../../src/core/pc-map';
 import type { Scope } from '../../src/core/shared';
-import { ago, doing, topicsOf } from '../../src/regions/mind/pc-view';
 import { PcMaps, QUIET_MS, Reach, serveMap, type Line } from '../../worker/pc';
 import { SESSION_HEADER, Shared } from '../../worker/sync';
 import { sqlite } from './helpers';
@@ -96,20 +95,21 @@ describe('what is being worked on', () => {
     expect((await s.send('phone')).body.living).toEqual([]);
   });
 
-  it('says what an agent is at only while it is', () => {
+  it('keeps only what it knows of what is worked on', () => {
     const { projects, recent } = readActive({ projects: LIVING, recent: [{ at: AT, agent: 'An agent', action: 'edit', name: 'pruning.md', space: 'Orchard', project: 'Trees', command: 'x' }, { at: AT }] });
     expect(recent).toHaveLength(1);
     expect(JSON.stringify(recent)).not.toContain('command');
-    expect(doing(projects[0]!, recent, AT + 60_000)).toBe('An agent is editing pruning.md');
-    expect(doing(projects[0]!, recent, AT + 300_000)).toBe('');
-    expect([ago(AT, AT), ago(AT, AT + 300_000), ago(AT, AT + 7_200_000), ago(AT, AT + 86_400_000)]).toEqual(['now', '5 min ago', '2 h ago', '1 day ago']);
+    expect(projects).toHaveLength(1);
   });
 
-  it('gives a note its area, project, subjects and tags', () => {
-    const map = { ...readMap({ ...MAP, topics: [...MAP.topics, topic('project:Orchard/Trees'), { ...topic('area:x'), id: 'tag:harvest', name: 'harvest', kind: 'tag' }] })! };
-    const note = readNote({ engram_id: ID, title: "The knife's edge, and re-pruning", space_name: 'Orchard', subproject: 'Trees', tags: ['harvest', 'layer:x'] })!;
-    expect(note.tags).toEqual(['harvest']);
-    expect(topicsOf(map, note).map((t) => t.id)).toEqual(['area:Orchard', 'subject:knife', 'project:Orchard/Trees', 'tag:harvest']);
+  it('takes a page of the whole map with its own fields only, and asks for the next one', () => {
+    const page = readPage('notes', { nodes: [{ engram_id: ID, title: 'Made up', author_role: 'self', text: 'never', private: true }, { engram_id: 'x', author_role: 'self' }, { engram_id: ID, author_role: 'tool' }, null], next_cursor: '["a","b"]' });
+    expect(page).toEqual({ rows: [{ engram_id: ID, title: 'Made up', author_role: 'self', private: true }], next: '["a","b"]' });
+    const other = ID.replace(/.$/, '9');
+    expect(readPage('links', { edges: [{ from: ID, to: other, weight: 1 }, { from: ID, to: ID }, { from: ID }], next_cursor: null })).toEqual({ rows: [[ID, other]], next: null });
+    expect(readPage('notes', { message: 'no' })).toBeNull();
+    expect(readAsk({ do: 'map', part: 'notes', from: '', limit: 9 })).toEqual({ do: 'map', part: 'notes', from: '' });
+    for (const bad of [{ part: 'texts', from: '' }, { part: 'notes' }, { part: 'links', from: 'a\nb' }, { part: 'links', from: 'x'.repeat(700) }]) expect(readAsk({ do: 'map', ...bad })).toBeNull();
   });
 });
 

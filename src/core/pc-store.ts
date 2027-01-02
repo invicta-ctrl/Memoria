@@ -111,7 +111,7 @@ export function usePcOn(wanted = true): { on: boolean | null; look: () => void }
 /** Why the PC gave no answer, in words for the person. */
 export class PcSilent extends Error {}
 
-async function question(what: Ask): Promise<unknown> {
+export async function question(what: Ask): Promise<unknown> {
   let response: Response;
   try {
     response = await ask('/api/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) });

@@ -1,7 +1,7 @@
 // What is saved, the light cards and the map of topics, as one Mind (src/core/one-mind.ts). All made up.
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../../src/core/cards';
-import { beside, cardIn, DRAWN, drawnPart, findTopics, groupsOf, heldHere, joinMind, topicHref, topicOf } from '../../src/core/one-mind';
+import { beside, cardIn, findTopics, heldHere, joinMind, topicHref, topicOf } from '../../src/core/one-mind';
 import { readNote, type PcMap, type PcTopic } from '../../src/core/pc-map';
 import type { AppData, MindNode, MindState } from '../../src/core/types';
 
@@ -38,28 +38,16 @@ describe('the Mind as one', () => {
     expect(joinMind(MIND, { topics: [], links: [], living: [] }, []).nodes).toBe(MIND.nodes);
   });
 
-  it('lists by pillar, then by the other areas, with what has no place last', () => {
-    const groups = groupsOf(joinMind(MIND, MAP, [card(1), card(2, { space: '' })]).nodes);
-    expect(groups.map((g) => [g.label, g.nodes.length])).toEqual([['Academic', 1], ['Orchard', 4], ['Not sorted', 3]]);
-    expect(groups[1]!.nodes.map((n) => n.id)).toEqual(['area:Orchard', 'subject:pruning', 'topic:trees', 'card:card-1']);
-  });
-
   it('files a card as the PC does', () => {
     const one = card(1, { title: 'Re-pruning in May', tags: ['trees', 'Harvest'] });
     expect(MAP.topics.filter((t) => cardIn(one, t)).map((t) => t.id)).toEqual(['area:Orchard', 'project:Orchard/Trees', 'subject:pruning', 'tag:harvest']);
     expect(MAP.topics.filter((t) => cardIn(card(2, { space: 'Night school', title: 'Prunings', tags: ['trees'] }), t)).map((t) => t.id)).toEqual(['area:Night school']);
   });
 
-  it('draws no more than a phone can lay out, and leaves out a tag that is on most of it', () => {
+  it('leaves out a tag that is on most of it', () => {
     const cards = Array.from({ length: 900 }, (_, i) => card(i, { tags: ['madeup', 'harvest'] }));
     const map = { ...MAP, topics: [...MAP.topics, topic('tag:madeup', 'madeup', { notes: 900 })] };
-    const one = joinMind(MIND, map, cards);
-    expect(one.nodes.some((n) => n.id === 'tag:madeup')).toBe(false);
-    const drawn = drawnPart(one);
-    expect(drawn.nodes.length).toBe(DRAWN);
-    expect(drawn.nodes.filter((n) => n.kind === 'card').map((n) => n.id).slice(0, 2)).toEqual(['card:card-0', 'card:card-1']);
-    const there = new Set(drawn.nodes.map((n) => n.id));
-    expect(drawn.edges.every((e) => there.has(e.source) && there.has(e.target))).toBe(true);
+    expect(joinMind(MIND, map, cards).nodes.some((n) => n.id === 'tag:madeup')).toBe(false);
   });
 
   it('knows a note read from the PC as the saved note or the card that it is', () => {

@@ -17,7 +17,7 @@ import { NoteRow } from './parts';
 export const cardHref = (id: string): string => href('notes', 'card', id);
 const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 /** Said where only the light part of something is here. */
-export const LATER = 'The full text opens when your PC is back.';
+const LATER = 'The full text opens when your PC is back.';
 
 export function CardRow({ card }: { card: Card }) {
   const Icon = card.kind === 'chat' ? CommentIcon : NotePencilIcon;
@@ -25,7 +25,7 @@ export function CardRow({ card }: { card: Card }) {
 }
 
 /** Where a note that the PC read out opens: as what is here of it, if anything is. */
-export function usePlace(): (note: Pick<PcNote, 'id' | 'memoria'>) => { here: string | null; to: string } {
+function usePlace(): (note: Pick<PcNote, 'id' | 'memoria'>) => { here: string | null; to: string } {
   const { data } = useAppData();
   const cards = useCards();
   return (note) => {
@@ -34,11 +34,8 @@ export function usePlace(): (note: Pick<PcNote, 'id' | 'memoria'>) => { here: st
   };
 }
 
-export const pcLine = (note: PcNote) => [note.project || note.space, note.at && !Number.isNaN(Date.parse(note.at)) && DAY.format(new Date(note.at)), note.by === 'ai' && 'AI'].filter(Boolean).join(' · ');
-/** The names of what was read out while the app is open, so that one that cannot be opened now still says what it is. */
-export const heads = new Map<string, PcNote>();
+const pcLine = (note: PcNote) => [note.project || note.space, note.at && !Number.isNaN(Date.parse(note.at)) && DAY.format(new Date(note.at)), note.by === 'ai' && 'AI'].filter(Boolean).join(' · ');
 export function PcNoteRow({ note }: { note: PcNote }) {
-  heads.set(note.id, note);
   return (
     <GroupedRow
       href={usePlace()(note).to}

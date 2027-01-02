@@ -1,124 +1,81 @@
-import { describe, expect, it } from 'vitest';
-import { autoTier, cortexPoint, dotShare, isBrain, leastDot, lensOf, nearest, ownLines, positions, recordHref, tierFor, treemap } from '../../src/regions/mind/logic';
-import { brainPlaces } from '../../src/regions/mind/brain';
-import { memoryNodes } from '../../src/core/rules';
-import { mindByPillar } from '../../src/core/rules';
-import { PILLARS } from '../../src/core/types';
-import { seed } from './helpers';
+// What Mind draws: the PC's notes by name, the light cards where those are not here, and what is saved, each once.
+import { describe, expect, it, vi } from 'vitest';
+import { blankData } from '../../src/core/blank';
+import type { Card } from '../../src/core/cards';
+import type { PcMap } from '../../src/core/pc-map';
+import type { Whole } from '../../src/core/pc-whole';
+import type { AppData, Note } from '../../src/core/types';
+import { Session } from '../../src/regions/mind/astral/build/session';
+import { PEOPLE, toGraph, UNSORTED } from '../../src/regions/mind/astral/data/graph';
+import { LAYOUT_KINDS } from '../../src/regions/mind/astral/layout/layouts';
+import { mapOf, memoriaSource } from '../../src/regions/mind/astral/source';
 
-const strong = { webgl: true, caveat: false, cores: 8, memoryGb: 8 };
+vi.mock('../../src/core/pc-store', async (original) => ({ ...(await original<object>()), pcSearch: vi.fn(async () => [{ id: eng(1), title: '', space: '', project: '', by: 'me', at: '', private: false, snippet: 'made-up words', tags: [] }]), pcText: vi.fn(async (id: string) => ({ text: `All of ${id}`, cut: false })) }));
 
-describe('the quality tier', () => {
-  it('follows what the device can draw', () => {
-    expect(autoTier(strong)).toBe('full');
-    expect(autoTier({ webgl: true, caveat: false })).toBe('full');
-    expect(autoTier({ ...strong, cores: 4 })).toBe('light');
-    expect(autoTier({ ...strong, memoryGb: 2 })).toBe('light');
-    expect(autoTier({ ...strong, saveData: true })).toBe('light');
-    expect(autoTier({ ...strong, caveat: true })).toBe('flat');
-    expect(autoTier({ ...strong, webgl: false })).toBe('flat');
+const eng = (n: number) => `eng_${String(n).padStart(26, '0')}`;
+const AT = '2026-12-20T08:00:00.000Z';
+const COLORS = { groups: ['c1', 'c2'], unsorted: 'c3', people: 'c4' };
+const note = (id: string, text: string, createdAt = AT): Note => ({ id, createdAt, date: '2026-12-20', source: 'text', blocks: [{ id: `${id}-1`, kind: 'original', by: 'me', text, createdAt }], tags: [], links: [], handles: [] }) as unknown as Note;
+const withNotes = (...notes: Note[]): AppData => {
+  const data = blankData(new Date(AT));
+  return { ...data, notes, mind: { nodes: notes.map((n) => ({ id: `note:${n.id}`, kind: 'note' as const, label: 'x', region: 'notes' as const, pillar: 'none' as const, createdAt: n.createdAt, refId: n.id })), edges: [] } };
+};
+const row = (n: number, more: object = {}) => ({ engram_id: eng(n), display_title: `Made-up ${n}`, author_role: 'ai' as const, created_at: '2026-11-02T10:00:00.000Z', ...more });
+const WHOLE: Whole = { at: 1, notes: [row(1, { space_name: 'Orchard', subproject: 'trees' }), row(2, { space_name: 'Boat shed' }), row(3, { space_name: 'Unsorted' }), row(4, { space_name: 'Orchard', author_role: 'self', created_at: AT, display_title: 'Older words' })], links: [[eng(1), eng(4)], [eng(1), eng(2)]] };
+const NONE = { whole: null, cards: [] as Card[], map: null as PcMap | null };
+
+describe('what Mind draws', () => {
+  it('shows a note of this phone once, where the PC files it, with the links the PC knows', () => {
+    const map = mapOf({ ...NONE, data: withNotes(note('note-1', 'Newer words\nmore')), whole: WHOLE }, COLORS);
+    expect(map.notes.map((n) => [n.id, n.title, n.group_id, n.sub])).toEqual([[eng(1), 'Made-up 1', 'Orchard', 'trees'], [eng(2), 'Made-up 2', 'Boat shed', undefined], [eng(3), 'Made-up 3', undefined, undefined], ['note:note-1', 'Newer words', 'Orchard', undefined]]);
+    expect(map.links).toEqual([{ source: eng(1), target: 'note:note-1' }, { source: eng(1), target: eng(2) }]);
+    // the groups in the order of their names, as on the PC, each with a colour, and what is in none last
+    expect(map.groups).toEqual([{ id: 'Boat shed', color: 'c1' }, { id: 'Orchard', color: 'c2' }, { id: UNSORTED, color: 'c3' }]);
   });
 
-  it('takes a manual choice, but never 3D without WebGL', () => {
-    expect(tierFor('full', 'flat', true)).toBe('full');
-    expect(tierFor('auto', 'light', true)).toBe('light');
-    expect(tierFor('full', 'full', false)).toBe('flat');
-  });
-});
-
-describe('the layouts', () => {
-  const { mind } = seed();
-
-  const records = memoryNodes(mind);
-  const whole = brainPlaces(mind, '2026-03-11');
-
-  it('place every record, inside the drawn area: the whole brain by its place, the areas together', () => {
-    for (const layout of ['cortex', 'clusters'] as const) {
-      const places = positions(records, layout, whole);
-      expect(places.size).toBe(records.length);
-      for (const [x, y] of places.values()) {
-        expect(Math.abs(x)).toBeLessThan(1.95);
-        expect(Math.abs(y)).toBeLessThan(1.65);
-      }
-    }
-    for (const { id } of records) expect(positions(records, 'cortex', whole).get(id)).toEqual(whole.get(id)!.at);
+  it('draws the light cards until the names have come, and people only where a note names them', () => {
+    const card = (id: string, more: Partial<Card> = {}): Card => ({ id, kind: 'chat', title: `Talk ${id}`, date: '2026-12-01', space: 'Orchard', tags: [], links: [], snippet: 'First words', author: 'self', ...more });
+    const topics = { topics: [{ id: 'project:Orchard/Trees', name: 'Trees', kind: 'project', in: 'area:Orchard', notes: 2, last: '2026-12-01' }], links: [], living: [] } as PcMap;
+    const data = withNotes(note('note-1', 'With a friend'));
+    data.people = [{ id: 'me', is_self: true, name: 'Me' }, { id: 'p1', name: 'Made-up Friend' }, { id: 'p2', name: 'Nobody' }] as AppData['people'];
+    data.mind.edges = [{ id: 'e', source: 'note:note-1', target: 'person:p1', kind: 'mentions' }];
+    const map = mapOf({ data, whole: null, cards: [card('card-1', { tags: ['trees'], links: ['card:card-2'] }), card('card-2')], map: topics }, COLORS);
+    expect(map.notes.map((n) => [n.id, n.sub])).toEqual([['card:card-1', 'Trees'], ['card:card-2', undefined], ['note:note-1', undefined]]);
+    expect(map.people).toEqual([{ id: 'p1', name: 'Made-up Friend', notes: ['note:note-1'] }]);
+    const graph = toGraph(map);
+    expect([graph.people, graph.groups.at(-1)!.id, graph.linkA.length - graph.mentions]).toEqual([1, PEOPLE, 1]);
   });
 
-  it('draws fewer records larger, and many lines fainter', () => {
-    expect([1, 500, 5000, 100_000].map((n) => Number(dotShare(n).toFixed(2)))).toEqual([1.3, 1, 0.45, 0.4]);
-    expect([0, 200, 201, 1000, 1001].map(leastDot)).toEqual([9, 9, 6, 6, 4]);
+  it('finds by name and by words, and reads the whole text, only from the PC and only while it is on', async () => {
+    let on = false;
+    const given = { ...NONE, data: withNotes(note('note-1', 'About ladders\nand the long one')), whole: WHOLE };
+    const source = memoriaSource(given, mapOf(given, COLORS), () => on);
+    expect((await source.search!('made-up 2')).ids).toEqual([eng(2)]);
+    expect((await source.search!('long one')).ids).toEqual(['note:note-1']);
+    expect(await source.text('note:note-1')).toBe('About ladders\nand the long one');
+    await expect(source.text(eng(1))).rejects.toThrow('The full text opens when your PC is back.');
+    on = true;
+    expect(await source.search!('ladders')).toMatchObject({ ids: [eng(1), 'note:note-1'], words: ['made-up words', ''] });
+    expect(await source.text(eng(1))).toBe(`All of ${eng(1)}`);
   });
 
-  it('draws no line at rest, and a picked or found record’s own', () => {
-    const edges = ['a>b', 'b>c', 'c>d'].map((id) => ({ id, source: id[0]!, target: id[2]!, kind: 'links' as const }));
-    const drawn = (selected: string | null, lit: Set<string> | null) => ownLines(edges, selected, lit, null).map((e) => e.id);
-    expect(drawn(null, null)).toEqual([]);
-    expect(drawn('b', null)).toEqual(['a>b', 'b>c']);
-    expect(drawn(null, new Set(['d']))).toEqual(['c>d']);
-    // Many matches would bring the wall of lines back.
-    expect(drawn(null, new Set(['a', 'b', 'c', 'd', '1', '2', '3', '4', '5']))).toEqual([]);
-    // A live signal's path shows too.
-    expect(ownLines(edges, null, null, new Set(['a'])).map((e) => e.id)).toEqual(['a>b']);
-  });
-
-  it('draws cortex points with finite numbers', () => {
-    expect([...cortexPoint(0, 0), ...cortexPoint(1, 1)].every(Number.isFinite)).toBe(true);
-  });
-
-  it('picks the nearest node within reach of a tap', () => {
-    const dots = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 10, y: 0 }];
-    expect(nearest(dots, 8, 0)).toBe('b');
-    expect(nearest(dots, 100, 100)).toBeNull();
-  });
-});
-
-describe('the treemap', () => {
-  it('fills the box without gaps, larger values larger, and gives small ones room', () => {
-    const tiles = treemap([{ key: 'a', value: 40 }, { key: 'b', value: 20 }, { key: 'c', value: 1 }, { key: 'd', value: 0 }]);
-    const area = Object.fromEntries(tiles.map((t) => [t.key, t.w * t.h]));
-    expect(tiles.map((t) => t.key).sort()).toEqual(['a', 'b', 'c']);
-    expect(tiles.reduce((sum, t) => sum + t.w * t.h, 0)).toBeCloseTo(10_000);
-    expect(area.a).toBeGreaterThan(area.b!);
-    expect(area.c).toBeGreaterThan(1000);
-  });
-
-  it('keeps the sample pillars tappable and readable on a phone', () => {
-    const groups = mindByPillar(seed().mind);
-    const sizes = treemap(PILLARS.map((key) => ({ key, value: groups[key].length }))).map((t) => [t.key, Math.round(t.w * 3.58), Math.round(t.h * 3.2), groups[t.key].length]);
-    console.log(JSON.stringify(sizes));
-    for (const [, w, h] of sizes) expect(Math.min(w as number, h as number)).toBeGreaterThanOrEqual(64);
-  });
-
-  it('handles nothing and one', () => {
-    expect(treemap([])).toEqual([]);
-    expect(treemap([{ key: 'a', value: 3 }])).toEqual([{ key: 'a', x: 0, y: 0, w: 100, h: 100 }]);
-  });
-});
-
-describe('links', () => {
-  const { mind } = seed();
-  const find = (id: string) => mind.nodes.find((n) => n.id === id)!;
-
-  it('leads from a node to its record', () => {
-    expect(recordHref(find('note:note-1'), mind)).toBe('#/notes/note-1');
-    expect(recordHref(find('hub:body'), mind)).toBe('#/body');
-    const task = mind.nodes.find((n) => n.kind === 'task')!;
-    expect(recordHref(task, mind)).toBe(`#/focus/task/${task.refId}`);
-    expect(recordHref({ ...task, refId: undefined }, mind)).toBe('#/focus');
-    const person = mind.nodes.find((n) => n.kind === 'person')!;
-    expect(recordHref(person, mind)).toBe(`#/network/person/${person.refId}`);
-    // A finished workout has no screen of its own: the logger for its split would save a new one.
-    expect(recordHref(mind.nodes.find((n) => n.kind === 'workout')!, mind)).toBe('#/body');
-    const thought = mind.nodes.find((n) => n.kind === 'thought')!;
-    expect(recordHref(thought, mind)).toMatch(/^#\/notes\/note-\d+$/);
-    expect(recordHref(mind.nodes.find((n) => n.kind === 'tag')!, mind)).toBeNull();
-  });
-
-  it('reads the lens from the path', () => {
-    expect(lensOf([])).toBe('field');
-    expect(lensOf(['treemap'])).toBe('treemap');
-    expect(lensOf(['nonsense'])).toBe('field');
-    expect(lensOf(['brain'])).toBe('field');
-    expect([isBrain(['brain']), isBrain([]), isBrain(['treemap'])]).toEqual([true, false, false]);
+  it('lays out every view, and keeps every place when the map is read again', () => {
+    const notes = Array.from({ length: 60 }, (_, i) => row(i + 1, { space_name: i % 3 ? 'Orchard' : 'Boat shed' }));
+    const links = notes.slice(1).map((n): [string, string] => [n.engram_id, notes[0]!.engram_id]);
+    const session = new Session();
+    const read = (whole: Whole, job: number) => {
+      session.handle({ type: 'start', job });
+      session.handle({ type: 'page', job, page: mapOf({ ...NONE, data: blankData(new Date(AT)), whole }, { groups: ['#aaaaaa', '#bbbbbb'], unsorted: '#cccccc', people: '#dddddd' }) });
+      const built = session.handle({ type: 'build', job, kind: 'galaxies', others: false, final: true, keep: job > 1 })!;
+      if (built.type !== 'built') throw new Error(built.type);
+      return built;
+    };
+    const first = read({ at: 1, notes, links }, 1);
+    expect(first.graph.counts).toEqual([20, 40]);
+    const all = session.handle({ type: 'layouts', job: 1, kinds: [...LAYOUT_KINDS] });
+    if (all?.type !== 'layouts') throw new Error('no layouts');
+    for (const kind of LAYOUT_KINDS) expect(all.layouts[kind]!.notes.every(Number.isFinite), kind).toBe(true);
+    const again = read({ at: 2, notes: [...notes, row(99, { space_name: 'Orchard' })], links }, 2);
+    expect(again.prepared.layouts.galaxies!.notes.slice(0, 180)).toEqual(first.prepared.layouts.galaxies!.notes);
   });
 });

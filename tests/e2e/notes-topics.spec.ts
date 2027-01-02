@@ -197,52 +197,6 @@ test('notes are browsed by topic, person and date, and filtered to those with no
   await checkNarrow(page);
 });
 
-test('Mind shows topics, finds one by an old name, and draws suggestions only when asked', async ({ page }) => {
-  await openApp(page, '/#/notes/topic/topic-price-sheet');
-  await page.getByRole('button', { name: 'Edit' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Edit topic' });
-  await sheet.getByRole('textbox', { name: 'Name', exact: true }).fill('Prices');
-  await sheet.getByRole('button', { name: 'Rename' }).click();
-  await expect(sheet.getByRole('list', { name: 'Other names' })).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  await page.evaluate(() => { location.hash = '#/mind'; });
-  await expect(page.locator('.mind-graph-canvas canvas')).toHaveCount(1);
-  expect((await dots(page, '.mind-graph-canvas')).map((d) => d.id)).toContain('topic:topic-price-sheet');
-  const box = page.getByRole('searchbox', { name: 'Search Mind' });
-  await box.fill('price sheet');
-  await expect(page.locator('.mind-results a.row[href="#/notes/topic/topic-price-sheet"]')).toContainText('Prices');
-  await box.fill('');
-
-  const suggest = page.getByRole('switch', { name: 'Show suggestions' });
-  await expect(suggest).not.toBeChecked();
-  const count = (await dots(page, '.mind-graph-canvas')).length;
-  await suggest.click();
-  await expect(suggest).toBeChecked();
-  // A suggestion is not a link: it adds no node.
-  expect((await dots(page, '.mind-graph-canvas')).length).toBe(count);
-
-  const loose = page.getByRole('button', { name: /^No links yet/ });
-  await loose.click();
-  await expect.poll(async () => (await dots(page, '.mind-graph-canvas')).map((d) => d.id)).toEqual(['note:note-chat']);
-  await check(page);
-  await checkNarrow(page);
-  await loose.click();
-  await expect.poll(async () => (await dots(page, '.mind-graph-canvas')).length).toBe(count);
-});
-
-test('Mind keeps its nodes where they were between visits', async ({ page }) => {
-  await openApp(page, '/#/mind');
-  await expect(page.locator('.mind-graph-canvas canvas')).toHaveCount(1);
-  const places = async () => new Map((await dots(page, '.mind-graph-canvas')).map((d) => [d.id, `${Math.round(d.x)},${Math.round(d.y)}`]));
-  await expect.poll(async () => (await places()).size).toBeGreaterThan(7);
-  const before = await places();
-  await page.evaluate(() => { location.hash = '#/notes'; });
-  await expect(page.getByRole('region', { name: 'Capture' })).toBeVisible();
-  await page.evaluate(() => { location.hash = '#/mind'; });
-  await expect.poll(places).toEqual(before);
-});
-
 for (const theme of ['dark', 'light'] as const) {
   test(`the note, topic and browse screens pass in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });

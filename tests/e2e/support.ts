@@ -79,7 +79,8 @@ export async function checkNoOverflow(page: Page) {
 export async function checkTapTargets(page: Page) {
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('a[href], button, input:not([type="radio"]):not([type="checkbox"]), select, textarea, [role="radio"], [role="tab"], [role="switch"]')]
-      .filter((el) => el.checkVisibility())
+      // What is hidden from everything but the eye, such as a name on a drawing, is a shortcut: its way in is elsewhere.
+      .filter((el) => el.checkVisibility() && !el.closest('[aria-hidden="true"]'))
       .map((el) => ({ el: `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
       .map(({ el, box }) => `${el}: ${box.width}x${box.height}`),
