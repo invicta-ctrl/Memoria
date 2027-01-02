@@ -9,7 +9,7 @@ import { href, navigate } from '../../core/router';
 import type { AppData, WorkoutItem } from '../../core/types';
 import { cleanItem, inLimit, LIMITS, routineProblem, timeLabel, type Limit } from '../../core/workouts';
 import { AddExercise } from './AddExercise';
-import { itemLine, lastLine, lastSession, newItem, parseForm, type WorkoutForm } from './logic';
+import { itemLine, lastLine, lastSession, lastSets, newItem, parseForm, type WorkoutForm } from './logic';
 import { DAY_NAMES } from './plan';
 import { useSend } from './send';
 import { Stepper } from './Stepper';
@@ -270,12 +270,12 @@ export function Builder({ data, id, onDone }: { data: AppData; /** undefined for
 
       {adding !== null && (
         <AddExercise
-          exercises={data.body.exercises}
+          data={data}
           open={adding}
           onClose={() => setAdding(false)}
           returnTo={() => (added.current ? document.getElementById(added.current) : null)}
-          onPick={(exerciseId) => {
-            const item = newItem(newId(), exerciseId, lastSession(data, exerciseId)?.sets.filter((s) => s.exerciseId === exerciseId) ?? []);
+          onPick={(exerciseId, hold) => {
+            const item = newItem(newId(), exerciseId, lastSets(data, exerciseId), hold);
             insert(item, form.items.length);
             added.current = `item-${item.id}`;
             setAdding(false);
