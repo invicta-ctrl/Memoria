@@ -1,34 +1,17 @@
-// The open diary: one page with a fold across its middle, lying on the pages under it. The leaf follows the finger and
-// is drawn by hand on every frame, outside React, so that a turn stays smooth on a phone.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
-import { CaretDownIcon, CaretUpIcon } from '../../components/icons';
+// The open diary: a full ruled book page hinged at its left spine that turns horizontally left-to-right
+// (rotateY), following the finger outside React on GPU-composited transform/opacity for 60/120 fps smoothness.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
+import { CaretLeftIcon, CaretRightIcon } from '../../components/icons';
 import { fromDayKey } from '../../core/dates';
 import { href } from '../../core/router';
 import type { Diary, Row, Spread } from './diary';
-import { angleAt, curl, held, landsOver, movedAt, settle } from './turn';
+import { angleAt, held, landsOver, movedAt, settle } from './turn';
 
 /** The page's measures in pixels. They come from the text's size, so a person's larger text makes larger lines. */
 export interface Paper { width: number; half: number; line: number; lines: number; edge: number; fold: number }
 
-/** How much narrower the page is at its fold, where it bows away. */
-const WAIST = 7;
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const dayWords = (day: string): string => DAY.format(fromDayKey(day));
-const CORNER = 16;
-
-/** How far the page's side stands in, `at` pixels from the fold: it bows away at the fold, and its corners are round. */
-function inset(at: number, half: number): number {
-  const round = Math.max(0, at - (half - CORNER));
-  return WAIST * (1 - at / half) ** 1.7 + CORNER - Math.sqrt(Math.max(0, CORNER ** 2 - round ** 2));
-}
-
-/** A half page's outline, or that of one strip of it. `from` and `to` are measured from the fold. */
-function outline({ half, width }: Paper, from: number, to: number, up: boolean): string {
-  const points = [from];
-  while (points.at(-1)! < to) points.push(Math.min(to, points.at(-1)! + (points.at(-1)! < half - CORNER ? 12 : 1.5)));
-  const at = (side: (x: number) => number) => points.map((p) => `${side(inset(Math.min(p, half), half)).toFixed(2)}px ${(up ? to - p : p - from).toFixed(2)}px`);
-  return `polygon(${[...at((x) => x), ...at((x) => width - x).reverse()].join(',')})`;
-}
 
 function Line({ row }: { row: Row | undefined }) {
   if (!row || row.kind === 'gap') return null;
@@ -36,62 +19,42 @@ function Line({ row }: { row: Row | undefined }) {
   return <span className={row.aside ? 'diary-aside' : undefined}>{row.parts.map((part, i) => (part.mark ? <b key={i}>{part.text}</b> : part.text))}</span>;
 }
 
-/** What a half page is made of, from the fold outward: the fold's margin, its lines, and the edge with its words. */
-function pieces(spread: Spread | null, up: boolean, paper: Paper): { height: number; what: ReactNode; kind: string }[] {
-  const rows = spread ? (up ? spread.top : spread.bottom) : [];
-  const lines = Array.from({ length: paper.lines }, (_, i) => ({ height: paper.line, kind: 'line', what: <Line row={rows[up ? paper.lines - 1 - i : i]} /> }));
-  const edge = !spread ? null : up ? <strong>{dayWords(spread.day)}</strong> : <><span>{spread.blank ? 'Tap to write' : 'Tap to add more'}</span><span className="num">{spread.page + 1} / {spread.pages}</span></>;
-  return [{ height: paper.fold, kind: 'fold', what: null }, ...lines, { height: paper.edge, kind: 'edge', what: edge }];
-}
-
-/** A half page lying still. */
-function Half({ spread, up, paper, shade }: { spread: Spread | null; up: boolean; paper: Paper; shade: Ref<HTMLDivElement> }) {
-  const all = pieces(spread, up, paper);
+/** One full diary sheet: date header, ruled lines spanning top-to-bottom seamlessly, and footer edge. */
+function Sheet({ spread, paper, shade }: { spread: Spread | null; paper: Paper; shade?: Ref<HTMLDivElement> }) {
+  const rows = spread ? [...spread.top, ...spread.bottom] : [];
+  const totalLines = paper.lines * 2;
   return (
-    <div className="diary-half" data-up={up || undefined} style={{ height: paper.half, clipPath: outline(paper, 0, paper.half, up) }}>
-      {(up ? [...all].reverse() : all).map((piece, i) => <div key={i} className="diary-piece" data-kind={piece.kind} style={{ height: piece.height }}>{piece.what}</div>)}
-      <div ref={shade} className="diary-shade" />
-    </div>
-  );
-}
-
-/** The leaf in the air: the earlier page's lower half on its front, the later page's upper half on its back. */
-function Leaf({ earlier, later, paper, leaf }: { earlier: Spread | null; later: Spread | null; paper: Paper; leaf: Ref<HTMLDivElement> }) {
-  const front = pieces(earlier, false, paper);
-  const back = pieces(later, true, paper);
-  let at = 0;
-  return (
-    <div ref={leaf} className="diary-leaf" style={{ top: paper.half }}>
-      {front.map((piece, i) => {
-        const from = at;
-        at += piece.height;
-        // Half a pixel of overlap, so that no light shows between two strips.
-        const height = piece.height + (i < front.length - 1 ? 0.6 : 0);
-        const side = (what: ReactNode, up: boolean) => (
-          <div className="diary-side" data-up={up || undefined} style={{ clipPath: outline(paper, from, from + height, up), backgroundSize: `100% ${paper.half}px`, backgroundPosition: `0 ${up ? -(paper.half - from - height) : -from}px` }}>
-            <div className="diary-piece" data-kind={piece.kind} style={{ height: piece.height, marginTop: up ? height - piece.height : undefined }}>{what}</div>
-            <div className="diary-shade" /><div className="diary-shade" data-slope="" />
+    <div className="diary-sheet" style={{ height: paper.half * 2 }}>
+      <div className="diary-piece" data-kind="edge" data-up="" style={{ height: paper.edge }}>
+        {spread ? <strong>{dayWords(spread.day)}</strong> : null}
+      </div>
+      <div className="diary-lines" style={{ height: totalLines * paper.line }}>
+        {Array.from({ length: totalLines }, (_, i) => (
+          <div key={i} className="diary-piece" data-kind="line" style={{ height: paper.line }}>
+            <Line row={rows[i]} />
           </div>
-        );
-        return <div key={i} className="diary-strip" style={{ height }}>{side(piece.what, false)}{side(back[i]!.what, true)}</div>;
-      })}
+        ))}
+      </div>
+      <div className="diary-piece" data-kind="edge" style={{ height: paper.edge }}>
+        {spread ? <><span>{spread.blank ? 'Tap to write' : 'Tap to add more'}</span><span className="num">{spread.page + 1} / {spread.pages}</span></> : null}
+      </div>
+      {shade && <div ref={shade} className="diary-shade" />}
     </div>
   );
 }
 
-/** Where each note is on the page, each a link over its own lines. A single line is a part of what is before it. */
+/** Where each note sits on the full page, each a tap link over its own lines. */
 function Links({ spread, paper, onOpen }: { spread: Spread; paper: Paper; onOpen: (noteId: string) => void }) {
   const found: { noteId: string; top: number; height: number; label: string }[] = [];
-  for (const up of [true, false]) {
-    const base = up ? paper.edge : paper.half + paper.fold;
-    let open: (typeof found)[number] | null = null;
-    (up ? spread.top : spread.bottom).forEach((row, i) => {
-      if (row.kind === 'gap') return;
-      if (!open || open.noteId !== row.noteId) found.push((open = { noteId: row.noteId, top: base + i * paper.line, height: 0, label: '' }));
-      open.height = base + (i + 1) * paper.line - open.top;
-      if (!open.label) open.label = row.kind === 'label' ? row.text : 'earlier on';
-    });
-  }
+  const rows = [...spread.top, ...spread.bottom];
+  let open: (typeof found)[number] | null = null;
+  rows.forEach((row, i) => {
+    if (row.kind === 'gap') return;
+    const top = paper.edge + i * paper.line;
+    if (!open || open.noteId !== row.noteId) found.push((open = { noteId: row.noteId, top, height: 0, label: '' }));
+    open.height = paper.edge + (i + 1) * paper.line - open.top;
+    if (!open.label) open.label = row.kind === 'label' ? row.text : 'earlier on';
+  });
   return (
     <>
       {found.map((one, i) => {
@@ -116,54 +79,35 @@ interface Props {
   goTo: Spread | null;
 }
 
-interface Turn { earlier: Spread | null; later: Spread | null }
-interface Hand { id: number; x: number; y: number; reach: number; base: number; sign: 1 | -1 | 0; sideways: boolean; trail: { at: number; angle: number }[] }
+/** `angle` = 0 -> leaf (`front`) sits flat on the book; `angle` = PI -> leaf has turned left revealing `back`. */
+interface Turn { front: Spread | null; back: Spread | null }
+interface Hand { id: number; x: number; reach: number; base: number; sign: 1 | -1 | 0; trail: { at: number; angle: number }[] }
 
 export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: Props) {
   const [turn, setTurn] = useState<Turn | null>(null);
   const book = useRef<HTMLDivElement>(null);
   const leaf = useRef<HTMLDivElement>(null);
-  const upper = useRef<HTMLDivElement>(null);
-  const lower = useRef<HTMLDivElement>(null);
-  const now = useRef({ angle: 0, speed: 0, to: 0, frame: 0, last: 0, turn: null as Turn | null, drop: false });
+  const leafShade = useRef<HTMLDivElement>(null);
+  const baseShade = useRef<HTMLDivElement>(null);
+  const now = useRef({ angle: 0, speed: 0, to: 0, frame: 0, last: 0, turn: null as Turn | null });
   const hand = useRef<Hand | null>(null);
   const dragged = useRef(false);
   const shown = useRef(spread);
   shown.current = spread;
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const heights = useMemo(() => [paper.fold, ...Array<number>(paper.lines).fill(paper.line), paper.edge], [paper]);
 
   const draw = useCallback(() => {
     const { angle } = now.current;
-    const strips = leaf.current?.children;
-    if (!strips) return;
-    const lies = curl(angle, heights);
-    // How dark the paper is where two strips meet: both take the same there, so no step shows between them.
-    const dim = (i: number) => (Math.sin(lies[Math.max(0, i - 1)]!.angle) + Math.sin(lies[Math.min(i, lies.length - 1)]!.angle)) / 2;
-    lies.forEach((at, i) => {
-      const strip = strips[i] as HTMLElement | undefined;
-      if (!strip) return;
-      strip.style.transform = `translate3d(0,${at.y.toFixed(2)}px,${at.z.toFixed(2)}px) rotateX(${at.angle.toFixed(4)}rad)`;
-      // Only the side that faces the reader is drawn.
-      const over = at.angle > Math.PI / 2;
-      const front = strip.children[0] as HTMLElement;
-      const back = strip.children[1] as HTMLElement;
-      front.style.visibility = over ? 'hidden' : 'visible';
-      back.style.visibility = over ? 'visible' : 'hidden';
-      const side = over ? back : front;
-      // One even shade, and over it the slope from the lighter end to the darker.
-      const depth = over ? 0.3 : 0.5;
-      const near = dim(i) * depth;
-      const far = dim(i + 1) * depth;
-      const even = Math.min(near, far);
-      const slope = side.children[2] as HTMLElement;
-      (side.children[1] as HTMLElement).style.opacity = even.toFixed(3);
-      slope.style.opacity = ((Math.max(near, far) - even) / (1 - even)).toFixed(3);
-      slope.style.transform = near > far === over ? 'scaleY(-1)' : 'none';
-    });
-    if (lower.current) lower.current.style.opacity = (Math.cos(angle / 2) ** 2).toFixed(3);
-    if (upper.current) upper.current.style.opacity = (Math.max(0, -Math.cos(angle)) * Math.sin(angle) * 1.7).toFixed(3);
-  }, [heights]);
+    const el = leaf.current;
+    if (!el) return;
+    // Horizontal left-to-right book turn hinged at the left spine: 0 -> flat, PI -> swung open to the left (-180deg).
+    // backface-visibility: hidden already culls the turning sheet cleanly at 90deg (PI/2).
+    const deg = -(angle * 180) / Math.PI;
+    el.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
+    const t = Math.sin(angle);
+    if (leafShade.current) leafShade.current.style.opacity = (t * 0.34).toFixed(3);
+    if (baseShade.current) baseShade.current.style.opacity = (Math.cos(angle / 2) ** 2 * 0.42).toFixed(3);
+  }, []);
 
   const stop = () => {
     cancelAnimationFrame(now.current.frame);
@@ -175,9 +119,10 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
     now.current.turn = null;
     now.current.speed = 0;
     setTurn(null);
-    const lies = angle > Math.PI / 2 ? t?.later : t?.earlier;
+    const lies = angle > Math.PI / 2 ? t?.back : t?.front;
     if (lies && lies.key !== shown.current.key) onTurned(lies);
   }, [onTurned]);
+
   const run = useCallback(() => {
     stop();
     now.current.last = 0;
@@ -200,21 +145,20 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
     now.current.speed = 0;
     setTurn(t);
   };
-  // The leaf is placed before it is first seen.
+
   useLayoutEffect(() => {
     if (turn) draw();
-    for (const shade of [upper.current, lower.current]) if (!turn && shade) shade.style.opacity = '0';
+    else if (baseShade.current) baseShade.current.style.opacity = '0';
   }, [turn, draw]);
   useEffect(() => stop, []);
 
-  /** Turns one page over by itself, or lays it there at once for who wants less movement. */
+  /** Turns horizontally left-to-right (or swaps immediately when prefers-reduced-motion is set). */
   const turnTo = useCallback((to: Spread | null) => {
     if (!to || hand.current) return;
-    // A page still in the air lands first, so quick presses never lose one.
     const flying = now.current.turn;
     let from = shown.current;
     if (flying) {
-      from = (now.current.to > 1 ? flying.later : flying.earlier) ?? from;
+      from = (now.current.to > 1 ? flying.back : flying.front) ?? from;
       stop();
     }
     if (to.key === from.key) return;
@@ -225,15 +169,17 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
       return onTurned(to);
     }
     if (from.key !== shown.current.key) onTurned(from);
-    lift(ahead ? { earlier: from, later: to } : { earlier: to, later: from }, ahead ? 0 : Math.PI);
+    lift(ahead ? { front: from, back: to } : { front: to, back: from }, ahead ? 0 : Math.PI);
     now.current.to = ahead ? Math.PI : 0;
     run();
   }, [onTurned, run]);
+
   const step = (ahead: boolean) => {
     const flying = now.current.turn;
-    const from = (flying && (now.current.to > 1 ? flying.later : flying.earlier)) || shown.current;
+    const from = (flying && (now.current.to > 1 ? flying.back : flying.front)) || shown.current;
     turnTo(ahead ? diary.later(from) : diary.earlier(from));
   };
+
   useEffect(() => {
     if (goTo) turnTo(goTo);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each page asked for
@@ -241,40 +187,34 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (hand.current || (event.pointerType === 'mouse' && event.button !== 0) || (event.target as Element).closest('button')) return;
-    const box = book.current!.getBoundingClientRect();
     const n = now.current;
     const flying = n.turn !== null;
-    const reach = Math.max(paper.half * 0.55, Math.abs(event.clientY - box.top - paper.half));
-    // A leaf in the air is caught where it is.
+    const reach = Math.max(120, paper.width * 0.72);
     if (flying) stop();
     dragged.current = flying;
-    hand.current = { id: event.pointerId, x: event.clientX, y: event.clientY, reach, base: flying ? movedAt(n.angle, reach) : 0, sign: flying ? 1 : 0, sideways: false, trail: [] };
+    hand.current = { id: event.pointerId, x: event.clientX, reach, base: flying ? movedAt(n.angle, reach) : 0, sign: flying ? 1 : 0, trail: [] };
     if (flying) event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const h = hand.current;
     if (!h || h.id !== event.pointerId) return;
-    const dx = h.x - event.clientX;
-    const dy = h.y - event.clientY;
+    const dx = h.x - event.clientX; // pull left (dx > 0) turns to later page; pull right (dx < 0) turns back
     if (!h.sign) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
-      h.sideways = Math.abs(dx) > Math.abs(dy);
-      const ahead = (h.sideways ? dx : dy) > 0;
+      if (Math.abs(dx) < 8) return;
+      const ahead = dx > 0;
       h.sign = ahead ? 1 : -1;
       h.x = event.clientX;
-      h.y = event.clientY;
       h.base = ahead ? 0 : 2 * h.reach;
       dragged.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       const at = shown.current;
-      if (!calm()) lift(ahead ? { earlier: at, later: diary.later(at) } : { earlier: diary.earlier(at), later: at }, ahead ? 0 : Math.PI);
+      if (!calm()) lift(ahead ? { front: at, back: diary.later(at) } : { front: diary.earlier(at), back: at }, ahead ? 0 : Math.PI);
       return;
     }
-    const moved = h.sideways ? dx : dy;
     if (calm()) return;
     const n = now.current;
-    const free = angleAt(h.base + moved, h.reach);
-    n.angle = !n.turn?.later ? held(free) : !n.turn.earlier ? Math.PI - held(Math.PI - free) : free;
+    const free = angleAt(h.base + dx, h.reach);
+    n.angle = !n.turn?.back ? held(free) : !n.turn.front ? Math.PI - held(Math.PI - free) : free;
     h.trail.push({ at: event.timeStamp, angle: n.angle });
     if (h.trail.length > 6) h.trail.shift();
     if (!n.frame) n.frame = requestAnimationFrame(() => { n.frame = 0; draw(); });
@@ -284,11 +224,10 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
     if (!h || h.id !== event.pointerId) return;
     hand.current = null;
     if (!h.sign) return;
-    // The press that ends a pull opens nothing. A later one from the keyboard does.
     window.setTimeout(() => { dragged.current = false; });
     if (calm()) {
-      const moved = h.sideways ? h.x - event.clientX : h.y - event.clientY;
-      if (Math.abs(moved) > 30) step(moved > 0);
+      const dx = h.x - event.clientX;
+      if (Math.abs(dx) > 30) step(dx > 0);
       return;
     }
     const n = now.current;
@@ -296,15 +235,15 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
     const first = h.trail.find((t) => event.timeStamp - t.at < 90);
     const last = h.trail.at(-1);
     n.speed = first && last && last.at > first.at ? Math.max(-14, Math.min(14, ((last.angle - first.angle) / (last.at - first.at)) * 1000)) : 0;
-    const over = !n.turn.later ? false : !n.turn.earlier ? true : event.type === 'pointercancel' ? n.angle > Math.PI / 2 : landsOver(n.angle, n.speed);
+    const over = !n.turn.back ? false : !n.turn.front ? true : event.type === 'pointercancel' ? n.angle > Math.PI / 2 : landsOver(n.angle, n.speed);
     n.to = over ? Math.PI : 0;
     run();
   };
   const press = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const act = ({
-      ArrowDown: () => step(true), ArrowRight: () => step(true), PageDown: () => step(true),
-      ArrowUp: () => step(false), ArrowLeft: () => step(false), PageUp: () => step(false),
+      ArrowRight: () => step(true), ArrowDown: () => step(true), PageDown: () => step(true),
+      ArrowLeft: () => step(false), ArrowUp: () => step(false), PageUp: () => step(false),
       Home: () => diary.days[0] && turnTo(diary.at(diary.days[0])), End: () => turnTo(diary.at(diary.newest, Infinity)),
     } as Record<string, () => void>)[event.key];
     if (!act) return;
@@ -315,27 +254,32 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
   const earlier = turn ? null : diary.earlier(spread);
   const later = turn ? null : diary.later(spread);
   const label = `${dayWords(spread.day)}, page ${spread.page + 1} of ${spread.pages}`;
+  const fullHeight = paper.half * 2;
   return (
     <div
       ref={book} className="diary-book" role="group" aria-label="Diary page" tabIndex={0}
       data-turning={turn ? '' : undefined} data-page={spread.key}
-      style={{ width: paper.width, height: paper.half * 2, '--line': `${paper.line}px` } as React.CSSProperties}
+      style={{ width: paper.width, height: fullHeight, '--line': `${paper.line}px` } as React.CSSProperties}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={press}
       onClickCapture={(event) => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); } dragged.current = false; }}
     >
       <p className="visually-hidden" role="status">{label}</p>
       <div className="diary-under" aria-hidden="true" />
       <div className="diary-pages" aria-hidden="true" key={calm() ? spread.key : 'pages'}>
-        <Half up paper={paper} spread={turn ? turn.earlier : spread} shade={upper} />
-        <Half up={false} paper={paper} spread={turn ? turn.later : spread} shade={lower} />
-        {turn && <Leaf {...turn} paper={paper} leaf={leaf} />}
+        {/* Base sheet underneath: revealed as the upper leaf swings left */}
+        <Sheet spread={turn ? turn.back : spread} paper={paper} shade={baseShade} />
+        {turn && (
+          <div ref={leaf} className="diary-leaf diary-leaf-book">
+            <Sheet spread={turn.front} paper={paper} shade={leafShade} />
+          </div>
+        )}
       </div>
       <p className="visually-hidden">{spread.blank ? 'Nothing is written on this page yet.' : wordsOf(spread)}</p>
       {!turn && (spread.blank
-        ? <button type="button" className="diary-open diary-write" onClick={onWrite} aria-label="Write on today’s page" style={{ top: paper.edge, height: paper.half * 2 - paper.edge * 2 }}><span>Nothing here yet today</span></button>
+        ? <button type="button" className="diary-open diary-write" onClick={onWrite} aria-label="Write on today’s page" style={{ top: paper.edge, height: fullHeight - paper.edge * 2 }}><span>Nothing here yet today</span></button>
         : <Links spread={spread} paper={paper} onOpen={onOpen} />)}
-      <button type="button" className="diary-step" data-up="" aria-label="Earlier page" disabled={!turn && !earlier} onClick={() => step(false)}><CaretUpIcon size={20} /></button>
-      <button type="button" className="diary-step" aria-label="Later page" disabled={!turn && !later} onClick={() => step(true)}><CaretDownIcon size={20} /></button>
+      <button type="button" className="diary-step" data-prev="" aria-label="Earlier page" disabled={!turn && !earlier} onClick={() => step(false)}><CaretLeftIcon size={20} /></button>
+      <button type="button" className="diary-step" data-next="" aria-label="Later page" disabled={!turn && !later} onClick={() => step(true)}><CaretRightIcon size={20} /></button>
     </div>
   );
 }

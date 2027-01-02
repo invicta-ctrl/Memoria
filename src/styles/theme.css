@@ -376,9 +376,9 @@
   --diary-paper: oklch(0.835 0.003 60);
   --diary-paper-low: oklch(0.755 0.003 60);
   --diary-under: oklch(0.42 0 0);
-  --diary-ink: oklch(0.24 0.003 60);
-  --diary-ink-2: oklch(0.36 0.004 60);
-  --diary-mark: oklch(0.35 0.1 42);
+  --diary-ink: oklch(0.20 0.003 60);
+  --diary-ink-2: oklch(0.28 0.004 60);
+  --diary-mark: oklch(0.30 0.115 42);
   --diary-dark: oklch(0.12 0.004 60);
   --diary-rule: oklch(0.2 0 0 / 0.11);
   --diary-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 22px 40px -14px oklch(0 0 0 / 0.75);

@@ -14,13 +14,13 @@ async function openDiary(page: Page) {
   await openApp(page, '/#/notes/diary');
   await expect(book(page)).toBeVisible();
 }
-/** Pulls the page by a share of its height, and holds it there. */
+/** Pulls the page horizontally across the book (left-to-right or right-to-left), and holds it there. */
 async function pull(page: Page, from: number, to: number) {
   const box = (await book(page).boundingBox())!;
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, box.y + box.height * from);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * from, y);
   await page.mouse.down();
-  await page.mouse.move(x, box.y + box.height * to, { steps: 12 });
+  await page.mouse.move(box.x + box.width * to, y, { steps: 12 });
 }
 
 for (const theme of ['dark', 'light'] as const) {
@@ -36,6 +36,7 @@ for (const theme of ['dark', 'light'] as const) {
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: size.height });
     await expect(book(page)).toBeVisible();
+    await expect.poll(async () => (await book(page).boundingBox())?.width ?? 999).toBeLessThanOrEqual(300);
     await checkNoOverflow(page);
   });
 }
@@ -46,6 +47,9 @@ test('a page turns under the finger, can be let go midway, and goes both ways', 
   // Down brings the day before.
   await pull(page, 0.2, 0.85);
   await expect(page.locator('.diary-leaf')).toBeAttached();
+  // Verify left-to-right horizontal book-style rotateY leaf turn.
+  const transform = await page.locator('.diary-leaf').evaluate((el) => (el as HTMLElement).style.transform);
+  expect(transform).toContain('rotateY(');
   await page.mouse.up();
   await settled(page);
   const before = await at(page);
