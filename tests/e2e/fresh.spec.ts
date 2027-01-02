@@ -75,7 +75,7 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   const write = page.getByRole('dialog', { name: 'New note' });
   await write.getByRole('textbox').fill('A first thought #start');
   await write.getByRole('button', { name: /^Save/ }).click();
-  await expect(page.getByRole('link', { name: /A first thought/ })).toBeVisible();
+  await expect(page.locator('.diary-book')).toContainText('A first thought');
 
   await page.goto('/#/focus');
   await page.getByRole('button', { name: 'New project' }).click();

@@ -5,7 +5,7 @@ import { addDays, fromDayKey, isDayKey, weekStart } from '../../core/dates';
 import type { AppData, DayKey } from '../../core/types';
 import { Book, type Paper } from './Book';
 import { Diary, type Measure, type Spread } from './diary';
-import { keepPlace, lastPlace, setFromDiary } from './place';
+import { keepPlace, lastPlace, setFromDiary, type Place } from './place';
 
 const MONTH = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const NAME = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -76,17 +76,24 @@ export function DiaryScreen({ data, today, asked, show, onWrite, searching, chil
   const room = useRef<HTMLDivElement>(null);
   const set = usePaper(room);
   const diary = useMemo(() => set && new Diary(data.notes, today, { width: set.paper.width - SIDE * 2, lines: set.paper.lines, measure: set.measure }), [data.notes, today, set]);
-  // The page it lay open at, else the day asked for, else the last one written on.
-  const [place, setPlace] = useState(() => (asked && isDayKey(asked) ? { day: asked, page: asked === lastPlace()?.day ? lastPlace()!.page : 0 } : lastPlace()));
+  // The page it lay open at under this address, else the day asked for, else the last one written on.
+  const wanted = asked && isDayKey(asked) ? asked : undefined;
+  const [place, setPlace] = useState<Place | null>(() => {
+    const last = lastPlace();
+    return !wanted || last?.asked === wanted ? last : { day: wanted, page: 0 };
+  });
   const [goTo, setGoTo] = useState<Spread | null>(null);
   const [week, setWeek] = useState<DayKey | null>(null);
   useEffect(() => setFromDiary(true), []);
+  const was = useRef(wanted);
   useEffect(() => {
-    if (asked && isDayKey(asked)) { setPlace((was) => (was?.day === asked ? was : { day: asked, page: 0 })); setWeek(null); }
-  }, [asked]);
+    if (wanted === was.current) return;
+    was.current = wanted;
+    if (wanted) { setPlace({ day: wanted, page: 0 }); setWeek(null); }
+  }, [wanted]);
 
   const spread = diary && (place && diary.has(place.day) ? diary.at(place.day, place.page) : place && place.day === today ? diary.at(today) : diary.at(diary.newest));
-  useEffect(() => { if (spread) keepPlace({ day: spread.day, page: spread.page }); }, [spread?.key]);
+  useEffect(() => { if (spread) keepPlace({ day: spread.day, page: spread.page, ...(wanted && { asked: wanted }) }); }, [spread?.key, wanted]);
 
   const shownNote = useRef<string>(undefined);
   useEffect(() => {

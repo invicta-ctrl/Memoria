@@ -284,6 +284,8 @@ export function Book({ diary, spread, paper, onTurned, onOpen, onWrite, goTo }: 
     if (!h || h.id !== event.pointerId) return;
     hand.current = null;
     if (!h.sign) return;
+    // The press that ends a pull opens nothing. A later one from the keyboard does.
+    window.setTimeout(() => { dragged.current = false; });
     if (calm()) {
       const moved = h.sideways ? h.x - event.clientX : h.y - event.clientY;
       if (Math.abs(moved) > 30) step(moved > 0);

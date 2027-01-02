@@ -121,8 +121,9 @@ export default function NotesRegion({ path }: RegionProps) {
   // Worked out when the data changes, not at each letter typed.
   const known = useMemo(() => data && { tags: allTags(data.notes), loose: unlinkedNotes(data), found: browse(data) }, [data]);
   // A tag that no longer exists, as after a restore, stops filtering.
-  const activeTag = known?.tags.includes(tag) ? tag : '';
-  const loose = onlyLoose && known?.loose.size ? known.loose : null;
+  const activeTag = !diary && known?.tags.includes(tag) ? tag : '';
+  // The diary's own search looks through everything, whatever the list was narrowed to.
+  const loose = !diary && onlyLoose && known?.loose.size ? known.loose : null;
   const shown = useMemo(() => searchNotes(data?.notes ?? [], query).filter(({ note: n }) => (!activeTag || n.tags.includes(activeTag)) && (!loose || loose.has(n.id))), [data, query, activeTag, loose]);
   /** Every note and card that is asked for: as found while searching, else the newest first. */
   const rows = useMemo(() => {

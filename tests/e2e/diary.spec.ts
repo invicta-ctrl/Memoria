@@ -128,6 +128,22 @@ test('an entry opens its note, Back finds the same page, and reading changes not
   expect(JSON.stringify(await readSaved(page, 'notes'))).toBe(saved);
 });
 
+test('a day has an address of its own, and Back from a note still finds the page that was turned to', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDiary(page);
+  await page.getByRole('button', { name: 'Earlier page' }).click();
+  const day = (await at(page))!.split('/')[0]!;
+  await openApp(page, `/#/notes/diary/${day}`);
+  await expect(book(page)).toHaveAttribute('data-page', `${day}/0`);
+  await page.getByRole('button', { name: 'Earlier page' }).click();
+  const here = (await at(page))!;
+  expect(here).not.toBe(`${day}/0`);
+  await book(page).getByRole('link').first().click();
+  await expect(page.locator('.notes-words').first()).toBeVisible();
+  await page.goBack();
+  await expect(book(page)).toHaveAttribute('data-page', here);
+});
+
 test('search from the diary looks through every note, and every way to browse is one press away', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openDiary(page);

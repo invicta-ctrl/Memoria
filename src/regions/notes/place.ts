@@ -6,7 +6,8 @@ export const DIARY = 'diary';
 /** #/notes/all: every note, wherever it is kept. */
 export const ALL = 'all';
 
-export interface Place { day: DayKey; page: number }
+/** `asked` is the day in the address it was opened with. */
+export interface Place { day: DayKey; page: number; asked?: string }
 let place: Place | null = null;
 /** True while the last list looked at is the diary, so a note leads back to it. */
 let reading = false;

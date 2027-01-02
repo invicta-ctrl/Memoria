@@ -12,7 +12,7 @@ This section is newer than everything below it, and wins over it. Earl asked for
 |---|---|---|---|
 | 1 | Memoria as a launcher of apps | `feat/app-launcher` | Built: pull request 76. On `main` once that is merged |
 | 2 | Any run or lift can be logged | `feat/workout-library` | Being built. Merges after the launcher |
-| 3 | Notes as a diary | `feat/notes-diary` | Being built on the launcher's branch. Waits for Earl's yes to pictures before it goes live |
+| 3 | Notes as a diary | `feat/notes-diary` | Built on the launcher's branch: pull request 77. Waits for Earl's yes to pictures before it goes live |
 
 **1. Launcher.** Memoria opens on a screen of app icons. Each region is an app of its own, with its own navigation and a way back to the icons. It stays one install, one sign-in and one database. Each region names its own screens in `src/core/regions.manifest.ts`, and the other two branches change only their own list there, not the shell or the router.
 

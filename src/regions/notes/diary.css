@@ -53,7 +53,7 @@
 /* The pages below, showing at both ends. */
 .diary-under::before, .diary-under::after { content: ''; position: absolute; inset: -5px 7px; border-radius: 18px; background: var(--diary-under); box-shadow: var(--diary-shadow); }
 .diary-under::before { inset: -10px 14px; opacity: 0.6; }
-.diary-pages { position: absolute; inset: 0; perspective: 900px; perspective-origin: 50% 72%; animation: diary-lay 220ms ease-out; }
+.diary-pages { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 84%; animation: diary-lay 220ms ease-out; }
 @keyframes diary-lay { from { opacity: 0.35; } }
 
 .diary-half { position: relative; background: linear-gradient(var(--diary-paper), var(--diary-paper-low)); background-size: 100% 100%; }
