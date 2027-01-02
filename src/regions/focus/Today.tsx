@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, SegmentedTabs, Sheet } from '../../components';
+import { Button, Sheet } from '../../components';
 import { PlusIcon } from '../../components/icons';
 import type { Command } from '../../core/commands';
 import { dayShare, dueOn, overdue } from '../../core/focus';
@@ -11,7 +11,6 @@ import { Week } from '../rhythm/parts/Week';
 import { Calendar } from './Calendar';
 import { focusFirstField, useRoutedSheet } from './FocusSheet';
 import { FromNotes } from './FromNotes';
-import { StatisticsIcon } from './icons';
 import { dueSentence, nextDay, todayList, weekOf } from './logic';
 import { KawingCard, ProjectView, Projects, Rows } from './Projects';
 import { projectRow, taskRow, useRows, tasksIn } from './rows';
@@ -102,7 +101,6 @@ export function Today({ data, today, path }: Props) {
   return (
     <div className="screen rhythm focus" data-area="focus">
       <div className="page-bar rhythm-bar">
-        <a className="round" href={href('focus', 'statistics')} aria-label="Statistics"><StatisticsIcon size={21} /></a>
         <div className="page-bar-end">
           <button type="button" className="round" aria-label="New task" aria-haspopup="dialog" onClick={() => add('new')}><PlusIcon size={21} /></button>
         </div>
@@ -123,19 +121,9 @@ export function Today({ data, today, path }: Props) {
           <>
             <Week label="This week" days={week} today={today} selected={selected} onSelect={pickDay} />
             {notice}
-            <div className="focus-tabs">
-              <SegmentedTabs
-                label="Focus view"
-                value={tab}
-                // Replaces the entry, so arrowing between tabs does not pile up history.
-                onChange={(next) => navigate(tabHref(next), { replace: true })}
-                tabs={[
-                  { value: 'today', label: 'Today', content: tab === 'today' && todayPanel() },
-                  { value: 'projects', label: 'Projects', content: <div className="focus-tab">{project ? <ProjectView key={project.id} {...shared} project={project} /> : <Projects {...shared} />}</div> },
-                  { value: 'calendar', label: 'Calendar', content: <Calendar data={data} today={today} selected={picked ?? today} onSelect={(d) => setPicked(d === today ? null : d)} onOpen={openTask} run={run} /> },
-                ]}
-              />
-            </div>
+            {tab === 'today' ? todayPanel()
+              : tab === 'projects' ? <div className="focus-tab">{project ? <ProjectView key={project.id} {...shared} project={project} /> : <Projects {...shared} />}</div>
+              : <Calendar data={data} today={today} selected={picked ?? today} onSelect={(d) => setPicked(d === today ? null : d)} onOpen={openTask} run={run} />}
           </>
         )}
       </div>

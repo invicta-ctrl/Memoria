@@ -10,7 +10,7 @@ import type { RegionProps } from '../../core/regions.manifest';
 import { href, navigate } from '../../core/router';
 import { unlinkedNotes } from '../../core/topics';
 import { holdKeyboard } from '../../core/viewport';
-import { BrowseNav, Dates, People, Topics } from './browse';
+import { Dates, People, Topics } from './browse';
 import { useCards } from '../../core/card-store';
 import { searchCards } from '../../core/card-view';
 import { fold } from '../../core/recall';
@@ -161,7 +161,6 @@ export default function NotesRegion({ path }: RegionProps) {
         )
       ) : (
         <>
-          <BrowseNav view={view} counts={{ all: total, topics: known.found.topics.length, people: known.found.people.length, dates: new Set(data.notes.map((n) => n.date)).size }} />
           {view === 'topics' ? <Topics {...known.found} /> : view === 'people' ? <People people={known.found.people} saved={data.people} /> : view === 'dates' ? <Dates notes={data.notes} /> : (
             <>
               <div className="notes-filters">

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { SegmentedTabs } from '../../components';
 import { useAppData } from '../../core/data-context';
 import { MEAL_SLOTS, type AppData, type DayKey, type MealSlot } from '../../core/types';
 import type { Command } from '../../core/commands';
@@ -117,17 +116,12 @@ export default function BodyRegion({ path }: RegionProps) {
       {data && !alone && (
         <>
           {tab === 'fuel' && <FuelHero data={data} today={today} />}
-          <div className="body-tabs"><SegmentedTabs
-            label="Body views"
-            value={tab}
-            onChange={(next) => navigate(next === 'today' ? href('body') : href('body', next), { replace: true })}
-            tabs={[
-              { value: 'today', label: 'Today', content: <Today data={data} today={today} /> },
-              { value: 'train', label: 'Train', content: logging ? <Logger key={`${logging.id}:${today}`} data={data} session={logging} today={today} /> : <Train data={data} today={today} /> },
-              { value: 'fuel', label: 'Eat', content: <Eat data={data} today={today} /> },
-              { value: '3d', label: 'Progress', content: <ModelPanel data={data} today={today} /> },
-            ]}
-          /></div>
+          <div className="body-tab">
+            {tab === 'today' ? <Today data={data} today={today} />
+              : tab === 'train' ? (logging ? <Logger key={`${logging.id}:${today}`} data={data} session={logging} today={today} /> : <Train data={data} today={today} />)
+              : tab === 'fuel' ? <Eat data={data} today={today} />
+              : <ModelPanel data={data} today={today} />}
+          </div>
           {sheet && <SessionSheet key={sheet.key} data={data} today={today} session={logged} open={asked !== undefined} onClose={leave} onSaved={(message) => { setSaved(message); leave(); }} />}
           {mealSheet && (!mealSheet.id || eaten || askedMeal === undefined) && <MealSheet key={`meal-${mealSheet.key}`} data={data} today={today} meal={eaten} slot={mealSheet.slot} open={askedMeal !== undefined} onClose={leaveMeal} onSaved={(message, takeBack) => { setSaved(message, takeBack); leaveMeal(); }} />}
         </>
