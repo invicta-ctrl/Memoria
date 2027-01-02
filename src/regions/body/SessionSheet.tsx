@@ -2,13 +2,17 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Input, Sheet, TextField } from '../../components';
 import { WarningIcon } from '../../components/icons';
-import { isDayKey } from '../../core/dates';
+import { dayKey, isDayKey } from '../../core/dates';
 import { splitFor } from '../../core/rules';
 import type { AppData, DayKey, RunLog, WorkoutSession } from '../../core/types';
-import { formatPace, formatTime, parseTime, sameRun, shortDate, typed } from './logic';
-import { Effort, Outcome, useSend } from './send';
+import { clock, formatPace, formatTime, parseTime, sameRun, shortDate, typed } from './logic';
+import { RUN_KINDS } from './plans';
+import { Choices, Effort, Outcome, useSend } from './send';
+import { kmOf, ranFor, type Track } from './track';
 
 interface Draft {
+  /** What kind of run it was, when it was said. */
+  kind?: string;
   date: string;
   start: string;
   distance: string;
@@ -19,20 +23,24 @@ interface Draft {
   sets: { exerciseId: string; reps: string; seconds?: string; loadKg: string; rpe?: number }[];
 }
 
-const draftOf = (today: DayKey, s?: WorkoutSession): Draft => ({
-  date: s?.date ?? today,
-  start: s?.run?.start ?? '',
-  distance: s?.run ? String(s.run.distanceKm) : '',
-  time: s?.run ? formatTime(s.run.durationSec) : '',
+const isKind = (title: string) => (RUN_KINDS as readonly string[]).includes(title);
+
+/** As it was logged, as the run timer has it, or empty. */
+const draftOf = (today: DayKey, s?: WorkoutSession, t?: Track): Draft => ({
+  ...(s?.run && isKind(s.title) ? { kind: s.title } : t && isKind(t.title) ? { kind: t.title } : {}),
+  date: s?.date ?? (t ? dayKey(new Date(t.startedAt)) : today),
+  start: s?.run?.start ?? (t ? clock(new Date(t.startedAt)) : ''),
+  distance: s?.run ? String(s.run.distanceKm) : t && kmOf(t) > 0 ? String(kmOf(t)) : '',
+  time: s?.run ? formatTime(s.run.durationSec) : t ? formatTime(ranFor(t, t.endedAt ?? 0)) : '',
   minutes: s ? String(s.durationMin) : '',
   effort: s?.effort,
   note: s?.note ?? '',
   sets: (s?.sets ?? []).map(({ seconds, ...set }) => ({ ...set, reps: String(set.reps), loadKg: String(set.loadKg), ...(seconds === undefined ? {} : { seconds: String(seconds) }) })),
 });
 
-export function SessionSheet({ data, today, session, open, onClose, onSaved }: { data: AppData; today: DayKey; session?: WorkoutSession; open: boolean; onClose: () => void; onSaved: (message: string) => void }) {
+export function SessionSheet({ data, today, session, track, open, onClose, onSaved }: { data: AppData; today: DayKey; session?: WorkoutSession; /** The run that was just timed. */ track?: Track; open: boolean; onClose: () => void; onSaved: (message: string) => void }) {
   const { send, status, error, setError } = useSend();
-  const [draft, setDraft] = useState(() => draftOf(today, session));
+  const [draft, setDraft] = useState(() => draftOf(today, session, track));
   const [twin, setTwin] = useState<WorkoutSession | null>(null);
   const [sure, setSure] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,16 +70,17 @@ export function SessionSheet({ data, today, session, open, onClose, onSaved }: {
     const more = { sets, durationMin, date: draft.date, ...(run ? { run } : {}), ...(draft.effort ? { effort: draft.effort } : {}), ...(draft.note.trim() ? { note: draft.note } : {}) };
     const target = session ?? replace;
     // A typed run on a day that has one planned is that one.
-    const planned = target ? undefined : splitFor(data, draft.date).find((s) => s.type === 'run' && !data.body.sessions.some((done) => done.date === draft.date && done.splitId === s.id));
+    const planned = target ? undefined : track?.splitId ? data.body.split.find((s) => s.id === track.splitId) : splitFor(data, draft.date).find((s) => s.type === 'run' && !data.body.sessions.some((done) => done.date === draft.date && done.splitId === s.id));
+    const title = (isRun && draft.kind) || target?.title || planned?.title || 'Run';
     setSaving(true);
-    const ok = await send(target ? { type: 'workout.edit', sessionId: target.id, title: target.title, ...more } : { type: 'workout.complete', sessionType: 'run', title: planned?.title ?? 'Run', ...(planned ? { splitId: planned.id } : {}), ...more });
+    const ok = await send(target ? { type: 'workout.edit', sessionId: target.id, title, ...more } : { type: 'workout.complete', sessionType: 'run', ...(track ? { key: String(track.startedAt) } : {}), title, ...(planned ? { splitId: planned.id } : {}), ...more });
     setSaving(false);
-    if (ok) onSaved(target ? `${target.title} updated.` : `${planned?.title ?? 'Run'} saved.`);
+    if (ok) onSaved(target ? `${title} updated.` : `${title} saved.`);
   };
 
   const names = new Map(data.body.exercises.map((e) => [e.id, e.name]));
   return (
-    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={session?.title ?? 'Add a run'} description={session ? `Logged for ${shortDate(session.date)}` : 'Type it in. This works offline.'}>
+    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={session?.title ?? (track ? 'Save your run' : 'Add a run')} description={session ? `Logged for ${shortDate(session.date)}` : track ? (track.lost ? 'The way was lost for a while, so check the distance.' : 'Check the numbers, then save.') : 'Type it in. This works offline.'}>
       <form className="body-column" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }}>
         <div className="body-pair">
           <TextField label="Date" type="date" max={today} value={draft.date} onChange={(e) => edit({ date: e.target.value })} />
@@ -81,6 +90,7 @@ export function SessionSheet({ data, today, session, open, onClose, onSaved }: {
         </div>
         {isRun && (
           <>
+            <Choices label="Kind of run" options={RUN_KINDS.map((kind) => ({ value: kind, label: kind }))} picked={draft.kind ? [draft.kind as (typeof RUN_KINDS)[number]] : []} onPick={([kind]) => edit({ kind })} />
             <div className="body-pair">
               <TextField label="Distance (km)" inputMode="decimal" value={draft.distance} onChange={(e) => edit({ distance: e.target.value })} />
               <TextField label="Time (min:sec)" placeholder="31:40" value={draft.time} onChange={(e) => edit({ time: e.target.value })} />

@@ -1,5 +1,5 @@
 // The logger for one split session that is not a lift: a run with Pampanga Heat Adjust, or a BJJ class.
-import { CaretLeftIcon } from '../../components/icons';
+import { CaretLeftIcon, PlayIcon } from '../../components/icons';
 import { useState, type FormEvent } from 'react';
 import { Button, buttonVariants, Switch, TextField } from '../../components';
 import { useAppData } from '../../core/data-context';
@@ -65,6 +65,7 @@ export function Logger({ data, session, today }: { data: AppData; session: Split
 
       {session.type === 'run' && (
         <>
+          <a className={buttonVariants({ variant: 'primary', block: true, className: 'body-main' })} href={href('body', 'go', session.id)}><PlayIcon size={18} filled />Run with the timer</a>
           <section className="body-panel" aria-label="Pampanga Heat Adjust">
             <Switch label="Pampanga Heat Adjust" description="1% slower for each degree of heat index above 27 C, to at most 15%." checked={data.settings.heatAdjust} onCheckedChange={(heatAdjust) => void settings({ heatAdjust })} />
             {data.settings.heatAdjust && (
@@ -93,7 +94,7 @@ export function Logger({ data, session, today }: { data: AppData; session: Split
       )}
 
       <div className="body-panel"><Effort value={effort} onChange={setEffort} /></div>
-      <Button type="submit" variant="primary" block disabled={saving}>Save workout</Button>
+      <Button type="submit" variant={session.type === 'run' ? 'secondary' : 'primary'} block disabled={saving}>Save workout</Button>
       <p className="body-note" role="status">{status}</p>
       <p className="body-error" role="alert">{error}</p>
     </form>
