@@ -53,7 +53,7 @@ function Profile({ data }: { data: AppData }) {
           <Stats label="Your numbers" stats={[
             [href('rhythm'), bestStreak(data, today), 'Day streak'],
             [href('body'), data.body.sessions.length, 'All workouts'],
-            [href('notes'), data.notes.length, data.notes.length === 1 ? 'Note' : 'Notes'],
+            [href('notes', 'all'), data.notes.length, data.notes.length === 1 ? 'Note' : 'Notes'],
           ]} />
         )}
         <Life me={me} onEdit={edit} />

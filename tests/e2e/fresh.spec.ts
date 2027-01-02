@@ -9,7 +9,7 @@ const SCREENS: [name: string, path: string, line: string, button: string][] = [
   ['home', '/', 'Pick your one thing for today', 'Pick your one thing for today'],
   ['pulse', '/#/pulse', 'Your sleep, your one thing and what is due show here.', 'Log sleep'],
   ['mind', '/#/mind', 'Your notes become a map here.', 'Write a note'],
-  ['notes', '/#/notes', 'The thoughts you write or say show here.', 'New note'],
+  ['notes', '/#/notes/all', 'The thoughts you write or say show here.', 'New note'],
   ['notes-topics', '/#/notes/topics', 'The thoughts you write or say show here.', 'New note'],
   ['notes-people', '/#/notes/people', 'The thoughts you write or say show here.', 'New note'],
   ['notes-dates', '/#/notes/dates', 'The thoughts you write or say show here.', 'New note'],
@@ -75,7 +75,7 @@ test('each empty screen’s button starts it', async ({ page }, info) => {
   const write = page.getByRole('dialog', { name: 'New note' });
   await write.getByRole('textbox').fill('A first thought #start');
   await write.getByRole('button', { name: /^Save/ }).click();
-  await expect(page.getByRole('link', { name: /A first thought/ })).toBeVisible();
+  await expect(page.locator('.diary-book')).toContainText('A first thought');
 
   await page.goto('/#/focus');
   await page.getByRole('button', { name: 'New project' }).click();

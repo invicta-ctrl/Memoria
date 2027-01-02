@@ -10,12 +10,13 @@ import { href } from '../../core/router';
 import type { Note, Person } from '../../core/types';
 import { useWords } from '../../core/words';
 import { formatWhen, FOUND_IN } from './logic';
+import { ALL, DIARY, fromDiary } from './place';
 
 export function BackToNotes() {
   return (
-    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={href('notes')}>
+    <a className={buttonVariants({ variant: 'plain', className: 'notes-back' })} href={fromDiary() ? href('notes', DIARY) : href('notes', ALL)}>
       <BackIcon size={18} />
-      All notes
+      {fromDiary() ? 'Diary' : 'All notes'}
     </a>
   );
 }

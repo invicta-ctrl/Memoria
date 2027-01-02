@@ -72,7 +72,7 @@ Numbers are not reused. Task 1, finding notes again, task 2, the shell and Home 
 | 17 | The glass look on every screen ([direction](looks/glass/direction.md)) | Built (`feat/glass-look`) | Every area is on the photograph and the glass, Body matches its drawing, light and dark, in the checks' three sizes | Trying it on the live address |
 | 18 | Memoria as a launcher of apps | Built (`feat/app-launcher`, pull request 76) | Memoria opens on app icons, each region is an app with its own navigation and a way back, old addresses still open, and it is still one install, one sign-in and one database | Trying it on a real iPhone |
 | 19 | Log any run or lift | In progress, `feat/workout-library`. Merges after task 18 | Any exercise of an open library, or one of your own, can be logged for lifting, and any run; the screen is simpler and follows Earl's picture; the library's licence is met | Nothing |
-| 20 | Notes as a diary | In progress, `feat/notes-diary`, on top of task 18 | The cover and the pages follow Earl's picture in light and dark; a page follows the finger both ways, between past and current entries, with buttons, keys and a calm version; everything Notes did is still within reach; no note changes by being opened | A look at pictures before it goes live |
+| 20 | Notes as a diary | Built (`feat/notes-diary`, pull request 77), on top of task 18 | The cover and the pages follow Earl's picture in light and dark; a page follows the finger both ways, between past and current entries, with buttons, keys and a calm version; everything Notes did is still within reach; no note changes by being opened | A look at pictures before it goes live |
 
 ## Later
 

@@ -20,7 +20,7 @@ test.describe('an old save', () => {
     data.core = { ...data.core, devices: [], vault: [], telemetry: [] };
     const old = JSON.stringify({ version: 3, data });
     await page.addInitScript((raw) => { if (!localStorage.getItem('memoria:data')) localStorage.setItem('memoria:data', raw); }, old);
-    await openApp(page, '/#/notes');
+    await openApp(page, '/#/notes/all');
     await expect(page.getByRole('link', { name: /Written before the move/ })).toBeVisible();
     await openAdd(page, 'Written after the move');
     await page.reload();
@@ -39,7 +39,7 @@ test('ten thousand notes and a thousand long conversations stay quick and surviv
   const long = 'a long answer from an assistant that goes on for a while '.repeat(350);
   for (let start = 0; start < 11_000; start += 1000) await writeSaved(page, Array.from({ length: 1000 }, (_, i) => note(start + i, start < 10_000 ? 'me' : 'ai', start < 10_000 ? `Entry ${start + i} ${words}` : long)));
   await page.reload();
-  await page.goto('/#/notes');
+  await page.goto('/#/notes/all');
   await expect(page.getByRole('heading', { name: /^11,0\d\d notes$/ })).toBeVisible({ timeout: 30_000 });
 
   await openAdd(page, 'One more on top');
@@ -51,9 +51,9 @@ test('ten thousand notes and a thousand long conversations stay quick and surviv
 });
 
 test('two open tabs show the same notes', async ({ page, context }) => {
-  await openApp(page, '/#/notes');
+  await openApp(page, '/#/notes/all');
   const other = await context.newPage();
-  await openApp(other, '/#/notes');
+  await openApp(other, '/#/notes/all');
   await openAdd(other, 'From the other tab');
   await expect(page.getByRole('link', { name: /From the other tab/ })).toBeVisible();
   await page.bringToFront();

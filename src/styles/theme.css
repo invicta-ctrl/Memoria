@@ -143,6 +143,24 @@
   --astral-unsorted: #aab4cc;
   --astral-people: #ffe6bd;
 
+  /* The diary (Notes): a plain quiet ground, a cloth-bound book, and light lined paper in both themes. */
+  --diary-ground: linear-gradient(oklch(0.945 0.003 85), oklch(0.9 0.004 85));
+  --diary-panel: oklch(0.985 0.002 85);
+  --diary-cloth: linear-gradient(100deg, oklch(0.3 0.006 60), oklch(0.37 0.007 60) 30%, oklch(0.34 0.006 60));
+  --diary-on-cloth: oklch(0.9 0.008 80);
+  --diary-hinge: linear-gradient(90deg, oklch(0 0 0 / 0.35), oklch(1 0 0 / 0.1) 35%, oklch(0 0 0 / 0.3) 80%, transparent);
+  --diary-button: linear-gradient(oklch(0.42 0.006 60), oklch(0.31 0.006 60));
+  --diary-on-button: oklch(0.97 0.003 80);
+  --diary-paper: oklch(0.975 0.004 85);
+  --diary-paper-low: oklch(0.915 0.005 85);
+  --diary-under: oklch(0.85 0.005 85);
+  --diary-ink: oklch(0.27 0.006 60);
+  --diary-ink-2: oklch(0.44 0.008 60);
+  --diary-mark: oklch(0.43 0.115 45);
+  --diary-rule: oklch(0.3 0.01 60 / 0.1);
+  --diary-dark: oklch(0.36 0.014 60);
+  --diary-shadow: 0 1px 2px oklch(0.2 0.01 60 / 0.2), 0 18px 34px -14px oklch(0.2 0.01 60 / 0.4);
+
   /* Muscle ramp, none to most: grey, amber, deep orange red */
   --heat-0: oklch(0.86 0.003 265);
   --heat-1: oklch(0.83 0.09 80);
@@ -348,6 +366,22 @@
   --area-4: oklch(0.75 0.1 280);
   --area-5: oklch(0.82 0.11 128);
   --ai-words: oklch(0.82 0.15 118);
+
+  --diary-ground: linear-gradient(oklch(0.215 0 0), oklch(0.17 0 0) 55%, oklch(0.2 0 0));
+  --diary-panel: oklch(0.285 0 0);
+  --diary-cloth: linear-gradient(100deg, oklch(0.34 0 0), oklch(0.37 0 0) 30%, oklch(0.335 0 0));
+  --diary-on-cloth: oklch(0.8 0 0);
+  --diary-button: linear-gradient(oklch(0.52 0 0), oklch(0.37 0 0));
+  --diary-on-button: oklch(0.98 0 0);
+  --diary-paper: oklch(0.835 0.003 60);
+  --diary-paper-low: oklch(0.755 0.003 60);
+  --diary-under: oklch(0.42 0 0);
+  --diary-ink: oklch(0.20 0.003 60);
+  --diary-ink-2: oklch(0.28 0.004 60);
+  --diary-mark: oklch(0.30 0.115 42);
+  --diary-dark: oklch(0.12 0.004 60);
+  --diary-rule: oklch(0.2 0 0 / 0.11);
+  --diary-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 22px 40px -14px oklch(0 0 0 / 0.75);
 
   --heat-0: oklch(0.38 0.005 60);
   --heat-1: oklch(0.55 0.08 75);

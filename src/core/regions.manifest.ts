@@ -1,6 +1,6 @@
 // The single registry of regions. Each is an app of its own: the launcher has an icon for it, and it has its own screens.
 import type { Totals } from './totals';
-import { BarbellIcon, BrainIcon, CalendarDotIcon, CalendarIcon, ChartIcon, CrosshairIcon, FolderIcon, HashIcon, HeartbeatIcon, MealIcon, NetworkIcon, NotePencilIcon, RepeatIcon, UsersIcon, type IconType } from '../components/icons';
+import { BookIcon, BarbellIcon, BrainIcon, CalendarDotIcon, CalendarIcon, ChartIcon, CrosshairIcon, FolderIcon, HashIcon, HeartbeatIcon, MealIcon, NetworkIcon, NotePencilIcon, RepeatIcon, UsersIcon, type IconType } from '../components/icons';
 import type { ComponentType } from 'react';
 import { addDays, dayKey } from './dates';
 import { plannedOn } from './habits';
@@ -36,7 +36,8 @@ export interface RegionDefinition {
 }
 
 const NOTES: AppScreen[] = [
-  { name: 'All', icon: NotePencilIcon, path: '' },
+  { name: 'Diary', icon: BookIcon, path: '', also: ['diary'] },
+  { name: 'All', icon: NotePencilIcon, path: 'all', also: ['card'] },
   { name: 'Topics', icon: HashIcon, path: 'topics', also: ['topic'] },
   { name: 'People', icon: UsersIcon, path: 'people' },
   { name: 'Dates', icon: CalendarIcon, path: 'dates' },

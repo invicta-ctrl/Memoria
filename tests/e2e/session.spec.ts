@@ -9,7 +9,7 @@ test('an ended sign-in shows one link and blocks nothing', async ({ page, errors
   await checkNoOverflow(page);
   await checkTapTargets(page);
   await checkAccessibility(page);
-  await page.goto('/#/notes');
+  await page.goto('/#/notes/all');
   await expect(heading(page, 'Notes')).toBeVisible();
   // The browser logs the refused request itself; that one is expected.
   errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('401')));

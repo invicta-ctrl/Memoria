@@ -17,16 +17,16 @@ export function recordHref(node: MindNode, mind: MindState): string | null {
     case 'tag':
       return null;
     case 'note':
-      return node.refId ? href('notes', node.refId) : href('notes');
+      return node.refId ? href('notes', node.refId) : href('notes', 'all');
     case 'thought': {
       const edge = mind.edges.find((e) => e.source === node.id && e.kind === 'adds');
       const note = mind.nodes.find((n) => n.id === edge?.target);
-      return note?.refId ? href('notes', note.refId) : href('notes');
+      return note?.refId ? href('notes', note.refId) : href('notes', 'all');
     }
     case 'card':
-      return node.refId ? href('notes', 'card', node.refId) : href('notes');
+      return node.refId ? href('notes', 'card', node.refId) : href('notes', 'all');
     case 'topic':
-      return node.refId ? href('notes', 'topic', node.refId) : href('notes');
+      return node.refId ? href('notes', 'topic', node.refId) : href('notes', 'all');
     case 'person':
       return node.refId ? href('network', 'person', node.refId) : href('network');
     case 'task':
